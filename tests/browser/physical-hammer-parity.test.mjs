@@ -35,7 +35,8 @@ for (const rate of [44_100, 48_000]) {
     let reference;
     for (const block of [64, 128, 512]) {
       const fixture = path.join(temporary, `${rate}-${block}.f32le`);
-      const renderer = path.join(root, "target/release/examples/hammer_sweep");
+      const rendererName = process.platform === "win32" ? "hammer_sweep.exe" : "hammer_sweep";
+      const renderer = path.join(root, "target/release/examples", rendererName);
       const result = spawnSync(renderer, ["--parity", fixture, String(rate), String(block)], {
         cwd: root, encoding: "utf8",
       });

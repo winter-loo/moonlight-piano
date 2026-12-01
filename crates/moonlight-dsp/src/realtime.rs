@@ -330,38 +330,40 @@ impl RealtimeState {
     fn step(&mut self) {
         let h = self.step_seconds;
         let parameters = self.hammer_parameters;
-        let string_before = self.string_position();
-        let compression_before = self.hammer_position - string_before;
-        let mut free_string_after = 0.0;
-        for mode in self.modes.iter_mut().take(self.mode_count) {
-            mode.midpoint_velocity =
-                mode.velocity_scale * mode.velocity + mode.position_scale * mode.position;
-            free_string_after += mode.strike_weight * (mode.position + h * mode.midpoint_velocity);
-        }
-
+        let mut compression_before = 0.0;
         let mut force = 0.0;
-        let free_compression = self.hammer_position + h * self.hammer_velocity - free_string_after;
         if self.hammer_active {
-            // H(delta) is monotone. Since delta(F)=a-bF with b>0, the
-            // residual F-max(0,H(a-bF)) is strictly increasing. This bracket
-            // follows directly; no unbounded search or convergence loop.
-            let mut low = 0.0;
+            compression_before = self.hammer_position - self.string_position();
+            let mut free_string_after = 0.0;
+            for mode in self.modes.iter_mut().take(self.mode_count) {
+                mode.midpoint_velocity =
+                    mode.velocity_scale * mode.velocity + mode.position_scale * mode.position;
+                free_string_after +=
+                    mode.strike_weight * (mode.position + h * mode.midpoint_velocity);
+            }
+            let free_compression =
+                self.hammer_position + h * self.hammer_velocity - free_string_after;
+            // The residual is strictly increasing. A zero upper bound already
+            // gives the exact root and needs no contact iterations.
             let mut high = self
                 .contact_force(compression_before, free_compression)
                 .max(0.0);
-            for _ in 0..CONTACT_ITERATIONS {
-                let middle = 0.5 * (low + high);
-                let compression_after = free_compression - self.compliance * middle;
-                let candidate = self
-                    .contact_force(compression_before, compression_after)
-                    .max(0.0);
-                if middle < candidate {
-                    low = middle;
-                } else {
-                    high = middle;
+            if high > 0.0 {
+                let mut low = 0.0;
+                for _ in 0..CONTACT_ITERATIONS {
+                    let middle = 0.5 * (low + high);
+                    let compression_after = free_compression - self.compliance * middle;
+                    let candidate = self
+                        .contact_force(compression_before, compression_after)
+                        .max(0.0);
+                    if middle < candidate {
+                        low = middle;
+                    } else {
+                        high = middle;
+                    }
                 }
+                force = 0.5 * (low + high);
             }
-            force = 0.5 * (low + high);
             let midpoint_velocity = self.hammer_velocity - h * force / (2.0 * parameters.mass_kg);
             self.hammer_position += h * midpoint_velocity;
             self.hammer_velocity = 2.0 * midpoint_velocity - self.hammer_velocity;
@@ -371,7 +373,12 @@ impl RealtimeState {
         let mut string_after = 0.0;
         let mut string_energy = 0.0;
         for mode in self.modes.iter_mut().take(self.mode_count) {
-            let midpoint = mode.midpoint_velocity + mode.force_scale * force;
+            let free_midpoint = if self.hammer_active {
+                mode.midpoint_velocity
+            } else {
+                mode.velocity_scale * mode.velocity + mode.position_scale * mode.position
+            };
+            let midpoint = free_midpoint + mode.force_scale * force;
             mode.position += h * midpoint;
             mode.velocity = 2.0 * midpoint - mode.velocity;
             string_after += mode.strike_weight * mode.position;

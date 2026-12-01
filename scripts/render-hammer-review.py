@@ -251,7 +251,8 @@ def main():
     rates = args.rate or [44100, 48000]
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
-    renderer = ROOT / "target/release/examples/hammer_sweep"
+    renderer_name = "hammer_sweep.exe" if sys.platform == "win32" else "hammer_sweep"
+    renderer = ROOT / "target/release/examples" / renderer_name
     if not args.skip_render:
         subprocess.run(["cargo", "build", "--release", "-p", "moonlight-dsp", "--example", "hammer_sweep"], cwd=ROOT, check=True)
     model_path = ROOT / "fixtures/physical-c4/minimal-c4.mlpiano"
