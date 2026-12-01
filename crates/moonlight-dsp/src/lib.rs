@@ -351,3 +351,82 @@ mod octave_tail_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod unison_contact_tests {
+    use super::*;
+    use moonlight_physics::unison::{Polarization, UnisonPartial};
+
+    #[test]
+    fn one_felt_hammer_exchanges_work_with_two_coupled_partials() {
+        let hammer = HammerParameters::default();
+        let h = 1.0 / (48_000.0 * HAMMER_SUBSTEPS as f64);
+        let mut partials = [1.0, 2.0].map(|order| {
+            let polarizations = std::array::from_fn::<_, 6, _>(|i| Polarization {
+                frequency_hz: order * (440.0 + 0.4 * i as f64),
+                mass_kg: 0.02,
+                t60_seconds: 4.0,
+                hammer_weight: if i % 2 == 0 {
+                    0.25 / order
+                } else {
+                    0.03 / order
+                },
+                bridge_weight: if i % 2 == 0 { 0.7 } else { 0.2 },
+            });
+            UnisonPartial::new(polarizations, h, 0.8).unwrap()
+        });
+        let mut position = 0.0;
+        let mut speed = 2.0;
+        let initial = 0.5 * hammer.mass_kg * speed * speed;
+        let mut lost = 0.0;
+        let mut peak: f64 = 0.0;
+        let mut separated = false;
+        for _ in 0..9600 {
+            let before = position - partials.iter().map(|p| p.contact_position_m()).sum::<f64>();
+            let motions = partials.each_mut().map(|p| p.free_motion());
+            let free_position: f64 = motions.iter().map(|m| m.contact_position_after_m).sum();
+            let compliance = 0.5 * h * h / hammer.mass_kg
+                + motions
+                    .iter()
+                    .map(|m| m.contact_compliance_m_per_n)
+                    .sum::<f64>();
+            let force =
+                hammer.solve_contact(before, position + h * speed - free_position, compliance, h);
+            assert!(force >= 0.0);
+            let midpoint = speed - 0.5 * h * force / hammer.mass_kg;
+            position += h * midpoint;
+            speed = 2.0 * midpoint - speed;
+            for motion in motions {
+                let work = motion.advance(force);
+                lost += work.string_loss_joules + work.bridge_loss_joules;
+            }
+            let after = position - partials.iter().map(|p| p.contact_position_m()).sum::<f64>();
+            let damping = hammer.damping_force(before, after, h);
+            let elastic = hammer.elastic_gradient(before, after);
+            let loss_force = if elastic + damping > 0.0 {
+                damping
+            } else {
+                -elastic
+            };
+            lost += (loss_force * (after - before)).max(0.0);
+            let energy = 0.5 * hammer.mass_kg * speed * speed
+                + 0.25 * hammer.stiffness_newtons_per_cubic_meter * after.max(0.0).powi(4)
+                + partials
+                    .iter()
+                    .flat_map(|p| p.coordinate_energies_j())
+                    .sum::<f64>();
+            assert!((initial - lost - energy).abs() < 1e-10);
+            peak = peak.max(force);
+            if after <= 0.0 && peak > 0.0 {
+                separated = true;
+                break;
+            }
+        }
+        assert!(separated && speed < 0.0 && peak > 1.0);
+        assert!(partials
+            .iter()
+            .flat_map(|p| p.coordinate_energies_j())
+            .all(|j| j > 0.0));
+        eprintln!("One shared hammer: peak={peak:.6} N, outgoing velocity={speed:.6} m/s");
+    }
+}

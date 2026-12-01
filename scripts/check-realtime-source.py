@@ -18,7 +18,7 @@ if actual != expected:
 # Parameter validation, model parsing and octave assembly allocate only in new.
 # The render wrappers borrow buffers, update fixed-size state and map errors.
 # Both concrete render entry points are checked in the independent object audit.
-expected_wrapper_sha256 = '8339b076c7d3fddea28f9833efd5837f1ed9cda9973e92d5f7916ba815954bb4'
+expected_wrapper_sha256 = '05fa03efabcd6ad7013417bcb4b32de313ded42d33b92182940d571c07a6718d'
 if hashlib.sha256((source/'lib.rs').read_bytes()).hexdigest() != expected_wrapper_sha256:
     raise SystemExit('Public render wrapper changed: re-audit call closure and allocation/error paths')
 for filename in ('realtime.rs', 'basic.rs'):

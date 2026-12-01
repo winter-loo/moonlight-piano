@@ -35,6 +35,94 @@ impl Default for HammerParameters {
     }
 }
 
+impl HammerParameters {
+    pub(crate) fn solve_contact(
+        &self,
+        compression_before: f64,
+        free_compression: f64,
+        compliance: f64,
+        step_seconds: f64,
+    ) -> f64 {
+        // H(delta) is monotone. Since delta(F)=a-bF with b>0, the
+        // residual F-max(0,H(a-bF)) is strictly increasing. This bracket
+        // follows directly; no unbounded search or convergence loop.
+        let mut low: f64 = 0.0;
+        let mut high = self
+            .contact_force(compression_before, free_compression, step_seconds)
+            .max(0.0);
+        let resolution = high / (1_u64 << CONTACT_ITERATIONS) as f64;
+        // The clipped law H(F) decreases with trial force, so H(high)
+        // is a lower bound and H(low) an upper bound. In the normal
+        // compliant contact regime these enclosures contract rapidly.
+        for _ in 0..3 {
+            low = low.max(
+                self.contact_force(
+                    compression_before,
+                    free_compression - compliance * high,
+                    step_seconds,
+                )
+                .max(0.0),
+            );
+            high = high.min(
+                self.contact_force(
+                    compression_before,
+                    free_compression - compliance * low,
+                    step_seconds,
+                )
+                .max(0.0),
+            );
+            if high - low <= resolution {
+                break;
+            }
+        }
+        for _ in 0..CONTACT_ITERATIONS {
+            if high - low <= resolution {
+                break;
+            }
+            let middle = 0.5 * (low + high);
+            let compression_after = free_compression - compliance * middle;
+            let candidate = self
+                .contact_force(compression_before, compression_after, step_seconds)
+                .max(0.0);
+            if middle < candidate {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        0.5 * (low + high)
+    }
+
+    fn contact_force(&self, before: f64, after: f64, step_seconds: f64) -> f64 {
+        self.elastic_gradient(before, after) + self.damping_force(before, after, step_seconds)
+    }
+
+    pub(crate) fn elastic_gradient(&self, before: f64, after: f64) -> f64 {
+        let a = before.max(0.0);
+        let b = after.max(0.0);
+        let coefficient = 0.25 * self.stiffness_newtons_per_cubic_meter;
+        if before >= 0.0 && after >= 0.0 {
+            // Factored quartic divided difference, also valid when a == b.
+            coefficient * (a + b) * (a * a + b * b)
+        } else if a > 0.0 {
+            coefficient * a * a * a * (a / (before - after))
+        } else if b > 0.0 {
+            coefficient * b * b * b * (b / (after - before))
+        } else {
+            0.0
+        }
+    }
+
+    pub(crate) fn damping_force(&self, before: f64, after: f64, step_seconds: f64) -> f64 {
+        let a = before.max(0.0);
+        let b = after.max(0.0);
+        // Integral mean of C*delta^2 over the compression change. This is a
+        // nonnegative secant times relative velocity, and is monotone in b.
+        self.damping_newton_seconds_per_cubic_meter * (b - a) * (b * b + a * b + a * a)
+            / (3.0 * step_seconds)
+    }
+}
+
 /// Last strike contact measurements survive separation; energy totals cover all
 /// strikes since Reset. `force_newtons` is the last substep's average force while
 /// contact remains closed, and exactly zero once the backcheck catches it.
@@ -459,52 +547,8 @@ impl RealtimeState {
         let mut force = 0.0;
         let free_compression = self.hammer_position + h * self.hammer_velocity - free_string_after;
         if self.hammer_active {
-            // H(delta) is monotone. Since delta(F)=a-bF with b>0, the
-            // residual F-max(0,H(a-bF)) is strictly increasing. This bracket
-            // follows directly; no unbounded search or convergence loop.
-            let mut low: f64 = 0.0;
-            let mut high = self
-                .contact_force(compression_before, free_compression)
-                .max(0.0);
-            let resolution = high / (1_u64 << CONTACT_ITERATIONS) as f64;
-            // The clipped law H(F) decreases with trial force, so H(high)
-            // is a lower bound and H(low) an upper bound. In the normal
-            // compliant contact regime these enclosures contract rapidly.
-            for _ in 0..3 {
-                low = low.max(
-                    self.contact_force(
-                        compression_before,
-                        free_compression - self.compliance * high,
-                    )
-                    .max(0.0),
-                );
-                high = high.min(
-                    self.contact_force(
-                        compression_before,
-                        free_compression - self.compliance * low,
-                    )
-                    .max(0.0),
-                );
-                if high - low <= resolution {
-                    break;
-                }
-            }
-            for _ in 0..CONTACT_ITERATIONS {
-                if high - low <= resolution {
-                    break;
-                }
-                let middle = 0.5 * (low + high);
-                let compression_after = free_compression - self.compliance * middle;
-                let candidate = self
-                    .contact_force(compression_before, compression_after)
-                    .max(0.0);
-                if middle < candidate {
-                    low = middle;
-                } else {
-                    high = middle;
-                }
-            }
-            force = 0.5 * (low + high);
+            force =
+                parameters.solve_contact(compression_before, free_compression, self.compliance, h);
             let midpoint_velocity = self.hammer_velocity - h * force / (2.0 * parameters.mass_kg);
             self.hammer_position += h * midpoint_velocity;
             self.hammer_velocity = 2.0 * midpoint_velocity - self.hammer_velocity;
@@ -529,8 +573,8 @@ impl RealtimeState {
 
         if self.hammer_active {
             let compression_after = self.hammer_position - string_after;
-            let elastic = self.elastic_gradient(compression_before, compression_after);
-            let damping = self.damping_force(compression_before, compression_after);
+            let elastic = parameters.elastic_gradient(compression_before, compression_after);
+            let damping = parameters.damping_force(compression_before, compression_after, h);
             // Use the law's theoretical dissipation, not a balancing residual:
             // the finite bisection error stays visible in max_energy_error.
             let loss_force = if elastic + damping > 0.0 {
@@ -581,38 +625,6 @@ impl RealtimeState {
         let absolute_error = if error < 0.0 { -error } else { error };
         self.diagnostics.max_energy_error_joules =
             self.diagnostics.max_energy_error_joules.max(absolute_error);
-    }
-
-    fn contact_force(&self, before: f64, after: f64) -> f64 {
-        self.elastic_gradient(before, after) + self.damping_force(before, after)
-    }
-
-    fn elastic_gradient(&self, before: f64, after: f64) -> f64 {
-        let a = before.max(0.0);
-        let b = after.max(0.0);
-        let coefficient = 0.25 * self.hammer_parameters.stiffness_newtons_per_cubic_meter;
-        if before >= 0.0 && after >= 0.0 {
-            // Factored quartic divided difference, also valid when a == b.
-            coefficient * (a + b) * (a * a + b * b)
-        } else if a > 0.0 {
-            coefficient * a * a * a * (a / (before - after))
-        } else if b > 0.0 {
-            coefficient * b * b * b * (b / (after - before))
-        } else {
-            0.0
-        }
-    }
-
-    fn damping_force(&self, before: f64, after: f64) -> f64 {
-        let a = before.max(0.0);
-        let b = after.max(0.0);
-        // Integral mean of C*delta^2 over the compression change. This is a
-        // nonnegative secant times relative velocity, and is monotone in b.
-        self.hammer_parameters
-            .damping_newton_seconds_per_cubic_meter
-            * (b - a)
-            * (b * b + a * b + a * a)
-            / (3.0 * self.step_seconds)
     }
 }
 
