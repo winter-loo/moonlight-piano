@@ -264,19 +264,21 @@ def main():
     hammer_source = ROOT / "crates/moonlight-dsp/src/hammer.rs"
     if hammer_source.exists():
         source_paths.append(hammer_source)
+    basic_source = (ROOT / "crates/moonlight-dsp/src/basic.rs").read_bytes().replace(b"\r\n", b"\n")
+    basic_commit_hash = hashlib.sha256(basic_source).hexdigest()
     report = {
         "schema_version": 1,
         "status": "uncalibrated C4 hammer candidate; subjective listening acceptance pending",
         "source_revision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
         "source_has_uncommitted_changes": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip()),
-        "source_sha256": {str(path.relative_to(ROOT)): sha256(path) for path in source_paths},
+        "source_sha256": {path.relative_to(ROOT).as_posix(): sha256(path) for path in source_paths},
         "renderer_sha256": sha256(renderer),
         "seed_hex": "85a308d3243f6a88",
         "tools": {"python": sys.version.split()[0], "numpy": np.__version__, "scipy": scipy.__version__,
                   "rustc": subprocess.check_output(["rustc", "--version"], cwd=ROOT, text=True).strip()},
         "baseline": {"implementation": "current BasicPianoEngine; mono average of its stereo output",
                      "pr46_accepted_source_sha256": ACCEPTED_BASIC_SHA256,
-                     "matches_pr46_accepted_source": sha256(ROOT / "crates/moonlight-dsp/src/basic.rs") == ACCEPTED_BASIC_SHA256},
+                     "matches_pr46_accepted_source": basic_commit_hash == ACCEPTED_BASIC_SHA256},
         "partial_frequencies_hz": partials,
         "reproduce": "python3 scripts/render-hammer-review.py" + "".join(f" --rate {rate}" for rate in rates),
         "reference_data": "none; generated from the production Rust C4 model without reading outer holdout",
@@ -307,7 +309,7 @@ def main():
         report["sample_rates"].append(analyzed)
     report["all_checks_passed"] = all(all(item["checks"].values()) for item in report["sample_rates"])
     (output / "hammer-review.json").write_text(json.dumps(report, indent=2) + "\n")
-    (output / "hammer-review.md").write_text(markdown(report))
+    (output / "hammer-review.md").write_text(markdown(report), encoding="utf-8")
     print(json.dumps({"output": str(output), "all_checks_passed": report["all_checks_passed"],
                       "summary": [{"sample_rate_hz": item["sample_rate_hz"], **item["summary"], "checks": item["checks"]} for item in report["sample_rates"]]}, indent=2))
     if not report["all_checks_passed"]:
