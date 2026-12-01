@@ -2,6 +2,7 @@
 use std::env;
 use std::fs;
 use std::hint::black_box;
+use std::io::{BufWriter, Write};
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::Instant;
@@ -64,6 +65,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut scene = String::from("c4-restrike-tail-v1");
     let mut device = String::from("unidentified-host");
     let mut output_path = None;
+    let mut trace_path = None;
     let mut seen = std::collections::HashSet::new();
     let mut args = env::args().skip(1);
     while let Some(key) = args.next() {
@@ -83,6 +85,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             "--blocks" => blocks = value.parse()?,
             "--device-id" => device = value,
+            "--trace" => trace_path = Some(PathBuf::from(value)),
             "--output" => output_path = Some(PathBuf::from(value)),
             _ => return Err(format!("unknown option {key}").into()),
         }
@@ -109,6 +112,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let binary_bytes = fs::metadata(env::current_exe()?)?.len();
     let octave = scene == "rigid-octave-chords-v1";
     let model = if octave { OCTAVE } else { MODEL };
+    if trace_path.is_some() && trace_path == output_path {
+        return Err("trace and report need distinct paths".into());
+    }
+    let mut trace = trace_path
+        .map(fs::File::create)
+        .transpose()?
+        .map(BufWriter::new);
+    if let Some(file) = &mut trace {
+        writeln!(file, "sampleRateHz,blockFrames,block,deadlineRatio")?;
+    }
     let mut cases = Vec::new();
     for sample_rate in [44_100_u32, 48_000] {
         for block_size in [64_usize, 128, 256, 512] {
@@ -214,6 +227,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             {
                 return Err("invalid clock observation".into());
             }
+            if let Some(file) = &mut trace {
+                for (index, ratio) in ratios.iter().enumerate() {
+                    writeln!(
+                        file,
+                        "{sample_rate},{block_size},{},{ratio:.9}",
+                        WARMUP + index
+                    )?;
+                }
+            }
             ratios.sort_by(f64::total_cmp);
             let state = engine.state_counts();
             cases.push(format!(
@@ -241,6 +263,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 checksum,
             ));
         }
+    }
+    if let Some(file) = &mut trace {
+        file.flush()?;
     }
     let report = format!(
         concat!(
