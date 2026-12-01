@@ -373,6 +373,93 @@
           "commitPolicy": "never-commit"
         }
       ]
+    },
+    {
+      "id": "vienna-4x22-chopin-op38-p01",
+      "title": "Vienna 4x22 Chopin Op. 38, pianist 01",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Werner Goebl; match format update by CPJKU",
+        "instrument": "Bösendorfer Imperial SE290 computer-monitored grand",
+        "canonicalUrl": "https://doi.org/10.21939/4X22",
+        "distributionRepository": "CPJKU/vienna4x22",
+        "distributionCommit": "1033ade0899bfd03a89f370c9ad5d8443ddccd3e"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license-readme",
+        "attribution": "Werner Goebl, The Vienna 4x22 Piano Corpus, DOI 10.21939/4X22, CC BY 4.0. Updated match file by CPJKU, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Check the original university WAV and first-onset table against their pinned byte digests. The Git revision identifies the separately published match file and license evidence.",
+        "Inspect this performance as cross-piano development validation. Preserve the distinct DAT and performance-event clocks."
+      ],
+      "assets": [
+        {
+          "id": "recording",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "p01.wav",
+          "url": "https://repo.mdw.ac.at/projects/IWK/the_vienna_4x22_piano_corpus/data/audio/Chopin_Ballade/Chopin_op38_p01.wav",
+          "expectedBytes": 22614396,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "bb8871b3bf89556e9c3dfb7104c20f8929bd8415",
+            "sha256": "808a6a3e66a468e89f010a6d6e43c86b50ac6b73fad7307c3e0ffa7da9816ff5"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "events",
+          "role": "cross-piano-validation",
+          "kind": "text",
+          "fileName": "p01.match",
+          "url": "https://raw.githubusercontent.com/CPJKU/vienna4x22/1033ade0899bfd03a89f370c9ad5d8443ddccd3e/match/Chopin_op38_p01.match",
+          "expectedBytes": 177832,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "2d8c11d0662ab7167b89d4e1d8b6c81c83d66fcf",
+            "sha256": "af5710b83ea5ce7b1ebae4110e951943b4313c748493094b7116e787a8811c3f"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "onset-anchors",
+          "role": "cross-piano-validation",
+          "kind": "text",
+          "fileName": "first-onsets.txt",
+          "url": "https://repo.mdw.ac.at/projects/IWK/the_vienna_4x22_piano_corpus/data/audio/Chopin_Ballade/Chopin_op38_FirstOnsets.txt",
+          "expectedBytes": 350,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e40c6ab689bb61602aaebee77825a15f205d9f3b",
+            "sha256": "76f0dec017625ac7c17d4a202b1226adf9e0aaa9eb3f0e0d6edf0c6a2380e955"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "license-readme",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "README.md",
+          "url": "https://raw.githubusercontent.com/CPJKU/vienna4x22/1033ade0899bfd03a89f370c9ad5d8443ddccd3e/README.md",
+          "expectedBytes": 2221,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "2092dc88e780a79df8d69df4e7ee7f462b42bbb9",
+            "sha256": "5ffd2c732b6636b4203e38d2d8a2625842f2cdca4e6f4505b79e5ddda8ab52b5"
+          },
+          "commitPolicy": "never-commit"
+        }
+      ]
     }
   ]
 }

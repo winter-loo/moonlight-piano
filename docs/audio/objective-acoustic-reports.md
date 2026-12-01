@@ -250,3 +250,18 @@ measurements.
 Review the machine-readable JSON for full tracks and uncertainty; Markdown is
 an inspection summary. Report generation uses strict JSON (no NaN or Infinity).
 Do not commit generated raw audio or load reports into the runtime model pack.
+
+## Vienna 4x22 event and audio clocks
+
+Werner Goebl's Chopin Op. 38, pianist 01, pairs a Bösendorfer Imperial SE290 performance log with two AKG CK91 microphones in ORTF toward the open lid on a separate DAT recorder. The original WAV and onset table are byte-pinned from mdw. CPJKU's versioned match file supplies the event stream. The registry verifies both distributions and the attribution record. This take is assigned to cross-piano development validation. [Corpus and license](https://doi.org/10.21939/4X22) · [Acquisition description](https://repo.mdw.ac.at/projects/IWK/the_vienna_4x22_piano_corpus/) · [Match edition](https://github.com/CPJKU/vienna4x22/tree/1033ade0899bfd03a89f370c9ad5d8443ddccd3e)
+
+```bash
+node scripts/acoustic-data-registry.mjs ingest --source vienna-4x22-chopin-op38-p01
+python -m tools.acoustics.vienna
+```
+
+The JSON in `work/acoustic-analysis/reference-vienna-performance.json` includes source hashes, tool versions, clock landmarks and window sensitivity. The take has 727 logged notes, MIDI velocities 5–75, and 5,544 sustain events spanning 123 distinct values (2–124). Physical hammer speed, pedal travel in millimetres and damper contact times remain uncalibrated.
+
+The WAV contains 5,653,588 stereo frames at 44.1 kHz. Its audio starts with the performance. Using the published first-onset table value of 2.4855 s as the offset for this WAV would misalign the key events. For each eight-second section the report searches ±250 ms for the lag with the largest velocity-squared-weighted spectral novelty at recorded note-on times. Even sections fit the affine clock, odd sections check it. The measured offset is −5.79 ms, with +0.259 ms drift per performance second. The largest residual across the eight held-out section landmarks is 2.59 ms. Individual mechanical events can have greater uncertainty.
+
+The final A4 had MIDI velocity 25, a 1.414 s key hold and CC64 value 107 at both strike and release. Key-off maps to WAV time 126.202 s. Stereo RMS over 100–200 ms before and after key-off is −43.94 and −43.26 dBFS. Moving both windows by ±16.70 ms gives before-window readings of −44.31/−43.25 dBFS and after-window readings of −43.24/−43.39 dBFS. The readings include the ringing piano and room with sustain active. Isolated damper loss, calibrated strike speed, a silent-key contrast, and near/audience radiation still require controlled evidence.
