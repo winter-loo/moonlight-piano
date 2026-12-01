@@ -11,7 +11,10 @@
       "salamander-v3-flac:c7-v16"
     ],
     "developmentValidation": [],
-    "crossPianoValidation": [],
+    "crossPianoValidation": [
+      "vcsl-steinway-b-pedal:c4-pedal-up",
+      "vcsl-steinway-b-pedal:c4-pedal-down"
+    ],
     "immutableOuterTest": {
       "protocolRef": "data/acoustic/holdout/protocol.json",
       "assetReferencesCommitted": false

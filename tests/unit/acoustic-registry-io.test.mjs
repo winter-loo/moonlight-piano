@@ -26,6 +26,8 @@ async function setup(t, sourceCount = 1) {
     }
     return source;
   });
+  splits.roles.developmentValidation = [];
+  splits.roles.crossPianoValidation = [];
   splits.roles.calibration = registry.sources.map((source) => `${source.id}:c4-mp3`);
   const registryOptions = {};
   for (const [key, document] of [

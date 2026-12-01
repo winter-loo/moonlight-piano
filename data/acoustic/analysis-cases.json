@@ -125,6 +125,63 @@
         "The source does not establish a pedal trajectory or release timestamp for this note file.",
         "This is the same source library as the Tone.js C4 probe. All are calibration evidence from one piano, with no independent holdout claim."
       ]
+    },
+    {
+      "id": "vcsl-steinway-b-pedal-up",
+      "assetReference": "vcsl-steinway-b-pedal:c4-pedal-up",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": "up",
+        "microphone": "VCSL Close",
+        "instrument": "Steinway B grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "A published C4 velocity layer 2 round-robin 1 recording. The actual strike velocity and release time are unspecified.",
+        "The recorded pedal label distinguishes the NoSus and Sus articulations. No continuous pedal trace or matched strike calibration is published.",
+        "The publisher normalized both articulations. Compare state-specific decay observations, with loudness and causal claims limited by normalization and unmatched strike conditions.",
+        "One close-mic view is available for this pair."
+      ]
+    },
+    {
+      "id": "vcsl-steinway-b-pedal-down",
+      "assetReference": "vcsl-steinway-b-pedal:c4-pedal-down",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": "down",
+        "microphone": "VCSL Close",
+        "instrument": "Steinway B grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "A published C4 velocity layer 2 round-robin 1 recording. The actual strike velocity and release time are unspecified.",
+        "The recorded pedal label distinguishes the NoSus and Sus articulations. No continuous pedal trace or matched strike calibration is published.",
+        "The publisher normalized both articulations. Compare state-specific decay observations, with loudness and causal claims limited by normalization and unmatched strike conditions.",
+        "One close-mic view is available for this pair."
+      ]
+    },
+    {
+      "id": "salamander-v3-flac-c4-v16-ab",
+      "assetReference": "salamander-v3-flac:c4-v16",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "AKG C414 AB stereo pair",
+        "instrument": "Yamaha C5 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Both channels come from the same verified stereo file and share the actual strike and pedal state, whose values were not published.",
+        "The source documents two AKG C414 microphones in an AB position about 12 cm above the strings. Individual coordinates and hardware gain settings are unavailable.",
+        "The measured comparison includes microphone, room and recording chain. It does not establish transfer across separate player and audience placements."
+      ],
+      "microphonePair": [
+        "Salamander V3 C414 AB channel 1",
+        "Salamander V3 C414 AB channel 2"
+      ]
     }
   ]
 }
