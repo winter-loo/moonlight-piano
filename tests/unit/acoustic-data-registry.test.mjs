@@ -332,3 +332,15 @@ test("the provenance report is attachable without exposing raw data", async () =
   assert.match(markdown, /external-custodian/);
   assert.doesNotMatch(markdown, /private-manifest|outer.*\.wav/i);
 });
+
+test("university originals are confined to the registered Vienna dataset and exact asset URLs", async () => {
+  const [registry, policy, splits, holdout] = await fixtureDocuments();
+  const source = registry.sources.find((entry) => entry.id === "vienna-4x22-chopin-op38-p01");
+  const recording = source.assets.find((asset) => asset.id === "recording");
+  const original = recording.url;
+  recording.url += "?edition=other";
+  assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /URL must use HTTPS/);
+  recording.url = original;
+  source.origin.canonicalUrl = "https://doi.org/10.0000/other";
+  assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /URL must use HTTPS/);
+});

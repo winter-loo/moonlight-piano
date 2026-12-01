@@ -36,6 +36,8 @@ npm run acoustic:ingest:all
 npm run acoustic:report
 ```
 
+For Vienna 4x22, the match edition and attribution README are pinned to a CPJKU commit. The original DAT transfer and first-onset table are served separately by mdw. The importer accepts their two exact HTTPS URLs for that corpus DOI and verifies the registered length, blob digest and SHA-256 before use.
+
 Downloads go under ignored `work/acoustic-data/raw/`. Before a byte is accepted,
 the tool checks the expected size and Git blob SHA-1. The local receipt also
 records SHA-256. A changed byte count, checksum, license, attribution, or use

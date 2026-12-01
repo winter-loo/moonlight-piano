@@ -130,6 +130,7 @@ export function validateRegistryDocument(registry, policy, splits, holdout, clea
         asset?.url,
         source?.origin?.distributionRepository,
         source?.origin?.distributionCommit,
+        source?.origin?.canonicalUrl,
       );
       if (pinnedUrlError) errors.push(`${assetPrefix}: ${pinnedUrlError}`);
       if (!Number.isSafeInteger(asset?.expectedBytes) || asset.expectedBytes <= 0) errors.push(`${assetPrefix}: expectedBytes must be positive`);
@@ -605,7 +606,12 @@ function isoDate(value) {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 }
 
-function validatePinnedAssetUrl(value, repository, commit) {
+const VIENNA_ORIGINALS = new Set([
+  "https://repo.mdw.ac.at/projects/IWK/the_vienna_4x22_piano_corpus/data/audio/Chopin_Ballade/Chopin_op38_p01.wav",
+  "https://repo.mdw.ac.at/projects/IWK/the_vienna_4x22_piano_corpus/data/audio/Chopin_Ballade/Chopin_op38_FirstOnsets.txt",
+]);
+
+function validatePinnedAssetUrl(value, repository, commit, canonicalUrl) {
   if (typeof value !== "string" || !nonEmpty(repository) || !/^[0-9a-f]{40}$/.test(commit ?? "")) {
     return "URL, repository, and immutable commit are required";
   }
@@ -614,6 +620,9 @@ function validatePinnedAssetUrl(value, repository, commit) {
     parsed = new URL(value);
   } catch {
     return "URL must be valid";
+  }
+  if (repository === "CPJKU/vienna4x22" && canonicalUrl === "https://doi.org/10.21939/4X22" && VIENNA_ORIGINALS.has(value)) {
+    return null;
   }
   if (parsed.protocol !== "https:" || parsed.hostname !== "raw.githubusercontent.com") {
     return "URL must use HTTPS raw.githubusercontent.com distribution";

@@ -15,7 +15,10 @@
       "vcsl-steinway-b-pedal:c4-pedal-up",
       "vcsl-steinway-b-pedal:c4-pedal-down",
       "headroom-yamaha-c3:c4-close",
-      "headroom-yamaha-c3:c4-decca"
+      "headroom-yamaha-c3:c4-decca",
+      "vienna-4x22-chopin-op38-p01:recording",
+      "vienna-4x22-chopin-op38-p01:events",
+      "vienna-4x22-chopin-op38-p01:onset-anchors"
     ],
     "immutableOuterTest": {
       "protocolRef": "data/acoustic/holdout/protocol.json",
