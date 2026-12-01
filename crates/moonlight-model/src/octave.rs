@@ -8,9 +8,21 @@ pub const OCTAVE_MAGIC: &str = "MOONLIGHT_RIGID_OCTAVE_V1";
 pub const OCTAVE_FIRST: u8 = 60;
 pub const OCTAVE_LAST: u8 = 72;
 
+#[derive(Clone, Copy, Debug)]
+pub struct StringCourse {
+    pub detune_cents: f64,
+    pub decay_ratio: f64,
+    pub modal_mass_kg: f64,
+    pub polarization_cents: f64,
+    pub secondary_decay_ratio: f64,
+    pub hammer_angle_degrees: f64,
+    pub bridge_angle_degrees: f64,
+}
+
 #[derive(Clone, Debug)]
 pub struct OctaveKey {
     pub model: ModelPack,
+    pub courses: Vec<StringCourse>,
     pub tuning_cents: f64,
     pub inharmonicity: f64,
     pub strike_position_ratio: f64,
@@ -22,6 +34,7 @@ pub struct OctaveKey {
 #[derive(Clone, Debug)]
 pub struct RigidOctave {
     keys: Vec<OctaveKey>,
+    pub bridge_resistance: Option<f64>,
 }
 impl RigidOctave {
     pub fn instrument_id(&self) -> &str {
@@ -68,6 +81,8 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
     let mut gain = None;
     let mut partials = Vec::new();
     let mut strings = Vec::new();
+    let mut courses: [Vec<StringCourse>; 13] = std::array::from_fn(|_| Vec::new());
+    let mut bridge_resistance = None;
     let mut felt = [None; (OCTAVE_LAST - OCTAVE_FIRST + 1) as usize];
     for line in lines {
         let (name, value) = line
@@ -82,6 +97,34 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
                 }
                 let [decay, weight] = fields(value)?;
                 partials.push((bounded(decay, 0.001, 120.0)?, bounded(weight, 0.0, 4.0)?));
+            }
+            "unison_bridge" => set_once(
+                &mut bridge_resistance,
+                bounded(value.trim(), 0.0, 50.0)?,
+                "unison_bridge",
+            )?,
+            "course" => {
+                let [note, cents, decay, mass, split, secondary, hammer_angle, bridge_angle] =
+                    fields(value)?;
+                let note = note.parse::<u8>().map_err(|_| ModelError::InvalidNote)?;
+                let index = note
+                    .checked_sub(OCTAVE_FIRST)
+                    .ok_or(ModelError::InvalidNote)?;
+                let group = courses
+                    .get_mut(usize::from(index))
+                    .ok_or(ModelError::InvalidNote)?;
+                if group.len() >= 3 {
+                    return Err(ModelError::InvalidModeCount);
+                }
+                group.push(StringCourse {
+                    detune_cents: bounded(cents, -25.0, 25.0)?,
+                    decay_ratio: bounded(decay, 0.2, 3.0)?,
+                    modal_mass_kg: bounded(mass, 0.001, 0.2)?,
+                    polarization_cents: bounded(split, -10.0, 10.0)?,
+                    secondary_decay_ratio: bounded(secondary, 0.2, 3.0)?,
+                    hammer_angle_degrees: bounded(hammer_angle, -90.0, 90.0)?,
+                    bridge_angle_degrees: bounded(bridge_angle, -90.0, 90.0)?,
+                });
             }
             "felt" => {
                 let [note, stiffness, damping] = fields(value)?;
@@ -108,6 +151,14 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
     let gain = gain.ok_or(ModelError::MissingField("output_gain"))?;
     if strings.len() != usize::from(OCTAVE_LAST - OCTAVE_FIRST + 1) {
         return Err(ModelError::InvalidNote);
+    }
+    if courses
+        .iter()
+        .any(|group| group.is_empty() == bridge_resistance.is_some())
+    {
+        return Err(ModelError::MissingField(
+            "complete course topology and unison_bridge",
+        ));
     }
     let mut keys = Vec::with_capacity(strings.len());
     for (expected_note, [note, cents, stiffness, decay, strike, mass, speed]) in
@@ -151,6 +202,7 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
         }
         model.validate(rate)?;
         keys.push(OctaveKey {
+            courses: std::mem::take(&mut courses[usize::from(note - OCTAVE_FIRST)]),
             model,
             tuning_cents,
             inharmonicity,
@@ -160,13 +212,43 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
             felt_coefficients: felt[usize::from(note - OCTAVE_FIRST)],
         });
     }
-    Ok(RigidOctave { keys })
+    Ok(RigidOctave {
+        keys,
+        bridge_resistance,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     const MODEL: &str = include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano");
+    #[test]
+    fn course_topology_is_explicit_and_complete() {
+        let text = include_str!("../../../fixtures/physical-octave/unison-octave.mlpiano");
+        let pack = parse_rigid_octave(text, 48000).unwrap();
+        assert_eq!(
+            pack.keys()
+                .iter()
+                .map(|k| k.courses.len())
+                .collect::<Vec<_>>(),
+            [1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3]
+        );
+        for damaged in [
+            text.replace("unison_bridge=0.12", ""),
+            text.lines()
+                .filter(|l| !l.starts_with("course=60,"))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            format!(
+                "{}\n{}",
+                text,
+                text.lines().find(|l| l.starts_with("course=72,")).unwrap()
+            ),
+        ] {
+            assert!(parse_rigid_octave(&damaged, 48000).is_err());
+        }
+    }
+
     #[test]
     fn tuning_and_guard_follow_each_key_at_multiple_rates() {
         for rate in [8000, 44100, 48000, 96000] {

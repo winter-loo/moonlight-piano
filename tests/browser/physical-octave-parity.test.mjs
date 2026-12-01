@@ -19,41 +19,43 @@ before(async () => {
 });
 after(async () => { if (temporary) await rm(temporary, { recursive: true, force: true }); });
 
-for (const rate of [44_100, 48_000]) {
-  test(`polyphonic rigid octave matches native offline bounce at ${rate} Hz`, async () => {
-    const events = score.map(([tick, type, note, value]) => [Math.round(Number(tick)*rate/48000), type, Number(note), Number(value)]);
-    const csv = path.join(temporary, `events-${rate}.csv`);
-    await writeFile(csv, events.map(row => row.join(",")).join("\n"));
-    const out = path.join(temporary, String(rate));
-    const renderer = path.join(target, "release", process.platform === "win32" ? "moonlight-render.exe" : "moonlight-render");
-    const bounce = spawnSync(renderer, ["--model", "fixtures/physical-octave/middle-octave.mlpiano", "--events", csv,
-      "--sample-rate", String(rate), "--seed", "17", "--block-size", "128", "--duration", "5", "--output-dir", out],
-      { cwd: root, encoding: "utf8" });
-    assert.equal(bounce.status, 0, bounce.stderr);
-    const native = await readFile(path.join(out, "octave-reference.wav"));
-    for (const block of [64, 512]) {
-      const scalar = await render(wasm, "scalar", events, rate, block, native);
-      if (simdWasm) {
-        const packed = await render(simdWasm, "simd128", events, rate, block, native);
-        let maximum = 0, errorPower = 0, signalPower = 0;
-        for (let i = 0; i < scalar.length; i++) {
-          const delta = packed[i] - scalar[i];
-          maximum = Math.max(maximum, Math.abs(delta));
-          errorPower += delta * delta;
-          signalPower += scalar[i] * scalar[i];
+for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison-octave", "moonlight_unison_init"]]) {
+  for (const rate of [44_100, 48_000]) {
+    test(`polyphonic ${pack} matches native offline bounce at ${rate} Hz`, async () => {
+      const events = score.map(([tick, type, note, value]) => [Math.round(Number(tick)*rate/48000), type, Number(note), Number(value)]);
+      const csv = path.join(temporary, `events-${rate}.csv`);
+      await writeFile(csv, events.map(row => row.join(",")).join("\n"));
+      const out = path.join(temporary, pack, String(rate));
+      const renderer = path.join(target, "release", process.platform === "win32" ? "moonlight-render.exe" : "moonlight-render");
+      const bounce = spawnSync(renderer, ["--model", `fixtures/physical-octave/${pack}.mlpiano`, "--events", csv,
+        "--sample-rate", String(rate), "--seed", "17", "--block-size", "128", "--duration", "5", "--output-dir", out],
+        { cwd: root, encoding: "utf8" });
+      assert.equal(bounce.status, 0, bounce.stderr);
+      const native = await readFile(path.join(out, "octave-reference.wav"));
+      for (const block of [64, 512]) {
+        const scalar = await render(wasm, "scalar", events, rate, block, native, init);
+        if (simdWasm) {
+          const packed = await render(simdWasm, "simd128", events, rate, block, native, init);
+          let maximum = 0, errorPower = 0, signalPower = 0;
+          for (let i = 0; i < scalar.length; i++) {
+            const delta = packed[i] - scalar[i];
+            maximum = Math.max(maximum, Math.abs(delta));
+            errorPower += delta * delta;
+            signalPower += scalar[i] * scalar[i];
+          }
+          const relativeRms = Math.sqrt(errorPower / signalPower);
+          assert.ok(maximum <= 2e-6 && relativeRms <= 1e-5, `SIMD128 scalar mismatch: ${maximum}, ${relativeRms}`);
+          console.log(JSON.stringify({ pack, rate, block, maxSimdError: maximum, relativeSimdRms: relativeRms }));
         }
-        const relativeRms = Math.sqrt(errorPower / signalPower);
-        assert.ok(maximum <= 2e-6 && relativeRms <= 1e-5, `SIMD128 scalar mismatch: ${maximum}, ${relativeRms}`);
-        console.log(JSON.stringify({ rate, block, maxSimdError: maximum, relativeSimdRms: relativeRms }));
       }
-    }
-  });
+    });
+  }
 }
 
-async function render(module, backend, events, rate, block, native) {
+async function render(module, backend, events, rate, block, native, init) {
   const { instance } = await WebAssembly.instantiate(module, {});
   const api = instance.exports;
-  assert.equal(api.moonlight_octave_init(rate, 17, 0), 0);
+  assert.equal(api[init](rate, 17, 0), 0);
   const view = new DataView(api.memory.buffer);
   const output = api.moonlight_output_buffer_ptr();
   const eventPtr = api.moonlight_event_buffer_ptr();

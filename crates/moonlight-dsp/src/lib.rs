@@ -6,6 +6,7 @@ use moonlight_model::{ModelError, ModelPack, RigidOctave, OCTAVE_FIRST, OCTAVE_L
 
 mod basic;
 mod realtime;
+mod unison;
 pub use basic::{BasicError, BasicPianoEngine, FIRST_NOTE, LAST_NOTE, MAX_VOICES};
 pub use realtime::{
     BlockReport, HammerDiagnostics, HammerParameters, PianoEvent, PianoEventKind, HAMMER_SUBSTEPS,
@@ -130,25 +131,28 @@ impl PianoEngine {
             modes.free_force_scale[index] = force_scale;
         }
         let mut realtime = RealtimeState {
-            note: pack.note,
             output_gain: pack.output_gain,
             mode_count: pack.mode_count,
             modes,
-            key_down: false,
-            pedal_lift: 0.0,
-            damper_lift: 0.0,
-            closing_speed: 40.0,
-            hammer_parameters: hammer,
-            velocity_log_ratio: (hammer.loudest_velocity_mps / hammer.softest_midi_velocity_mps)
-                .ln(),
-            step_seconds,
             compliance: 0.0,
-            hammer_position: 0.0,
-            hammer_velocity: 0.0,
-            hammer_active: false,
-            contacted: false,
-            flight_seconds: 0.0,
-            diagnostics: HammerDiagnostics::default(),
+            action: realtime::KeyAction {
+                note: pack.note,
+                key_down: false,
+                pedal_lift: 0.0,
+                damper_lift: 0.0,
+                closing_speed: 40.0,
+                hammer_parameters: hammer,
+                velocity_log_ratio: (hammer.loudest_velocity_mps
+                    / hammer.softest_midi_velocity_mps)
+                    .ln(),
+                step_seconds,
+                hammer_position: 0.0,
+                hammer_velocity: 0.0,
+                hammer_active: false,
+                contacted: false,
+                flight_seconds: 0.0,
+                diagnostics: HammerDiagnostics::default(),
+            },
         };
         realtime.reset();
         Ok(Self { realtime })
@@ -176,19 +180,19 @@ impl PianoEngine {
     }
 
     pub fn key_down(&self) -> bool {
-        self.realtime.key_down
+        self.realtime.action.key_down
     }
 
     pub fn sustain_position(&self) -> f64 {
-        self.realtime.pedal_lift
+        self.realtime.action.pedal_lift
     }
 
     pub fn damper_lift(&self) -> f64 {
-        self.realtime.damper_lift
+        self.realtime.action.damper_lift
     }
 
     pub fn hammer_diagnostics(&self) -> HammerDiagnostics {
-        self.realtime.diagnostics
+        self.realtime.action.diagnostics
     }
 
     pub fn state_counts(&self) -> StateCounts {
@@ -204,10 +208,79 @@ impl PianoEngine {
 
 const OCTAVE_KEYS: usize = (OCTAVE_LAST - OCTAVE_FIRST + 1) as usize;
 pub struct OctaveEngine {
-    realtime: realtime::KeyboardState,
+    realtime: OctaveState,
 }
+enum OctaveState {
+    Rigid(Box<realtime::KeyboardState>),
+    Unison(Box<[unison::UnisonKey]>),
+}
+
+fn compile_group<const N: usize>(
+    key: &moonlight_model::OctaveKey,
+    rate: u32,
+    bridge: f64,
+) -> Result<unison::StringGroup<N>, ProcessError> {
+    use moonlight_physics::unison::{Polarization, UnisonPartial};
+    let mut partials = std::array::from_fn(|_| None);
+    let fundamental = key.model.modes[0].frequency_hz;
+    let h = 1.0 / (rate as f64 * HAMMER_SUBSTEPS as f64);
+    let mut count = 0;
+    for (i, mode) in key.model.modes[..key.model.mode_count].iter().enumerate() {
+        let shape = (std::f64::consts::PI * (i + 1) as f64 * key.strike_position_ratio).sin();
+        let axes: [Polarization; N] = std::array::from_fn(|j| {
+            let course = key.courses[j / 2];
+            let secondary = j % 2 == 1;
+            let phi = course.hammer_angle_degrees.to_radians();
+            let theta = course.bridge_angle_degrees.to_radians();
+            let cents = course.detune_cents
+                + if secondary {
+                    course.polarization_cents
+                } else {
+                    0.0
+                };
+            Polarization {
+                frequency_hz: mode.frequency_hz * 2.0_f64.powf(cents / 1200.0),
+                t60_seconds: mode.t60_seconds
+                    * course.decay_ratio
+                    * if secondary {
+                        course.secondary_decay_ratio
+                    } else {
+                        1.0
+                    },
+                mass_kg: course.modal_mass_kg,
+                hammer_weight: shape * if secondary { phi.sin() } else { phi.cos() }
+                    / key.courses.len() as f64,
+                bridge_weight: if secondary { theta.sin() } else { theta.cos() },
+            }
+        });
+        if axes
+            .iter()
+            .any(|a| a.frequency_hz >= f64::from(rate) * 0.5 * moonlight_model::NYQUIST_GUARD_RATIO)
+        {
+            break;
+        }
+        let model = UnisonPartial::new(axes, h, bridge).map_err(|_| {
+            ProcessError::InvalidModel(ModelError::InvalidMode {
+                index: i,
+                reason: "invalid coupled partial",
+            })
+        })?;
+        partials[i] = Some(unison::Partial {
+            model,
+            radiation: mode.amplitude,
+            damper_rate: 48.0 * (mode.frequency_hz / fundamental).sqrt(),
+        });
+        count += 1;
+    }
+    if count == 0 {
+        return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount));
+    }
+    Ok(unison::StringGroup { partials })
+}
+
 impl OctaveEngine {
     pub fn new(octave: &RigidOctave, rate: u32, seed: u64) -> Result<Self, ProcessError> {
+        let mut coupled = Vec::new();
         let mut keys = Vec::with_capacity(OCTAVE_KEYS);
         for key in octave.keys() {
             let mut hammer = HammerParameters {
@@ -220,16 +293,39 @@ impl OctaveEngine {
                 hammer.stiffness_newtons_per_cubic_meter = stiffness;
                 hammer.damping_newton_seconds_per_cubic_meter = damping;
             }
-            keys.push(PianoEngine::new_with_hammer(&key.model, rate, seed, hammer)?.realtime);
+            let state = PianoEngine::new_with_hammer(&key.model, rate, seed, hammer)?.realtime;
+            if let Some(bridge) = octave.bridge_resistance {
+                let group = match key.courses.len() {
+                    1 => unison::Courses::Single(compile_group(key, rate, bridge)?),
+                    2 => unison::Courses::Double(compile_group(key, rate, bridge)?),
+                    3 => unison::Courses::Triple(compile_group(key, rate, bridge)?),
+                    _ => return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount)),
+                };
+                let mut voice = unison::UnisonKey {
+                    action: state.action,
+                    group,
+                    gain: key.model.output_gain,
+                    sounded: false,
+                };
+                voice.reset();
+                coupled.push(voice);
+            } else {
+                keys.push(state);
+            }
+        }
+        if !coupled.is_empty() {
+            return Ok(Self {
+                realtime: OctaveState::Unison(coupled.into_boxed_slice()),
+            });
         }
         let keys = keys
             .try_into()
             .map_err(|_| ProcessError::InvalidModel(ModelError::InvalidNote))?;
         Ok(Self {
-            realtime: realtime::KeyboardState {
+            realtime: OctaveState::Rigid(Box::new(realtime::KeyboardState {
                 keys,
                 sounded: [false; OCTAVE_KEYS],
-            },
+            })),
         })
     }
     pub fn process_block(
@@ -238,14 +334,22 @@ impl OctaveEngine {
         events: &[PianoEvent],
         output: &mut [f32],
     ) -> Result<BlockReport, ProcessError> {
-        let result = self.realtime.process_block(start, events, output);
+        let result = match &mut self.realtime {
+            OctaveState::Rigid(keyboard) => keyboard.process_block(start, events, output),
+            OctaveState::Unison(keys) => {
+                unison::UnisonKeyboard { keys }.process_block(start, events, output)
+            }
+        };
         if result.is_err() && output.len() <= MAX_BLOCK_FRAMES {
             output.fill(0.0);
         }
         result.map_err(ProcessError::from)
     }
     pub fn sustain_position(&self) -> f64 {
-        self.realtime.keys[0].pedal_lift
+        match &self.realtime {
+            OctaveState::Rigid(keyboard) => keyboard.keys[0].action.pedal_lift,
+            OctaveState::Unison(keys) => keys[0].action.pedal_lift,
+        }
     }
     pub fn state_counts(&self) -> StateCounts {
         let mut counts = StateCounts {
@@ -254,7 +358,23 @@ impl OctaveEngine {
             active_strings: 0,
             state_bytes: std::mem::size_of::<Self>(),
         };
-        for key in &self.realtime.keys {
+        let keyboard = match &self.realtime {
+            OctaveState::Rigid(keyboard) => {
+                counts.state_bytes += std::mem::size_of_val(keyboard.as_ref());
+                keyboard
+            }
+            OctaveState::Unison(keys) => {
+                counts.state_bytes += std::mem::size_of_val(keys.as_ref());
+                for key in keys.iter() {
+                    let (configured, active, strings) = key.counts();
+                    counts.configured_modes += configured;
+                    counts.active_modes += active;
+                    counts.active_strings += strings;
+                }
+                return counts;
+            }
+        };
+        for key in &keyboard.keys {
             let active = key.active_modes();
             counts.configured_modes += key.mode_count;
             counts.active_modes += active;
@@ -298,8 +418,11 @@ mod octave_tail_tests {
             let mut octave = OctaveEngine::new(&pack, rate, 17).unwrap();
             let mut reference = OctaveEngine::new(&pack, rate, 17).unwrap();
             let index = 12;
-            let string = &mut reference.realtime.keys[index];
-            let note = string.note;
+            let OctaveState::Rigid(ref mut single) = reference.realtime else {
+                unreachable!()
+            };
+            let string = &mut single.keys[index];
+            let note = string.action.note;
             let on = PianoEventKind::NoteOn {
                 note,
                 velocity: 0.8,
@@ -334,14 +457,17 @@ mod octave_tail_tests {
                 octave.process_block(frame, events, &mut packed).unwrap();
                 string.process_block(frame, events, &mut scalar).unwrap();
                 assert_eq!(packed, scalar, "rate {rate} frame {frame}");
-                let observed = octave.realtime.keys[index].diagnostics;
+                let OctaveState::Rigid(ref single) = octave.realtime else {
+                    unreachable!()
+                };
+                let observed = single.keys[index].action.diagnostics;
                 assert_eq!(
                     observed.string_energy_joules,
-                    string.diagnostics.string_energy_joules
+                    string.action.diagnostics.string_energy_joules
                 );
                 assert!(
                     (observed.dissipated_energy_joules
-                        - string.diagnostics.dissipated_energy_joules)
+                        - string.action.diagnostics.dissipated_energy_joules)
                         .abs()
                         < 1e-12
                 );

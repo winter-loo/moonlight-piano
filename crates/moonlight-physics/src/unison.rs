@@ -16,45 +16,9 @@ pub enum UnisonError {
     InvalidStep,
 }
 
-#[derive(Clone, Copy, Default)]
-struct Axis {
-    mass: f64,
-    stiffness: f64,
-    resistance: f64,
-    hammer: f64,
-    bridge: f64,
-    inverse: f64,
-    position_scale: f64,
-    bridge_scale: f64,
-    force_scale: f64,
-}
-
-/// Two coordinates per string, in string order. The shared bridge resistance
-/// loads the projected velocity sum b·v and exerts reciprocal force -b R (b·v).
-pub struct UnisonPartial<const N: usize> {
-    axes: [Axis; N],
-    position: [f64; N],
-    velocity: [f64; N],
-    h: f64,
-    bridge_resistance: f64,
-    bridge_factor: f64,
-    contact_compliance: f64,
-}
-
-/// Affine endpoint relation for a single external hammer acting on this group.
-pub struct FreeMotion<'a, const N: usize> {
-    partial: &'a mut UnisonPartial<N>,
-    midpoint: [f64; N],
-    pub contact_position_after_m: f64,
-    pub contact_compliance_m_per_n: f64,
-}
-
-#[derive(Default, Debug)]
-pub struct StepWork {
-    pub applied_joules: f64,
-    pub string_loss_joules: f64,
-    pub bridge_loss_joules: f64,
-}
+mod state;
+use state::Axis;
+pub use state::{FreeMotion, StepWork, UnisonPartial};
 
 impl<const N: usize> UnisonPartial<N> {
     pub fn new(
@@ -73,8 +37,6 @@ impl<const N: usize> UnisonPartial<N> {
         }
         let h = step_seconds;
         let mut axes = [Axis::default(); N];
-        let mut bridge_admittance = 0.0;
-        let mut bridge_response_to_hammer = 0.0;
         for (axis, spec) in axes.iter_mut().zip(strings) {
             if !(1e-5..=10.0).contains(&spec.mass_kg)
                 || !(0.1..0.5 / h).contains(&spec.frequency_hz)
@@ -94,102 +56,30 @@ impl<const N: usize> UnisonPartial<N> {
             let mass = spec.mass_kg;
             let stiffness = mass * (sigma * sigma + omega * omega);
             let resistance = 2.0 * mass * sigma;
-            let inverse_mass = 1.0 / (mass + 0.5 * h * resistance + 0.25 * h * h * stiffness);
+
             *axis = Axis {
                 mass,
                 stiffness,
                 resistance,
                 hammer: spec.hammer_weight,
                 bridge: spec.bridge_weight,
-                inverse: mass * inverse_mass,
-                position_scale: -0.5 * h * stiffness * inverse_mass,
-                bridge_scale: 0.5 * h * spec.bridge_weight * inverse_mass,
-                force_scale: 0.5 * h * spec.hammer_weight * inverse_mass,
+                free_resistance: resistance,
+                ..Axis::default()
             };
-            bridge_admittance += axis.bridge * axis.bridge_scale;
-            bridge_response_to_hammer += axis.bridge * axis.force_scale;
         }
-        // Rank-one midpoint solve for the bridge force at unit hammer load.
-        let bridge_factor =
-            bridge_resistance_ns_per_m / (1.0 + bridge_resistance_ns_per_m * bridge_admittance);
-        let mut contact_compliance = 0.0;
-        for axis in &mut axes {
-            axis.force_scale -= axis.bridge_scale * bridge_factor * bridge_response_to_hammer;
-            contact_compliance += h * axis.hammer * axis.force_scale;
-        }
-        Ok(Self {
+        let mut result = Self {
             axes,
             h,
-            bridge_factor,
-            contact_compliance,
+            bridge_factor: 0.0,
+            contact_compliance: 0.0,
             bridge_resistance: bridge_resistance_ns_per_m,
             position: [0.0; N],
             velocity: [0.0; N],
-        })
-    }
-
-    pub fn contact_position_m(&self) -> f64 {
-        self.axes
-            .iter()
-            .zip(self.position)
-            .map(|(a, q)| a.hammer * q)
-            .sum()
-    }
-
-    pub fn free_motion(&mut self) -> FreeMotion<'_, N> {
-        let mut midpoint = [0.0; N];
-        let mut bridge_velocity = 0.0;
-        for (i, v) in midpoint.iter_mut().enumerate() {
-            let a = &self.axes[i];
-            *v = a.inverse * self.velocity[i] + a.position_scale * self.position[i];
-            bridge_velocity += a.bridge * *v;
-        }
-        let bridge_force = self.bridge_factor * bridge_velocity;
-        let mut after = 0.0;
-        for (i, v) in midpoint.iter_mut().enumerate() {
-            let a = &self.axes[i];
-            *v -= a.bridge_scale * bridge_force;
-            after += a.hammer * (self.position[i] + self.h * *v);
-        }
-        FreeMotion {
-            midpoint,
-            contact_position_after_m: after,
-            contact_compliance_m_per_n: self.contact_compliance,
-            partial: self,
-        }
-    }
-
-    pub fn coordinate_energies_j(&self) -> [f64; N] {
-        std::array::from_fn(|i| {
-            let a = &self.axes[i];
-            0.5 * (a.mass * self.velocity[i].powi(2) + a.stiffness * self.position[i].powi(2))
-        })
-    }
-
-    pub fn velocities_mps(&self) -> &[f64; N] {
-        &self.velocity
+        };
+        result.set_damper_rate(0.0);
+        Ok(result)
     }
 }
-
-impl<const N: usize> FreeMotion<'_, N> {
-    pub fn advance(self, hammer_force_n: f64) -> StepWork {
-        let mut work = StepWork::default();
-        let mut bridge_velocity = 0.0;
-        for (i, free_v) in self.midpoint.into_iter().enumerate() {
-            let a = &self.partial.axes[i];
-            let midpoint = free_v + a.force_scale * hammer_force_n;
-            self.partial.position[i] += self.partial.h * midpoint;
-            self.partial.velocity[i] = 2.0 * midpoint - self.partial.velocity[i];
-            work.applied_joules += self.partial.h * a.hammer * hammer_force_n * midpoint;
-            work.string_loss_joules += self.partial.h * a.resistance * midpoint * midpoint;
-            bridge_velocity += a.bridge * midpoint;
-        }
-        work.bridge_loss_joules =
-            self.partial.h * self.partial.bridge_resistance * bridge_velocity * bridge_velocity;
-        work
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
