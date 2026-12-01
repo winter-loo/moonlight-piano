@@ -125,6 +125,28 @@ relative level, delay, correlation and frequency-dependent phase, transfer gain
 and coherence. The source describes an AB pair near the strings. Player- versus
 audience-position radiation still needs a separately documented recording.
 
+## Inspect separately published close and room microphone views
+
+The [original Headroom Piano recording](https://www.bengtnilsson.com/samplelibraries.html)
+is a Yamaha C3 captured with close and ambient microphones. The
+[pinned CC BY 4.0 distribution](https://github.com/sfzinstruments/BengtNilsson.HeadroomPiano/tree/2a7df3f7252227a3484202c1d61bc1bfe352a971)
+identifies the room view as Decca Tree and links both files to the same note and
+published velocity layer. Reports keep the actual strike velocity, release and
+pedal state unknown. The source documents no shared clock or alignment, so the
+files establish separate placement observations. Cross-placement phase and
+delay remain unverified. Use the raw published levels as recording-chain
+observations, with no calibrated relative sound pressure claim.
+
+```sh
+for position in close decca; do
+  case_id="headroom-yamaha-c3-c4-$position"
+  node scripts/prepare-acoustic-analysis.mjs --case "$case_id" \
+    --output "work/acoustic-analysis/$case_id-job.json"
+  python3 -m tools.acoustics.cli --manifest "work/acoustic-analysis/$case_id-job.json" \
+    --output "work/acoustic-analysis/reference-$case_id"
+done
+```
+
 ## Recording conditions still needed for #20
 
 | Comparison | Required capture and metadata |

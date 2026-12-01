@@ -285,6 +285,94 @@
           "commitPolicy": "never-commit"
         }
       ]
+    },
+    {
+      "id": "headroom-yamaha-c3",
+      "title": "Bengt Nilsson Headroom Piano C4 microphone views",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Bengt Nilsson; SFZ/FLAC remap by kinwie",
+        "instrument": "Yamaha C3 grand piano",
+        "canonicalUrl": "https://www.bengtnilsson.com/samplelibraries.html",
+        "distributionRepository": "sfzinstruments/BengtNilsson.HeadroomPiano",
+        "distributionCommit": "2a7df3f7252227a3484202c1d61bc1bfe352a971"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license-readme",
+        "attribution": "Headroom Piano by Bengt Nilsson, remapped by kinwie, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "use the pinned published FLAC files, without SFZ mapping, gain, pan, width or EQ",
+        "verify length, Git blob SHA-1 and SHA-256 for the source and associated documents",
+        "keep the independent Yamaha C3 source in cross-piano development validation"
+      ],
+      "assets": [
+        {
+          "id": "c4-close",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "c4-close.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/BengtNilsson.HeadroomPiano/2a7df3f7252227a3484202c1d61bc1bfe352a971/Samples/HEADROOM%20PIANO%20LEVEL3%20CLOSE%2060.flac",
+          "expectedBytes": 572165,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "56a3a551767f4caff138d48e9f49bd4c3bbc07e7",
+            "sha256": "2ac13b4b386ae4533474f2a9885cf089c090b2bac4842d9efc6eb29ab2b8846d"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c4-decca",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "c4-decca.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/BengtNilsson.HeadroomPiano/2a7df3f7252227a3484202c1d61bc1bfe352a971/Samples/HEADROOM%20PIANO%20LEVEL3%20DECCA%2060.flac",
+          "expectedBytes": 692998,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a339f2405e19437e88c8b95181e0030c54b165ec",
+            "sha256": "a677f4f8d42655c2e824655a0c1ded48f2a522e101412fe0293f5e2a698a6a1f"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "license-readme",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "README.md",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/BengtNilsson.HeadroomPiano/2a7df3f7252227a3484202c1d61bc1bfe352a971/README.md",
+          "expectedBytes": 5493,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "103effdb6869dca8431ccfdb35938259dfded002",
+            "sha256": "3a4a2fdf83b73094adb7ee0b598d70c1b94f2195c8be03e43c804161265f3734"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "sample-map",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "sample-map.txt",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/BengtNilsson.HeadroomPiano/2a7df3f7252227a3484202c1d61bc1bfe352a971/Data/sample.txt",
+          "expectedBytes": 80,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d3fedc873e7efb3e8feb769e1a84fa53e71d9dc3",
+            "sha256": "93415b7a5a2682935dabe8fd54d71d54a2cd9da213b63e9a2bfa54ee5188f447"
+          },
+          "commitPolicy": "never-commit"
+        }
+      ]
     }
   ]
 }

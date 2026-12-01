@@ -59,6 +59,11 @@ jobs:
           done
           node scripts/prepare-acoustic-analysis.mjs --case salamander-v3-flac-c4-v16-ab --output work/acoustic-analysis/salamander-ab-job.json
           python3 -m tools.acoustics.cli --manifest work/acoustic-analysis/salamander-ab-job.json --output work/acoustic-analysis/reference-salamander-ab
+          for position in close decca; do
+            case_id="headroom-yamaha-c3-c4-$position"
+            node scripts/prepare-acoustic-analysis.mjs --case "$case_id" --output "work/acoustic-analysis/$case_id-job.json"
+            python3 -m tools.acoustics.cli --manifest "work/acoustic-analysis/$case_id-job.json" --output "work/acoustic-analysis/reference-$case_id"
+          done
           test -z "$(git ls-files -- work/acoustic-data/raw work/acoustic-analysis/fixtures)"
       - name: Record checkout identity without rewriting source
         run: |

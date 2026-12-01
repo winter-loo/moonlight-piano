@@ -13,7 +13,9 @@
     "developmentValidation": [],
     "crossPianoValidation": [
       "vcsl-steinway-b-pedal:c4-pedal-up",
-      "vcsl-steinway-b-pedal:c4-pedal-down"
+      "vcsl-steinway-b-pedal:c4-pedal-down",
+      "headroom-yamaha-c3:c4-close",
+      "headroom-yamaha-c3:c4-decca"
     ],
     "immutableOuterTest": {
       "protocolRef": "data/acoustic/holdout/protocol.json",
