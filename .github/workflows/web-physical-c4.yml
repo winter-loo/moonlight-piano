@@ -80,5 +80,7 @@ jobs:
         run: npm run test:score-audio
       - name: C4 hammer native-WASM parity and real AudioWorklet acceptance
         run: npm run test:hammer
-      - name: Physical octave offline and WebAssembly parity
-        run: node --test tests/browser/physical-octave-parity.test.mjs
+      - name: Compare native, production WASM and SIMD128 octave renders
+        run: |
+          RUSTFLAGS="-C target-feature=+simd128" cargo build --release -p moonlight-wasm --target wasm32-unknown-unknown --target-dir work/octave-simd
+          MOONLIGHT_SIMD_WASM=work/octave-simd/wasm32-unknown-unknown/release/moonlight_wasm.wasm node --test tests/browser/physical-octave-parity.test.mjs

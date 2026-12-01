@@ -6,12 +6,14 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 
 const root = path.resolve(import.meta.dirname, "../..");
-let temporary, wasm, score;
+let temporary, wasm, simdWasm, score;
+const target = path.resolve(root, process.env.CARGO_TARGET_DIR || "target");
 before(async () => {
   temporary = await mkdtemp(path.join(tmpdir(), "moonlight-octave-"));
   const build = spawnSync("cargo", ["build", "--release", "-p", "moonlight-offline"], { cwd: root, encoding: "utf8" });
   assert.equal(build.status, 0, build.stderr);
   wasm = await readFile(path.join(root, "public/audio/moonlight_wasm.wasm"));
+  if (process.env.MOONLIGHT_SIMD_WASM) simdWasm = await readFile(process.env.MOONLIGHT_SIMD_WASM);
   score = (await readFile(path.join(root, "fixtures/physical-octave/gestures.events.csv"), "utf8"))
     .trim().split(/\r?\n/).filter(line => !line.startsWith("#")).map(line => line.split(","));
 });
@@ -23,46 +25,66 @@ for (const rate of [44_100, 48_000]) {
     const csv = path.join(temporary, `events-${rate}.csv`);
     await writeFile(csv, events.map(row => row.join(",")).join("\n"));
     const out = path.join(temporary, String(rate));
-    const renderer = path.join(root, "target/release", process.platform === "win32" ? "moonlight-render.exe" : "moonlight-render");
+    const renderer = path.join(target, "release", process.platform === "win32" ? "moonlight-render.exe" : "moonlight-render");
     const bounce = spawnSync(renderer, ["--model", "fixtures/physical-octave/middle-octave.mlpiano", "--events", csv,
       "--sample-rate", String(rate), "--seed", "17", "--block-size", "128", "--duration", "5", "--output-dir", out],
       { cwd: root, encoding: "utf8" });
     assert.equal(bounce.status, 0, bounce.stderr);
     const native = await readFile(path.join(out, "octave-reference.wav"));
     for (const block of [64, 512]) {
-      const { instance } = await WebAssembly.instantiate(wasm, {});
-      const api = instance.exports;
-      assert.equal(api.moonlight_octave_init(rate, 17, 0), 0);
-      const view = new DataView(api.memory.buffer);
-      const output = api.moonlight_output_buffer_ptr();
-      const eventPtr = api.moonlight_event_buffer_ptr();
-      let cursor = 0, peak = 0, maxDifference = 0, activePeak = 0;
-      for (let start = 0; start < rate*5; start += block) {
-        const frames = Math.min(block, rate*5-start);
-        let count = 0;
-        while (cursor < events.length && events[cursor][0] < start+frames) {
-          const [frame, type, note, value] = events[cursor++];
-          const ptr = eventPtr + 16*count++;
-          view.setUint32(ptr, frame-start, true);
-          view.setUint32(ptr+4, {note_on:1, note_off:2, sustain:4}[type], true);
-          view.setUint32(ptr+8, note, true);
-          view.setFloat32(ptr+12, value, true);
+      const scalar = await render(wasm, "scalar", events, rate, block, native);
+      if (simdWasm) {
+        const packed = await render(simdWasm, "simd128", events, rate, block, native);
+        let maximum = 0, errorPower = 0, signalPower = 0;
+        for (let i = 0; i < scalar.length; i++) {
+          const delta = packed[i] - scalar[i];
+          maximum = Math.max(maximum, Math.abs(delta));
+          errorPower += delta * delta;
+          signalPower += scalar[i] * scalar[i];
         }
-        assert.equal(api.moonlight_process_block(start, 0, frames, count), 0);
-        assert.equal(view.buffer, api.memory.buffer);
-        activePeak = Math.max(activePeak, view.getUint32(api.moonlight_active_voices_ptr(), true));
-        for (let i = 0; i < frames; i++) {
-          const sample = view.getFloat32(output+4*i, true);
-          assert.ok(Number.isFinite(sample));
-          const offline = native.readInt16LE(44+2*(start+i))/32767;
-          maxDifference = Math.max(maxDifference, Math.abs(sample-offline));
-          peak = Math.max(peak, Math.abs(sample));
-        }
+        const relativeRms = Math.sqrt(errorPower / signalPower);
+        assert.ok(maximum <= 2e-6 && relativeRms <= 1e-5, `SIMD128 scalar mismatch: ${maximum}, ${relativeRms}`);
+        console.log(JSON.stringify({ rate, block, maxSimdError: maximum, relativeSimdRms: relativeRms }));
       }
-      assert.equal(cursor, events.length);
-      assert.ok(activePeak >= 4 && peak > 0.01);
-      assert.ok(maxDifference <= 0.51/32767, `offline PCM16 quantization bound exceeded: ${maxDifference}`);
-      console.log(JSON.stringify({ rate, block, activePeak, peak, maxDifference }));
     }
   });
+}
+
+async function render(module, backend, events, rate, block, native) {
+  const { instance } = await WebAssembly.instantiate(module, {});
+  const api = instance.exports;
+  assert.equal(api.moonlight_octave_init(rate, 17, 0), 0);
+  const view = new DataView(api.memory.buffer);
+  const output = api.moonlight_output_buffer_ptr();
+  const eventPtr = api.moonlight_event_buffer_ptr();
+  const pcm = new Float32Array(rate * 5);
+  let cursor = 0, peak = 0, maxDifference = 0, activePeak = 0;
+  for (let start = 0; start < rate*5; start += block) {
+    const frames = Math.min(block, rate*5-start);
+    let count = 0;
+    while (cursor < events.length && events[cursor][0] < start+frames) {
+      const [frame, type, note, value] = events[cursor++];
+      const ptr = eventPtr + 16*count++;
+      view.setUint32(ptr, frame-start, true);
+      view.setUint32(ptr+4, {note_on:1, note_off:2, sustain:4}[type], true);
+      view.setUint32(ptr+8, note, true);
+      view.setFloat32(ptr+12, value, true);
+    }
+    assert.equal(api.moonlight_process_block(start, 0, frames, count), 0);
+    assert.equal(view.buffer, api.memory.buffer);
+    activePeak = Math.max(activePeak, view.getUint32(api.moonlight_active_voices_ptr(), true));
+    for (let i = 0; i < frames; i++) {
+      const sample = view.getFloat32(output+4*i, true);
+      assert.ok(Number.isFinite(sample));
+      pcm[start+i] = sample;
+      const offline = native.readInt16LE(44+2*(start+i))/32767;
+      maxDifference = Math.max(maxDifference, Math.abs(sample-offline));
+      peak = Math.max(peak, Math.abs(sample));
+    }
+  }
+  assert.equal(cursor, events.length);
+  assert.ok(activePeak >= 4 && peak > 0.01);
+  assert.ok(maxDifference <= 0.51/32767, `offline PCM16 quantization bound exceeded: ${maxDifference}`);
+  console.log(JSON.stringify({ backend, rate, block, activePeak, peak, maxDifference }));
+  return pcm;
 }
