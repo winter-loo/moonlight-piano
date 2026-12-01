@@ -28,3 +28,15 @@ Run `moonlight-bench --mode smoke --scene rigid-octave-chords-v1 --blocks 2048 -
 | [Graded per-key felt](windows-retuned-smoke.json) | 16,384 | 152 | 5.2919 |
 
 The first two runs precede the felt revision. The third used the revised pack and shared the machine with background filesystem compression. All three exceed the absolute deadline. Differences between runs cannot isolate the effect of the code from host load. The CI bundle also includes its own hosted smoke observations.
+
+### Callback phase and paired solver runs
+
+Pass `--trace TRACE.csv` to the same command for ordered post-warmup timings. The first chord lands at block modulo 64 = 0 and the restrike at 30. The [ten unedited CSV traces and matching JSON reports](windows-callback-traces.zip) contain 16,384 callbacks per run. Each CSV can be joined to its JSON by sample rate and block size. A ratio above 1 exceeds the deadline.
+
+| Series in execution order | Revision(s) | Misses by run | Misses on strike blocks by run |
+| --- | --- | --- | --- |
+| Unpinned baseline, then aligned modal arrays | dbd8481, 4ff267a | 71, 69 | 40, 7 |
+| Aligned arrays / secant predictor / predictor / aligned arrays | 4ff267a, eb7220c, eb7220c, 4ff267a | 1,824, 1,393, 972, 546 | 131, 120, 57, 28 |
+| Mode-first free tails / previous tails / previous tails / mode-first free tails | d279642, 4ff267a, 4ff267a, d279642 | 4,404, 5,258, 1,336, 152 | 361, 347, 136, 15 |
+
+The two four-run series used the same shared Windows laptop, release build and logical processor 6. Run order strongly affected timing, including repeated builds of the same revision. The first experiment gave no repeatable advantage for the contact predictor, and d279642 restored the bounded endpoint solve. The second retained identical output checksums across all eight rate/buffer cases. Its regression compares the uncoupled tail to the scalar four-substep reference through damping, restrike and reset. Absolute deadline qualification remains open.
