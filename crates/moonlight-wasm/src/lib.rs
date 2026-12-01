@@ -24,8 +24,8 @@ pub struct WasmEvent {
 struct WasmEngine {
     engine: Core,
     active_voices: u32,
-    // ABI 5: sixteen f64 slots, refreshed by the same block render call.
-    // The final slot is reserved. Basic mode exposes zeroed diagnostics.
+    // ABI 6 appends damper lift and pedal position after the fifteen hammer fields.
+    // All fields describe the last rendered block. Basic mode leaves them zeroed.
     hammer_diagnostics: [f64; 17],
     events: [WasmEvent; MAX_EVENTS_PER_BLOCK],
     output: [f32; MAX_BLOCK_FRAMES * 2],
