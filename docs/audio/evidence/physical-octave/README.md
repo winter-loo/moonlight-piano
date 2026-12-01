@@ -25,5 +25,6 @@ Run `moonlight-bench --mode smoke --scene rigid-octave-chords-v1 --blocks 2048 -
 | --- | ---: | ---: | ---: |
 | [Initial contact solve](windows-initial-smoke.json) | 16,384 | 450 | 8.3353 |
 | [Bounded contact enclosure](windows-enclosure-smoke.json) | 16,384 | 65 | 2.8004 |
+| [Graded per-key felt](windows-retuned-smoke.json) | 16,384 | 152 | 5.2919 |
 
-These two timing runs precede the per-key felt revision. Both exceed the absolute deadline. The CI bundle also includes its own hosted smoke observations.
+The first two runs precede the felt revision. The third used the revised pack and shared the machine with background filesystem compression. All three exceed the absolute deadline. Differences between runs cannot isolate the effect of the code from host load. The CI bundle also includes its own hosted smoke observations.
