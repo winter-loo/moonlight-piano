@@ -96,8 +96,31 @@ for (const sampleRate of [44_100, 48_000]) {
     assert.ok(strong.hammerContactMs < weak.hammerContactMs);
     assert.ok(strong.hammerMaxEnergyErrorJoules < 1e-7);
     assert.equal(strong.overflowEvents, 0);
+    await page.evaluate(() => {
+      const engine = window.hammerEngine;
+      const at = engine.clock().currentTimeSeconds + 0.05;
+      engine.dispatch([
+        { type: "sustain", position: 0.5, time: { kind: "audio-time", seconds: at } },
+        { type: "note-off", note: 60, sourceId: "browser-hammer", releaseVelocity: 0.7,
+          time: { kind: "audio-time", seconds: at } },
+      ]);
+    });
+    await page.waitForFunction(() => window.hammerEngine.snapshot().parameters.damperLift === 0.5);
+    const half = await page.evaluate(() => window.hammerEngine.snapshot());
+    assert.equal(half.pedals.sustain, 0.5);
+    assert.ok(half.parameters.hammerStringEnergyJoules > 0);
+    await page.evaluate(() => window.hammerEngine.dispatch({ type: "sustain", position: 1, time: { kind: "now" } }));
+    await page.waitForFunction(() => window.hammerEngine.snapshot().parameters.damperLift === 1);
+    const caught = await page.evaluate(() => window.hammerEngine.snapshot().parameters);
+    assert.ok(caught.diagnosticEndFrame > half.parameters.diagnosticEndFrame);
+    assert.ok(caught.hammerStringEnergyJoules > 0 && caught.hammerStringEnergyJoules < half.parameters.hammerStringEnergyJoules);
+    assert.equal(caught.hammerInputEnergyJoules, half.parameters.hammerInputEnergyJoules);
     await page.evaluate(() => window.hammerEngine.stopAll());
     await page.waitForFunction(() => window.hammerEngine.snapshot().parameters.hammerInputEnergyJoules === 0);
+    // A cleared DSP block can arrive before old samples leave the analyser window.
+    const resetFrame = await page.evaluate(() => window.hammerEngine.snapshot().parameters.diagnosticEndFrame);
+    await page.waitForFunction(frame => window.hammerEngine.snapshot().parameters.diagnosticEndFrame
+      >= frame + window.hammerAnalyser.fftSize, resetFrame);
     assert.equal(await page.evaluate(() => {
       const samples = new Float32Array(window.hammerAnalyser.fftSize);
       window.hammerAnalyser.getFloatTimeDomainData(samples);

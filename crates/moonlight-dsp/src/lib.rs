@@ -25,6 +25,7 @@ pub enum ProcessError {
     UnsupportedNote(u8),
     InvalidVelocity,
     UnsupportedControl,
+    InvalidPedalPosition,
     NonFiniteOutput,
 }
 
@@ -46,7 +47,7 @@ impl From<RenderError> for ProcessError {
             RenderError::EventsOutOfOrder => Self::EventsOutOfOrder,
             RenderError::UnsupportedNote(note) => Self::UnsupportedNote(note),
             RenderError::InvalidVelocity => Self::InvalidVelocity,
-            RenderError::UnsupportedControl => Self::UnsupportedControl,
+            RenderError::InvalidPedalPosition => Self::InvalidPedalPosition,
             RenderError::NonFiniteOutput => Self::NonFiniteOutput,
         }
     }
@@ -92,7 +93,7 @@ impl PianoEngine {
             return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount));
         }
         let step_seconds = 1.0 / (sample_rate_hz as f64 * HAMMER_SUBSTEPS as f64);
-        let mut compliance = 0.5 * step_seconds * step_seconds / hammer.mass_kg;
+        let fundamental_hz = 440.0 * 2.0_f64.powf((f64::from(pack.note) - 69.0) / 12.0);
         let mut modes = [ModeState::default(); MODE_CAPACITY];
         for (index, (mode, spec)) in modes
             .iter_mut()
@@ -119,42 +120,51 @@ impl PianoEngine {
                 (std::f64::consts::PI * (index + 1) as f64 * hammer.strike_position_ratio).sin();
             let force_scale =
                 step_seconds * strike_weight * inverse_midpoint / (2.0 * hammer.modal_mass_kg);
-            compliance += step_seconds * strike_weight * force_scale;
+            let position_scale = -0.5 * step_seconds * frequency_squared * inverse_midpoint;
+            let free_damping = 2.0 * sigma * hammer.modal_mass_kg;
+            // Provisional passive felt load. Higher partials lose energy faster.
+            let felt_resistance =
+                2.0 * hammer.modal_mass_kg * 24.0 * (spec.frequency_hz / fundamental_hz).sqrt();
             *mode = ModeState {
                 mass: hammer.modal_mass_kg,
                 stiffness: hammer.modal_mass_kg * frequency_squared,
-                damping: 2.0 * sigma * hammer.modal_mass_kg,
+                damping: free_damping,
+                free_damping,
+                felt_resistance,
+                free_scales: [inverse_midpoint, position_scale, force_scale],
                 strike_weight,
                 output_weight: spec.amplitude,
                 velocity_scale: inverse_midpoint,
-                position_scale: -0.5 * step_seconds * frequency_squared * inverse_midpoint,
+                position_scale,
                 force_scale,
                 position: 0.0,
                 velocity: 0.0,
                 midpoint_velocity: 0.0,
             };
         }
-        Ok(Self {
-            realtime: RealtimeState {
-                note: pack.note,
-                output_gain: pack.output_gain,
-                mode_count: pack.mode_count,
-                modes,
-                key_down: false,
-                hammer_parameters: hammer,
-                velocity_log_ratio: (hammer.loudest_velocity_mps
-                    / hammer.softest_midi_velocity_mps)
-                    .ln(),
-                step_seconds,
-                compliance,
-                hammer_position: 0.0,
-                hammer_velocity: 0.0,
-                hammer_active: false,
-                contacted: false,
-                flight_seconds: 0.0,
-                diagnostics: HammerDiagnostics::default(),
-            },
-        })
+        let mut realtime = RealtimeState {
+            note: pack.note,
+            output_gain: pack.output_gain,
+            mode_count: pack.mode_count,
+            modes,
+            key_down: false,
+            pedal_lift: 0.0,
+            damper_lift: 0.0,
+            closing_speed: 40.0,
+            hammer_parameters: hammer,
+            velocity_log_ratio: (hammer.loudest_velocity_mps / hammer.softest_midi_velocity_mps)
+                .ln(),
+            step_seconds,
+            compliance: 0.0,
+            hammer_position: 0.0,
+            hammer_velocity: 0.0,
+            hammer_active: false,
+            contacted: false,
+            flight_seconds: 0.0,
+            diagnostics: HammerDiagnostics::default(),
+        };
+        realtime.reset();
+        Ok(Self { realtime })
     }
 
     /// Realtime: bounded borrowed inputs; errors leave no queued work.
@@ -180,6 +190,14 @@ impl PianoEngine {
 
     pub fn key_down(&self) -> bool {
         self.realtime.key_down
+    }
+
+    pub fn sustain_position(&self) -> f64 {
+        self.realtime.pedal_lift
+    }
+
+    pub fn damper_lift(&self) -> f64 {
+        self.realtime.damper_lift
     }
 
     pub fn hammer_diagnostics(&self) -> HammerDiagnostics {

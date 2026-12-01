@@ -101,7 +101,20 @@ fn successful_and_rejected_renders_and_reset_do_not_allocate_or_free() {
         let mut output = [0.0; 512];
         let watch = Watch::start();
         let first = engine.process_block(0, &[note(0)], &mut output);
-        let tail = engine.process_block(512, &[], &mut output);
+        let controls = [
+            PianoEvent {
+                frame: 517,
+                kind: PianoEventKind::NoteOff {
+                    note: 60,
+                    release_velocity: 0.7,
+                },
+            },
+            PianoEvent {
+                frame: 700,
+                kind: PianoEventKind::Sustain { position: 0.55 },
+            },
+        ];
+        let tail = engine.process_block(512, &controls, &mut output);
         let invalid = engine.process_block(1024, &[note(0)], &mut output);
         engine.reset();
         let counts = watch.finish();

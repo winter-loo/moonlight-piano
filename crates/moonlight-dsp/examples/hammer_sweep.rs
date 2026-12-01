@@ -141,6 +141,13 @@ fn reset(frame: u64) -> PianoEvent {
     }
 }
 
+fn sustain(frame: u64, position: f32) -> PianoEvent {
+    PianoEvent {
+        frame,
+        kind: PianoEventKind::Sustain { position },
+    }
+}
+
 fn parity_events(rate: u32) -> Vec<PianoEvent> {
     vec![
         on(17, 0.12),
@@ -148,9 +155,12 @@ fn parity_events(rate: u32) -> Vec<PianoEvent> {
         on(83, 0.4),
         on(u64::from(rate) / 20 + 7, 1.0),
         off(u64::from(rate) / 10 + 3),
+        sustain(u64::from(rate) / 9, 0.45),
+        sustain(u64::from(rate) / 8, 1.0),
         reset(u64::from(rate) / 6 + 1),
         on(u64::from(rate) / 5 + 9, 0.75),
         off(u64::from(rate) / 3 + 11),
+        on(u64::from(rate) * 7 / 20, 0.75),
         reset(u64::from(rate) * 9 / 20),
     ]
 }
@@ -164,8 +174,7 @@ fn listening_events(rate: u32) -> Vec<PianoEvent> {
         // Hold until the next explicit reset. Basic and C4 currently have
         // different release implementations; do not let that obscure dynamics.
     }
-    // Separately labeled release/repeat probe: these paths are not yet matched
-    // physically (C4 continuous damper/key action belongs to the next issues).
+    // Compare release and repetition separately from the held velocity ladder.
     let start = u64::from(rate) * 13;
     events.push(reset(start - 1));
     for index in 0..3 {
@@ -221,6 +230,8 @@ fn render_parity(
             d.max_energy_error_joules,
             d.contact_count as f64,
             if d.in_contact { 1.0 } else { 0.0 },
+            engine.damper_lift(),
+            engine.sustain_position(),
         ];
         write!(diagnostics, "{end}")?;
         for value in values {
@@ -299,7 +310,7 @@ fn write_events(path: &Path, events: &[PianoEvent]) -> Result<(), Box<dyn Error>
                 release_velocity,
             } => (2, note, release_velocity),
             PianoEventKind::Reset => (3, 60, 0.0),
-            PianoEventKind::Sustain { .. } => return Err("unexpected sustain in C4 fixture".into()),
+            PianoEventKind::Sustain { position } => (4, 0, position),
         };
         writeln!(file, "{},{kind},{note},{value:.9}", event.frame)?;
     }

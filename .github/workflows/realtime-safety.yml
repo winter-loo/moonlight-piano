@@ -39,6 +39,8 @@ jobs:
           export MOONLIGHT_SOURCE_REVISION="$(git rev-parse HEAD)"
           cargo run --release -p moonlight-bench -- --mode smoke --blocks 2048 --device-id github-hosted --output work/realtime/current.json
           python3 scripts/check-realtime-report.py work/realtime/current.json
+          cargo run --release -p moonlight-bench -- --mode smoke --scene c4-damper-gestures-v1 --blocks 2048 --device-id github-hosted --output work/realtime/damper.json
+          python3 scripts/check-realtime-report.py work/realtime/damper.json
       - name: Validation must not rewrite tracked source
         run: |
           git diff --exit-code
@@ -48,6 +50,7 @@ jobs:
           name: realtime-evidence-${{ github.sha }}
           path: |
             work/realtime/current.json
+            work/realtime/damper.json
             work/realtime/undefined-symbols.txt
             work/realtime/defined-symbols.txt
           if-no-files-found: error
