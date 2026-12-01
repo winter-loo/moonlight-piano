@@ -20,6 +20,14 @@ export const BROWSER_SOUND_ENGINES = [
     labLevel: 1.0,
   },
   {
+    id: "physical-octave",
+    label: "Rust 物理八度",
+    description: "C4 至 C5 的 13 个键各有独立的刚性弦、琴槌和制音器。",
+    kind: "physical" as const,
+    profile: "physical-octave",
+    labLevel: 1.0,
+  },
+  {
     id: "legacy-lesson-tone",
     label: "当前课程音色",
     description: "课程示范的三角波与二次泛音基线，用于响度匹配 A/B。",
@@ -58,7 +66,7 @@ export function createBrowserSoundEngine(
 ): SoundEngine {
   const descriptor = getBrowserSoundEngineDescriptor(id);
   if (descriptor.kind === "physical") {
-    return new PhysicalC4WorkletEngine({ ...options, mode: id === "basic-piano" ? "basic" : "c4" });
+    return new PhysicalC4WorkletEngine({ ...options, mode: id === "basic-piano" ? "basic" : id === "physical-octave" ? "octave" : "c4" });
   }
   return new LegacyWebAudioEngine({
     id: descriptor.id,

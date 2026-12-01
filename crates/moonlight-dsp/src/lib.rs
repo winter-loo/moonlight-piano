@@ -2,7 +2,7 @@
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
-use moonlight_model::{ModelError, ModelPack};
+use moonlight_model::{ModelError, ModelPack, RigidOctave, OCTAVE_FIRST, OCTAVE_LAST};
 
 mod basic;
 mod realtime;
@@ -212,6 +212,64 @@ impl PianoEngine {
             active_strings: usize::from(active_modes > 0),
             state_bytes: std::mem::size_of::<Self>(),
         }
+    }
+}
+
+const OCTAVE_KEYS: usize = (OCTAVE_LAST - OCTAVE_FIRST + 1) as usize;
+pub struct OctaveEngine {
+    realtime: realtime::KeyboardState,
+}
+impl OctaveEngine {
+    pub fn new(octave: &RigidOctave, rate: u32, seed: u64) -> Result<Self, ProcessError> {
+        let mut keys = Vec::with_capacity(OCTAVE_KEYS);
+        for key in octave.keys() {
+            let hammer = HammerParameters {
+                mass_kg: key.hammer_mass_kg,
+                strike_position_ratio: key.strike_position_ratio,
+                loudest_velocity_mps: key.loudest_velocity_mps,
+                ..HammerParameters::default()
+            };
+            keys.push(PianoEngine::new_with_hammer(&key.model, rate, seed, hammer)?.realtime);
+        }
+        let keys = keys
+            .try_into()
+            .map_err(|_| ProcessError::InvalidModel(ModelError::InvalidNote))?;
+        Ok(Self {
+            realtime: realtime::KeyboardState {
+                keys,
+                sounded: [false; OCTAVE_KEYS],
+            },
+        })
+    }
+    pub fn process_block(
+        &mut self,
+        start: u64,
+        events: &[PianoEvent],
+        output: &mut [f32],
+    ) -> Result<BlockReport, ProcessError> {
+        let result = self.realtime.process_block(start, events, output);
+        if result.is_err() && output.len() <= MAX_BLOCK_FRAMES {
+            output.fill(0.0);
+        }
+        result.map_err(ProcessError::from)
+    }
+    pub fn sustain_position(&self) -> f64 {
+        self.realtime.keys[0].pedal_lift
+    }
+    pub fn state_counts(&self) -> StateCounts {
+        let mut counts = StateCounts {
+            configured_modes: 0,
+            active_modes: 0,
+            active_strings: 0,
+            state_bytes: std::mem::size_of::<Self>(),
+        };
+        for key in &self.realtime.keys {
+            let active = key.active_modes();
+            counts.configured_modes += key.mode_count;
+            counts.active_modes += active;
+            counts.active_strings += usize::from(active > 0);
+        }
+        counts
     }
 }
 

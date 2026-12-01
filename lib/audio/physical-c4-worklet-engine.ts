@@ -13,7 +13,7 @@ import {
 type Options = {
   context?: AudioContext;
   ownsContext?: boolean;
-  mode?: "c4" | "basic";
+  mode?: "c4" | "basic" | "octave";
   wasmUrl?: string;
   workletUrl?: string;
 };
@@ -50,7 +50,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
 
   private contextValue: AudioContext | null;
   private readonly ownsContext: boolean;
-  private readonly mode: "c4" | "basic";
+  private readonly mode: "c4" | "basic" | "octave";
   private readonly wasmUrl: string;
   private readonly workletUrl: string;
   private sustain = 0;
@@ -72,8 +72,8 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
     this.mode = options.mode ?? "c4";
     this.wasmUrl = options.wasmUrl ?? "/audio/moonlight_wasm.wasm";
     this.workletUrl = options.workletUrl ?? "/audio/physical-c4-worklet.js";
-    this.id = this.mode === "basic" ? "basic-piano" : "physical-c4";
-    this.label = this.mode === "basic" ? "Rust 基础全键盘" : "Rust 物理 C4";
+    this.id = this.mode === "basic" ? "basic-piano" : this.mode === "octave" ? "physical-octave" : "physical-c4";
+    this.label = this.mode === "basic" ? "Rust 基础全键盘" : this.mode === "octave" ? "Rust 物理八度" : "Rust 物理 C4";
     this.contextValue = options.context ?? null;
     this.ownsContext = options.ownsContext ?? options.context === undefined;
   }
@@ -139,6 +139,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       validateSoundEngineEvent(event);
       if (event.type === "note-on" || event.type === "note-off") {
         if (this.mode === "c4" && event.note !== 60) throw new RangeError("The physical tracer currently supports C4 (MIDI 60) only.");
+        if (this.mode === "octave" && (event.note < 60 || event.note > 72)) throw new RangeError("The physical octave supports MIDI 60–72.");
         if (this.mode === "basic" && (event.note < 21 || event.note > 108)) throw new RangeError("The basic piano supports MIDI 21–108.");
       } else if (event.type === "sostenuto" || event.type === "una-corda") {
         throw new Error(`${event.type} is not yet supported by ${this.label}.`);
@@ -238,7 +239,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       label: this.label,
       state: this.stateValue,
       ready: this.ready,
-      profile: this.mode === "basic" ? "analytic-basic-piano-worklet" : "physical-c4-worklet",
+      profile: this.mode === "basic" ? "analytic-basic-piano-worklet" : this.mode === "octave" ? "physical-octave-worklet" : "physical-c4-worklet",
       activeVoices: this.activeVoices,
       pedals: { sustain: this.sustain, sostenuto: 0, unaCorda: 0 },
       parameters: {
@@ -409,7 +410,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
             if (!isCurrentInitialization()) return;
             this.telemetry = message;
             this.hammer = message.hammer;
-            if (this.mode === "c4") this.sustain = message.hammer.sustainPosition;
+            if (this.mode !== "basic") this.sustain = message.hammer.sustainPosition;
             this.activeVoices = message.activeVoices;
             this.emit();
             return;

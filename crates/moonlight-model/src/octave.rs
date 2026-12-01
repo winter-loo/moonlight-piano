@@ -1,0 +1,192 @@
+use super::{
+    parse_f64, set_once, ModeSpec, ModelError, ModelPack, MAX_MODES, MODEL_SCHEMA_VERSION,
+    NYQUIST_GUARD_RATIO,
+};
+use moonlight_physics::rigid_string_frequency;
+
+pub const OCTAVE_MAGIC: &str = "MOONLIGHT_RIGID_OCTAVE_V1";
+pub const OCTAVE_FIRST: u8 = 60;
+pub const OCTAVE_LAST: u8 = 72;
+
+#[derive(Clone, Debug)]
+pub struct OctaveKey {
+    pub model: ModelPack,
+    pub tuning_cents: f64,
+    pub inharmonicity: f64,
+    pub strike_position_ratio: f64,
+    pub hammer_mass_kg: f64,
+    pub loudest_velocity_mps: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct RigidOctave {
+    keys: Vec<OctaveKey>,
+}
+impl RigidOctave {
+    pub fn instrument_id(&self) -> &str {
+        &self.keys[0].model.instrument_id
+    }
+    pub fn keys(&self) -> &[OctaveKey] {
+        &self.keys
+    }
+}
+
+fn fields<const N: usize>(value: &str) -> Result<[&str; N], ModelError> {
+    let mut parts = value.split(',').map(str::trim);
+    let mut row = [""; N];
+    for cell in &mut row {
+        *cell = parts
+            .next()
+            .ok_or_else(|| ModelError::InvalidFloat(value.to_owned()))?;
+    }
+    if parts.next().is_some() {
+        return Err(ModelError::InvalidFloat(value.to_owned()));
+    }
+    Ok(row)
+}
+
+fn bounded(value: &str, min: f64, max: f64) -> Result<f64, ModelError> {
+    let number = parse_f64(value)?;
+    if !(min..=max).contains(&number) {
+        return Err(ModelError::InvalidFloat(value.to_owned()));
+    }
+    Ok(number)
+}
+
+/// Non-realtime compilation. The first rigid-string partial is tuned to the
+/// requested pitch. Upper partials inherit dispersion and the Nyquist guard.
+pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelError> {
+    let mut lines = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'));
+    if lines.next() != Some(OCTAVE_MAGIC) {
+        return Err(ModelError::MissingMagic);
+    }
+    let mut id = None;
+    let mut gain = None;
+    let mut partials = Vec::new();
+    let mut strings = Vec::new();
+    for line in lines {
+        let (name, value) = line
+            .split_once('=')
+            .ok_or_else(|| ModelError::UnknownField(line.to_owned()))?;
+        match name.trim() {
+            "instrument_id" => set_once(&mut id, value.trim().to_owned(), "instrument_id")?,
+            "output_gain" => set_once(&mut gain, parse_f64(value.trim())?, "output_gain")?,
+            "partial" => {
+                if partials.len() == MAX_MODES {
+                    return Err(ModelError::InvalidModeCount);
+                }
+                let [decay, weight] = fields(value)?;
+                partials.push((bounded(decay, 0.001, 120.0)?, bounded(weight, 0.0, 4.0)?));
+            }
+            "string" => {
+                if strings.len() >= usize::from(OCTAVE_LAST - OCTAVE_FIRST + 1) {
+                    return Err(ModelError::InvalidNote);
+                }
+                strings.push(fields::<7>(value)?);
+            }
+            other => return Err(ModelError::UnknownField(other.to_owned())),
+        }
+    }
+    let id = id.ok_or(ModelError::MissingField("instrument_id"))?;
+    let gain = gain.ok_or(ModelError::MissingField("output_gain"))?;
+    if strings.len() != usize::from(OCTAVE_LAST - OCTAVE_FIRST + 1) {
+        return Err(ModelError::InvalidNote);
+    }
+    let mut keys = Vec::with_capacity(strings.len());
+    for (expected_note, [note, cents, stiffness, decay, strike, mass, speed]) in
+        (OCTAVE_FIRST..=OCTAVE_LAST).zip(strings)
+    {
+        let note: u8 = note.parse().map_err(|_| ModelError::InvalidNote)?;
+        if note != expected_note {
+            return Err(ModelError::InvalidNote);
+        }
+        let tuning_cents = bounded(cents, -100.0, 100.0)?;
+        let inharmonicity = bounded(stiffness, 0.0, 0.1)?;
+        let decay = bounded(decay, 0.01, 10.0)?;
+        let strike_position_ratio = bounded(strike, 0.05, 0.45)?;
+        let hammer_mass_kg = bounded(mass, 0.001, 0.03)?;
+        let loudest_velocity_mps = bounded(speed, 0.13, 8.0)?;
+        let pitch = 440.0 * 2.0_f64.powf((f64::from(note) - 69.0 + tuning_cents / 100.0) / 12.0);
+        let ideal_string_hz = pitch / (1.0 + inharmonicity).sqrt();
+        let mut model = ModelPack {
+            schema_version: MODEL_SCHEMA_VERSION,
+            instrument_id: id.clone(),
+            note,
+            output_gain: gain,
+            modes: [ModeSpec::default(); MAX_MODES],
+            mode_count: 0,
+        };
+        for (i, &(t60, amplitude)) in partials.iter().enumerate() {
+            let frequency_hz = rigid_string_frequency(ideal_string_hz, i as u32 + 1, inharmonicity)
+                .map_err(|_| ModelError::InvalidMode {
+                    index: i,
+                    reason: "invalid rigid-string partial",
+                })?;
+            if frequency_hz >= f64::from(rate) * 0.5 * NYQUIST_GUARD_RATIO {
+                break;
+            }
+            model.modes[i] = ModeSpec {
+                frequency_hz,
+                t60_seconds: t60 * decay,
+                amplitude,
+            };
+            model.mode_count += 1;
+        }
+        model.validate(rate)?;
+        keys.push(OctaveKey {
+            model,
+            tuning_cents,
+            inharmonicity,
+            strike_position_ratio,
+            hammer_mass_kg,
+            loudest_velocity_mps,
+        });
+    }
+    Ok(RigidOctave { keys })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const MODEL: &str = include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano");
+    #[test]
+    fn tuning_and_guard_follow_each_key_at_multiple_rates() {
+        for rate in [8000, 44100, 48000, 96000] {
+            let octave = parse_rigid_octave(MODEL, rate).unwrap();
+            assert_eq!(octave.keys().len(), 13);
+            for key in octave.keys() {
+                let model = &key.model;
+                let target = 440.0
+                    * 2.0_f64
+                        .powf((f64::from(model.note) - 69.0 + key.tuning_cents / 100.0) / 12.0);
+                assert!((1200.0 * (model.modes[0].frequency_hz / target).log2()).abs() < 1e-9);
+                for (i, mode) in model.modes[..model.mode_count].iter().enumerate() {
+                    let n = (i + 1) as f64;
+                    let expected = target
+                        * n
+                        * ((1.0 + n * n * key.inharmonicity) / (1.0 + key.inharmonicity)).sqrt();
+                    assert!((mode.frequency_hz - expected).abs() < 1e-9);
+                    assert!(mode.frequency_hz < f64::from(rate) * 0.5 * NYQUIST_GUARD_RATIO);
+                }
+            }
+            assert_eq!(
+                octave.keys()[12].model.mode_count,
+                if rate == 8000 { 7 } else { 8 }
+            );
+        }
+    }
+    #[test]
+    fn malformed_topology_and_nonfinite_parameters_are_rejected() {
+        for variant in [
+            MODEL.replace("string=61,", "string=60,"),
+            MODEL.replace("string=72,", "#string=72,"),
+            MODEL.replace("0.00800000", "NaN"),
+            MODEL.replace("partial=6.5,1", "partial=6.5,1,1"),
+        ] {
+            assert!(parse_rigid_octave(&variant, 48_000).is_err());
+        }
+    }
+}

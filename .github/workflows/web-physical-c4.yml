@@ -13,6 +13,9 @@ on:
       - "tests/build/**"
       - "tests/browser/bicycle-score-audio.test.mjs"
       - "tests/browser/*hammer*.test.mjs"
+      - "tests/browser/physical-octave-parity.test.mjs"
+      - "crates/moonlight-model/**"
+      - "fixtures/physical-octave/**"
       - "package.json"
       - "package-lock.json"
       - "Cargo.toml"
@@ -38,6 +41,9 @@ on:
       - "tests/unit/**"
       - "tests/build/**"
       - "tests/browser/*hammer*.test.mjs"
+      - "tests/browser/physical-octave-parity.test.mjs"
+      - "crates/moonlight-model/**"
+      - "fixtures/physical-octave/**"
       - "package.json"
       - "package-lock.json"
       - "Cargo.toml"
@@ -74,3 +80,5 @@ jobs:
         run: npm run test:score-audio
       - name: C4 hammer native-WASM parity and real AudioWorklet acceptance
         run: npm run test:hammer
+      - name: Physical octave offline and WebAssembly parity
+        run: node --test tests/browser/physical-octave-parity.test.mjs

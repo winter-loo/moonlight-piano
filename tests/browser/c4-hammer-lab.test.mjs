@@ -88,8 +88,22 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true,
     "contact diagnostics and velocity controls must fit a phone viewport");
 
+  const engineSelector = page.getByRole("combobox").first();
+  await engineSelector.selectOption("physical-octave");
+  await waitValue("就绪", "是");
+  await page.getByRole("button", { name: "C4–C5 半音阶" }).click();
+  await page.waitForFunction(() => {
+    const field = Array.from(document.querySelectorAll("dt")).find(node => node.textContent === "活动 voice");
+    return Number(field?.nextElementSibling?.textContent) >= 3;
+  });
+  await page.getByLabel("试奏琴键").selectOption("72");
+  for (const name of ["纯五度", "C 大三和弦", "长音 10 秒", "当前音 ppp–fff"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+  }
+  assert.equal(await value("queue overflow").innerText(), "0");
+
   // Switching back preserves the accepted default engine's controls.
-  await page.getByRole("combobox").selectOption("basic-piano");
+  await engineSelector.selectOption("basic-piano");
   await waitValue("就绪", "是");
   assert.equal(await page.getByRole("heading", { name: "C4 琴槌与力度" }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "C 大三和弦", exact: true }).isEnabled(), true);

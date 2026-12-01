@@ -32,6 +32,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
     this.lastBlockSize = 0;
     this.lastDeadlineRatio = 0;
     this.basic = options.processorOptions?.mode === "basic";
+    this.octave = options.processorOptions?.mode === "octave";
     this.overflowEvents = 0;
     this.hammerTelemetry = {
       forceNewtons: 0, peakForceNewtons: 0, compressionMeters: 0,
@@ -74,6 +75,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       }
       const status = this.basic
         ? this.exports.moonlight_basic_init(sampleRate)
+        : this.octave ? this.exports.moonlight_octave_init(sampleRate, 0x243f6a88, 0x85a308d3)
         : this.exports.moonlight_engine_init(sampleRate, 0x243f6a88, 0x85a308d3);
       if (status !== 0) {
         this.fail(`Rust engine initialization failed with status ${status}.`);
@@ -156,10 +158,10 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       const kind = this.kinds[consumed];
       const note = this.notes[consumed];
       const sourceId = this.sourceIds[consumed];
-      if (this.basic && kind === 3) {
+      if ((this.basic || this.octave) && kind === 3) {
         this.heldSourceIds.fill(null);
         this.pressed.fill(0);
-      } else if (this.basic && (kind === 1 || kind === 2) && sourceId !== null) {
+      } else if ((this.basic || this.octave) && (kind === 1 || kind === 2) && sourceId !== null) {
         let held = -1;
         let available = -1;
         for (let slot = 0; slot < this.sourceCapacity; slot += 1) {

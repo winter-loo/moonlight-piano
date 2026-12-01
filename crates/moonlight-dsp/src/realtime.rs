@@ -131,6 +131,77 @@ pub struct RealtimeState {
     pub diagnostics: HammerDiagnostics,
 }
 
+pub trait RenderInstrument {
+    fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError>;
+    fn apply_event(&mut self, event: PianoEvent);
+    fn render_frame(&mut self) -> f64;
+    fn key_down(&self) -> bool;
+    fn reset(&mut self);
+}
+
+pub fn process_block(
+    instrument: &mut impl RenderInstrument,
+    start: u64,
+    events: &[PianoEvent],
+    output: &mut [f32],
+) -> Result<BlockReport, RenderError> {
+    // Reject untrusted host sizes before loops, indexing, or state changes.
+    if output.is_empty() {
+        return Err(RenderError::EmptyOutput);
+    }
+    if output.len() > MAX_BLOCK_FRAMES {
+        return Err(RenderError::BlockTooLarge);
+    }
+    if events.len() > MAX_EVENTS_PER_BLOCK {
+        return Err(RenderError::TooManyEvents);
+    }
+    let end = start
+        .checked_add(output.len() as u64)
+        .ok_or(RenderError::EventOutsideBlock {
+            frame: u64::MAX,
+            start,
+            end: u64::MAX,
+        })?;
+    let mut previous = None;
+    for event in events {
+        if event.frame < start || event.frame >= end {
+            return Err(RenderError::EventOutsideBlock {
+                frame: event.frame,
+                start,
+                end,
+            });
+        }
+        if previous.is_some_and(|frame| event.frame < frame) {
+            return Err(RenderError::EventsOutOfOrder);
+        }
+        previous = Some(event.frame);
+        instrument.validate_event(*event)?;
+    }
+    let mut events = events.iter().peekable();
+    let mut applied_events = 0;
+    for (offset, sample) in output.iter_mut().enumerate() {
+        let frame = start + offset as u64;
+        while events.peek().is_some_and(|event| event.frame == frame) {
+            if let Some(event) = events.next() {
+                instrument.apply_event(*event);
+                applied_events += 1;
+            }
+        }
+        let rendered = instrument.render_frame() as f32;
+        if !rendered.is_finite() {
+            instrument.reset();
+            return Err(RenderError::NonFiniteOutput);
+        }
+        *sample = rendered;
+    }
+    Ok(BlockReport {
+        start_frame: start,
+        rendered_frames: output.len(),
+        applied_events,
+        key_down: instrument.key_down(),
+    })
+}
+
 impl RealtimeState {
     pub fn process_block(
         &mut self,
@@ -138,69 +209,18 @@ impl RealtimeState {
         events: &[PianoEvent],
         output: &mut [f32],
     ) -> Result<BlockReport, RenderError> {
-        // Reject untrusted host sizes before loops, indexing, or state changes.
-        if output.is_empty() {
-            return Err(RenderError::EmptyOutput);
+        process_block(self, start, events, output)
+    }
+    fn step_string(&mut self) -> f64 {
+        self.move_damper();
+        for _ in 0..HAMMER_SUBSTEPS {
+            self.step();
         }
-        if output.len() > MAX_BLOCK_FRAMES {
-            return Err(RenderError::BlockTooLarge);
+        let mut sum = 0.0;
+        for mode in self.modes.iter().take(self.mode_count) {
+            sum += mode.velocity * mode.output_weight;
         }
-        if events.len() > MAX_EVENTS_PER_BLOCK {
-            return Err(RenderError::TooManyEvents);
-        }
-        let end = start
-            .checked_add(output.len() as u64)
-            .ok_or(RenderError::EventOutsideBlock {
-                frame: u64::MAX,
-                start,
-                end: u64::MAX,
-            })?;
-        let mut previous = None;
-        for event in events {
-            if event.frame < start || event.frame >= end {
-                return Err(RenderError::EventOutsideBlock {
-                    frame: event.frame,
-                    start,
-                    end,
-                });
-            }
-            if previous.is_some_and(|frame| event.frame < frame) {
-                return Err(RenderError::EventsOutOfOrder);
-            }
-            previous = Some(event.frame);
-            self.validate_event(*event)?;
-        }
-        let mut events = events.iter().peekable();
-        let mut applied_events = 0;
-        for (offset, sample) in output.iter_mut().enumerate() {
-            let frame = start + offset as u64;
-            while events.peek().is_some_and(|event| event.frame == frame) {
-                if let Some(event) = events.next() {
-                    self.apply_event(*event);
-                    applied_events += 1;
-                }
-            }
-            self.move_damper();
-            for _ in 0..HAMMER_SUBSTEPS {
-                self.step();
-            }
-            let mut sum = 0.0;
-            for mode in self.modes.iter().take(self.mode_count) {
-                sum += mode.velocity * mode.output_weight;
-            }
-            let rendered = (sum * self.output_gain) as f32;
-            if !rendered.is_finite() {
-                self.reset();
-                return Err(RenderError::NonFiniteOutput);
-            }
-            *sample = rendered;
-        }
-        Ok(BlockReport {
-            start_frame: start,
-            rendered_frames: output.len(),
-            applied_events,
-            key_down: self.key_down,
-        })
+        sum * self.output_gain
     }
 
     pub fn reset(&mut self) {
@@ -519,5 +539,94 @@ impl RealtimeState {
             * (b - a)
             * (b * b + a * b + a * a)
             / (3.0 * self.step_seconds)
+    }
+}
+
+impl RenderInstrument for RealtimeState {
+    fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError> {
+        self.validate_event(event)
+    }
+    fn apply_event(&mut self, event: PianoEvent) {
+        self.apply_event(event)
+    }
+    fn render_frame(&mut self) -> f64 {
+        self.step_string()
+    }
+    fn key_down(&self) -> bool {
+        self.key_down
+    }
+    fn reset(&mut self) {
+        self.reset()
+    }
+}
+
+// These persistent keys share global controls; a key's modal coordinates
+// survive every release, pedal change and subsequent note-on until Reset.
+pub const OCTAVE_KEY_COUNT: usize = 13;
+pub struct KeyboardState {
+    pub keys: [RealtimeState; OCTAVE_KEY_COUNT],
+    pub sounded: [bool; OCTAVE_KEY_COUNT],
+}
+
+impl KeyboardState {
+    pub fn process_block(
+        &mut self,
+        start: u64,
+        events: &[PianoEvent],
+        output: &mut [f32],
+    ) -> Result<BlockReport, RenderError> {
+        process_block(self, start, events, output)
+    }
+    fn index(&self, note: u8) -> Option<usize> {
+        let index = usize::from(note.checked_sub(self.keys.first()?.note)?);
+        (index < OCTAVE_KEY_COUNT).then_some(index)
+    }
+}
+impl RenderInstrument for KeyboardState {
+    fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError> {
+        let key = match event.kind {
+            PianoEventKind::NoteOn { note, .. } | PianoEventKind::NoteOff { note, .. } => self
+                .index(note)
+                .and_then(|i| self.keys.get(i))
+                .ok_or(RenderError::UnsupportedNote(note))?,
+            _ => self.keys.first().ok_or(RenderError::UnsupportedNote(0))?,
+        };
+        key.validate_event(event)
+    }
+    fn apply_event(&mut self, event: PianoEvent) {
+        match event.kind {
+            PianoEventKind::NoteOn { note, .. } | PianoEventKind::NoteOff { note, .. } => {
+                if let Some(index) = self.index(note) {
+                    self.keys[index].apply_event(event);
+                    self.sounded[index] |= self.keys[index].hammer_active;
+                }
+            }
+            PianoEventKind::Reset => self.reset(),
+            PianoEventKind::Sustain { .. } => {
+                for key in &mut self.keys {
+                    key.apply_event(event);
+                }
+            }
+        }
+    }
+    fn render_frame(&mut self) -> f64 {
+        let mut sum = 0.0;
+        for (key, sounded) in self.keys.iter_mut().zip(&self.sounded) {
+            if *sounded {
+                sum += key.step_string();
+            } else {
+                key.move_damper();
+            }
+        }
+        sum
+    }
+    fn key_down(&self) -> bool {
+        self.keys.iter().any(|key| key.key_down)
+    }
+    fn reset(&mut self) {
+        for key in &mut self.keys {
+            key.reset();
+        }
+        self.sounded.fill(false);
     }
 }

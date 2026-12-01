@@ -7,8 +7,10 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use moonlight_dsp::{PianoEngine, PianoEvent, PianoEventKind, ProcessError};
-use moonlight_model::{parse_model_pack, ModelError};
+use moonlight_dsp::{
+    BlockReport, OctaveEngine, PianoEngine, PianoEvent, PianoEventKind, ProcessError,
+};
+use moonlight_model::{parse_model_pack, parse_rigid_octave, ModelError, OCTAVE_MAGIC};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenderConfig {
@@ -145,7 +147,6 @@ pub fn parse_events(input: &str, total_frames: u64) -> Result<Vec<PianoEvent>, O
 pub fn render_to_files(config: &RenderConfig) -> Result<RenderMetrics, OfflineError> {
     validate_config(config)?;
     let model_text = fs::read_to_string(&config.model_path)?;
-    let pack = parse_model_pack(&model_text, config.sample_rate_hz)?;
     let total_frames = (config.duration_seconds * config.sample_rate_hz as f64).round() as usize;
     if total_frames == 0 {
         return Err(OfflineError::InvalidArgument(
@@ -154,48 +155,80 @@ pub fn render_to_files(config: &RenderConfig) -> Result<RenderMetrics, OfflineEr
     }
     let event_text = fs::read_to_string(&config.events_path)?;
     let events = parse_events(&event_text, total_frames as u64)?;
-    let mut engine = PianoEngine::new(&pack, config.sample_rate_hz, config.seed)?;
     let mut samples = vec![0.0_f32; total_frames];
-    let started = Instant::now();
+    let header = model_text
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with('#'));
+    let (id, prefix, elapsed) = if header == Some(OCTAVE_MAGIC) {
+        let pack = parse_rigid_octave(&model_text, config.sample_rate_hz)?;
+        let mut engine = OctaveEngine::new(&pack, config.sample_rate_hz, config.seed)?;
+        let started = Instant::now();
+        render_blocks(
+            config.block_size,
+            &events,
+            &mut samples,
+            |start, events, output| engine.process_block(start, events, output),
+        )?;
+        (pack.instrument_id().to_owned(), "octave", started.elapsed())
+    } else {
+        let pack = parse_model_pack(&model_text, config.sample_rate_hz)?;
+        let mut engine = PianoEngine::new(&pack, config.sample_rate_hz, config.seed)?;
+        let started = Instant::now();
+        render_blocks(
+            config.block_size,
+            &events,
+            &mut samples,
+            |start, events, output| engine.process_block(start, events, output),
+        )?;
+        (pack.instrument_id, "c4", started.elapsed())
+    };
 
+    fs::create_dir_all(&config.output_dir)?;
+    let wav_path = config.output_dir.join(format!("{prefix}-reference.wav"));
+    let quantized = write_pcm16_wav(&wav_path, config.sample_rate_hz, &samples)?;
+    let metrics = calculate_metrics(config.sample_rate_hz, &samples, &quantized);
+    write_report(
+        &config.output_dir.join(format!("{prefix}-report.json")),
+        config,
+        &id,
+        &metrics,
+    )?;
+    write_energy_csv(
+        &config.output_dir.join(format!("{prefix}-energy.csv")),
+        config.sample_rate_hz,
+        &samples,
+    )?;
+    write_timing_report(
+        &config.output_dir.join(format!("{prefix}-timing.json")),
+        &metrics,
+        elapsed.as_secs_f64(),
+    )?;
+    Ok(metrics)
+}
+
+fn render_blocks(
+    block_size: usize,
+    events: &[PianoEvent],
+    samples: &mut [f32],
+    mut process: impl FnMut(u64, &[PianoEvent], &mut [f32]) -> Result<BlockReport, ProcessError>,
+) -> Result<(), ProcessError> {
     let mut frame = 0_usize;
     let mut event_cursor = 0_usize;
-    while frame < total_frames {
-        let end = (frame + config.block_size).min(total_frames);
+    while frame < samples.len() {
+        let end = (frame + block_size).min(samples.len());
         let first_event = event_cursor;
         while event_cursor < events.len() && events[event_cursor].frame < end as u64 {
             event_cursor += 1;
         }
-        engine.process_block(
+        process(
             frame as u64,
             &events[first_event..event_cursor],
             &mut samples[frame..end],
         )?;
         frame = end;
     }
-    let elapsed = started.elapsed();
-
-    fs::create_dir_all(&config.output_dir)?;
-    let wav_path = config.output_dir.join("c4-reference.wav");
-    let quantized = write_pcm16_wav(&wav_path, config.sample_rate_hz, &samples)?;
-    let metrics = calculate_metrics(config.sample_rate_hz, &samples, &quantized);
-    write_report(
-        &config.output_dir.join("c4-report.json"),
-        config,
-        &pack.instrument_id,
-        &metrics,
-    )?;
-    write_energy_csv(
-        &config.output_dir.join("c4-energy.csv"),
-        config.sample_rate_hz,
-        &samples,
-    )?;
-    write_timing_report(
-        &config.output_dir.join("c4-timing.json"),
-        &metrics,
-        elapsed.as_secs_f64(),
-    )?;
-    Ok(metrics)
+    Ok(())
 }
 
 fn validate_config(config: &RenderConfig) -> Result<(), OfflineError> {
