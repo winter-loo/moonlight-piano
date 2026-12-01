@@ -12,6 +12,9 @@ on:
       - "fixtures/physical-c4/**"
       - "scripts/render-physical-c4.sh"
       - "scripts/render-hammer-review.py"
+      - "scripts/render-octave-review.py"
+      - "fixtures/physical-octave/**"
+      - "tools/acoustics/analysis.py"
       - "tools/acoustics/requirements.txt"
       - "docs/audio/physical-c4-tracer.md"
       - ".github/workflows/physical-c4.yml"
@@ -23,6 +26,9 @@ on:
       - "fixtures/physical-c4/**"
       - "scripts/render-physical-c4.sh"
       - "scripts/render-hammer-review.py"
+      - "scripts/render-octave-review.py"
+      - "fixtures/physical-octave/**"
+      - "tools/acoustics/analysis.py"
       - "tools/acoustics/requirements.txt"
       - "docs/audio/physical-c4-tracer.md"
       - ".github/workflows/physical-c4.yml"
@@ -67,11 +73,18 @@ jobs:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
         run: python3 scripts/render-hammer-review.py
+      - name: Measure octave tuning, decay, velocity continuity and oversampled reference
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: python3 scripts/render-octave-review.py
       - name: Upload audible tracer and reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: physical-c4-${{ github.sha }}
           path: |
+            work/octave-review/octave-review.json
             work/c4-a/c4-reference.wav
             work/c4-a/c4-report.json
             work/c4-a/c4-energy.csv

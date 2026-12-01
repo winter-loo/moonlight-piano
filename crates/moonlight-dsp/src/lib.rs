@@ -223,12 +223,16 @@ impl OctaveEngine {
     pub fn new(octave: &RigidOctave, rate: u32, seed: u64) -> Result<Self, ProcessError> {
         let mut keys = Vec::with_capacity(OCTAVE_KEYS);
         for key in octave.keys() {
-            let hammer = HammerParameters {
+            let mut hammer = HammerParameters {
                 mass_kg: key.hammer_mass_kg,
                 strike_position_ratio: key.strike_position_ratio,
                 loudest_velocity_mps: key.loudest_velocity_mps,
                 ..HammerParameters::default()
             };
+            if let Some((stiffness, damping)) = key.felt_coefficients {
+                hammer.stiffness_newtons_per_cubic_meter = stiffness;
+                hammer.damping_newton_seconds_per_cubic_meter = damping;
+            }
             keys.push(PianoEngine::new_with_hammer(&key.model, rate, seed, hammer)?.realtime);
         }
         let keys = keys

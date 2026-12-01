@@ -16,6 +16,7 @@ pub struct OctaveKey {
     pub strike_position_ratio: f64,
     pub hammer_mass_kg: f64,
     pub loudest_velocity_mps: f64,
+    pub felt_coefficients: Option<(f64, f64)>,
 }
 
 #[derive(Clone, Debug)]
@@ -67,6 +68,7 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
     let mut gain = None;
     let mut partials = Vec::new();
     let mut strings = Vec::new();
+    let mut felt = [None; (OCTAVE_LAST - OCTAVE_FIRST + 1) as usize];
     for line in lines {
         let (name, value) = line
             .split_once('=')
@@ -80,6 +82,18 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
                 }
                 let [decay, weight] = fields(value)?;
                 partials.push((bounded(decay, 0.001, 120.0)?, bounded(weight, 0.0, 4.0)?));
+            }
+            "felt" => {
+                let [note, stiffness, damping] = fields(value)?;
+                let note = note.parse::<u8>().map_err(|_| ModelError::InvalidNote)?;
+                if !(OCTAVE_FIRST..=OCTAVE_LAST).contains(&note) {
+                    return Err(ModelError::InvalidNote);
+                }
+                let slot = &mut felt[usize::from(note - OCTAVE_FIRST)];
+                if slot.is_some() {
+                    return Err(ModelError::DuplicateField(format!("felt {note}")));
+                }
+                *slot = Some((bounded(stiffness, 1e8, 1e14)?, bounded(damping, 0.0, 1e9)?));
             }
             "string" => {
                 if strings.len() >= usize::from(OCTAVE_LAST - OCTAVE_FIRST + 1) {
@@ -143,6 +157,7 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
             strike_position_ratio,
             hammer_mass_kg,
             loudest_velocity_mps,
+            felt_coefficients: felt[usize::from(note - OCTAVE_FIRST)],
         });
     }
     Ok(RigidOctave { keys })
@@ -182,6 +197,9 @@ mod tests {
     fn malformed_topology_and_nonfinite_parameters_are_rejected() {
         for variant in [
             MODEL.replace("string=61,", "string=60,"),
+            MODEL.replace("felt=72,", "felt=60,"),
+            format!("{MODEL}\nfelt=59,1e11,3e6"),
+            MODEL.replace("felt=60,100000000000.00,", "felt=60,inf,"),
             MODEL.replace("string=72,", "#string=72,"),
             MODEL.replace("0.00800000", "NaN"),
             MODEL.replace("partial=6.5,1", "partial=6.5,1,1"),
