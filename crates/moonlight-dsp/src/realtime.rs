@@ -424,27 +424,33 @@ impl RealtimeState {
                 .contact_force(compression_before, free_compression)
                 .max(0.0);
             let resolution = high / (1_u64 << CONTACT_ITERATIONS) as f64;
-            // The clipped law H(F) decreases with trial force, so H(high)
-            // is a lower bound and H(low) an upper bound. In the normal
-            // compliant contact regime these enclosures contract rapidly.
+            // Each trial and its image enclose the fixed point. A chord of the
+            // last two residuals predicts the next trial inside that enclosure.
+            let mut previous = 0.0;
+            let mut previous_residual = -high;
+            let mut trial = high;
             for _ in 0..3 {
-                low = low.max(
-                    self.contact_force(
+                let image = self
+                    .contact_force(
                         compression_before,
-                        free_compression - self.compliance * high,
+                        free_compression - self.compliance * trial,
                     )
-                    .max(0.0),
-                );
-                high = high.min(
-                    self.contact_force(
-                        compression_before,
-                        free_compression - self.compliance * low,
-                    )
-                    .max(0.0),
-                );
+                    .max(0.0);
+                low = low.max(trial.min(image));
+                high = high.min(trial.max(image));
                 if high - low <= resolution {
                     break;
                 }
+                let residual = trial - image;
+                let predicted =
+                    trial - residual * (trial - previous) / (residual - previous_residual);
+                previous = trial;
+                previous_residual = residual;
+                trial = if predicted > low && predicted < high {
+                    predicted
+                } else {
+                    0.5 * (low + high)
+                };
             }
             for _ in 0..CONTACT_ITERATIONS {
                 if high - low <= resolution {
