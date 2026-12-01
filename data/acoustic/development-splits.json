@@ -2,7 +2,13 @@
   "schemaVersion": 1,
   "roles": {
     "calibration": [
-      "salamander-tonejs-c4:c4-mp3"
+      "salamander-tonejs-c4:c4-mp3",
+      "salamander-v3-flac:a0-v1",
+      "salamander-v3-flac:a0-v16",
+      "salamander-v3-flac:c4-v1",
+      "salamander-v3-flac:c4-v16",
+      "salamander-v3-flac:c7-v1",
+      "salamander-v3-flac:c7-v16"
     ],
     "developmentValidation": [],
     "crossPianoValidation": [],
