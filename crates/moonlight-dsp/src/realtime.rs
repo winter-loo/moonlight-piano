@@ -92,29 +92,33 @@ pub enum RenderError {
     NonFiniteOutput,
 }
 
-#[derive(Debug, Clone, Copy, Default)]
-pub struct ModeState {
-    pub mass: f64,
-    pub stiffness: f64,
-    pub damping: f64,
-    pub free_damping: f64,
-    pub felt_resistance: f64,
-    pub free_scales: [f64; 3],
-    pub strike_weight: f64,
-    pub output_weight: f64,
-    pub velocity_scale: f64,
-    pub position_scale: f64,
-    pub force_scale: f64,
-    pub position: f64,
-    pub velocity: f64,
-    pub midpoint_velocity: f64,
+/// Each column contains contiguous partials of one physical string. The live
+/// state and compiled coefficients share a mode index across scalar and Web.
+#[repr(C, align(32))]
+#[derive(Default)]
+pub struct ModalBank {
+    pub position: [f64; MODE_CAPACITY],
+    pub velocity: [f64; MODE_CAPACITY],
+    pub midpoint_velocity: [f64; MODE_CAPACITY],
+    pub velocity_scale: [f64; MODE_CAPACITY],
+    pub position_scale: [f64; MODE_CAPACITY],
+    pub force_scale: [f64; MODE_CAPACITY],
+    pub strike_weight: [f64; MODE_CAPACITY],
+    pub output_weight: [f64; MODE_CAPACITY],
+    pub stiffness: [f64; MODE_CAPACITY],
+    pub damping: [f64; MODE_CAPACITY],
+    pub free_damping: [f64; MODE_CAPACITY],
+    pub felt_resistance: [f64; MODE_CAPACITY],
+    pub free_velocity_scale: [f64; MODE_CAPACITY],
+    pub free_position_scale: [f64; MODE_CAPACITY],
+    pub free_force_scale: [f64; MODE_CAPACITY],
 }
 
 pub struct RealtimeState {
     pub note: u8,
     pub output_gain: f64,
     pub mode_count: usize,
-    pub modes: [ModeState; MODE_CAPACITY],
+    pub modes: ModalBank,
     pub key_down: bool,
     pub pedal_lift: f64,
     pub damper_lift: f64,
@@ -217,18 +221,16 @@ impl RealtimeState {
             self.step();
         }
         let mut sum = 0.0;
-        for mode in self.modes.iter().take(self.mode_count) {
-            sum += mode.velocity * mode.output_weight;
+        for i in 0..self.mode_count.min(MODE_CAPACITY) {
+            sum += self.modes.velocity[i] * self.modes.output_weight[i];
         }
         sum * self.output_gain
     }
 
     pub fn reset(&mut self) {
-        for mode in &mut self.modes {
-            mode.position = 0.0;
-            mode.velocity = 0.0;
-            mode.midpoint_velocity = 0.0;
-        }
+        self.modes.position.fill(0.0);
+        self.modes.velocity.fill(0.0);
+        self.modes.midpoint_velocity.fill(0.0);
         self.key_down = false;
         self.pedal_lift = 0.0;
         self.closing_speed = 40.0;
@@ -242,10 +244,8 @@ impl RealtimeState {
     }
 
     pub fn active_modes(&self) -> usize {
-        self.modes
-            .iter()
-            .take(self.mode_count)
-            .filter(|mode| mode.position != 0.0 || mode.velocity != 0.0)
+        (0..self.mode_count.min(MODE_CAPACITY))
+            .filter(|&i| self.modes.position[i] != 0.0 || self.modes.velocity[i] != 0.0)
             .count()
     }
 
@@ -309,23 +309,24 @@ impl RealtimeState {
         let depth = 1.0 - lift;
         let h = self.step_seconds;
         self.compliance = 0.5 * h * h / self.hammer_parameters.mass_kg;
-        for mode in self.modes.iter_mut().take(self.mode_count) {
-            let resistance = mode.felt_resistance * depth * depth;
-            mode.damping = mode.free_damping + resistance;
+        for i in 0..self.mode_count.min(MODE_CAPACITY) {
+            let resistance = self.modes.felt_resistance[i] * depth * depth;
+            self.modes.damping[i] = self.modes.free_damping[i] + resistance;
             // Adding R to the midpoint impedance adds hR/(2m) to its denominator.
-            let ratio = 1.0 / (1.0 + mode.free_scales[0] * h * resistance / (2.0 * mode.mass));
-            mode.velocity_scale = mode.free_scales[0] * ratio;
-            mode.position_scale = mode.free_scales[1] * ratio;
-            mode.force_scale = mode.free_scales[2] * ratio;
-            self.compliance += h * mode.strike_weight * mode.force_scale;
+            let ratio = 1.0
+                / (1.0
+                    + self.modes.free_velocity_scale[i] * h * resistance
+                        / (2.0 * self.hammer_parameters.modal_mass_kg));
+            self.modes.velocity_scale[i] = self.modes.free_velocity_scale[i] * ratio;
+            self.modes.position_scale[i] = self.modes.free_position_scale[i] * ratio;
+            self.modes.force_scale[i] = self.modes.free_force_scale[i] * ratio;
+            self.compliance += h * self.modes.strike_weight[i] * self.modes.force_scale[i];
         }
     }
 
     fn string_position(&self) -> f64 {
-        self.modes
-            .iter()
-            .take(self.mode_count)
-            .map(|mode| mode.strike_weight * mode.position)
+        (0..self.mode_count.min(MODE_CAPACITY))
+            .map(|i| self.modes.strike_weight[i] * self.modes.position[i])
             .sum()
     }
 
@@ -405,10 +406,11 @@ impl RealtimeState {
         let string_before = self.string_position();
         let compression_before = self.hammer_position - string_before;
         let mut free_string_after = 0.0;
-        for mode in self.modes.iter_mut().take(self.mode_count) {
-            mode.midpoint_velocity =
-                mode.velocity_scale * mode.velocity + mode.position_scale * mode.position;
-            free_string_after += mode.strike_weight * (mode.position + h * mode.midpoint_velocity);
+        for i in 0..self.mode_count.min(MODE_CAPACITY) {
+            self.modes.midpoint_velocity[i] = self.modes.velocity_scale[i] * self.modes.velocity[i]
+                + self.modes.position_scale[i] * self.modes.position[i];
+            free_string_after += self.modes.strike_weight[i]
+                * (self.modes.position[i] + h * self.modes.midpoint_velocity[i]);
         }
 
         let mut force = 0.0;
@@ -468,15 +470,18 @@ impl RealtimeState {
 
         let mut string_after = 0.0;
         let mut string_energy = 0.0;
-        for mode in self.modes.iter_mut().take(self.mode_count) {
-            let midpoint = mode.midpoint_velocity + mode.force_scale * force;
-            mode.position += h * midpoint;
-            mode.velocity = 2.0 * midpoint - mode.velocity;
-            string_after += mode.strike_weight * mode.position;
+        for i in 0..self.mode_count.min(MODE_CAPACITY) {
+            let midpoint = self.modes.midpoint_velocity[i] + self.modes.force_scale[i] * force;
+            self.modes.position[i] += h * midpoint;
+            self.modes.velocity[i] = 2.0 * midpoint - self.modes.velocity[i];
+            string_after += self.modes.strike_weight[i] * self.modes.position[i];
             string_energy += 0.5
-                * (mode.mass * mode.velocity * mode.velocity
-                    + mode.stiffness * mode.position * mode.position);
-            self.diagnostics.dissipated_energy_joules += h * mode.damping * midpoint * midpoint;
+                * (self.hammer_parameters.modal_mass_kg
+                    * self.modes.velocity[i]
+                    * self.modes.velocity[i]
+                    + self.modes.stiffness[i] * self.modes.position[i] * self.modes.position[i]);
+            self.diagnostics.dissipated_energy_joules +=
+                h * self.modes.damping[i] * midpoint * midpoint;
         }
 
         if self.hammer_active {

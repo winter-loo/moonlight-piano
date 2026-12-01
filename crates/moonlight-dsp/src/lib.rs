@@ -11,7 +11,7 @@ pub use realtime::{
     BlockReport, HammerDiagnostics, HammerParameters, PianoEvent, PianoEventKind, HAMMER_SUBSTEPS,
     MAX_BLOCK_FRAMES, MAX_EVENTS_PER_BLOCK,
 };
-use realtime::{ModeState, RealtimeState, RenderError, MODE_CAPACITY};
+use realtime::{ModalBank, RealtimeState, RenderError, MODE_CAPACITY};
 
 #[derive(Debug)]
 pub enum ProcessError {
@@ -94,13 +94,8 @@ impl PianoEngine {
         }
         let step_seconds = 1.0 / (sample_rate_hz as f64 * HAMMER_SUBSTEPS as f64);
         let fundamental_hz = 440.0 * 2.0_f64.powf((f64::from(pack.note) - 69.0) / 12.0);
-        let mut modes = [ModeState::default(); MODE_CAPACITY];
-        for (index, (mode, spec)) in modes
-            .iter_mut()
-            .zip(pack.modes.iter())
-            .take(pack.mode_count)
-            .enumerate()
-        {
+        let mut modes = ModalBank::default();
+        for (index, spec) in pack.modes.iter().take(pack.mode_count).enumerate() {
             // Inverse bilinear pole mapping gives midpoint integration exactly
             // the pack's damped frequency/T60. The energy uses this equivalent
             // stiffness, not an unwarped frequency inserted after the solve.
@@ -125,22 +120,14 @@ impl PianoEngine {
             // Provisional passive felt load. Higher partials lose energy faster.
             let felt_resistance =
                 2.0 * hammer.modal_mass_kg * 24.0 * (spec.frequency_hz / fundamental_hz).sqrt();
-            *mode = ModeState {
-                mass: hammer.modal_mass_kg,
-                stiffness: hammer.modal_mass_kg * frequency_squared,
-                damping: free_damping,
-                free_damping,
-                felt_resistance,
-                free_scales: [inverse_midpoint, position_scale, force_scale],
-                strike_weight,
-                output_weight: spec.amplitude,
-                velocity_scale: inverse_midpoint,
-                position_scale,
-                force_scale,
-                position: 0.0,
-                velocity: 0.0,
-                midpoint_velocity: 0.0,
-            };
+            modes.stiffness[index] = hammer.modal_mass_kg * frequency_squared;
+            modes.free_damping[index] = free_damping;
+            modes.felt_resistance[index] = felt_resistance;
+            modes.strike_weight[index] = strike_weight;
+            modes.output_weight[index] = spec.amplitude;
+            modes.free_velocity_scale[index] = inverse_midpoint;
+            modes.free_position_scale[index] = position_scale;
+            modes.free_force_scale[index] = force_scale;
         }
         let mut realtime = RealtimeState {
             note: pack.note,
