@@ -4,6 +4,8 @@ These are the original JSON reports from the 2026-10-21 local smoke measurements
 They are copied byte-for-byte from their measured outputs. No failed case was
 removed, replaced by a later result, or used to relax a threshold.
 
+[Windows smoke follow-up](windows-smoke.md) preserves both subsequent passing and failing reports.
+
 ## Reports
 
 | File | Measurement | Absolute budget result |
@@ -96,7 +98,8 @@ import hashlib, json, subprocess
 from pathlib import Path
 report = json.loads(Path('docs/audio/evidence/c4-hammer-performance/hammer-candidate-performance.json').read_text())
 files = list(report['localEvidence']['sourceClosureSha256'])
-patch = subprocess.check_output(['git', 'diff', '--binary', '86638cef0a3d6f86e7620d441b70092767ecf42f', '--', *files])
+patch = subprocess.check_output(['git', 'diff', '--binary', '86638cef0a3d6f86e7620d441b70092767ecf42f',
+                                 '833a583537d29928e995f94ba369ba74c89b5387', '--', *files])
 assert hashlib.sha256(patch).hexdigest() == report['sourceRevision'].split(':')[-1]
 Path('work').mkdir(exist_ok=True)
 Path('work/hammer-candidate-source.patch').write_bytes(patch)
