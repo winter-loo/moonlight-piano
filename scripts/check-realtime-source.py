@@ -31,4 +31,4 @@ for filename in ('realtime.rs', 'basic.rs'):
                       r'\b(?:print|println|eprint|eprintln|dbg)\s*!']:
         if re.search(forbidden, text):
             raise SystemExit(f'Forbidden realtime construct in {filename}: {forbidden}')
-print('Production realtime source policy checked; C4 compiled-object audit is separate')
+print('Production realtime source policy checked; C4 and octave compiled-object audit is separate')
