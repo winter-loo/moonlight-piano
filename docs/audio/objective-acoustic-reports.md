@@ -6,11 +6,14 @@ holdouts, fit the product automatically, or execute in the audio callback.
 
 ## Integration status
 
-This PR lands the reusable objective-analysis foundation and one registered real
-C4 development case. It does **not** complete Issue #20: representative real
-bass, treble, controlled velocity/pedal, and synchronized microphone cases are
-still required before that issue can close. Synthetic fixtures validate
-estimators; they are not substitutes for the missing real-reference matrix.
+The analyzer covers a registered C4 probe and six lossless Yamaha C5 recordings
+from the same Salamander library: A0, C4 and C7 at the lowest and highest
+published velocity layers. The real files establish register and layer coverage.
+They provide one stereo microphone view and leave exact recorded velocity,
+release timing and pedal conditions unspecified. Issue #20 still requires
+controlled pedal and sympathetic-resonance pairs and synchronized recordings
+from separate microphone placements, as well as verified numerical strike
+conditions. Synthetic fixtures verify the estimators.
 
 ## Reproduce the estimator validation
 
@@ -63,9 +66,51 @@ access control. The private holdout's custodian must enforce access separately.
 velocity, pedal and microphone conditions. Do not invent those labels by
 passing a desired sound into the analyzer. The currently registered C4 MP3 has
 unknown exact velocity, release timestamp, pedal trajectory and microphone
-placement. Null values are intentional. Additional real bass/treble, controlled
-pedal and synchronized multi-position cases must be registered with evidence
+placement. Null values are intentional. Controlled pedal and synchronized multi-position cases must be registered with evidence
 before claiming the real-recording matrix is complete.
+
+The [pinned Salamander V3 distribution](https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404)
+identifies the author, CC BY 3.0 terms, sample format, velocity layers and AB
+stereo pair. The published rank is descriptive; MIDI ranges in the SFZ mapping
+are playback rules. Both the original C4 probe and the lossless records belong to
+the calibration split because they come from the same source library.
+
+```sh
+for note in a0 c4 c7; do
+  for layer in v1 v16; do
+    case_id="salamander-v3-flac-$note-$layer"
+    node scripts/prepare-acoustic-analysis.mjs --case "$case_id" \
+      --output "work/acoustic-analysis/$case_id-job.json"
+    python3 -m tools.acoustics.cli \
+      --manifest "work/acoustic-analysis/$case_id-job.json" \
+      --output "work/acoustic-analysis/reference-$note-$layer"
+  done
+done
+```
+
+## Recording conditions still needed for #20
+
+| Comparison | Required capture and metadata |
+| --- | --- |
+| Known strike conditions | Reproduce isolated low, middle and high notes at recorded MIDI velocities or measured hammer speeds. Retain the original event log and mark release timing from the synchronized take. |
+| Pedal contrast | Repeat the same note or chord on the same piano at matched strike and release conditions, with pedal up, half and full. Record the continuous pedal trajectory and publish the time alignment. |
+| Sympathetic resonance | Record matched trials with the same excitation and pedal state, with the target key either silently held or left at rest. Record the target note, confirm it was unstruck, and identify the observation interval after the excitation note is damped. |
+| Microphone contrast | Capture the same take at independently documented close and distant positions on common-clock channels. Preserve microphone identities, positions, channel mapping, polarity and any gain differences. |
+
+Keep raw audio and metadata read-only and retain checksums, instrument identity,
+room, playback or performer conditions, sample rate and permission for offline
+commercial model development. Store raw files outside Git. Matches within one
+recording session support controlled contrasts. Independent development and
+sealed test assignments follow the [data registry](acoustic-data-registry.md).
+
+The public [Disklavier single-note corpus](https://www.kaggle.com/datasets/riccardosimionato/pianorecordingssinglenotes)
+uses CC BY-SA 4.0 and requires the registry's separate clearance for commercial
+fitting. The [QMUL pedal corpus](https://zenodo.org/records/3237929) provides
+synchronized gesture data and CC BY 4.0 audio of performed Chopin passages.
+Its public manifest describes passages, with no matched isolated-note pair.
+The [Fraunhofer multi-position corpus](https://www.idmt.fraunhofer.de/en/publications/datasets/piano-mm.html)
+uses CC BY-NC-ND 4.0 for evaluation. These sources have not been ingested into
+the fitting pipeline.
 
 ## What is measured
 

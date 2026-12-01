@@ -17,5 +17,114 @@
       "This case is inspectable development evidence, never sealed final holdout.",
       "Additional real bass, treble, controlled pedal and multi-position cases require registered, licensed, checksummed sources. Synthetic fixtures are not a substitute for those data."
     ]
-  }]
+  },
+    {
+      "id": "salamander-v3-flac-a0-v1",
+      "assetReference": "salamander-v3-flac:a0-v1",
+      "conditions": {
+        "note": 21,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "AKG C414 AB stereo pair",
+        "instrument": "Yamaha C5 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "A0v1.flac is published library layer 1 of 16. Layer rank is known; exact recorded MIDI velocity and hammer speed are unspecified.",
+        "The source documents an AB stereo pair about 12 cm above the strings. This stereo view is not a set of separate microphone placements.",
+        "The source does not establish a pedal trajectory or release timestamp for this note file.",
+        "This is the same source library as the Tone.js C4 probe. All are calibration evidence from one piano, with no independent holdout claim."
+      ]
+    },
+    {
+      "id": "salamander-v3-flac-a0-v16",
+      "assetReference": "salamander-v3-flac:a0-v16",
+      "conditions": {
+        "note": 21,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "AKG C414 AB stereo pair",
+        "instrument": "Yamaha C5 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "A0v16.flac is published library layer 16 of 16. Layer rank is known; exact recorded MIDI velocity and hammer speed are unspecified.",
+        "The source documents an AB stereo pair about 12 cm above the strings. This stereo view is not a set of separate microphone placements.",
+        "The source does not establish a pedal trajectory or release timestamp for this note file.",
+        "This is the same source library as the Tone.js C4 probe. All are calibration evidence from one piano, with no independent holdout claim."
+      ]
+    },
+    {
+      "id": "salamander-v3-flac-c4-v1",
+      "assetReference": "salamander-v3-flac:c4-v1",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "AKG C414 AB stereo pair",
+        "instrument": "Yamaha C5 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "C4v1.flac is published library layer 1 of 16. Layer rank is known; exact recorded MIDI velocity and hammer speed are unspecified.",
+        "The source documents an AB stereo pair about 12 cm above the strings. This stereo view is not a set of separate microphone placements.",
+        "The source does not establish a pedal trajectory or release timestamp for this note file.",
+        "This is the same source library as the Tone.js C4 probe. All are calibration evidence from one piano, with no independent holdout claim."
+      ]
+    },
+    {
+      "id": "salamander-v3-flac-c4-v16",
+      "assetReference": "salamander-v3-flac:c4-v16",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "AKG C414 AB stereo pair",
+        "instrument": "Yamaha C5 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "C4v16.flac is published library layer 16 of 16. Layer rank is known; exact recorded MIDI velocity and hammer speed are unspecified.",
+        "The source documents an AB stereo pair about 12 cm above the strings. This stereo view is not a set of separate microphone placements.",
+        "The source does not establish a pedal trajectory or release timestamp for this note file.",
+        "This is the same source library as the Tone.js C4 probe. All are calibration evidence from one piano, with no independent holdout claim."
+      ]
+    },
+    {
+      "id": "salamander-v3-flac-c7-v1",
+      "assetReference": "salamander-v3-flac:c7-v1",
+      "conditions": {
+        "note": 96,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "AKG C414 AB stereo pair",
+        "instrument": "Yamaha C5 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "C7v1.flac is published library layer 1 of 16. Layer rank is known; exact recorded MIDI velocity and hammer speed are unspecified.",
+        "The source documents an AB stereo pair about 12 cm above the strings. This stereo view is not a set of separate microphone placements.",
+        "The source does not establish a pedal trajectory or release timestamp for this note file.",
+        "This is the same source library as the Tone.js C4 probe. All are calibration evidence from one piano, with no independent holdout claim."
+      ]
+    },
+    {
+      "id": "salamander-v3-flac-c7-v16",
+      "assetReference": "salamander-v3-flac:c7-v16",
+      "conditions": {
+        "note": 96,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "AKG C414 AB stereo pair",
+        "instrument": "Yamaha C5 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "C7v16.flac is published library layer 16 of 16. Layer rank is known; exact recorded MIDI velocity and hammer speed are unspecified.",
+        "The source documents an AB stereo pair about 12 cm above the strings. This stereo view is not a set of separate microphone placements.",
+        "The source does not establish a pedal trajectory or release timestamp for this note file.",
+        "This is the same source library as the Tone.js C4 probe. All are calibration evidence from one piano, with no independent holdout claim."
+      ]
+    }
+  ]
 }
