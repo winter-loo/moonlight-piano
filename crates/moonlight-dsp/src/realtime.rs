@@ -227,6 +227,49 @@ impl RealtimeState {
         sum * self.output_gain
     }
 
+    /// Without a hammer force the modes are independent for the entire frame.
+    /// Keep each mode in registers for the same four midpoint steps and retain
+    /// the individual substep energy checks used by the coupled solver.
+    fn free_frame(&mut self) -> f64 {
+        self.move_damper();
+        let h = self.step_seconds;
+        let mass = self.hammer_parameters.modal_mass_kg;
+        let mut energies = [0.0; HAMMER_SUBSTEPS];
+        let mut losses = [0.0; HAMMER_SUBSTEPS];
+        let mut string_position = 0.0;
+        let mut output = 0.0;
+        for i in 0..self.mode_count.min(MODE_CAPACITY) {
+            let mut position = self.modes.position[i];
+            let mut velocity = self.modes.velocity[i];
+            for step in 0..HAMMER_SUBSTEPS {
+                let midpoint = self.modes.velocity_scale[i] * velocity
+                    + self.modes.position_scale[i] * position;
+                position += h * midpoint;
+                velocity = 2.0 * midpoint - velocity;
+                energies[step] += 0.5
+                    * (mass * velocity * velocity + self.modes.stiffness[i] * position * position);
+                losses[step] += h * self.modes.damping[i] * midpoint * midpoint;
+            }
+            self.modes.position[i] = position;
+            self.modes.velocity[i] = velocity;
+            string_position += self.modes.strike_weight[i] * position;
+            output += self.modes.output_weight[i] * velocity;
+        }
+        self.hammer_position = string_position;
+        let diagnostics = &mut self.diagnostics;
+        for (energy, loss) in energies.into_iter().zip(losses) {
+            diagnostics.dissipated_energy_joules += loss;
+            let residual =
+                energy + diagnostics.dissipated_energy_joules - diagnostics.input_energy_joules;
+            let magnitude = if residual < 0.0 { -residual } else { residual };
+            diagnostics.max_energy_error_joules =
+                diagnostics.max_energy_error_joules.max(magnitude);
+        }
+        diagnostics.string_energy_joules = energies[HAMMER_SUBSTEPS - 1];
+        diagnostics.total_energy_joules = diagnostics.string_energy_joules;
+        output * self.output_gain
+    }
+
     pub fn reset(&mut self) {
         self.modes.position.fill(0.0);
         self.modes.velocity.fill(0.0);
@@ -424,33 +467,27 @@ impl RealtimeState {
                 .contact_force(compression_before, free_compression)
                 .max(0.0);
             let resolution = high / (1_u64 << CONTACT_ITERATIONS) as f64;
-            // Each trial and its image enclose the fixed point. A chord of the
-            // last two residuals predicts the next trial inside that enclosure.
-            let mut previous = 0.0;
-            let mut previous_residual = -high;
-            let mut trial = high;
+            // The clipped law H(F) decreases with trial force, so H(high)
+            // is a lower bound and H(low) an upper bound. In the normal
+            // compliant contact regime these enclosures contract rapidly.
             for _ in 0..3 {
-                let image = self
-                    .contact_force(
+                low = low.max(
+                    self.contact_force(
                         compression_before,
-                        free_compression - self.compliance * trial,
+                        free_compression - self.compliance * high,
                     )
-                    .max(0.0);
-                low = low.max(trial.min(image));
-                high = high.min(trial.max(image));
+                    .max(0.0),
+                );
+                high = high.min(
+                    self.contact_force(
+                        compression_before,
+                        free_compression - self.compliance * low,
+                    )
+                    .max(0.0),
+                );
                 if high - low <= resolution {
                     break;
                 }
-                let residual = trial - image;
-                let predicted =
-                    trial - residual * (trial - previous) / (residual - previous_residual);
-                previous = trial;
-                previous_residual = residual;
-                trial = if predicted > low && predicted < high {
-                    predicted
-                } else {
-                    0.5 * (low + high)
-                };
             }
             for _ in 0..CONTACT_ITERATIONS {
                 if high - low <= resolution {
@@ -650,7 +687,11 @@ impl RenderInstrument for KeyboardState {
         let mut sum = 0.0;
         for (key, sounded) in self.keys.iter_mut().zip(&self.sounded) {
             if *sounded {
-                sum += key.step_string();
+                sum += if key.hammer_active {
+                    key.step_string()
+                } else {
+                    key.free_frame()
+                };
             } else {
                 key.move_damper();
             }

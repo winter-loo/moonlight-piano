@@ -284,3 +284,70 @@ fn validate_hammer(parameters: HammerParameters) -> Result<(), ProcessError> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod octave_tail_tests {
+    use super::*;
+    use moonlight_model::parse_rigid_octave;
+
+    #[test]
+    fn free_frame_matches_the_coupled_substeps_through_repedal_and_restrike() {
+        let model = include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano");
+        for rate in [8_000, 44_100, 48_000, 96_000] {
+            let pack = parse_rigid_octave(model, rate).unwrap();
+            let mut octave = OctaveEngine::new(&pack, rate, 17).unwrap();
+            let mut reference = OctaveEngine::new(&pack, rate, 17).unwrap();
+            let index = 12;
+            let string = &mut reference.realtime.keys[index];
+            let note = string.note;
+            let on = PianoEventKind::NoteOn {
+                note,
+                velocity: 0.8,
+            };
+            let off = PianoEventKind::NoteOff {
+                note,
+                release_velocity: 0.6,
+            };
+            let gestures = [
+                (0, on),
+                (137, on),
+                (207, off),
+                (271, PianoEventKind::Sustain { position: 0.45 }),
+                (503, PianoEventKind::Sustain { position: 1.0 }),
+                (1207, on),
+                (1601, off),
+                (1800, PianoEventKind::Sustain { position: 0.0 }),
+                (4095, PianoEventKind::Reset),
+            ];
+            let mut cursor = 0;
+            for frame in 0..4096 {
+                let mut current = [PianoEvent { frame, kind: on }];
+                let events = if cursor < gestures.len() && gestures[cursor].0 == frame {
+                    current[0].kind = gestures[cursor].1;
+                    cursor += 1;
+                    &current[..]
+                } else {
+                    &[]
+                };
+                let mut packed = [0.0];
+                let mut scalar = [0.0];
+                octave.process_block(frame, events, &mut packed).unwrap();
+                string.process_block(frame, events, &mut scalar).unwrap();
+                assert_eq!(packed, scalar, "rate {rate} frame {frame}");
+                let observed = octave.realtime.keys[index].diagnostics;
+                assert_eq!(
+                    observed.string_energy_joules,
+                    string.diagnostics.string_energy_joules
+                );
+                assert!(
+                    (observed.dissipated_energy_joules
+                        - string.diagnostics.dissipated_energy_joules)
+                        .abs()
+                        < 1e-12
+                );
+                assert!(observed.max_energy_error_joules < 1e-9);
+            }
+            assert_eq!(cursor, gestures.len());
+        }
+    }
+}
