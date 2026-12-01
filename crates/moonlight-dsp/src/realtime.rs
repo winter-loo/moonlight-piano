@@ -417,11 +417,37 @@ impl RealtimeState {
             // H(delta) is monotone. Since delta(F)=a-bF with b>0, the
             // residual F-max(0,H(a-bF)) is strictly increasing. This bracket
             // follows directly; no unbounded search or convergence loop.
-            let mut low = 0.0;
+            let mut low: f64 = 0.0;
             let mut high = self
                 .contact_force(compression_before, free_compression)
                 .max(0.0);
+            let resolution = high / (1_u64 << CONTACT_ITERATIONS) as f64;
+            // The clipped law H(F) decreases with trial force, so H(high)
+            // is a lower bound and H(low) an upper bound. In the normal
+            // compliant contact regime these enclosures contract rapidly.
+            for _ in 0..3 {
+                low = low.max(
+                    self.contact_force(
+                        compression_before,
+                        free_compression - self.compliance * high,
+                    )
+                    .max(0.0),
+                );
+                high = high.min(
+                    self.contact_force(
+                        compression_before,
+                        free_compression - self.compliance * low,
+                    )
+                    .max(0.0),
+                );
+                if high - low <= resolution {
+                    break;
+                }
+            }
             for _ in 0..CONTACT_ITERATIONS {
+                if high - low <= resolution {
+                    break;
+                }
                 let middle = 0.5 * (low + high);
                 let compression_after = free_compression - self.compliance * middle;
                 let candidate = self
