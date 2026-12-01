@@ -182,6 +182,40 @@
         "Salamander V3 C414 AB channel 1",
         "Salamander V3 C414 AB channel 2"
       ]
+    },
+    {
+      "id": "headroom-yamaha-c3-c4-close",
+      "assetReference": "headroom-yamaha-c3:c4-close",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "Close Mic",
+        "instrument": "Yamaha C3 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Published recording layer 3 of 5. Actual strike velocity, note-off and pedal metadata are unavailable.",
+        "Two separately published positions share note and layer labels. Same-take clock alignment is not documented.",
+        "The source does not provide gain calibration, microphone coordinates or exact geometry."
+      ]
+    },
+    {
+      "id": "headroom-yamaha-c3-c4-decca",
+      "assetReference": "headroom-yamaha-c3:c4-decca",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "Decca Tree",
+        "instrument": "Yamaha C3 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Published recording layer 3 of 5. Actual strike velocity, note-off and pedal metadata are unavailable.",
+        "Two separately published positions share note and layer labels. Same-take clock alignment is not documented.",
+        "The source does not provide gain calibration, microphone coordinates or exact geometry."
+      ]
     }
   ]
 }
