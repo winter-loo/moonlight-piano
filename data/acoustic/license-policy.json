@@ -30,6 +30,12 @@
       "modelParameterFitting": "research-only",
       "attributionRequired": true,
       "shareAlike": true
+    },
+    "CC0-1.0": {
+      "commercialUse": true,
+      "modelParameterFitting": "allowed-with-attribution",
+      "attributionRequired": false,
+      "shareAlike": false
     }
   }
 }

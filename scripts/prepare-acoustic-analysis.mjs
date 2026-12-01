@@ -41,6 +41,11 @@ export async function prepareAnalysisJob({ caseId, outputPath, fetchImpl = fetch
   for (const key of ["velocity", "pedal", "microphone", "instrument", "noteOffSeconds"]) {
     if (!(key in item.conditions)) throw new Error(`missing condition ${key}; use null for genuinely unknown metadata`);
   }
+  const micPair = item.microphonePair;
+  if (micPair !== undefined && (!Array.isArray(micPair) || micPair.length !== 2 ||
+      micPair.some((mic) => typeof mic !== "string" || !mic.trim()) || micPair[0] === micPair[1])) {
+    throw new Error("microphonePair requires two distinct channel identities in source order");
+  }
   const rawRoot = path.join(ROOT, "work/acoustic-data/raw");
   const rawDirectory = path.join(rawRoot, source.id);
   await mkdir(rawDirectory, { recursive: true });
@@ -77,19 +82,27 @@ export async function prepareAnalysisJob({ caseId, outputPath, fetchImpl = fetch
   const registryBytes = await readFile(path.join(ROOT, "data/acoustic/registry.json"));
   const policyBytes = await readFile(path.join(ROOT, "data/acoustic/license-policy.json"));
   const absoluteOutput = path.resolve(outputPath);
-  const job = {
-    schemaVersion: 1, evidenceKind: "registered-reference", cases: [{
-      id: item.id, role: asset.role, conditions: item.conditions,
-      recording: { path: path.relative(path.dirname(absoluteOutput), path.join(rawDirectory, asset.fileName)),
-        bytes: asset.expectedBytes, sha256: asset.integrity.sha256 },
-      provenance: { sourceId: source.id, assetId: asset.id, origin: source.origin,
-        license: source.license.spdx, attribution: source.license.attribution,
-        retrievedAt: source.retrievedAt, permittedUse: source.permittedUse,
-        processing: source.processing, registrySha256: hash(registryBytes),
-        licensePolicySha256: hash(policyBytes), caseCatalogueSha256: hash(catalogueBytes),
-        metadataLimitations: item.limitations, verifiedAssets: evidence },
-    }], comparisons: [],
+  const analysisCase = {
+    id: item.id, role: asset.role, conditions: item.conditions,
+    recording: { path: path.relative(path.dirname(absoluteOutput), path.join(rawDirectory, asset.fileName)),
+      bytes: asset.expectedBytes, sha256: asset.integrity.sha256 },
+    provenance: { sourceId: source.id, assetId: asset.id, origin: source.origin,
+      license: source.license.spdx, attribution: source.license.attribution,
+      retrievedAt: source.retrievedAt, permittedUse: source.permittedUse,
+      processing: source.processing, registrySha256: hash(registryBytes),
+      licensePolicySha256: hash(policyBytes), caseCatalogueSha256: hash(catalogueBytes),
+      metadataLimitations: item.limitations, verifiedAssets: evidence },
   };
+  const cases = micPair ? micPair.map((microphone, channel) => ({
+    ...analysisCase,
+    id: `${item.id}-ch${channel + 1}`,
+    conditions: { ...item.conditions, microphone },
+    recording: { ...analysisCase.recording, channel },
+  })) : [analysisCase];
+  const comparisons = micPair ? [{
+    kind: "microphones", reference: cases[0].id, changed: cases[1].id,
+  }] : [];
+  const job = { schemaVersion: 1, evidenceKind: "registered-reference", cases, comparisons };
   await mkdir(path.dirname(absoluteOutput), { recursive: true });
   await writeFile(absoluteOutput, `${JSON.stringify(job, null, 2)}\n`);
   return job;

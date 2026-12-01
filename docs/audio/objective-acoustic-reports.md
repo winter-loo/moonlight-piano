@@ -9,8 +9,9 @@ holdouts, fit the product automatically, or execute in the audio callback.
 The analyzer covers a registered C4 probe and six lossless Yamaha C5 recordings
 from the same Salamander library: A0, C4 and C7 at the lowest and highest
 published velocity layers. The real files establish register and layer coverage.
-They provide one stereo microphone view and leave exact recorded velocity,
-release timing and pedal conditions unspecified. Issue #20 still requires
+The Salamander files provide one stereo microphone view and leave exact
+recorded velocity, release timing and pedal conditions unspecified. Two CC0
+Steinway B C4 files add observations of recorded pedal-up and pedal-down states. Issue #20 still requires
 controlled pedal and sympathetic-resonance pairs and synchronized recordings
 from separate microphone placements, as well as verified numerical strike
 conditions. Synthetic fixtures verify the estimators.
@@ -87,6 +88,42 @@ for note in a0 c4 c7; do
   done
 done
 ```
+
+## Inspect released pedal-up and pedal-down recordings
+
+The [pinned Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e)
+includes Steinway B C4 recordings from the same nominal velocity layer and
+close microphone position with pedal up and down. The publisher normalized both
+articulations. Each report records the declared pedal state. Use the decay
+measurements as exploratory observations from another piano. A controlled
+comparison still requires matched measured strike conditions and a pedal trace.
+
+```sh
+for state in up down; do
+  case_id="vcsl-steinway-b-pedal-$state"
+  node scripts/prepare-acoustic-analysis.mjs --case "$case_id" \
+    --output "work/acoustic-analysis/$case_id-job.json"
+  python3 -m tools.acoustics.cli \
+    --manifest "work/acoustic-analysis/$case_id-job.json" \
+    --output "work/acoustic-analysis/reference-$case_id"
+done
+```
+
+## Compare the two channels of a synchronized stereo capture
+
+```sh
+node scripts/prepare-acoustic-analysis.mjs --case salamander-v3-flac-c4-v16-ab \
+  --output work/acoustic-analysis/salamander-ab-job.json
+python3 -m tools.acoustics.cli --manifest work/acoustic-analysis/salamander-ab-job.json \
+  --output work/acoustic-analysis/reference-salamander-ab
+```
+
+The case uses the two documented C414 microphones in one stereo file. The byte
+hash and distinct source channel indices establish shared capture even though
+the exact strike velocity and pedal state are unknown. The report includes
+relative level, delay, correlation and frequency-dependent phase, transfer gain
+and coherence. The source describes an AB pair near the strings. Player- versus
+audience-position radiation still needs a separately documented recording.
 
 ## Recording conditions still needed for #20
 

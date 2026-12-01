@@ -197,6 +197,94 @@
           "commitPolicy": "never-commit"
         }
       ]
+    },
+    {
+      "id": "vcsl-steinway-b-pedal",
+      "title": "VCSL Steinway B C4 pedal-state recordings",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Versilian Studios and VCSL contributors",
+        "instrument": "Steinway B grand piano",
+        "canonicalUrl": "https://versilian-studios.com/vcsl/",
+        "distributionRepository": "sgossner/VCSL",
+        "distributionCommit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC0-1.0",
+        "evidenceAssetId": "license",
+        "attribution": "Versilian Community Sample Library by Versilian Studios and contributors, CC0 1.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "upstream normalized sustain and non-sustain articulations as documented in NORMALIZED.txt",
+        "download pinned audio and documentary bytes; verify size, Git blob SHA-1 and SHA-256",
+        "measure each pedal-state recording with its published gain setting; do not use peak normalization for physical dynamic-range inference"
+      ],
+      "assets": [
+        {
+          "id": "c4-pedal-up",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "JHPiano_NoSus_Close_C4_vl2_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Grand%20Piano%2C%20Steinway%20B/NoSus/JHPiano_NoSus_Close_C4_vl2_rr1.wav",
+          "expectedBytes": 2260822,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "5f80e0d82e670ab294d58ac9373b4156f2b6d611",
+            "sha256": "9c2020587943a86dec7a8b7178cdac1c254c4f3dfc016bb27acdef1af292827f"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c4-pedal-down",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "JHPiano_Sus_Close_C4_vl2_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Grand%20Piano%2C%20Steinway%20B/Sus/JHPiano_Sus_Close_C4_vl2_rr1.wav",
+          "expectedBytes": 5857738,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "b9398746124d1a95e73ad1b6711e93657be2e884",
+            "sha256": "63a1eabb40bc288d310e68b399ffcd3558c41e628fe45733c120248efdff1e9d"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "normalization-note",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "NORMALIZED.txt",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Grand%20Piano%2C%20Steinway%20B/NORMALIZED.txt",
+          "expectedBytes": 190,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "b6790a98134a31d538eaa943797698e320c976b5",
+            "sha256": "7ae47ef3ae3496c79d32a6814de23c1ed051cf8f8996c67c88cde9a4a0943289"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "license",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "LICENSE",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE",
+          "expectedBytes": 7048,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0e259d42c996742e9e3cba14c677129b2c1b6311",
+            "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+          },
+          "commitPolicy": "never-commit"
+        }
+      ]
     }
   ]
 }
