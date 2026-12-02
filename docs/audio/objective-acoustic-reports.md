@@ -500,3 +500,19 @@ The isolated and repeated-note takes on the same QMUL Disklavier use the same no
 At C7 the dry held note already loses 26.02 dB over these windows. The large decline after release on that recording alone therefore gives insufficient grounds to add a treble damper. At C2 and C4, CC64=127 narrows the released-minus-held difference to +0.07 and +0.17 dB at velocity 96. Each entry compares separate performances. The spread across the ±25 ms window shifts quantifies timing sensitivity. Between-take variability remains unmeasured.
 
 Reproduce each row with `python -m tools.acoustics.disklavier_repetitions --case CASE --isolated-raw work/acoustic-data/raw/qmul-disklavier-pedalling` after ingesting both QMUL sources. The resulting JSON includes paired and independent shift ranges, both source-hash sets and the exact note and pedal events. C4/49 and C4/80 have a registered dry comparison. The three velocity-96 registers also have CC64=64/96/127 comparisons. [Original MIDI and recordings, Beici Liang, CC BY 4.0](https://doi.org/10.5281/zenodo.3242149).
+
+### Piano-rim and rear-room pickup from the same performance
+
+Four mono master tracks from Kimiko Ishizaka’s Bösendorfer 280 performance at Teldex Studio share a 96 kHz, 24-bit timeline of 143,807,971 frames. The session photograph places the U67 ORTF pair (10/11) at the rim and identifies the M50 surround pair (05/06) farther back. The release credits Tobias Lehmann for engineering and Anne-Marie Sylvestre for session production, editing and mixing. The artist’s master-file notice grants CC0, and the album also links CC BY 4.0. The registry retains attribution and verifies the archived publisher notice. [Publisher and track identities](https://kimikoishizaka.bandcamp.com/album/master-tracks-the-open-well-tempered-clavier) · [Archived publisher notice](https://web.archive.org/web/20210127042047id_/https://music.kimiko-piano.com/album/master-tracks-the-open-well-tempered-clavier) · [Annotated session photograph](https://archive.org/download/master-tracks-the-open-well-tempered-clavier/Kimiko%20Ishizaka%20-%20Master%20Tracks-%20The%20Open%20Well-Tempered%20Clavier%20-%20Teldex-Microphone-Placement.jpg)
+
+From section one of each master, verify the registered 2 MiB prefix and decode exactly the common first 768,000 frames. The table uses original channel gains. Stereo RMS averages left and right power. The mono fold averages left and right samples first and compares its power with the stereo average.
+
+| File interval | Rear minus rim RMS | Rim / rear L–R correlation | Rim / rear mono fold |
+| --- | ---: | ---: | ---: |
+| 2–4 s | −8.87 dB | 0.536 / 0.327 | −1.15 / −1.81 dB |
+| 4–6 s | −9.99 dB | −0.014 / 0.049 | −3.07 / −2.80 dB |
+| 6–8 s | −10.16 dB | 0.102 / 0.023 | −2.59 / −2.91 dB |
+
+Run `node scripts/acoustic-data-registry.mjs ingest --source ishizaka-teldex-microphones` followed by `python -m tools.acoustics.teldex`. The report includes four original channel levels per window and same-side cross-spectral comparisons. Measured levels combine instrument radiation, mic characteristics, gain and room. The aligned master tracks document one edited performance. Physical distances, preamp gains, an audience-seat coordinate, absolute propagation time, MIDI and pedal depth remain unknown. [Public distribution inventory](https://archive.org/metadata/master-tracks-the-open-well-tempered-clavier)
+
+Windows and the hosted Linux analysis produced the same six waveform-lag and ambiguity decisions. Across all three windows, the 33 checked channel/stereo levels, mono folds, rear-minus-rim differences and correlations agreed within 5.6 × 10⁻¹⁶ in their reported units. The Linux registry job independently fetched the complete registered collection. [Analysis and report](https://github.com/winter-loo/moonlight-piano/actions/runs/46930902955) · [Ingestion and provenance](https://github.com/winter-loo/moonlight-piano/actions/runs/46930924169)

@@ -207,7 +207,12 @@ function validateOrigin(origin, prefix, errors) {
     if (!nonEmpty(origin?.[key])) errors.push(`${prefix}: origin.${key} is required`);
   }
   if (origin?.canonicalUrl && !origin.canonicalUrl.startsWith("https://")) errors.push(`${prefix}: canonicalUrl must use HTTPS`);
-  if (origin?.distributionDoi !== undefined) {
+  if (origin?.distributionItem !== undefined) {
+    if (origin.distributionItem !== TELDEX_ITEM || origin.distributionRepository !== "Internet Archive" ||
+        origin.canonicalUrl !== TELDEX_PUBLISHER || origin.distributionDoi !== undefined || origin.distributionCommit !== undefined) {
+      errors.push(`${prefix}: archive item must match the reviewed publisher and mirror`);
+    }
+  } else if (origin?.distributionDoi !== undefined) {
     const zenodo = ZENODO_DEPOSITS.has(origin.distributionDoi);
     const known = zenodo ? origin.distributionRepository === "Zenodo" :
       origin.distributionRepository === "Princeton Data Commons" && PRINCETON_DEPOSITS.has(origin.distributionDoi);
@@ -402,14 +407,28 @@ async function optionalReceipt(file) {
 export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
   const range = asset.byteRange;
   const end = range && range.start + asset.expectedBytes - 1;
-  const response = await fetchImpl(asset.url, {
+  const archiveFile = TELDEX_ASSETS.has(asset.url) && asset.url.startsWith(TELDEX_PREFIX);
+  const options = {
     headers: {
       "User-Agent": "moonlight-piano/0.1 (https://github.com/winter-loo/moonlight-piano)",
       ...(range && { Range: `bytes=${range.start}-${end}` }),
     },
-    redirect: "error",
+    redirect: archiveFile ? "manual" : "error",
     signal: AbortSignal.timeout(60_000),
-  });
+  };
+  let response = await fetchImpl(asset.url, options);
+  if (archiveFile && [301, 302, 303, 307, 308].includes(response.status)) {
+    const location = response.headers.get("location");
+    await response.body?.cancel();
+    const mirror = location && URL.canParse(location) ? new URL(location) : null;
+    const itemPath = new URL(asset.url).pathname.replace("/download/", "/items/");
+    if (!mirror || mirror.protocol !== "https:" || !mirror.hostname.endsWith(".archive.org") ||
+        mirror.username || mirror.password || mirror.port || mirror.search || mirror.hash ||
+        !/^\/\d+\/items\//.test(mirror.pathname) || mirror.pathname.replace(/^\/\d+/, "") !== itemPath) {
+      throw new RegistryError("archive redirect does not identify the registered file", "INTEGRITY_MISMATCH");
+    }
+    response = await fetchImpl(mirror.href, { ...options, redirect: "error" });
+  }
   if (!response.ok) {
     await response.body?.cancel();
     const error = new RegistryError(`${sourceId}:${asset.id} download failed with HTTP ${response.status}`, "DOWNLOAD_FAILED");
@@ -603,7 +622,8 @@ export function provenanceReportMarkdown(report) {
       `- License: ${source.license}`,
       `- Attribution: ${source.attribution}`,
       `- Product model fitting: ${source.productModelFitting ? "allowed by registered policy" : "isolated"}`,
-      source.distributionDoi ? `- Distribution DOI: ${source.distributionDoi}` : `- Pinned distribution commit: \`${source.distributionCommit}\``,
+      source.distributionItem ? `- Distribution item: ${source.distributionItem}` :
+        source.distributionDoi ? `- Distribution DOI: ${source.distributionDoi}` : `- Pinned distribution commit: \`${source.distributionCommit}\``,
       `- Ingestion receipt present: ${source.ingested ? "yes" : "no"}`,
       "",
     );
@@ -707,12 +727,29 @@ const ZENODO_DEPOSITS = new Map([
   }],
 ]);
 
+const TELDEX_ITEM = "master-tracks-the-open-well-tempered-clavier";
+const TELDEX_PUBLISHER = `https://kimikoishizaka.bandcamp.com/album/${TELDEX_ITEM}`;
+const TELDEX_PREFIX = `https://archive.org/download/${TELDEX_ITEM}/Kimiko%20Ishizaka%20-%20Master%20Tracks-%20The%20Open%20Well-Tempered%20Clavier%20-%20`;
+const TELDEX_ASSETS = new Set([
+  `https://web.archive.org/web/20210127042047id_/https://music.kimiko-piano.com/album/${TELDEX_ITEM}`,
+  TELDEX_PREFIX + "Teldex-Microphone-Placement.jpg",
+  TELDEX_PREFIX + "05%201-4%20-%20Mic%2005%20%28Neumann%20M50%29-%20Surround%20Left.flac",
+  TELDEX_PREFIX + "06%201-4%20-%20Mic%2006%20%28Neumann%20M50%29-%20Surround%20Right.flac",
+  TELDEX_PREFIX + "10%201-4%20-%20Mic%2010%20%28Neumann%20U67%29-%20ORTF%20Left.flac",
+  TELDEX_PREFIX + "11%201-4%20-%20Mic%2011%20%28Neumann%20U67%29-%20ORTF%20Right.flac",
+]);
+
 function distributionIdentity(origin) {
+  if (origin.distributionItem) return { distributionItem: origin.distributionItem };
   return origin.distributionDoi ? { distributionDoi: origin.distributionDoi } : { distributionCommit: origin.distributionCommit };
 }
 
 function validatePinnedAssetUrl(value, origin = {}) {
   const { distributionRepository: repository, distributionCommit: commit, canonicalUrl, distributionDoi } = origin ?? {};
+  if (origin?.distributionItem !== undefined) {
+    return origin.distributionItem === TELDEX_ITEM && TELDEX_ASSETS.has(value) ? null :
+      "URL must identify a reviewed Teldex master, setup photograph or publisher license record";
+  }
   if (distributionDoi !== undefined) {
     const deposit = ZENODO_DEPOSITS.get(distributionDoi);
     if (deposit) {
