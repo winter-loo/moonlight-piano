@@ -196,3 +196,28 @@ The late-window deficit is also present in isolated bass and midrange strikes. A
 [Checksummed source and render measurements, window definitions and control scripts](isolated-decay-controls.zip). From the repository root, prepare the registered Salamander and Knight sources at registry revision 81a5488. Run `python compare.py RENDERER PACK work/acoustic-data/raw OUTPUT`, followed by `python a4_controls.py RENDERER PACK OUTPUT`. All 32 source and output hashes and all available window values were checked against the WAVs. These are development measurements of specific recordings with their native gains and pickup conditions.
 
 At A0 the intrinsic decay and the two bridge resistances can also be varied independently. At velocity 24 the late-window drop changed from 18.58 to 12.92 dB when intrinsic decay times doubled, and to 15.35 dB when only the A0 unison and soundboard port resistances were halved. Together these changes gave 9.72 dB. A threefold intrinsic decay time and one-third port resistances gave 6.70 and 6.85 dB at velocities 24 and 96, inside the observed late-window range of the two calibration pianos. At 0.90–1.10 s the corresponding drops were only 2.99 and 3.05 dB. Agreement at one time and one key does not determine a bass-scale voicing. The same archive contains all ten float output hashes and the control script. Run `python a0_controls.py RENDERER PACK OUTPUT` after the isolated-note comparison.
+
+### Matched Disklavier pedal inputs on the full pack
+
+Twelve float renders replayed the C2, C4 and C7 isolated strikes and release velocities from the [QMUL recordings](https://github.com/winter-loo/moonlight-piano/blob/8883d57/docs/audio/objective-acoustic-reports.md#matched-pedal-depths-on-a-yamaha-disklavier). The model received the original CC64 values and event intervals. Within each strike the 1.65–1.90 s stereo RMS was measured relative to 0.10–0.35 s after its observed attack. Subtracting the full-pedal result yielded the following single-strike contrasts in dB.
+
+| Note | Recorded half minus full | Model half minus full | Recorded three-quarter minus full | Model three-quarter minus full |
+| --- | ---: | ---: | ---: | ---: |
+| C2 | −3.76 | −38.44 | +0.05 | −9.71 |
+| C4 | −14.14 | −38.69 | −0.62 | −9.69 |
+| C7 | +6.97 | approximately 0 | +1.01 | approximately 0 |
+
+The prototype removes substantially more energy after partial lift in the two damped registers. C7 is above the pack's damper range; the modeled difference is below 0.000001 dB. Room pickup, other strings and between-strike differences contribute to each recording. The C7 observation cannot identify a direct C7 damper force.
+
+A separate [repeated-C4 recording](https://github.com/winter-loo/moonlight-piano/blob/3eff10f/docs/audio/objective-acoustic-reports.md#repeated-c4-with-a-matched-dry-release) has equal first-strike and release commands for all four CC64 settings. Twelve further renders tested the first release, ending before the next strike. They varied only the C4 damper strength in the pack. The first-gap level at 0.54–0.72 s is relative to the earlier held level at 0.10–0.25 s. All levels are dB.
+
+| C4 damper strength | Dry | Half | Three-quarter | Full |
+| --- | ---: | ---: | ---: | ---: |
+| Recorded | −28.04 | −15.23 | −2.13 | −2.27 |
+| Current 1.00 | −43.62 | −19.65 | −12.26 | −9.68 |
+| Control 0.50 | −28.19 | −14.84 | −10.98 | −9.68 |
+| Control 0.25 | −19.50 | −12.31 | −10.34 | −9.68 |
+
+Half strength brought the dry and half-pedal measurements to within 0.39 dB of these two observations. It leaves discrepancies of 8.85 and 7.41 dB in the three-quarter and full-pedal recordings. Changing damper strength cannot correct the full-pedal decay when the damper is entirely lifted. These control packs remain experimental. This is calibration against one real piano and capture, with no Pianoteq or listener result.
+
+[Reproduction scripts, float hashes, shifted windows and paired results](disklavier-pedal-controls.zip). With the source reports from commits 8883d57 and 3eff10f respectively, run `python replay.py MEASUREMENT_SCRIPT ISOLATED_REPORT RENDERER PACK OUTPUT` using `tools/acoustics/disklavier.py` from 8883d57, then `python repeated_controls.py REPEATED_REPORT RENDERER PACK OUTPUT`. Reproduce the native float renderer from 9da064a at 44.1 kHz. The reports bind the source and engine results by hash.
