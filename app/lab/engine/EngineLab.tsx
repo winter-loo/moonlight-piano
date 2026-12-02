@@ -20,6 +20,7 @@ import { mariageAmourContent } from "@/lib/music/content/mariage-amour";
 import { beatsToSeconds } from "@/lib/music/tempo";
 
 type DamperGesture = "release" | "repeat" | "half" | "repedal";
+type ActionGesture = "slow-repeat" | "fast-repeat" | "slow-release" | "fast-release";
 
 type LogEntry = {
   id: number;
@@ -328,7 +329,7 @@ export function EngineLab() {
     setVelocitySweep(sweep);
   }, [canChooseKey, selectedEngineId, octaveNote]);
 
-  const playDamperGesture = (gesture: DamperGesture) => {
+  const playDamperGesture = (gesture: DamperGesture | ActionGesture) => {
     const engine = engineRef.current;
     if (!engine?.snapshot().ready) return;
     releaseTimersRef.current.forEach((timer) => window.clearTimeout(timer));
@@ -338,10 +339,22 @@ export function EngineLab() {
     const { currentSampleFrame, sampleRate } = engine.clock();
     const start = currentSampleFrame + Math.max(384, Math.round(0.05 * sampleRate));
     const time = (seconds: number) => atSampleFrame(start + Math.round(seconds * sampleRate));
-    const sourceId = "c4-damper";
-    const on = (seconds: number) => ({ type: "note-on" as const, note: 60, sourceId, velocity, time: time(seconds) });
-    const off = (seconds: number) => ({ type: "note-off" as const, note: 60, sourceId, releaseVelocity: 0.5, time: time(seconds) });
+    const sourceId = "lab-key-action";
+    const note = isPhysicalKeyboard ? octaveNote : 60;
+    const on = (seconds: number) => ({ type: "note-on" as const, note, sourceId, velocity, time: time(seconds) });
+    const off = (seconds: number, releaseVelocity = 0.5) => ({ type: "note-off" as const, note, sourceId, releaseVelocity, time: time(seconds) });
     const sustain = (seconds: number, position: number) => ({ type: "sustain" as const, position, time: time(seconds) });
+    if (gesture === "slow-repeat" || gesture === "fast-repeat") {
+      const interval = gesture === "slow-repeat" ? 0.5 : 0.125;
+      engine.dispatch(Array.from({ length: 6 }, (_, i) => [
+        on(i * interval), off(i * interval + 0.08),
+      ]).flat());
+      return;
+    }
+    if (gesture === "slow-release" || gesture === "fast-release") {
+      engine.dispatch([on(0), off(0.4, (gesture === "slow-release" ? 16 : 112) / 127)]);
+      return;
+    }
     const held = [on(0), off(0.4)];
     if (gesture === "repeat") engine.dispatch([...held, on(0.43), off(0.8), on(0.87), off(1.2)]);
     if (gesture === "release") engine.dispatch(held);
@@ -527,6 +540,17 @@ export function EngineLab() {
                 <button type="button" disabled={!engineSnapshot?.ready || sweepRunning} onClick={() => playVelocitySweep("listening")}>当前音 ppp–fff</button>
               </div>
             </>
+          )}
+          {isPhysicalKeyboard && (
+            <fieldset disabled={!engineSnapshot?.ready}>
+              <legend>当前琴键的复奏与松键</legend>
+              <div className="dialog-actions">
+                <button type="button" onClick={() => playDamperGesture("slow-repeat")}>慢复奏 · 2 Hz</button>
+                <button type="button" onClick={() => playDamperGesture("fast-repeat")}>快复奏 · 8 Hz</button>
+                <button type="button" onClick={() => playDamperGesture("slow-release")}>慢松键 · 16</button>
+                <button type="button" onClick={() => playDamperGesture("fast-release")}>快松键 · 112</button>
+              </div>
+            </fieldset>
           )}
           {selectedEngineId === "physical-unison" && (
             <fieldset disabled={!engineSnapshot?.ready}>

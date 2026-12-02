@@ -148,6 +148,33 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
     return Number(voices?.nextElementSibling?.textContent) > 0;
   });
   await selector.selectOption("108");
+  await page.evaluate(() => {
+    window.actionMessages = [];
+    const post = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (message, ...rest) {
+      if (message?.sourceId === "lab-key-action") window.actionMessages.push(message);
+      return post.call(this, message, ...rest);
+    };
+    window.restoreActionPort = () => { MessagePort.prototype.postMessage = post; };
+  });
+  const rate = Number.parseInt(await value("采样率").innerText(), 10);
+  for (const [label, count, interval, hold, release] of [
+    ["慢复奏 · 2 Hz", 6, 0.5, 0.08, 0.5], ["快复奏 · 8 Hz", 6, 0.125, 0.08, 0.5],
+    ["慢松键 · 16", 1, 0, 0.4, 16 / 127], ["快松键 · 112", 1, 0, 0.4, 112 / 127],
+  ]) {
+    await page.getByRole("button", { name: label }).click();
+    const events = await page.evaluate(() => window.actionMessages.splice(0));
+    assert.equal(events.length, 2 * count);
+    for (let i = 0; i < count; i++) {
+      const [on, off] = events.slice(2 * i, 2 * i + 2);
+      assert.deepEqual([on.kind, off.kind, on.note, off.note], [1, 2, 108, 108]);
+      assert.equal(on.value, events[0].value);
+      assert.equal(off.value, release);
+      assert.equal(on.frame - events[0].frame, Math.round(i * interval * rate));
+      assert.equal(off.frame - events[0].frame, Math.round((i * interval + hold) * rate));
+    }
+  }
+  await page.evaluate(() => window.restoreActionPort());
   await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
   await waitValue("queue overflow", "0");
   const file = page.getByLabel("全键盘模型文件（可选）");

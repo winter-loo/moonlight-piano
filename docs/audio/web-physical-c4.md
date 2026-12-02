@@ -115,3 +115,5 @@ without losing sample-frame progress, stop, and switch back to the basic piano.
 `test:score-audio` protects
 the existing basic piano's standalone practice-player integration. A preinstalled
 compatible Chromium can be selected with `PIANO_CHROMIUM_PATH`.
+
+In the 88-key lab, select a key and attack velocity to compare six equal strikes at 2 or 8 Hz. Each press lasts 80 ms, leaving 420 or 45 ms before the next strike. The two release gestures hold the same note for 400 ms and vary only the MIDI release velocity (16 or 112). Each button starts from reset so that damper and string history within a sequence are repeatable.
