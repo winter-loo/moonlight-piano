@@ -320,6 +320,7 @@ fn compile_group<const N: usize>(
     Ok(unison::StringGroup {
         partials,
         bridge_inverse_mass,
+        bridge_velocity: 0.0,
     })
 }
 

@@ -17,20 +17,18 @@ pub struct Partial<const N: usize> {
 pub struct StringGroup<const N: usize> {
     pub partials: [Option<Partial<N>>; MODE_CAPACITY],
     pub bridge_inverse_mass: f64,
+    pub bridge_velocity: f64,
 }
 
 impl<const N: usize> BridgePort for StringGroup<N> {
     fn velocity_mps(&self) -> f64 {
-        self.partials
-            .iter()
-            .flatten()
-            .map(|p| p.bridge_shape * p.model.bridge_velocity_mps())
-            .sum()
+        self.bridge_velocity
     }
     fn inverse_mass_per_kg(&self) -> f64 {
         self.bridge_inverse_mass
     }
     fn apply_impulse(&mut self, impulse_ns: f64) {
+        self.bridge_velocity += impulse_ns * self.bridge_inverse_mass;
         for partial in self.partials.iter_mut().flatten() {
             partial
                 .model
@@ -78,11 +76,12 @@ impl<const N: usize> StringGroup<N> {
             })
             .sum()
     }
-    fn free_frame(&mut self, action: &mut KeyAction) -> f64 {
+    fn free_frame<const BOARD: bool>(&mut self, action: &mut KeyAction) -> f64 {
         let mut energies = [0.0; HAMMER_SUBSTEPS];
         let mut losses = [0.0; HAMMER_SUBSTEPS];
         let mut position = 0.0;
         let mut output = 0.0;
+        self.bridge_velocity = 0.0;
         for p in self.partials.iter_mut().flatten() {
             for step in 0..HAMMER_SUBSTEPS {
                 let (energy, loss) = p.model.free_step();
@@ -90,7 +89,11 @@ impl<const N: usize> StringGroup<N> {
                 losses[step] += loss;
             }
             position += p.model.contact_position_m();
-            output += p.radiation * p.model.bridge_velocity_mps();
+            let velocity = p.model.bridge_velocity_mps();
+            output += p.radiation * velocity;
+            if BOARD {
+                self.bridge_velocity += p.bridge_shape * velocity;
+            }
         }
         for (energy, loss) in energies.into_iter().zip(losses) {
             action.diagnostics.dissipated_energy_joules += loss;
@@ -99,7 +102,7 @@ impl<const N: usize> StringGroup<N> {
         output
     }
 
-    fn frame(
+    fn frame<const BOARD: bool>(
         &mut self,
         action: &mut KeyAction,
         sounded: bool,
@@ -119,7 +122,7 @@ impl<const N: usize> StringGroup<N> {
             return 0.0;
         }
         if !action.hammer_active {
-            return self.free_frame(action);
+            return self.free_frame::<BOARD>(action);
         }
         let h = action.step_seconds;
         for _ in 0..HAMMER_SUBSTEPS {
@@ -148,14 +151,20 @@ impl<const N: usize> StringGroup<N> {
             }
             action.finish_contact(compression, position, energy, force);
         }
-        self.partials
-            .iter()
-            .flatten()
-            .map(|p| p.radiation * p.model.bridge_velocity_mps())
-            .sum()
+        let mut output = 0.0;
+        self.bridge_velocity = 0.0;
+        for p in self.partials.iter().flatten() {
+            let velocity = p.model.bridge_velocity_mps();
+            output += p.radiation * velocity;
+            if BOARD {
+                self.bridge_velocity += p.bridge_shape * velocity;
+            }
+        }
+        output
     }
 
     fn reset(&mut self, width: f64) {
+        self.bridge_velocity = 0.0;
         for p in self.partials.iter_mut().flatten() {
             p.model.reset();
         }
@@ -213,7 +222,7 @@ impl UnisonKey {
         self.action.apply_event(event, position);
         self.sounded |= self.action.hammer_active;
     }
-    fn frame(&mut self) -> f64 {
+    fn frame<const BOARD: bool>(&mut self) -> f64 {
         let changing = self.width != self.target_width;
         if changing {
             let increment = 50.0 * self.action.step_seconds * HAMMER_SUBSTEPS as f64;
@@ -225,13 +234,13 @@ impl UnisonKey {
         }
         let value = match &mut self.group {
             Courses::Single(group) => {
-                group.frame(&mut self.action, self.sounded, self.width, changing)
+                group.frame::<BOARD>(&mut self.action, self.sounded, self.width, changing)
             }
             Courses::Double(group) => {
-                group.frame(&mut self.action, self.sounded, self.width, changing)
+                group.frame::<BOARD>(&mut self.action, self.sounded, self.width, changing)
             }
             Courses::Triple(group) => {
-                group.frame(&mut self.action, self.sounded, self.width, changing)
+                group.frame::<BOARD>(&mut self.action, self.sounded, self.width, changing)
             }
         };
         self.gain * value
@@ -295,7 +304,7 @@ impl RenderInstrument for UnisonKeyboard<'_> {
         }
     }
     fn render_frame(&mut self) -> f64 {
-        self.keys.iter_mut().map(UnisonKey::frame).sum()
+        self.keys.iter_mut().map(UnisonKey::frame::<false>).sum()
     }
     fn key_down(&self) -> bool {
         self.keys.iter().any(|key| key.action.key_down)
@@ -328,7 +337,7 @@ impl BoardKeyboard<'_> {
                 key.action.diagnostics.bridge_work_joules += work.string_work_j;
                 *self.dissipated += work.loss_j;
             }
-            dry += key.frame();
+            dry += key.frame::<true>();
         }
         *self.dissipated += self.board.step();
         self.board

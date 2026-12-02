@@ -40,7 +40,7 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
-  await page.goto(`${origin}/lab/engine`);
+  await page.goto(`${origin}/lab/engine`, { waitUntil: "networkidle" });
   await page.getByRole("combobox").selectOption("physical-c4");
   await page.getByRole("button", { name: "启动", exact: true }).click();
   const value = label => page.getByText(label, { exact: true }).locator("..").locator("dd");

@@ -18,7 +18,7 @@ if actual != expected:
 # Parameter validation, model parsing and octave assembly allocate only in new.
 # The render wrappers borrow buffers, update fixed-size state and map errors.
 # The concrete mono and stereo render entry points are checked in the independent object audit.
-expected_wrapper_sha256 = '1c51b19b85f637071adb0a5db2751b77a5f58f327b5f8f1e8685c7c2cf75cdc4'
+expected_wrapper_sha256 = '56c79a77babc0ece89f2116425539a4b780d669a93b948bad10cf7af5a3b7d51'
 if hashlib.sha256((source/'lib.rs').read_bytes().replace(b'\r\n', b'\n')).hexdigest() != expected_wrapper_sha256:
     raise SystemExit('Public render wrapper changed: re-audit call closure and allocation/error paths')
 for filename in ('realtime.rs', 'basic.rs', 'unison.rs', '../../moonlight-physics/src/unison/state.rs', '../../moonlight-physics/src/soundboard/state.rs'):

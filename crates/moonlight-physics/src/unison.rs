@@ -85,6 +85,7 @@ impl<const N: usize> UnisonPartial<N> {
                 resistance,
                 hammer: spec.hammer_weight,
                 bridge: spec.bridge_weight,
+                impulse_velocity_scale: spec.bridge_weight / mass,
                 stiffness_anchors: [stiffness; 3],
                 free_resistance: resistance,
                 ..Axis::default()
