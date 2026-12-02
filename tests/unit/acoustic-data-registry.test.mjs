@@ -50,6 +50,17 @@ test("Princeton DOI sources bind each recording to its own catalogued deposit", 
   assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /one reviewed Princeton deposit/);
 });
 
+test("Zenodo ranges stay within the reviewed file for their own deposit", async () => {
+  const [registry, policy, splits, holdout] = await fixtureDocuments();
+  const source = registry.sources.find(item => item.id === "plath-concert-grand-c4");
+  const entry = source.assets.find(asset => asset.kind === "zip-entry");
+  const url = entry.url;
+  for (const invalid of [url.replace("3271370", "3242149"), url.replace("Data.zip", "IMG_0001.JPG")]) {
+    entry.url = invalid;
+    assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /declared Zenodo deposit/);
+  }
+});
+
 test("Git blob integrity detects byte changes", async () => {
   const [registry] = await fixtureDocuments();
   const asset = registry.sources[0].assets[0];
