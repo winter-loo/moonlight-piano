@@ -59,3 +59,20 @@ Three 48 kHz sweeps explored alternatives. Seven spring settings from 0 to 100,0
 The continuous-pedal test holds a C-major chord while stepping through six pedal positions. It compares the first sample at each change with a render of the identical event history through that sample without the new pedal event. At 44.1 and 48 kHz the maximum differences were 4.66e−10 and 1.16e−10 of full scale. C5 received energy without a hammer strike, its damper approached the new position, the struck keys stayed open and the board retained stored energy. Maximum recorded whole-system balance error was 2.16e−14 J. These checks cover discontinuities at the tested edges. A listener still needs to assess pedal artifacts over the full passages.
 
 On the shared Windows i7-10510U, the revised dense-pedal scene missed 1,939 of 16,384 callbacks, with a worst deadline ratio of 2.562. Peak configured and active coordinates were 538, with 33 active strings and 180,208 bytes of engine state. The strict realtime gate remains open. All four GitHub checks passed at 7dccaaa. Local Chromium exercised all ten mode meters. Native PCM16 and both WASM builds agreed within half a quantization step at 44.1 and 48 kHz in 64- and 512-frame blocks. The scalar and SIMD float outputs were identical. [Shared-machine timing report and ordered trace](windows-ten-modes.zip)
+
+## Callback costs by score position
+
+In the ten-mode 48 kHz, 64-frame trace above, each of the 32 first chord attacks missed its deadline. Median deadline ratios at the first attack, second attack and sustained block 11 were 1.45, 1.24 and 0.73. At 128 frames the first attack missed all 32 deadlines and the second missed 20. Several damper-moving blocks also had median ratios close to one. Event positions repeat every 64 blocks in the benchmark.
+
+Two implementations changed the storage and evaluation order without changing the physical equations. [a37fcd1](https://github.com/winter-loo/moonlight-piano/commit/a37fcd1) grouped coefficients across string coordinates. [591c2b8](https://github.com/winter-loo/moonlight-piano/commit/591c2b8) additionally kept positions and velocities local to the four free substeps. All eight scene checksums matched the baseline in every 256-block run. The measurements did not establish a repeatable deadline improvement. The release path continues to use the prior layout.
+
+| Build in run order | Process cycles, billions | Misses / 2,048 |
+| --- | ---: | ---: |
+| baseline | 35.78 | 151 |
+| columns | 34.63 | 258 |
+| steps | 37.16 | 324 |
+| steps | 33.75 | 119 |
+| columns | 35.51 | 188 |
+| baseline | 35.30 | 323 |
+
+Each process ran 256 measured callbacks and 256 warm-up callbacks in each of eight cases. Windows process-cycle totals include initialization and warm-up. The 512-block crossover with the baseline and coefficient-only builds also had misses in all four runs. The archive includes JSON reports, ordered traces and the measurement wrapper. The shared-host data cannot certify a dedicated deadline. [Experiment records](callback-layout-probes.zip)
