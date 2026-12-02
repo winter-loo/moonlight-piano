@@ -23,6 +23,10 @@ def measure(directory, renderer, model, rate, note):
                     "--block-size", "128", "--output-dir", str(directory)],
                    check=True, stdout=subprocess.DEVNULL)
     wav = directory / "octave-reference.wav"
+    return analyze_strike(wav, rate, note)
+
+
+def analyze_strike(wav, rate, note):
     with wave.open(str(wav)) as audio:
         if (audio.getframerate(), audio.getnchannels(), audio.getsampwidth(),
                 audio.getnframes()) != (rate, 2, 2, round(0.8 * rate)):
@@ -44,7 +48,16 @@ def measure(directory, renderer, model, rate, note):
         raise ValueError(f"Unresolved fundamental near {target} Hz")
     a, b, c = np.log(power[k - 1:k + 2])
     hz = (k + 0.5 * (a - c) / (a - 2*b + c)) * rate / nfft
-    return {"peak": float(peak), "heldRms": float(rms), "dominantFundamentalHz": float(hz)}
+    frequencies = np.fft.rfftfreq(nfft, 1 / rate)
+    band = np.flatnonzero((frequencies >= target * 2**(-24/1200)) &
+                          (frequencies <= target * 2**(24/1200)))
+    cents = 1200 * np.log2(frequencies[band] / target)
+    center = np.average(cents, weights=power[band])
+    band_peak = np.max(power[band])
+    peaks = [{"hz": float(frequencies[i]), "relativeDb": float(10*np.log10(power[i]/band_peak))}
+             for i in band if power[i] > max(power[i-1], power[i+1]) and power[i] >= 0.05*band_peak]
+    return {"peak": float(peak), "heldRms": float(rms), "dominantFundamentalHz": float(hz),
+            "fundamentalBandCenterCents": float(center), "fundamentalBandPeaks": peaks}
 
 
 def main():
@@ -59,7 +72,7 @@ def main():
     models = {"baseline": args.baseline.resolve(), "candidate": args.candidate.resolve()}
     report = {"modelSha256": {name: hashlib.sha256(path.read_text().encode()).hexdigest()
                               for name, path in models.items()}, "seed": 17, "velocity": 0.78,
-              "heldWindowSeconds": [0.10, 0.70], "rates": {}}
+              "heldWindowSeconds": [0.10, 0.70], "fundamentalBandHalfWidthCents": 24, "rates": {}}
     for rate in (44100, 48000):
         rows = []
         for note in range(60, 73):
