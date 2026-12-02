@@ -112,6 +112,16 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
   await page.getByRole("button", { name: /等响度试听 A4/ }).click();
   assert.equal(await value("queue overflow").innerText(), "0");
 
+  await engineSelector.selectOption("physical-board");
+  await waitValue("就绪", "是");
+  await page.getByRole("button", { name: "C 大三和弦", exact: true }).click();
+  await page.waitForFunction(() => {
+    const field = Array.from(document.querySelectorAll("dt")).find(node => node.textContent === "音板储能");
+    return Number.parseFloat(field?.nextElementSibling?.textContent) > 0 && document.querySelectorAll("meter").length === 9;
+  });
+  assert.equal(await value("振动模态").innerText(), "9 / 9");
+  assert.equal(await value("queue overflow").innerText(), "0");
+
   // Switching back preserves the accepted default engine's controls.
   await engineSelector.selectOption("basic-piano");
   await waitValue("就绪", "是");

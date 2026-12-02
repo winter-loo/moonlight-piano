@@ -2,8 +2,8 @@
 
 mod octave;
 pub use octave::{
-    parse_rigid_octave, OctaveKey, RigidOctave, StringCourse, OCTAVE_FIRST, OCTAVE_LAST,
-    OCTAVE_MAGIC,
+    parse_rigid_octave, OctaveBoard, OctaveKey, RigidOctave, StringCourse, OCTAVE_FIRST,
+    OCTAVE_LAST, OCTAVE_MAGIC, OCTAVE_PORTS,
 };
 
 use std::error::Error;

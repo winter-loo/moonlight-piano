@@ -16,6 +16,7 @@ use realtime::{ModalBank, RealtimeState, RenderError, MODE_CAPACITY};
 
 #[derive(Debug)]
 pub enum ProcessError {
+    ChannelLengthMismatch,
     InvalidModel(ModelError),
     InvalidHammerParameters,
     EmptyOutput,
@@ -39,6 +40,7 @@ impl Error for ProcessError {}
 impl From<RenderError> for ProcessError {
     fn from(error: RenderError) -> Self {
         match error {
+            RenderError::ChannelLengthMismatch => Self::ChannelLengthMismatch,
             RenderError::EmptyOutput => Self::EmptyOutput,
             RenderError::BlockTooLarge => Self::BlockTooLarge,
             RenderError::TooManyEvents => Self::TooManyEvents,
@@ -210,7 +212,35 @@ impl PianoEngine {
 const OCTAVE_KEYS: usize = (OCTAVE_LAST - OCTAVE_FIRST + 1) as usize;
 pub struct OctaveEngine {
     realtime: OctaveState,
+    board: Option<Box<InstalledBoard>>,
 }
+
+struct InstalledBoard {
+    model: moonlight_physics::soundboard::Soundboard<OCTAVE_KEYS>,
+    gain: f64,
+    dissipated: f64,
+}
+
+impl InstalledBoard {
+    fn keyboard<'a>(&'a mut self, keys: &'a mut [unison::UnisonKey]) -> unison::BoardKeyboard<'a> {
+        unison::BoardKeyboard {
+            strings: unison::UnisonKeyboard { keys },
+            board: self.model.borrow_mut(),
+            gain: self.gain,
+            dissipated: &mut self.dissipated,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct BoardDiagnostics {
+    pub energy_j: f64,
+    pub active_modes: usize,
+    pub dissipated_j: f64,
+    pub string_work_j: f64,
+    pub system_balance_error_j: f64,
+}
+
 enum OctaveState {
     Rigid(Box<realtime::KeyboardState>),
     Unison(Box<[unison::UnisonKey]>),
@@ -273,6 +303,8 @@ fn compile_group<const N: usize>(
         partials[i] = Some(unison::Partial {
             model,
             radiation: mode.amplitude,
+            // Normalized end slopes have alternating signs in a sine modal basis.
+            bridge_shape: if i % 2 == 0 { 1.0 } else { -1.0 },
             damper_rate: 48.0 * (mode.frequency_hz / fundamental).sqrt(),
         });
         count += 1;
@@ -280,7 +312,15 @@ fn compile_group<const N: usize>(
     if count == 0 {
         return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount));
     }
-    Ok(unison::StringGroup { partials })
+    let bridge_inverse_mass = partials
+        .iter()
+        .flatten()
+        .map(|p| p.bridge_shape * p.bridge_shape * p.model.bridge_inverse_mass_per_kg())
+        .sum();
+    Ok(unison::StringGroup {
+        partials,
+        bridge_inverse_mass,
+    })
 }
 
 impl OctaveEngine {
@@ -322,7 +362,32 @@ impl OctaveEngine {
             }
         }
         if !coupled.is_empty() {
+            let board = octave
+                .board
+                .as_ref()
+                .map(|spec| {
+                    moonlight_physics::soundboard::Soundboard::new(
+                        &spec.modes,
+                        1.0 / f64::from(rate),
+                        spec.port_resistance,
+                    )
+                    .map(|model| {
+                        Box::new(InstalledBoard {
+                            model,
+                            gain: spec.output_gain,
+                            dissipated: 0.0,
+                        })
+                    })
+                    .map_err(|_| {
+                        ProcessError::InvalidModel(ModelError::InvalidMode {
+                            index: 0,
+                            reason: "invalid shared board",
+                        })
+                    })
+                })
+                .transpose()?;
             return Ok(Self {
+                board,
                 realtime: OctaveState::Unison(coupled.into_boxed_slice()),
             });
         }
@@ -330,6 +395,7 @@ impl OctaveEngine {
             .try_into()
             .map_err(|_| ProcessError::InvalidModel(ModelError::InvalidNote))?;
         Ok(Self {
+            board: None,
             realtime: OctaveState::Rigid(Box::new(realtime::KeyboardState {
                 keys,
                 sounded: [false; OCTAVE_KEYS],
@@ -345,7 +411,11 @@ impl OctaveEngine {
         let result = match &mut self.realtime {
             OctaveState::Rigid(keyboard) => keyboard.process_block(start, events, output),
             OctaveState::Unison(keys) => {
-                unison::UnisonKeyboard { keys }.process_block(start, events, output)
+                if let Some(board) = &mut self.board {
+                    board.keyboard(keys).process_block(start, events, output)
+                } else {
+                    unison::UnisonKeyboard { keys }.process_block(start, events, output)
+                }
             }
         };
         if result.is_err() && output.len() <= MAX_BLOCK_FRAMES {
@@ -353,6 +423,66 @@ impl OctaveEngine {
         }
         result.map_err(ProcessError::from)
     }
+    pub fn process_stereo_block(
+        &mut self,
+        start: u64,
+        events: &[PianoEvent],
+        left: &mut [f32],
+        right: &mut [f32],
+    ) -> Result<BlockReport, ProcessError> {
+        let result = if left.len() != right.len() {
+            Err(ProcessError::ChannelLengthMismatch)
+        } else if let (Some(board), OctaveState::Unison(keys)) =
+            (&mut self.board, &mut self.realtime)
+        {
+            board
+                .keyboard(keys)
+                .process_stereo_block(start, events, left, right)
+                .map_err(ProcessError::from)
+        } else {
+            self.process_block(start, events, left).inspect(|_| {
+                right.copy_from_slice(left);
+            })
+        };
+        if result.is_err() {
+            if left.len() <= MAX_BLOCK_FRAMES {
+                left.fill(0.0);
+            }
+            if right.len() <= MAX_BLOCK_FRAMES {
+                right.fill(0.0);
+            }
+        }
+        result
+    }
+
+    pub fn board_mode_energies(&self) -> Option<impl ExactSizeIterator<Item = f64> + '_> {
+        Some(self.board.as_ref()?.model.mode_energies_j())
+    }
+
+    pub fn board_diagnostics(&self) -> Option<BoardDiagnostics> {
+        let board = self.board.as_ref()?;
+        let OctaveState::Unison(keys) = &self.realtime else {
+            return None;
+        };
+        let mut d = BoardDiagnostics {
+            dissipated_j: board.dissipated,
+            ..BoardDiagnostics::default()
+        };
+        for energy in board.model.mode_energies_j() {
+            d.energy_j += energy;
+            d.active_modes += usize::from(energy > 0.0);
+        }
+        d.system_balance_error_j = d.energy_j + d.dissipated_j;
+        for key in keys {
+            let k = &key.action.diagnostics;
+            d.string_work_j += k.bridge_work_joules;
+            d.system_balance_error_j += k.total_energy_joules + k.dissipated_energy_joules
+                - k.input_energy_joules
+                - k.tuning_work_joules;
+        }
+        Some(d)
+    }
+
     pub fn sustain_position(&self) -> f64 {
         match &self.realtime {
             OctaveState::Rigid(keyboard) => keyboard.keys[0].action.pedal_lift,
@@ -366,6 +496,12 @@ impl OctaveEngine {
             active_strings: 0,
             state_bytes: std::mem::size_of::<Self>(),
         };
+        if let Some(board) = &self.board {
+            counts.configured_modes += board.model.mode_energies_j().len();
+            counts.active_modes += board.model.mode_energies_j().filter(|v| *v > 0.0).count();
+            counts.state_bytes +=
+                std::mem::size_of_val(board.as_ref()) + board.model.mode_storage_bytes();
+        }
         let keyboard = match &self.realtime {
             OctaveState::Rigid(keyboard) => {
                 counts.state_bytes += std::mem::size_of_val(keyboard.as_ref());

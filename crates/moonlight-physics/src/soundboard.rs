@@ -1,5 +1,4 @@
 //! A reduced soundboard with reciprocal string ports and two velocity pickups.
-use crate::unison::UnisonPartial;
 
 /// Mode shape at each bridge attachment and pickup, with a common normalization.
 #[derive(Debug, Clone, Copy)]
@@ -19,53 +18,9 @@ pub enum BoardError {
     InvalidResistance,
 }
 
-/// The same projection maps string velocities to a bridge port and an impulse
-/// back to the strings. Mobility is the change in projected velocity per N·s.
-pub trait BridgePort {
-    fn velocity_mps(&self) -> f64;
-    fn inverse_mass_per_kg(&self) -> f64;
-    fn apply_impulse(&mut self, impulse_ns: f64);
-}
-
-impl<const N: usize> BridgePort for UnisonPartial<N> {
-    fn velocity_mps(&self) -> f64 {
-        self.bridge_velocity_mps()
-    }
-    fn inverse_mass_per_kg(&self) -> f64 {
-        self.bridge_inverse_mass_per_kg()
-    }
-    fn apply_impulse(&mut self, impulse_ns: f64) {
-        self.apply_bridge_impulse(impulse_ns);
-    }
-}
-
-#[derive(Debug, Default)]
-pub struct Exchange {
-    /// Positive when a string port receives work from the board.
-    pub string_work_j: f64,
-    pub board_work_j: f64,
-    pub loss_j: f64,
-}
-
-struct Mode<const P: usize> {
-    mass: f64,
-    stiffness: f64,
-    resistance: f64,
-    velocity_factor: f64,
-    position_factor: f64,
-    shape: [f64; P],
-    acceleration_shape: [f64; P],
-    pickups: [f64; 2],
-    position: f64,
-    velocity: f64,
-}
-
-pub struct Soundboard<const P: usize> {
-    modes: Box<[Mode<P>]>,
-    inverse_masses: [f64; P],
-    resistance_step: [f64; P],
-    step_seconds: f64,
-}
+mod state;
+pub use state::{BoardState, BridgePort, Exchange, Mode};
+pub type Soundboard<const P: usize> = BoardState<P, Box<[Mode<P>]>>;
 
 impl<const P: usize> Soundboard<P> {
     pub fn new(
@@ -127,65 +82,5 @@ impl<const P: usize> Soundboard<P> {
             resistance_step: resistance_ns_per_m.map(|r| r * h),
             step_seconds: h,
         })
-    }
-
-    /// Implicit midpoint coupling of a string port with the local board velocity.
-    /// Equal and opposite impulses dissipate R * dt * midpoint_slip².
-    pub fn couple(&mut self, port: usize, strings: &mut impl BridgePort) -> Option<Exchange> {
-        let &rh = self.resistance_step.get(port)?;
-        if rh == 0.0 {
-            return Some(Exchange::default());
-        }
-        let board_velocity: f64 = self.modes.iter().map(|m| m.shape[port] * m.velocity).sum();
-        let board_inverse_mass = self.inverse_masses[port];
-        let string_velocity = strings.velocity_mps();
-        let string_inverse_mass = strings.inverse_mass_per_kg();
-        let slip = (string_velocity - board_velocity)
-            / (1.0 + 0.5 * rh * (board_inverse_mass + string_inverse_mass));
-        let impulse = rh * slip;
-        strings.apply_impulse(-impulse);
-        for mode in &mut self.modes {
-            mode.velocity += mode.acceleration_shape[port] * impulse;
-        }
-        Some(Exchange {
-            string_work_j: -impulse * (string_velocity - 0.5 * impulse * string_inverse_mass),
-            board_work_j: impulse * (board_velocity + 0.5 * impulse * board_inverse_mass),
-            loss_j: impulse * slip,
-        })
-    }
-
-    /// Advance the free, damped board once and return internal damping loss.
-    pub fn step(&mut self) -> f64 {
-        let mut loss = 0.0;
-        for mode in &mut self.modes {
-            let mid = mode.velocity_factor * mode.velocity + mode.position_factor * mode.position;
-            mode.position += self.step_seconds * mid;
-            mode.velocity = 2.0 * mid - mode.velocity;
-            loss += self.step_seconds * mode.resistance * mid * mid;
-        }
-        loss
-    }
-
-    pub fn stereo_velocity_mps(&self) -> [f64; 2] {
-        let mut output = [0.0; 2];
-        for mode in &self.modes {
-            for (sample, weight) in output.iter_mut().zip(mode.pickups) {
-                *sample += weight * mode.velocity;
-            }
-        }
-        output
-    }
-
-    pub fn mode_energies_j(&self) -> impl ExactSizeIterator<Item = f64> + '_ {
-        self.modes.iter().map(|m| {
-            0.5 * (m.mass * m.velocity * m.velocity + m.stiffness * m.position * m.position)
-        })
-    }
-
-    pub fn reset(&mut self) {
-        for mode in &mut self.modes {
-            mode.position = 0.0;
-            mode.velocity = 0.0;
-        }
     }
 }

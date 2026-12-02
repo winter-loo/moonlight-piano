@@ -141,6 +141,7 @@ pub struct HammerDiagnostics {
     pub dissipated_energy_joules: f64,
     pub input_energy_joules: f64,
     pub tuning_work_joules: f64,
+    pub bridge_work_joules: f64,
     pub max_energy_error_joules: f64,
     pub contact_count: u32,
     pub in_contact: bool,
@@ -171,6 +172,7 @@ pub struct BlockReport {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum RenderError {
+    ChannelLengthMismatch,
     EmptyOutput,
     BlockTooLarge,
     TooManyEvents,
@@ -244,6 +246,19 @@ pub fn process_block(
     events: &[PianoEvent],
     output: &mut [f32],
 ) -> Result<BlockReport, RenderError> {
+    process_frames(instrument, start, events, output, |instrument, sample| {
+        *sample = instrument.render_frame() as f32;
+        sample.is_finite()
+    })
+}
+
+pub fn process_frames<I: RenderInstrument, T>(
+    instrument: &mut I,
+    start: u64,
+    events: &[PianoEvent],
+    output: &mut [T],
+    mut render: impl FnMut(&mut I, &mut T) -> bool,
+) -> Result<BlockReport, RenderError> {
     // Reject untrusted host sizes before loops, indexing, or state changes.
     if output.is_empty() {
         return Err(RenderError::EmptyOutput);
@@ -286,12 +301,10 @@ pub fn process_block(
                 applied_events += 1;
             }
         }
-        let rendered = instrument.render_frame() as f32;
-        if !rendered.is_finite() {
+        if !render(instrument, sample) {
             instrument.reset();
             return Err(RenderError::NonFiniteOutput);
         }
-        *sample = rendered;
     }
     Ok(BlockReport {
         start_frame: start,
@@ -506,7 +519,8 @@ impl KeyAction {
         let error = self.diagnostics.total_energy_joules
             + self.diagnostics.dissipated_energy_joules
             - self.diagnostics.input_energy_joules
-            - self.diagnostics.tuning_work_joules;
+            - self.diagnostics.tuning_work_joules
+            - self.diagnostics.bridge_work_joules;
         let absolute_error = if error < 0.0 { -error } else { error };
         self.diagnostics.max_energy_error_joules =
             self.diagnostics.max_energy_error_joules.max(absolute_error);

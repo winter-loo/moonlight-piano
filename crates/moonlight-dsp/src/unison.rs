@@ -2,16 +2,41 @@ use crate::realtime::{
     process_block, BlockReport, KeyAction, PianoEvent, PianoEventKind, RenderError,
     RenderInstrument, HAMMER_SUBSTEPS, MODE_CAPACITY,
 };
-use moonlight_physics::unison::UnisonPartial;
+use moonlight_physics::{
+    soundboard::{BoardState, BridgePort, Mode},
+    unison::UnisonPartial,
+};
 
 pub struct Partial<const N: usize> {
     pub model: UnisonPartial<N>,
     pub radiation: f64,
+    pub bridge_shape: f64,
     pub damper_rate: f64,
 }
 
 pub struct StringGroup<const N: usize> {
     pub partials: [Option<Partial<N>>; MODE_CAPACITY],
+    pub bridge_inverse_mass: f64,
+}
+
+impl<const N: usize> BridgePort for StringGroup<N> {
+    fn velocity_mps(&self) -> f64 {
+        self.partials
+            .iter()
+            .flatten()
+            .map(|p| p.bridge_shape * p.model.bridge_velocity_mps())
+            .sum()
+    }
+    fn inverse_mass_per_kg(&self) -> f64 {
+        self.bridge_inverse_mass
+    }
+    fn apply_impulse(&mut self, impulse_ns: f64) {
+        for partial in self.partials.iter_mut().flatten() {
+            partial
+                .model
+                .apply_bridge_impulse(partial.bridge_shape * impulse_ns);
+        }
+    }
 }
 
 impl<const N: usize> StringGroup<N> {
@@ -279,5 +304,91 @@ impl RenderInstrument for UnisonKeyboard<'_> {
         for key in self.keys.iter_mut() {
             key.reset();
         }
+    }
+}
+
+pub struct BoardKeyboard<'a> {
+    pub strings: UnisonKeyboard<'a>,
+    pub board: BoardState<13, &'a mut [Mode<13>]>,
+    pub gain: f64,
+    pub dissipated: &'a mut f64,
+}
+
+impl BoardKeyboard<'_> {
+    fn stereo_frame(&mut self) -> [f64; 2] {
+        let mut dry = 0.0;
+        for (port, key) in self.strings.keys.iter_mut().enumerate() {
+            let exchange = match &mut key.group {
+                Courses::Single(g) => self.board.couple(port, g),
+                Courses::Double(g) => self.board.couple(port, g),
+                Courses::Triple(g) => self.board.couple(port, g),
+            };
+            if let Some(work) = exchange {
+                key.sounded |= work.impulse_ns != 0.0;
+                key.action.diagnostics.bridge_work_joules += work.string_work_j;
+                *self.dissipated += work.loss_j;
+            }
+            dry += key.frame();
+        }
+        *self.dissipated += self.board.step();
+        self.board
+            .stereo_velocity_mps()
+            .map(|v| dry + self.gain * v)
+    }
+
+    pub fn process_block(
+        &mut self,
+        start: u64,
+        events: &[PianoEvent],
+        output: &mut [f32],
+    ) -> Result<BlockReport, RenderError> {
+        process_block(self, start, events, output)
+    }
+
+    pub fn process_stereo_block(
+        &mut self,
+        start: u64,
+        events: &[PianoEvent],
+        left: &mut [f32],
+        right: &mut [f32],
+    ) -> Result<BlockReport, RenderError> {
+        if left.len() != right.len() {
+            return Err(RenderError::ChannelLengthMismatch);
+        }
+        let mut right = right.iter_mut();
+        crate::realtime::process_frames(self, start, events, left, |instrument, l| {
+            let [lv, rv] = instrument.stereo_frame();
+            *l = lv as f32;
+            if let Some(r) = right.next() {
+                *r = rv as f32;
+                return l.is_finite() && r.is_finite();
+            }
+            false
+        })
+    }
+}
+
+impl RenderInstrument for BoardKeyboard<'_> {
+    fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError> {
+        self.strings.validate_event(event)
+    }
+    fn apply_event(&mut self, event: PianoEvent) {
+        if matches!(event.kind, PianoEventKind::Reset) {
+            self.reset();
+        } else {
+            self.strings.apply_event(event);
+        }
+    }
+    fn render_frame(&mut self) -> f64 {
+        let [l, r] = self.stereo_frame();
+        0.5 * (l + r)
+    }
+    fn key_down(&self) -> bool {
+        self.strings.key_down()
+    }
+    fn reset(&mut self) {
+        self.strings.reset();
+        self.board.reset();
+        *self.dissipated = 0.0;
     }
 }

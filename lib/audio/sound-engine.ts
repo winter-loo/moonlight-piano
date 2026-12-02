@@ -78,6 +78,7 @@ export type SoundEngineSnapshot = {
   activeVoices: number;
   pedals: SoundEnginePedals;
   parameters: Readonly<Record<string, number>>;
+  board?: { energy: number; active: number; balance: number; modes: readonly number[] };
   clock: SoundEngineClock;
   routeVersion: number;
   lastEventType: SoundEngineEvent["type"] | null;

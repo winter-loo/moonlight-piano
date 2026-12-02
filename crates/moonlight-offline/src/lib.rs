@@ -163,16 +163,41 @@ pub fn render_to_files(config: &RenderConfig) -> Result<RenderMetrics, OfflineEr
         .lines()
         .map(str::trim)
         .find(|line| !line.is_empty() && !line.starts_with('#'));
+    let mut channels = 1;
     let (id, prefix, elapsed) = if header == Some(OCTAVE_MAGIC) {
         let pack = parse_rigid_octave(&model_text, config.sample_rate_hz)?;
         let mut engine = OctaveEngine::new(&pack, config.sample_rate_hz, config.seed)?;
         let started = Instant::now();
-        render_blocks(
-            config.block_size,
-            &events,
-            &mut samples,
-            |start, events, output| engine.process_block(start, events, output),
-        )?;
+        if pack.board.is_some() {
+            channels = 2;
+            let mut right = vec![0.0; total_frames];
+            render_blocks(
+                config.block_size,
+                &events,
+                &mut samples,
+                |start, events, left| {
+                    let first = start as usize;
+                    engine.process_stereo_block(
+                        start,
+                        events,
+                        left,
+                        &mut right[first..first + left.len()],
+                    )
+                },
+            )?;
+            samples = samples
+                .into_iter()
+                .zip(right)
+                .flat_map(|(l, r)| [l, r])
+                .collect();
+        } else {
+            render_blocks(
+                config.block_size,
+                &events,
+                &mut samples,
+                |start, events, output| engine.process_block(start, events, output),
+            )?;
+        }
         (pack.instrument_id().to_owned(), "octave", started.elapsed())
     } else {
         let pack = parse_model_pack(&model_text, config.sample_rate_hz)?;
@@ -189,8 +214,8 @@ pub fn render_to_files(config: &RenderConfig) -> Result<RenderMetrics, OfflineEr
 
     fs::create_dir_all(&config.output_dir)?;
     let wav_path = config.output_dir.join(format!("{prefix}-reference.wav"));
-    let quantized = write_pcm16_wav(&wav_path, config.sample_rate_hz, &samples)?;
-    let metrics = calculate_metrics(config.sample_rate_hz, &samples, &quantized);
+    let quantized = write_pcm16_wav(&wav_path, config.sample_rate_hz, channels, &samples)?;
+    let metrics = calculate_metrics(config.sample_rate_hz, channels, &samples, &quantized);
     write_report(
         &config.output_dir.join(format!("{prefix}-report.json")),
         config,
@@ -200,6 +225,7 @@ pub fn render_to_files(config: &RenderConfig) -> Result<RenderMetrics, OfflineEr
     write_energy_csv(
         &config.output_dir.join(format!("{prefix}-energy.csv")),
         config.sample_rate_hz,
+        channels,
         &samples,
     )?;
     write_timing_report(
@@ -259,6 +285,7 @@ fn validate_config(config: &RenderConfig) -> Result<(), OfflineError> {
 fn write_pcm16_wav(
     path: &Path,
     sample_rate_hz: u32,
+    channels: u16,
     samples: &[f32],
 ) -> Result<Vec<i16>, OfflineError> {
     let quantized: Vec<i16> = samples
@@ -272,10 +299,10 @@ fn write_pcm16_wav(
     file.write_all(b"WAVEfmt ")?;
     file.write_all(&16_u32.to_le_bytes())?;
     file.write_all(&1_u16.to_le_bytes())?;
-    file.write_all(&1_u16.to_le_bytes())?;
+    file.write_all(&channels.to_le_bytes())?;
     file.write_all(&sample_rate_hz.to_le_bytes())?;
-    file.write_all(&(sample_rate_hz * 2).to_le_bytes())?;
-    file.write_all(&2_u16.to_le_bytes())?;
+    file.write_all(&(sample_rate_hz * 2 * u32::from(channels)).to_le_bytes())?;
+    file.write_all(&(2 * channels).to_le_bytes())?;
     file.write_all(&16_u16.to_le_bytes())?;
     file.write_all(b"data")?;
     file.write_all(&data_bytes.to_le_bytes())?;
@@ -285,7 +312,12 @@ fn write_pcm16_wav(
     Ok(quantized)
 }
 
-fn calculate_metrics(sample_rate_hz: u32, samples: &[f32], quantized: &[i16]) -> RenderMetrics {
+fn calculate_metrics(
+    sample_rate_hz: u32,
+    channels: u16,
+    samples: &[f32],
+    quantized: &[i16],
+) -> RenderMetrics {
     let peak = samples
         .iter()
         .map(|sample| sample.abs() as f64)
@@ -307,7 +339,7 @@ fn calculate_metrics(sample_rate_hz: u32, samples: &[f32], quantized: &[i16]) ->
     }
     RenderMetrics {
         sample_rate_hz,
-        frames: samples.len(),
+        frames: samples.len() / usize::from(channels),
         peak,
         rms: mean_square.sqrt(),
         pcm_fnv1a64: hash,
@@ -351,10 +383,18 @@ fn write_report(
     Ok(())
 }
 
-fn write_energy_csv(path: &Path, sample_rate_hz: u32, samples: &[f32]) -> Result<(), OfflineError> {
+fn write_energy_csv(
+    path: &Path,
+    sample_rate_hz: u32,
+    channels: u16,
+    samples: &[f32],
+) -> Result<(), OfflineError> {
     let window_frames = (sample_rate_hz as usize / 10).max(1);
     let mut output = String::from("time_seconds,rms,dbfs\n");
-    for (index, window) in samples.chunks(window_frames).enumerate() {
+    for (index, window) in samples
+        .chunks(window_frames * usize::from(channels))
+        .enumerate()
+    {
         let mean_square = window
             .iter()
             .map(|sample| {

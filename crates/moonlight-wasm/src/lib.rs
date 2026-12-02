@@ -27,6 +27,7 @@ struct WasmEngine {
     // ABI 6 appends damper lift and pedal position after the fifteen hammer fields.
     // All fields describe the last rendered block. Basic mode leaves them zeroed.
     hammer_diagnostics: [f64; 17],
+    board_snapshot: Vec<f64>,
     events: [WasmEvent; MAX_EVENTS_PER_BLOCK],
     output: [f32; MAX_BLOCK_FRAMES * 2],
 }
@@ -61,9 +62,14 @@ pub extern "C" fn moonlight_engine_init(sample_rate_hz: u32, seed_lo: u32, seed_
 }
 
 fn install(engine: Core) -> i32 {
+    let snapshot_len = match &engine {
+        Core::Octave(engine) => engine.board_mode_energies().map_or(0, |m| 4 + m.len()),
+        _ => 0,
+    };
     ENGINE.with(|slot| {
         *slot.borrow_mut() = Some(WasmEngine {
             engine,
+            board_snapshot: vec![0.0; snapshot_len],
             active_voices: 0,
             hammer_diagnostics: [0.0; 17],
             events: [WasmEvent::default(); MAX_EVENTS_PER_BLOCK],
@@ -87,6 +93,16 @@ pub extern "C" fn moonlight_octave_init(rate: u32, seed_lo: u32, seed_hi: u32) -
 pub extern "C" fn moonlight_unison_init(rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {
     init_octave(
         include_str!("../../../fixtures/physical-octave/unison-octave.mlpiano"),
+        rate,
+        seed_lo,
+        seed_hi,
+    )
+}
+
+#[no_mangle]
+pub extern "C" fn moonlight_board_init(rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {
+    init_octave(
+        include_str!("../../../fixtures/physical-octave/board-octave.mlpiano"),
         rate,
         seed_lo,
         seed_hi,
@@ -148,6 +164,35 @@ pub extern "C" fn moonlight_hammer_diagnostics_ptr() -> *const f64 {
         let slot = slot.borrow();
         slot.as_ref()
             .map_or(std::ptr::null(), |state| state.hammer_diagnostics.as_ptr())
+    })
+}
+
+/// Called on demand from the worklet message handler between render quanta.
+#[no_mangle]
+pub extern "C" fn moonlight_board_snapshot_ptr() -> *const f64 {
+    ENGINE.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let Some(state) = slot.as_mut() else {
+            return std::ptr::null();
+        };
+        let Core::Octave(engine) = &state.engine else {
+            return std::ptr::null();
+        };
+        let (Some(d), Some(modes)) = (engine.board_diagnostics(), engine.board_mode_energies())
+        else {
+            return std::ptr::null();
+        };
+        let (header, energies) = state.board_snapshot.split_at_mut(4);
+        header.copy_from_slice(&[
+            modes.len() as f64,
+            d.energy_j,
+            d.active_modes as f64,
+            d.system_balance_error_j,
+        ]);
+        for (out, energy) in energies.iter_mut().zip(modes) {
+            *out = energy;
+        }
+        state.board_snapshot.as_ptr()
     })
 }
 
@@ -221,7 +266,12 @@ pub extern "C" fn moonlight_process_block(
                 .process_block(block_start, &events[..event_count as usize], output)
                 .is_ok(),
             Core::Octave(engine) => engine
-                .process_block(block_start, &events[..event_count as usize], output)
+                .process_stereo_block(
+                    block_start,
+                    &events[..event_count as usize],
+                    output,
+                    &mut remaining[..frame_count as usize],
+                )
                 .is_ok(),
             Core::Basic(engine) => engine
                 .process_stereo_block(
