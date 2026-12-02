@@ -129,6 +129,10 @@ The earlier ca7c16f baseline scan is also complete at 48 kHz. All keys increased
 
 The 44.1 kHz sweep of the extended-contact model before the stiffness change covers 264 device renders and 176 high-rate controls. Every key increased held RMS at each of the two velocity steps. Sixty short-window pitch measurements were outside the one-cent inspection band or unresolved. The maximum common-band RMS discrepancy against the full 4× reference was 0.4691 at MIDI 106, followed by 0.3606 at 107. The largest sampled system energy residual was 3.98e−13 J. The acoustic and high-rate metrics were recomputed from the hashed raw captures. [Pre-change extended-contact sweep](contact-44100-scan.zip)
 
+At 48 kHz the pre-change extended-contact sweep also covered all 88 keys and three velocities. The largest soft adjacent step was −14.06 dB (MIDI 97 to 98). The 4× relative RMS discrepancies peaked at MIDI 106 for both full-band (0.4070) and matched-band (0.4086) references. All 88 keys increased held RMS with velocity. Sixty short-window pitch estimates exceeded one cent or were unresolved. [264 device and 176 high-rate captures](contact-48000-scan.zip)
+
+The playable pack with the C6 stiffness adjustment completed the same full sweep at 44.1 kHz. The largest soft step fell from 14.00 to 6.51 dB in magnitude and now occurs from MIDI 83 to 84. The maximum relative RMS discrepancies against the full- and matched-band 4× references fell from 0.4691 and 0.4447 to 0.1959 and 0.1599, respectively, with the current maxima at C8. All 88 keys increased held RMS with velocity. Of 264 short-window pitch estimates, 59 still exceeded one cent or were unresolved. Maximum sampled system energy residual was 3.98e−13 J. [264 device and 176 high-rate captures on the playable pack](treble-44100-scan.zip)
+
 With the extended contact band, the two largest weak-strike discrepancies are already visible in the hammer force. At 44.1 kHz and MIDI velocity 24, we sampled the contact force, struck-key energy and stereo output at the end of every device frame for the first 20 ms. We projected the force onto the nominal fundamental and normalized its magnitude by the total impulse. The 176.4 kHz reference repeats the strike with identical mechanical and radiation bandwidths. The levels below use the same pickup and gain for all four notes.
 
 | MIDI note | Held stereo RMS (dBFS, 0.10–0.70 s) | Fundamental / total impulse (dB), 44.1 / 176.4 kHz | String energy after last positive force sample (J), 44.1 kHz |
@@ -219,5 +223,16 @@ A separate [repeated-C4 recording](https://github.com/winter-loo/moonlight-piano
 | Control 0.25 | −19.50 | −12.31 | −10.34 | −9.68 |
 
 Half strength brought the dry and half-pedal measurements to within 0.39 dB of these two observations. It leaves discrepancies of 8.85 and 7.41 dB in the three-quarter and full-pedal recordings. Changing damper strength cannot correct the full-pedal decay when the damper is entirely lifted. These control packs remain experimental. This is calibration against one real piano and capture, with no Pianoteq or listener result.
+
+Sixteen further renders retained half C4 damper strength and changed passive parameters. Each row gives the first-gap minus held level in dB. Each control can be regenerated with `python passive_packs.py REPEATED_REPORT RENDERER PACK OUTPUT`.
+
+| Control | Dry | Half | Three-quarter | Full |
+| --- | ---: | ---: | ---: | ---: |
+| Double the intrinsic C4 string decay time | −26.01 | −12.50 | −8.58 | −7.26 |
+| Halve the two C4 bridge resistance entries | −26.74 | −13.25 | −9.35 | −8.03 |
+| Change both decay and bridge resistance | −24.57 | −10.91 | −6.94 | −5.61 |
+| Set the pack's unison width to zero | −26.91 | −13.33 | −9.38 | −8.04 |
+
+The combined change narrowed the full-pedal discrepancy from 7.41 to 3.34 dB, while the half-pedal discrepancy grew from 0.39 to 4.32 dB. These four controls therefore do not establish a single calibration across the four pedal positions. All 16 regenerated float WAVs matched the original hashes, and the 96 shifted held and released window levels were recalculated from the samples.
 
 [Reproduction scripts, float hashes, shifted windows and paired results](disklavier-pedal-controls.zip). With the source reports from commits 8883d57 and 3eff10f respectively, run `python replay.py MEASUREMENT_SCRIPT ISOLATED_REPORT RENDERER PACK OUTPUT` using `tools/acoustics/disklavier.py` from 8883d57, then `python repeated_controls.py REPEATED_REPORT RENDERER PACK OUTPUT`. Reproduce the native float renderer from 9da064a at 44.1 kHz. The reports bind the source and engine results by hash.
