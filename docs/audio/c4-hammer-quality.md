@@ -233,3 +233,27 @@ The selected control keeps the existing felt stiffness and damping. It sets mini
 Before measuring the additional velocity-80 recording, the selected control and existing default are fixed as above. On the dry take, compare 49→80 and 80→96 for both windows. Compute the mean absolute error of the four level increases in dB and the mean absolute error of the four log centroid ratios. Report every value, the ±5 ms offsets and the wet conditions separately. Advancing the control requires both mean errors to improve on the dry recording and the existing full-sweep, stability, conformance and performance thresholds to pass. The entire Disklavier source remains calibration data. This additional velocity is excluded from parameter selection for this check.
 
 [Raw-window results, hashes, control packs and reproducible sources](evidence/c4-hammer-performance/matched-velocity-controls.zip). To build the offline control, unpack the archive four directories below the repository root, next to the archive's original location. Run `cargo run --release -- MODEL_PATH OUTPUT` from that directory. Use `python velocity_pair.py SOURCE_REPORTS RAW_AUDIO SWEEP_DIRECTORY levels.json` for the original sweep, then `python evaluate.py OUTPUT` for each control grid. The engine receives no recorded samples.
+
+### Result at the registered intermediate velocity
+
+The frozen control missed the dry recording's level criterion. The four-interval mean absolute level error increased from 1.0329 to 1.0821 dB. The mean absolute log-centroid error decreased from 0.04898 to 0.04766. The default hammer and pickup remain in use. The dry level conclusion changed when the window moved 5 ms later. A single take per condition gives limited evidence about repeatability.
+
+| Velocity | Window after onset | Recorded gain (dB) | Default gain (dB) | Control gain (dB) | Recorded centroid ratio | Default ratio | Control ratio |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 49→80 | 20–100 ms | 8.541 | 8.635 | 7.452 | 1.2634 | 1.1129 | 1.1542 |
+| 49→80 | 100–250 ms | 8.180 | 8.653 | 7.447 | 1.1275 | 1.1061 | 1.1457 |
+| 80→96 | 20–100 ms | 2.413 | 4.087 | 3.564 | 1.0050 | 1.0434 | 1.0619 |
+| 80→96 | 100–250 ms | 2.175 | 4.065 | 3.530 | 1.0273 | 1.0402 | 1.0577 |
+
+Across the three window offsets (−5, 0, +5 ms), the four-interval mean errors were:
+
+| CC64 | Default level (dB) | Control level (dB) | Default log centroid | Control log centroid |
+| ---: | --- | --- | --- | --- |
+| 0 | 1.039 / 1.033 / 1.070 | 1.060 / 1.082 / 1.057 | .05095 / .04898 / .04647 | .04867 / .04766 / .04622 |
+| 64 | .985 / .999 / 1.029 | .817 / .811 / .798 | .06438 / .06360 / .06214 | .03805 / .03748 / .03630 |
+| 96 | .941 / .940 / .973 | .922 / .946 / .922 | .06027 / .05941 / .05844 | .03559 / .03571 / .03581 |
+| 127 | .840 / .848 / .882 | .853 / .849 / .821 | .06841 / .06604 / .06326 | .04352 / .04204 / .04018 |
+
+For each of the 12 recordings, SHA-256 and manual signed 24-bit decoding matched the registered input and libsndfile output. A separate power calculation and SciPy periodogram reproduced all 108 recorded and modeled RMS/centroid windows within 1e−10 dB and 1e−9 Hz. The control's two selection-velocity exports matched the original frozen exports byte for byte.
+
+[Intermediate-velocity measurements, model inputs and analysis](evidence/c4-hammer-performance/middle-velocity-check.zip). Extract into a directory exactly four levels below the repository root (for example, work/studies/c4/middle). Run `cargo run --release --bin middle-check -- pickup-0.5.mlpiano output` there. Regenerate the three registered reports and the default 44.1 kHz sweep, then run `python middle_check.py REPORT_DIR RAW_DIR DEFAULT_SWEEP output/s0.18-l4-k1 result.json` with NumPy, SciPy and SoundFile installed. Source MIDI velocity is the commanded value. The model launch velocity in m/s has no matching hammer-speed sensor in these takes.
