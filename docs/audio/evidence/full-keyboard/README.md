@@ -330,3 +330,14 @@ The original clock anchors to the first steepest 5 ms RMS rise. For modeled C2 t
 At C4/96 the alternate-clock median errors for half pedal rise from 1.5 to 4.7 dB even while dry errors fall from 10.8 to 2.4 dB. At full pedal the control reproduces the baseline score response. The register-dependent strengths improve dry releases while still leaving an error in partial contact.
 
 [All 24 renders, both clock estimates, per-strike contrasts, hashes and scripts](register-restrikes.zip). Run `python later_strikes.py REPORT_DIRECTORY RAW_DIRECTORY RENDERER BASE_PACK OUTPUT`, then `python alternate_clock.py RAW_DIRECTORY OUTPUT REPORT_DIRECTORY`. The second script recomputes all 1,872 original-clock source and model contrasts across the 24 renders from the pinned audio. The 12 recording takes appear in both model arms.
+
+### Whole-keyboard regression after the decay change
+
+For the pack at 347bb2a, each device rate has 264 measured strikes and 176 high-rate references, with the mechanics and audio hashes verified and the spectra and comparison metrics recomputed from the retained buffers. All 176 adjacent velocity increments per rate are positive. The largest adjacent-key held-level step at velocity 24 still occurs from MIDI 83 to 84.
+
+| Device rate | Largest soft step | Maximum relative RMS error, full / matched-band 4× (C8) | Maximum sampled energy residual | Short-window pitch estimates beyond one cent or unresolved |
+| --- | ---: | --- | ---: | ---: |
+| [44.1 kHz report and hashes](compiled-decay-44100.zip) | −6.566 dB | 0.19595 / 0.15992 | 5.24e−13 J | 60 of 264 |
+| [48 kHz report and hashes](compiled-decay-48000.zip) | −6.574 dB | 0.17246 / 0.15066 | 7.59e−13 J | 60 of 264 |
+
+At both rates MIDI 80, velocity 24, went from approximately −0.79 cents to −1.23 cents over 0.10–0.70 s, bringing the count up from 59. An independent continuous-frequency Fourier estimate gives −1.28 cents for the same capture and −0.002 cents over 0.10–0.40 s. In a width-zero control the estimate is within 0.001 cents of target on MIDI 79–81 at both rates. Unison interference and analysis-window choice affect the observed peak. The original one-cent results above are retained. [Twelve captures, both estimators, window details and reproduction script](gsharp5-width-control.zip).
