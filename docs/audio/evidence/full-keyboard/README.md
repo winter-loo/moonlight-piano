@@ -371,3 +371,11 @@ All 18 C4 captures cover velocities 24, 80 and 120 at 44.1/48 kHz and three pick
 ### Damper clearance and callback cost
 
 At 8019822 a control bypassed coefficient updates while a moving damper remained entirely above its clearance. Eight 48 kHz WebAssembly runs used the same full-pedal gesture, 64 frames per callback, 256 warmup callbacks and 512 measured callbacks. Each rendered the same 49,152 stereo frames byte for byte. The median render-thread CPU time on shared Windows was 8.656 s across four original runs and 8.743 s across four control runs. Both exceed the 0.683 s audio duration of the timed blocks. This check supplied no measured speedup. The candidate keeps its existing implementation. [All eight timings, render hashes, replay and experimental patch](clearance-callback-check.zip)
+
+### Full playback of the paired listening inputs
+
+The b4e448e development keyboard rendered every registered input from [the paired MIDI pack](https://github.com/winter-loo/moonlight-piano/pull/72) at 48 kHz, seed 17, in 512-frame blocks. The nine stereo outputs contained 17,494,848 frames and consumed 4,059 input events. Every declared section that contained a hammer strike produced nonzero PCM, and all peaks were below 2,428 PCM16 counts. The receiver-only sequence produced exactly zero even in the float output. The largest single-file peak occurred in the touch task.
+
+In the window from 0.1 to 1.1 s after releasing the exciter, the RMS difference between holding the receiver and striking alone was −152.91 dBFS for C3/C4, −139.37 dBFS for C4/C5 and −180.61 dBFS for G3/D5. These differences were respectively 90.89, 72.03 and 114.82 dB below the dry comparison in the same windows. This gives a measurable weak-transfer failure mode for the shared board. These are engineering replays of the development pack. The professional listening decisions remain open.
+
+[Per-file input, float and PCM hashes, event tables, measured differences and reproduction scripts](paired-midi-replay.zip). Unpack the manifest and CSVs into work/listening-v1. Use a release build of the b4e448e offline renderer and run `python replay-nine.py PATH_TO_RENDERER`, then `python verify-nine.py work/listening-v1` from the repository root, with NumPy and SoundFile installed.
