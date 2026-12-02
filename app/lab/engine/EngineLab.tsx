@@ -482,6 +482,7 @@ export function EngineLab() {
   const sweepRunning = velocitySweep !== null && sweepFrame < velocitySweep.endFrame;
   const hammer = engineSnapshot?.parameters;
 
+  const liveCapture = engineSnapshot?.ready ? engineSnapshot.capture : undefined;
   return (
     <main className="engine-lab">
       <header>
@@ -517,6 +518,17 @@ export function EngineLab() {
                 ))}
               </select>
             </label>
+            {liveCapture && <fieldset>
+              <legend>演奏中移动麦克风</legend>
+              {([["左右位置", -1.5, 1.5], ["前后位置", -1.5, 3], ["离琴面高度", 0.05, 2], ["指向琴面的位置", -1, 1]] as const)
+                .slice(0, liveCapture.directional ? 4 : 3).map(([label, min, max], axis) => (
+                  <label key={label}>{label}
+                    <input type="range" min={min} max={max} step={0.01} defaultValue={liveCapture.coordinates[axis]}
+                      onChange={event => engineRef.current?.moveMicrophone?.(axis, Number(event.target.value))} />
+                    <output>{liveCapture.coordinates[axis].toFixed(2)} m</output>
+                  </label>
+                ))}
+            </fieldset>}
             <label>全键盘模型文件（可选）
               <input type="file" accept=".mlpiano" onChange={(event) => {
                 const file = event.currentTarget.files?.[0];

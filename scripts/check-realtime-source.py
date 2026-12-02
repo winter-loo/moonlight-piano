@@ -20,11 +20,11 @@ if actual != expected:
 # The concrete mono and stereo render entry points are checked in the independent object audit.
 # StringGroup owns a fixed boxed slice prepared in compile_group. Its storage
 # module contains type declarations only. Render methods borrow the elements.
-# capture.rs prepares delay taps and fixed history before the first callback.
+# capture.rs allocates fixed column histories at startup. Control points use fixed-size stack geometry.
 audited_setup = {
-    'capture.rs': 'd3442ec7d81c8782ec23d2eeb3b9dc7bb88ef5f773bd81d128c00a39d9755cb6',
-    'lib.rs': 'cae2d30325b999e09b98da1dbb0655decc25c7673904be52b3f410c68e609a8e',
-    'unison/storage.rs': 'fef7dc574696f12e8eff6066820021a4aac93ae434cc58d99f5d48952c97fa2c',
+    'capture.rs': '008043d0ae64bf839bcfcdd520a3f4911a34f7987300fc73c8582bc4ba9075e7',
+    'lib.rs': '3e3376c0628e3afd0a424afb1b8cf4dc56cd07fe7b330810eaa9d12e66cdf558',
+    'unison/storage.rs': 'b5d5b56195140d25b63c25b861f08f98e198e2075bac5b433e8d21588dbfb0a9',
 }
 for filename, expected_hash in audited_setup.items():
     content = (source / filename).read_bytes().replace(b'\r\n', b'\n')

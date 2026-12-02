@@ -60,6 +60,16 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
     this.port.onmessage = (event) => {
       const message = event.data;
       if (message.type === "event") this.enqueue(message.frame, message.kind, message.note, message.value, message.immediate === true, message.sourceId);
+      else if (message.type === "move-microphone" && this.micPosition) {
+        const {coordinate, metres} = message;
+        const bounds = [[-1.5,1.5],[-1.5,3],[0.05,2],[-1,1]];
+        if (!Number.isInteger(coordinate) || !bounds[coordinate] || !Number.isFinite(metres)
+            || metres < bounds[coordinate][0] || metres > bounds[coordinate][1]
+            || (coordinate === 3 && !this.micDirectional)) return;
+        this.micStart.set(this.micPosition);
+        this.micTarget[coordinate] = metres;
+        this.micElapsed = 0;
+      }
       else if (message.type === "read-board" && this.board && this.ready) {
         const ptr = this.exports.moonlight_board_snapshot_ptr();
         if (!ptr) return;
@@ -113,7 +123,16 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       this.eventView = new DataView(this.memory.buffer);
       this.outputView = new Float32Array(this.memory.buffer, this.outputPtr, 32768);
       if (this.keyboard && this.keyboardCapture) {
+        const [placement, layout] = this.keyboardCapture.split("/");
+        const centers = { performer: [0, -0.55, 0.60, 0], inside: [0.18, 0.05, 0.25, 0], audience: [0, 2, 1.20, 0] };
+        this.micPosition = new Float64Array(centers[placement]);
+        this.micStart = this.micPosition.slice();
+        this.micTarget = this.micPosition.slice();
+        this.micDuration = Math.round(sampleRate * 0.5);
+        this.micElapsed = this.micDuration;
+        this.micDirectional = layout === "xy-cardioid";
         this.telemetryMessage.capture = {
+          coordinates: Array.from(this.micPosition), directional: this.micDirectional,
           delayFrames: this.exports.moonlight_capture_info(0), storageBytes: this.exports.moonlight_capture_info(1),
           correlation: null, monoFoldDb: null,
         };
@@ -136,7 +155,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
     }
     let status;
     if (this.keyboardCapture) {
-      if (!api.moonlight_keyboard_init_capture) throw new Error("请重新构建音频引擎以启用干声拾音。");
+      if (!api.moonlight_keyboard_init_capture || !api.moonlight_capture_move) throw new Error("请重新构建音频引擎以启用可移动麦克风。");
       const [placement, layout] = this.keyboardCapture.split("/");
       status = api.moonlight_keyboard_init_capture(sampleRate, 0x243f6a88, 0x85a308d3, Number(pack !== undefined),
         ["performer", "inside", "audience"].indexOf(placement), ["spaced-omni", "xy-cardioid"].indexOf(layout));
@@ -270,7 +289,17 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
 
     const lo = blockStart >>> 0;
     const hi = Math.floor(blockStart / 4294967296) >>> 0;
-    const status = this.exports.moonlight_process_block(lo, hi, frames, eventCount);
+    let status = 0;
+    if (this.micPosition && this.micElapsed < this.micDuration) {
+      const count = Math.min(frames, this.micDuration - this.micElapsed);
+      this.micElapsed += count;
+      const t = this.micElapsed / this.micDuration;
+      const weight = t * t * (3 - 2 * t);
+      const p = this.micPosition;
+      for (let i = 0; i < p.length; i++) p[i] = this.micStart[i] + weight * (this.micTarget[i] - this.micStart[i]);
+      status = this.exports.moonlight_capture_move(p[0], p[1], p[2], Number(this.micDirectional), p[3], 0, 0, count);
+    }
+    if (status === 0) status = this.exports.moonlight_process_block(lo, hi, frames, eventCount);
     const elapsed = globalThis.performance ? performance.now() - start : 0;
     const deadlineMs = frames * 1000 / sampleRate;
     this.lastDeadlineRatio = deadlineMs > 0 ? elapsed / deadlineMs : 0;
@@ -300,6 +329,8 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       this.telemetryCountdown = 0;
       const message = this.telemetryMessage;
       if (message.capture) {
+        message.capture.delayFrames = this.exports.moonlight_capture_info(0);
+        for (let i = 0; i < this.micPosition.length; i++) message.capture.coordinates[i] = this.micPosition[i];
         const sum = this.powerL + this.powerR;
         const varianceL = this.powerL - this.sumL * this.sumL / this.meterFrames;
         const varianceR = this.powerR - this.sumR * this.sumR / this.meterFrames;

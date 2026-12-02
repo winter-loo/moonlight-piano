@@ -67,6 +67,42 @@ fn capture_preserves_system_work_and_clears_propagation_history_on_reset() {
 }
 
 #[test]
+fn receiver_motion_reuses_source_history_and_preserves_the_vibrating_state() {
+    let rate = 48_000;
+    let pack = parse_rigid_octave(BOARD, rate).unwrap();
+    let initial = CapturePose::named("inside", CaptureLayout::SpacedOmni).unwrap();
+    let target = CapturePose::named("audience", CaptureLayout::SpacedOmni).unwrap();
+    let mut moving = OctaveEngine::new_with_capture(&pack, rate, 17, Some(initial)).unwrap();
+    let mut fixed = OctaveEngine::new_with_capture(&pack, rate, 17, Some(target)).unwrap();
+    for engine in [&mut moving, &mut fixed] {
+        engine
+            .process_block(0, &[strike(0)], &mut [0.; 512])
+            .unwrap();
+    }
+    let (before, bytes) = moving.capture_info().unwrap();
+    assert!(moving.move_capture_to(target, 1).is_err());
+    assert_eq!(moving.capture_info(), Some((before, bytes)));
+    moving.move_capture_to(target, 512).unwrap();
+    let mut transit = [0.; 256];
+    moving.process_block(512, &[], &mut transit).unwrap();
+    let midway = moving.capture_info().unwrap().0;
+    assert!(before < midway && midway < fixed.capture_info().unwrap().0);
+    moving.process_block(768, &[], &mut transit).unwrap();
+    fixed.process_block(512, &[], &mut [0.; 512]).unwrap();
+    assert_eq!(moving.capture_info(), fixed.capture_info());
+    let mut end = [0.; 128];
+    let mut reference = end;
+    moving.process_block(1024, &[], &mut end).unwrap();
+    fixed.process_block(1024, &[], &mut reference).unwrap();
+    assert_eq!(end, reference);
+    assert!(end.iter().any(|v| *v != 0.));
+    assert_eq!(
+        moving.board_diagnostics().unwrap().energy_j,
+        fixed.board_diagnostics().unwrap().energy_j
+    );
+}
+
+#[test]
 fn invalid_geometry_fails_before_rendering() {
     let pack = parse_rigid_octave(BOARD, 48_000).unwrap();
     for pose in [

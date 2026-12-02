@@ -272,6 +272,10 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
     };
   }
 
+  moveMicrophone(coordinate: number, metres: number): void {
+    if (this.ready && this.keyboardCapture) this.node?.port.postMessage({ type: "move-microphone", coordinate, metres });
+  }
+
   snapshot(): SoundEngineSnapshot {
     return {
       id: this.id,

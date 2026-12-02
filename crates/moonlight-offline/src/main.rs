@@ -3,11 +3,13 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use moonlight_dsp::{CaptureLayout, CapturePose};
-use moonlight_offline::{render_with_capture, OfflineError, ReferenceOutput, RenderConfig};
+use moonlight_offline::{
+    render_capture_motion, CaptureMotion, OfflineError, ReferenceOutput, RenderConfig,
+};
 
 fn main() -> ExitCode {
-    match parse_args(env::args().skip(1).collect()).and_then(|(config, output, capture)| {
-        let metrics = render_with_capture(&config, output, capture)?;
+    match parse_args(env::args().skip(1).collect()).and_then(|job| {
+        let metrics = render_capture_motion(&job.config, job.output, job.capture, job.motion)?;
         println!(
             "rendered {} frames at {} Hz; peak={:.6}, rms={:.6}, pcm-fnv1a64={:016x}",
             metrics.frames, metrics.sample_rate_hz, metrics.peak, metrics.rms, metrics.pcm_fnv1a64
@@ -22,9 +24,14 @@ fn main() -> ExitCode {
     }
 }
 
-fn parse_args(
-    arguments: Vec<String>,
-) -> Result<(RenderConfig, ReferenceOutput, Option<CapturePose>), OfflineError> {
+struct RenderJob {
+    config: RenderConfig,
+    output: ReferenceOutput,
+    capture: Option<CapturePose>,
+    motion: Option<CaptureMotion>,
+}
+
+fn parse_args(arguments: Vec<String>) -> Result<RenderJob, OfflineError> {
     let mut sample_rate_hz = 48_000_u32;
     let mut block_size = 128_usize;
     let mut duration_seconds = 6.0_f64;
@@ -35,6 +42,9 @@ fn parse_args(
     let mut output = ReferenceOutput::Pcm16;
     let mut capture = None;
     let mut aim = None;
+    let mut destination = None;
+    let mut end_aim = None;
+    let mut interval = None;
     let mut index = 0;
     while index < arguments.len() {
         let key = &arguments[index];
@@ -69,6 +79,16 @@ fn parse_args(
                         layout,
                     }
                 });
+            }
+            "--move-to" => destination = Some(coordinates(value)?),
+            "--end-aim" => end_aim = Some(coordinates(value)?),
+            "--move-frames" => {
+                let pair = value.split_once(',').and_then(|(start, stop)| {
+                    Some((start.parse::<usize>().ok()?, stop.parse::<usize>().ok()?))
+                });
+                interval = Some(pair.ok_or_else(|| {
+                    OfflineError::InvalidArgument("expected --move-frames START,STOP".into())
+                })?);
             }
             "--capture-aim" => aim = Some(coordinates(value)?),
             "--sample-rate" => {
@@ -120,8 +140,37 @@ fn parse_args(
             }
         }
     }
-    Ok((
-        RenderConfig {
+    let motion = match (destination, interval, end_aim) {
+        (None, None, None) => None,
+        (Some(center_m), Some((start, stop)), final_aim) => {
+            let pose = capture.ok_or_else(|| {
+                OfflineError::InvalidArgument("microphone motion requires --capture".into())
+            })?;
+            let layout = match (pose.layout, final_aim) {
+                (CaptureLayout::XyCardioid { aim_m }, point) => CaptureLayout::XyCardioid {
+                    aim_m: point.unwrap_or(aim_m),
+                },
+                (layout, None) => layout,
+                _ => {
+                    return Err(OfflineError::InvalidArgument(
+                        "--end-aim requires XY cardioids".into(),
+                    ))
+                }
+            };
+            Some(CaptureMotion {
+                start,
+                stop,
+                target: CapturePose { center_m, layout },
+            })
+        }
+        _ => {
+            return Err(OfflineError::InvalidArgument(
+                "--move-to and --move-frames are required together".into(),
+            ))
+        }
+    };
+    Ok(RenderJob {
+        config: RenderConfig {
             sample_rate_hz,
             block_size,
             duration_seconds,
@@ -140,7 +189,8 @@ fn parse_args(
         },
         output,
         capture,
-    ))
+        motion,
+    })
 }
 
 fn coordinates(value: &str) -> Result<[f64; 3], OfflineError> {

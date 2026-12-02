@@ -6,31 +6,57 @@ use moonlight_physics::soundboard::{BoardState, BridgePort, BridgeSpring, Mode};
 
 #[path = "unison/storage.rs"]
 mod storage;
-pub use storage::{CaptureMode, Courses, DryCapture, Partial, StringGroup};
+pub use storage::{
+    CaptureColumn, CaptureMode, Courses, DryCapture, Partial, Ray, StringGroup, CAPTURE_COLUMNS,
+    CAPTURE_ROWS,
+};
 
 impl DryCapture {
     fn pressure(&mut self, velocities: impl Iterator<Item = f64>) -> [f64; 2] {
-        let mut pressure = [0.0; 2];
+        let mut sources = [0.; CAPTURE_COLUMNS];
         for (mode, velocity) in self.modes.iter_mut().zip(velocities) {
             let difference = velocity - mode.previous_velocity;
             mode.previous_velocity = velocity;
-            for index in [self.cursor, self.cursor + self.period] {
-                if let Some(slot) = mode.history.get_mut(index) {
-                    *slot = difference;
+            for (source, weight) in sources.iter_mut().zip(mode.shapes.iter()) {
+                *source += difference * weight;
+            }
+        }
+        let mut pressure = [0.; 2];
+        for (column, source) in self.columns.iter_mut().zip(sources) {
+            if let Some(slot) = column.history.get_mut(self.cursor) {
+                *slot = source;
+            }
+            for row in &column.rays {
+                for (output, ray) in pressure.iter_mut().zip(row) {
+                    let delay = ray.delay as usize;
+                    let alpha = ray.delay - delay as f64;
+                    let recent = self.cursor.wrapping_sub(delay);
+                    if let (Some(a), Some(b)) = (
+                        column.history.get(recent & self.mask),
+                        column.history.get(recent.wrapping_sub(1) & self.mask),
+                    ) {
+                        *output += ray.gain * (a + alpha * (b - a));
+                    }
                 }
             }
-            // The mirrored history makes the oldest through newest required samples contiguous.
-            if let Some(history) = mode.history.get(self.cursor + 1..) {
-                for (tap, sample) in mode.taps.iter().zip(history) {
-                    pressure[0] += tap[0] * sample;
-                    pressure[1] += tap[1] * sample;
+            match self.remaining {
+                0 => {}
+                1 => column.rays = column.targets,
+                _ => {
+                    for (ray, step) in column
+                        .rays
+                        .iter_mut()
+                        .flatten()
+                        .zip(column.increments.iter().flatten())
+                    {
+                        ray.delay += step.delay;
+                        ray.gain += step.gain;
+                    }
                 }
             }
         }
-        self.cursor += 1;
-        if self.cursor == self.period {
-            self.cursor = 0;
-        }
+        self.remaining = self.remaining.saturating_sub(1);
+        self.cursor = (self.cursor + 1) & self.mask;
         pressure
     }
 
@@ -38,7 +64,9 @@ impl DryCapture {
         self.cursor = 0;
         for mode in self.modes.iter_mut() {
             mode.previous_velocity = 0.0;
-            mode.history.fill(0.0);
+        }
+        for column in self.columns.iter_mut() {
+            column.history.fill(0.);
         }
     }
 }

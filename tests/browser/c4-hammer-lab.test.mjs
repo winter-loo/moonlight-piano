@@ -64,6 +64,12 @@ test("the full-keyboard lab meters stereo pressure from the configured microphon
     const read = key => Number.parseFloat([...document.querySelectorAll("dt")].find(node => node.textContent === key)?.nextElementSibling?.textContent);
     return Math.abs(read("左右声道相关系数")) <= 1 && read("单声道折叠") <= 0;
   });
+  const initialDelay = Number.parseInt(await value("拾音传播延迟").innerText());
+  await page.getByRole("slider", { name: /离琴面高度/ }).press("End");
+  await page.waitForFunction(delay => Number.parseInt([...document.querySelectorAll("dt")]
+    .find(node => node.textContent === "拾音传播延迟")?.nextElementSibling?.textContent) > delay * 3, initialDelay);
+  await page.getByRole("slider", { name: /指向琴面的位置/ }).press("End");
+  await page.waitForFunction(() => [...document.querySelectorAll("label")].find(l => l.textContent.includes("指向琴面的位置"))?.querySelector("output")?.textContent === "1.00 m");
   assert.deepEqual(pageErrors, []);
 });
 

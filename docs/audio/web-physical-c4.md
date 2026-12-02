@@ -129,11 +129,13 @@ The unison, board and full physical keyboard accept continuous grand hammer shif
 
 To replay a coupled control, run `cargo run --release -p moonlight-dsp --example full_keyboard_probe -- --grand-shift 0.5 48000 36 80 work/shift-c2`. Compare the SHA-256 of `stereo.f32le` with the archive's `una-corda/rows.json` entry for `[36,48000,false,0.5]`. The same command accepts MIDI 24, 36 and 60, rates 44100 and 48000, and positions 0, 0.5 and 1 for the 18 coupled controls.
 
-### Fixed dry microphone positions
+### Dry microphone placement and motion
 
 In the 88-key lab, choose the microphone position and pair under **下次启动的拾音机位**, then start the engine. Performer, inside and audience positions each support an 18 cm spaced omni pair and a coincident 90° XY cardioid pair. The lab displays the earliest propagation delay, the filter storage, stereo correlation and the level change on folding to mono. The last two readings require a measurable signal. To compare positions, replay the same gesture with one monitor gain.
 
-The offline renderer accepts the same positions. Add `--capture inside/xy-cardioid --float-reference` to a full-keyboard render to save the modeled stereo pressure in pascals alongside the PCM16 audition. To specify that geometry in metres, use `--capture 0.18,0.05,0.25/xy-cardioid --capture-aim 0,0,0`. The center must sit at least 5 cm above the source plane and within 8 m of its origin. The XY pair aims at the origin by default. These renders include direct radiation from the bridge strip. Moving the microphones during a performance, lid and cabinet radiation, and room reflections remain separate validation tasks.
+The offline renderer accepts the same positions. Add `--capture inside/xy-cardioid --float-reference` to a full-keyboard render to save the modeled stereo pressure in pascals alongside the PCM16 audition. To specify that geometry in metres, use `--capture 0.18,0.05,0.25/xy-cardioid --capture-aim 0,0,0`. The center must sit at least 5 cm above the source plane and within 8 m of its origin. The XY pair aims at the origin by default. These renders include direct radiation from the bridge strip. In **演奏中移动麦克风**, adjust left/right position, front/back position and height while the strings are sounding. XY also lets you slide its point of aim across the source plane. Each control eases over half a second of engine time and the metre readouts show the applied coordinates. Lid and cabinet radiation, occlusion and room reflections remain open.
+
+To render a half-second move from inside to the audience at 48 kHz, add `--move-to 0,2,1.2 --move-frames 6000,30000` to the native capture command. For a turn in place, use `--move-to 0.18,0.05,0.25 --move-frames 6000,30000 --end-aim 0.8,0,0` with the inside XY pair. The target pose and frame interval appear in the render report. Both hosts interpolate propagation delay and pickup strength between successive receiver positions. The native control interval is 128 frames regardless of output block size. For an independent per-sample bridge-field comparison, use the Python tool's `--orientation focus` option.
 
 ### Sostenuto on the physical keyboard
 

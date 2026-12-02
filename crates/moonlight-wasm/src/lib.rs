@@ -202,6 +202,37 @@ fn load_keyboard(
 }
 
 #[no_mangle]
+pub extern "C" fn moonlight_capture_move(
+    x: f64,
+    y: f64,
+    z: f64,
+    layout: u32,
+    aim_x: f64,
+    aim_y: f64,
+    aim_z: f64,
+    frames: u32,
+) -> i32 {
+    let layout = match layout {
+        0 => CaptureLayout::SpacedOmni,
+        1 => CaptureLayout::XyCardioid {
+            aim_m: [aim_x, aim_y, aim_z],
+        },
+        _ => return 1,
+    };
+    ENGINE.with(|slot| {
+        let mut state = slot.borrow_mut();
+        let Some(Core::Full(engine)) = state.as_mut().map(|state| &mut state.engine) else {
+            return 1;
+        };
+        let pose = CapturePose {
+            center_m: [x, y, z],
+            layout,
+        };
+        i32::from(engine.move_capture_to(pose, frames).is_err())
+    })
+}
+
+#[no_mangle]
 pub extern "C" fn moonlight_capture_info(field: u32) -> u32 {
     ENGINE.with(|slot| {
         let slot = slot.borrow();

@@ -575,17 +575,31 @@ impl<const P: usize> KeyboardEngine<P> {
     /// Earliest propagation delay (frames) and bytes owned by the microphone filter.
     pub fn capture_info(&self) -> Option<(usize, usize)> {
         let capture = self.board.as_ref()?.capture.as_ref()?;
-        let first = capture.period - capture.modes.first()?.taps.len();
-        let bytes = capture
-            .modes
+        let first = capture
+            .columns
             .iter()
-            .map(|mode| {
-                std::mem::size_of_val(mode)
-                    + std::mem::size_of_val(mode.taps.as_ref())
-                    + std::mem::size_of_val(mode.history.as_ref())
-            })
-            .sum();
+            .flat_map(|column| column.rays.iter().flatten())
+            .map(|ray| ray.delay as usize)
+            .min()?;
+        let bytes = std::mem::size_of_val(capture.modes.as_ref())
+            + std::mem::size_of_val(capture.columns.as_ref())
+            + capture
+                .columns
+                .iter()
+                .map(|column| std::mem::size_of_val(column.history.as_ref()))
+                .sum::<usize>();
         Some((first, bytes))
+    }
+
+    /// Slew each source-to-capsule propagation path to the next receiver control point.
+    /// Source histories and the vibrating instrument continue across control boundaries.
+    pub fn move_capture_to(&mut self, pose: CapturePose, frames: u32) -> Result<(), ProcessError> {
+        let capture = self
+            .board
+            .as_mut()
+            .and_then(|board| board.capture.as_mut())
+            .ok_or(ProcessError::UnsupportedControl)?;
+        capture::advance_to(capture, pose, frames)
     }
 
     pub fn board_diagnostics(&self) -> Option<BoardDiagnostics> {

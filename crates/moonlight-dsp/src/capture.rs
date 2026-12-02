@@ -1,4 +1,4 @@
-use crate::unison::{CaptureMode, DryCapture};
+use crate::unison::{CaptureColumn, CaptureMode, DryCapture, Ray, CAPTURE_COLUMNS, CAPTURE_ROWS};
 use crate::ProcessError;
 use moonlight_physics::soundboard::BoardMode;
 use std::f64::consts::{FRAC_1_SQRT_2, TAU};
@@ -75,13 +75,30 @@ fn microphones(pose: CapturePose) -> Result<[Capsule; 2], ProcessError> {
     }
 }
 
-struct Arrival {
-    lower_port: usize,
-    mix: f64,
-    channel: usize,
-    delay: usize,
-    fraction: f64,
-    pressure_scale: f64,
+type Paths = [[[Ray; 2]; CAPTURE_ROWS]; CAPTURE_COLUMNS];
+
+fn paths(rate: u32, pose: CapturePose) -> Result<Paths, ProcessError> {
+    let microphones = microphones(pose)?;
+    let strength =
+        f64::from(rate) * 1.2 * 1.30 * 0.16 / ((CAPTURE_COLUMNS * CAPTURE_ROWS) as f64 * TAU);
+    Ok(std::array::from_fn(|ix| {
+        let x = 1.30 * ((ix as f64 + 0.5) / CAPTURE_COLUMNS as f64 - 0.5);
+        std::array::from_fn(|iy| {
+            let y = 0.16 * ((iy as f64 + 0.5) / CAPTURE_ROWS as f64 - 0.5);
+            std::array::from_fn(|channel| {
+                let mic = &microphones[channel];
+                let path = [x - mic.location[0], y - mic.location[1], -mic.location[2]];
+                let distance = dot(path, path).sqrt();
+                let directivity = mic.axis.map_or(1.0, |axis| {
+                    (1.0 + (dot(path, axis) / distance).clamp(-1.0, 1.0)) * 0.5
+                });
+                Ray {
+                    delay: f64::from(rate) * distance / 343.0,
+                    gain: strength * directivity / distance,
+                }
+            })
+        })
+    }))
 }
 
 pub(crate) fn prepare<const P: usize>(
@@ -92,63 +109,80 @@ pub(crate) fn prepare<const P: usize>(
     if P < 2 || modes.is_empty() || !(8_000..=192_000).contains(&rate) {
         return Err(ProcessError::UnsupportedControl);
     }
-    let microphones = microphones(pose)?;
-    let mut arrivals = Vec::with_capacity(2 * 22 * 4);
-    let mut first = usize::MAX;
-    let mut last = 0;
-    for ix in 0..22 {
-        let fraction = (ix as f64 + 0.5) / 22.0;
-        let port = fraction * (P - 1) as f64;
-        let x = 1.30 * (fraction - 0.5);
-        for iy in 0..4 {
-            let y = 0.16 * ((iy as f64 + 0.5) / 4.0 - 0.5);
-            for (channel, mic) in microphones.iter().enumerate() {
-                let path = [x - mic.location[0], y - mic.location[1], -mic.location[2]];
-                let distance = dot(path, path).sqrt();
-                let travel = f64::from(rate) * distance / 343.0;
-                let delay = travel.floor() as usize;
-                first = first.min(delay);
-                last = last.max(delay + 1);
-                let directivity = mic.axis.map_or(1.0, |axis| {
-                    (1.0 + (dot(path, axis) / distance).clamp(-1.0, 1.0)) * 0.5
-                });
-                let pressure_scale = f64::from(rate) * 1.2 * 1.30 * 0.16
-                    / (22.0 * 4.0 * TAU * distance)
-                    * directivity;
-                arrivals.push(Arrival {
-                    lower_port: port.floor() as usize,
-                    mix: port.fract(),
-                    channel,
-                    delay,
-                    fraction: travel.fract(),
-                    pressure_scale,
-                });
-            }
-        }
-    }
-    let period = last + 1;
+    // The farthest capsule and strip cell are below 9 m apart anywhere in the 8 m control sphere.
+    let period = ((f64::from(rate) * 9.0 / 343.0).ceil() as usize + 2).next_power_of_two();
+    let columns = paths(rate, pose)?
+        .into_iter()
+        .map(|rays| CaptureColumn {
+            history: vec![0.0; period].into_boxed_slice(),
+            rays,
+            targets: rays,
+            increments: [[Ray::default(); 2]; CAPTURE_ROWS],
+        })
+        .collect();
     let modes = modes
         .iter()
-        .map(|mode| {
-            let mut taps = vec![[0.0; 2]; last - first + 1];
-            for a in &arrivals {
-                let lower = a.lower_port;
-                let weight = a.pressure_scale
-                    * ((1.0 - a.mix) * mode.bridge_shapes[lower]
-                        + a.mix * mode.bridge_shapes[lower + 1]);
-                taps[last - a.delay][a.channel] += (1.0 - a.fraction) * weight;
-                taps[last - a.delay - 1][a.channel] += a.fraction * weight;
-            }
-            CaptureMode {
-                previous_velocity: 0.0,
-                history: vec![0.0; 2 * period].into_boxed_slice(),
-                taps: taps.into_boxed_slice(),
-            }
+        .map(|mode| CaptureMode {
+            previous_velocity: 0.,
+            shapes: std::array::from_fn(|ix| {
+                let port = (ix as f64 + 0.5) / CAPTURE_COLUMNS as f64 * (P - 1) as f64;
+                let lower = port.floor() as usize;
+                (1. - port.fract()) * mode.bridge_shapes[lower]
+                    + port.fract() * mode.bridge_shapes[lower + 1]
+            }),
         })
         .collect();
     Ok(DryCapture {
         modes,
-        period,
+        columns,
+        mask: period - 1,
         cursor: 0,
+        remaining: 0,
+        rate,
     })
+}
+
+pub(crate) fn advance_to(
+    capture: &mut DryCapture,
+    pose: CapturePose,
+    frames: u32,
+) -> Result<(), ProcessError> {
+    if frames == 0 {
+        return Err(ProcessError::UnsupportedControl);
+    }
+    let targets = paths(capture.rate, pose)?;
+    let duration = f64::from(frames);
+    // A retarded source time must advance while the receiver travels away from a cell.
+    if capture
+        .columns
+        .iter()
+        .zip(&targets)
+        .any(|(column, target)| {
+            column
+                .rays
+                .iter()
+                .flatten()
+                .zip(target.iter().flatten())
+                .any(|(a, b)| (b.delay - a.delay).abs() >= duration)
+        })
+    {
+        return Err(ProcessError::UnsupportedControl);
+    }
+    for (column, targets) in capture.columns.iter_mut().zip(targets) {
+        for ((step, a), b) in column
+            .increments
+            .iter_mut()
+            .flatten()
+            .zip(column.rays.iter().flatten())
+            .zip(targets.iter().flatten())
+        {
+            *step = Ray {
+                delay: (b.delay - a.delay) / duration,
+                gain: (b.gain - a.gain) / duration,
+            };
+        }
+        column.targets = targets;
+    }
+    capture.remaining = frames;
+    Ok(())
 }

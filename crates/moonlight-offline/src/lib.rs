@@ -183,6 +183,60 @@ pub fn render_with_capture(
     output: ReferenceOutput,
     capture: Option<CapturePose>,
 ) -> Result<RenderMetrics, OfflineError> {
+    render_capture_motion(config, output, capture, None)
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct CaptureMotion {
+    pub start: usize,
+    pub stop: usize,
+    pub target: CapturePose,
+}
+
+impl CaptureMotion {
+    fn knots(self, initial: CapturePose) -> Result<Vec<(usize, CapturePose)>, OfflineError> {
+        let mut path = Vec::new();
+        if self.start > 0 {
+            path.push((self.start, initial));
+        }
+        let mut frame = self.start;
+        while frame < self.stop {
+            // Use the WebAudio control quantum even when the offline host requests larger blocks.
+            frame = (frame + 128).min(self.stop);
+            let t = (frame - self.start) as f64 / (self.stop - self.start) as f64;
+            let u = t * t * (3. - 2. * t);
+            let point =
+                |a: [f64; 3], b: [f64; 3]| std::array::from_fn(|i| a[i] + u * (b[i] - a[i]));
+            let layout = match (initial.layout, self.target.layout) {
+                (CaptureLayout::SpacedOmni, CaptureLayout::SpacedOmni) => CaptureLayout::SpacedOmni,
+                (
+                    CaptureLayout::XyCardioid { aim_m: a },
+                    CaptureLayout::XyCardioid { aim_m: b },
+                ) => CaptureLayout::XyCardioid { aim_m: point(a, b) },
+                _ => {
+                    return Err(OfflineError::InvalidArgument(
+                        "motion requires one microphone layout".into(),
+                    ))
+                }
+            };
+            path.push((
+                frame,
+                CapturePose {
+                    center_m: point(initial.center_m, self.target.center_m),
+                    layout,
+                },
+            ));
+        }
+        Ok(path)
+    }
+}
+
+pub fn render_capture_motion(
+    config: &RenderConfig,
+    output: ReferenceOutput,
+    capture: Option<CapturePose>,
+    motion: Option<CaptureMotion>,
+) -> Result<RenderMetrics, OfflineError> {
     validate_config(config)?;
     let model_text = fs::read_to_string(&config.model_path)?;
     let total_frames = (config.duration_seconds * config.sample_rate_hz as f64).round() as usize;
@@ -191,6 +245,18 @@ pub fn render_with_capture(
             "duration must render at least one sample frame".to_owned(),
         ));
     }
+    let knots = if let Some(m) = motion {
+        if m.start >= m.stop || m.stop >= total_frames {
+            return Err(OfflineError::InvalidArgument(
+                "motion requires ordered frames within the render".into(),
+            ));
+        }
+        m.knots(capture.ok_or_else(|| {
+            OfflineError::InvalidArgument("motion requires an initial microphone pose".into())
+        })?)?
+    } else {
+        Vec::new()
+    };
     let event_text = fs::read_to_string(&config.events_path)?;
     let events = parse_events(&event_text, total_frames as u64)?;
     let mut samples = vec![0.0_f32; total_frames];
@@ -201,13 +267,27 @@ pub fn render_with_capture(
     let mut channels = 1;
     let (id, prefix, elapsed) = if header == Some(OCTAVE_MAGIC) {
         let pack = parse_rigid_octave(&model_text, config.sample_rate_hz)?;
-        let elapsed =
-            render_keyboard(&pack, config, &events, &mut samples, &mut channels, capture)?;
+        let elapsed = render_keyboard(
+            &pack,
+            config,
+            &events,
+            &mut samples,
+            &mut channels,
+            capture,
+            &knots,
+        )?;
         (pack.instrument_id().to_owned(), "octave", elapsed)
     } else if header == Some(KEYBOARD_MAGIC) {
         let pack = parse_physical_keyboard(&model_text, config.sample_rate_hz)?;
-        let elapsed =
-            render_keyboard(&pack, config, &events, &mut samples, &mut channels, capture)?;
+        let elapsed = render_keyboard(
+            &pack,
+            config,
+            &events,
+            &mut samples,
+            &mut channels,
+            capture,
+            &knots,
+        )?;
         (pack.instrument_id().to_owned(), "keyboard", elapsed)
     } else {
         if capture.is_some() {
@@ -218,6 +298,7 @@ pub fn render_with_capture(
         let started = Instant::now();
         render_blocks(
             config.block_size,
+            0,
             &events,
             &mut samples,
             |start, events, output| engine.process_block(start, events, output),
@@ -242,6 +323,7 @@ pub fn render_with_capture(
         &metrics,
         output,
         capture,
+        motion,
     )?;
     write_energy_csv(
         &config.output_dir.join(format!("{prefix}-energy.csv")),
@@ -264,6 +346,7 @@ fn render_keyboard<const P: usize>(
     samples: &mut Vec<f32>,
     channels: &mut u16,
     capture: Option<CapturePose>,
+    knots: &[(usize, CapturePose)],
 ) -> Result<std::time::Duration, OfflineError> {
     let mut engine =
         KeyboardEngine::new_with_capture(pack, config.sample_rate_hz, config.seed, capture)?;
@@ -271,10 +354,32 @@ fn render_keyboard<const P: usize>(
     if pack.board.is_some() {
         *channels = 2;
         let mut right = vec![0.0; samples.len()];
-        render_blocks(config.block_size, events, samples, |start, events, left| {
-            let first = start as usize;
-            engine.process_stereo_block(start, events, left, &mut right[first..first + left.len()])
-        })?;
+        let mut from = 0;
+        let mut pending = events;
+        for knot in knots.iter().map(Some).chain(std::iter::once(None)) {
+            let end = knot.map_or(samples.len(), |k| k.0);
+            if let Some(&(_, pose)) = knot {
+                engine.move_capture_to(pose, (end - from) as u32)?;
+            }
+            let count = pending.partition_point(|e| e.frame < end as u64);
+            render_blocks(
+                config.block_size,
+                from,
+                &pending[..count],
+                &mut samples[from..end],
+                |start, events, left| {
+                    let first = start as usize;
+                    engine.process_stereo_block(
+                        start,
+                        events,
+                        left,
+                        &mut right[first..first + left.len()],
+                    )
+                },
+            )?;
+            pending = &pending[count..];
+            from = end;
+        }
         *samples = std::mem::take(samples)
             .into_iter()
             .zip(right)
@@ -283,6 +388,7 @@ fn render_keyboard<const P: usize>(
     } else {
         render_blocks(
             config.block_size,
+            0,
             events,
             samples,
             |start, events, output| engine.process_block(start, events, output),
@@ -293,6 +399,7 @@ fn render_keyboard<const P: usize>(
 
 fn render_blocks(
     block_size: usize,
+    first_frame: usize,
     events: &[PianoEvent],
     samples: &mut [f32],
     mut process: impl FnMut(u64, &[PianoEvent], &mut [f32]) -> Result<BlockReport, ProcessError>,
@@ -302,11 +409,12 @@ fn render_blocks(
     while frame < samples.len() {
         let end = (frame + block_size).min(samples.len());
         let first_event = event_cursor;
-        while event_cursor < events.len() && events[event_cursor].frame < end as u64 {
+        while event_cursor < events.len() && events[event_cursor].frame < (first_frame + end) as u64
+        {
             event_cursor += 1;
         }
         process(
-            frame as u64,
+            (first_frame + frame) as u64,
             &events[first_event..event_cursor],
             &mut samples[frame..end],
         )?;
@@ -457,6 +565,7 @@ fn write_report(
     metrics: &RenderMetrics,
     output: ReferenceOutput,
     capture: Option<CapturePose>,
+    motion: Option<CaptureMotion>,
 ) -> Result<(), OfflineError> {
     let metadata = capture.map_or_else(String::new, |pose| {
         let layout = match pose.layout {
@@ -469,6 +578,13 @@ fn write_report(
             "  \"capture\":{{{layout},\"centerM\":{:?},\"units\":\"Pa\"}},\n",
             pose.center_m
         )
+    });
+    let motion_metadata = motion.map_or_else(String::new, |m| {
+        let aim = match m.target.layout {
+            CaptureLayout::SpacedOmni => String::new(),
+            CaptureLayout::XyCardioid { aim_m } => format!(",\"endAimM\":{aim_m:?}"),
+        };
+        format!("  \"captureMotion\":{{\"startFrame\":{},\"stopFrame\":{},\"endCenterM\":{:?}{aim},\"controlFrames\":128}},\n", m.start, m.stop, m.target.center_m)
     });
     let json = format!(
         concat!(
@@ -484,7 +600,7 @@ fn write_report(
             "  \"peak\": {:.12},\n",
             "  \"rms\": {:.12},\n",
             "  \"floatReferenceWritten\": {},\n",
-            "{}",
+            "{}{}",
             "  \"pcmFnv1a64\": \"{:016x}\"\n",
             "}}\n"
         ),
@@ -499,6 +615,7 @@ fn write_report(
         metrics.rms,
         output == ReferenceOutput::Pcm16AndFloat32,
         metadata,
+        motion_metadata,
         metrics.pcm_fnv1a64,
     );
     fs::write(path, json)?;

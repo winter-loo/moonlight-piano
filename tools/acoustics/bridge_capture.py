@@ -82,7 +82,7 @@ def dry_pressure(velocity, rate, center, grid=(22, 4), layout="spaced-omni", aim
 
 
 def moving_pressure(velocity, rate, center, end_center, frames, grid=(22, 4),
-                    layout="spaced-omni", aim=None, end_aim=None):
+                    layout="spaced-omni", aim=None, end_aim=None, orientation="rotate"):
     """Sample each arriving ray at the receiver position and orientation at reception."""
     validate_source(velocity, rate, grid, center)
     validate_source(velocity, rate, grid, end_center)
@@ -99,7 +99,22 @@ def moving_pressure(velocity, rate, center, end_center, frames, grid=(22, 4),
     u = t * t * (3. - 2. * t)
     centers = np.asarray(center) + u[:, None] * displacement
     axes = [None, None]
-    if layout == "xy-cardioid":
+    if orientation not in ("rotate", "focus"):
+        raise ValueError("orientation must be rotate or focus")
+    if layout == "xy-cardioid" and orientation == "focus":
+        initial = np.asarray((0., 0., 0.) if aim is None else aim)
+        final = np.asarray((0., 0., 0.) if end_aim is None else end_aim)
+        forward = initial + u[:, None] * (final - initial) - centers
+        length = np.linalg.norm(forward, axis=1)
+        if np.any(length == 0):
+            raise ValueError("focus trajectory crosses the receiver")
+        forward /= length[:, None]
+        right = np.array([1., 0., 0.]) - forward[:, :1] * forward
+        singular = np.linalg.norm(right, axis=1) < 1e-8
+        right[singular] = np.array([0., 1., 0.]) - forward[singular, 1:2] * forward[singular]
+        right /= np.linalg.norm(right, axis=1)[:, None]
+        axes = [(forward - right) / math.sqrt(2), (forward + right) / math.sqrt(2)]
+    elif layout == "xy-cardioid":
         from scipy.spatial.transform import Rotation, Slerp
 
         bases = []
@@ -146,6 +161,8 @@ def main():
     parser.add_argument("--move-to", type=float, nargs=3, metavar=("X", "Y", "Z"), help="final receiver center in metres")
     parser.add_argument("--move-frames", type=int, nargs=2, metavar=("START", "STOP"), help="motion interval in receiver sample frames")
     parser.add_argument("--end-aim", type=float, nargs=3, metavar=("X", "Y", "Z"), help="final XY aim point (default: strip center)")
+    parser.add_argument("--orientation", choices=("rotate", "focus"), default="rotate",
+                        help="rotate the capsule pair or track the interpolated world-space aim point")
     parser.add_argument("--grid", type=int, nargs=2, default=(22, 4), metavar=("X", "Y"))
     args = parser.parse_args()
     center = args.center if args.center is not None else PAIR_CENTERS_M[args.placement]
@@ -156,7 +173,7 @@ def main():
         pressure = dry_pressure(velocity, args.rate, center, args.grid, args.layout, args.aim)
     else:
         pressure = moving_pressure(velocity, args.rate, center, args.move_to, args.move_frames,
-                                   args.grid, args.layout, args.aim, args.end_aim)
+                                   args.grid, args.layout, args.aim, args.end_aim, args.orientation)
     sf.write(args.output, pressure, args.rate, subtype="FLOAT")
 
 

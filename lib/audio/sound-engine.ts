@@ -77,7 +77,7 @@ export type SoundEnginePedals = {
 };
 
 export type SoundEngineSnapshot = {
-  capture?: { delayFrames: number; storageBytes: number; correlation: number | null; monoFoldDb: number | null };
+  capture?: { coordinates: number[]; directional: boolean; delayFrames: number; storageBytes: number; correlation: number | null; monoFoldDb: number | null };
   id: string;
   label: string;
   state: SoundEngineState;
@@ -110,6 +110,7 @@ export interface SoundEngine {
   dispose(): Promise<void>;
   clock(): SoundEngineClock;
   snapshot(): SoundEngineSnapshot;
+  moveMicrophone?(coordinate: number, metres: number): void;
   subscribe(listener: SoundEngineListener): () => void;
 }
 
