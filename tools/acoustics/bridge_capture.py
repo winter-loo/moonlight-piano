@@ -15,7 +15,27 @@ DEPTH_M = 0.16
 SPACING_M = 0.18
 
 
-def dry_pressure(velocity, rate, center, grid=(22, 4)):
+def microphone_pair(center, layout, aim):
+    if layout == "spaced-omni":
+        if aim is not None:
+            raise ValueError("aim applies to directional microphones")
+        return [((center[0] + offset, *center[1:]), None) for offset in (-SPACING_M / 2, SPACING_M / 2)]
+    if layout != "xy-cardioid":
+        raise ValueError("unknown stereo layout")
+    forward = np.array((0, 0, 0) if aim is None else aim, dtype=float) - center
+    length = np.linalg.norm(forward)
+    if not math.isfinite(length) or length == 0:
+        raise ValueError("aim must be a finite point distinct from the microphone center")
+    forward /= length
+    # The capsule plane contains the viewing direction and the keyboard's left-right axis.
+    right = np.array([1., 0., 0.]) - forward[0] * forward
+    if np.linalg.norm(right) < 1e-8:
+        right = np.array([0., 1., 0.]) - forward[1] * forward
+    right /= np.linalg.norm(right)
+    return [(center, (forward + sign * right) / math.sqrt(2)) for sign in (-1, 1)]
+
+
+def dry_pressure(velocity, rate, center, grid=(22, 4), layout="spaced-omni", aim=None):
     """Baffled-strip Rayleigh quadrature in Pa with end-of-frame velocities in m/s."""
     nx, ny = grid
     if (velocity.ndim != 2 or velocity.shape[1] != 88 or not np.isfinite(velocity).all()
@@ -24,7 +44,7 @@ def dry_pressure(velocity, rate, center, grid=(22, 4)):
     pressure = np.zeros((len(velocity), 2))
     cell_area = WIDTH_M * DEPTH_M / (nx * ny)
     strength = 1.2 * cell_area / (2 * math.pi)
-    x_mic, y_mic, height = center
+    mics = microphone_pair(center, layout, aim)
     for ix in range(nx):
         fraction = (ix + 0.5) / nx
         x = WIDTH_M * (fraction - 0.5)
@@ -35,8 +55,8 @@ def dry_pressure(velocity, rate, center, grid=(22, 4)):
         acceleration = np.diff(speed, prepend=0.0) * rate
         for iy in range(ny):
             y = DEPTH_M * ((iy + 0.5) / ny - 0.5)
-            for ch, shift in enumerate((-SPACING_M / 2, SPACING_M / 2)):
-                distance = math.dist((x, y, 0), (x_mic + shift, y_mic, height))
+            for ch, (point, axis) in enumerate(mics):
+                distance = math.dist((x, y, 0), point)
                 travel = distance * rate / SPEED_MPS
                 delay = math.floor(travel)
                 remaining = len(speed) - delay
@@ -44,6 +64,9 @@ def dry_pressure(velocity, rate, center, grid=(22, 4)):
                     continue
                 alpha = travel - delay
                 scale = strength / distance
+                if axis is not None:
+                    incidence = (axis[0] * (x - point[0]) + axis[1] * (y - point[1]) - axis[2] * point[2]) / distance
+                    scale *= (1 + np.clip(incidence, -1, 1)) / 2
                 pressure[delay:, ch] += scale * (1 - alpha) * acceleration[:remaining]
                 pressure[delay + 1:, ch] += scale * alpha * acceleration[:remaining - 1]
     return pressure
@@ -61,10 +84,12 @@ def main():
     location = parser.add_mutually_exclusive_group(required=True)
     location.add_argument("--placement", choices=PAIR_CENTERS_M)
     location.add_argument("--center", type=float, nargs=3, metavar=("X", "Y", "Z"))
+    parser.add_argument("--layout", choices=("spaced-omni", "xy-cardioid"), default="spaced-omni")
+    parser.add_argument("--aim", type=float, nargs=3, metavar=("X", "Y", "Z"), help="XY aim point in metres (default: strip center)")
     parser.add_argument("--grid", type=int, nargs=2, default=(22, 4), metavar=("X", "Y"))
     args = parser.parse_args()
     center = args.center if args.center is not None else PAIR_CENTERS_M[args.placement]
-    pressure = dry_pressure(read_trace(args.trace), args.rate, center, args.grid)
+    pressure = dry_pressure(read_trace(args.trace), args.rate, center, args.grid, args.layout, args.aim)
     sf.write(args.output, pressure, args.rate, subtype="FLOAT")
 
 
