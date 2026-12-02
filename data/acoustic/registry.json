@@ -834,7 +834,8 @@
       "processing": [
         "Register both original MIDI files, AIFF headers and six-second PCM ranges around selected isolated strikes. Retain byte offsets and fixed parent object sizes.",
         "Use the same calibration assignment for the recordings and their MIDI on this piano. Controller values describe commanded strike and pedal inputs.",
-        "Decode stereo PCM24 at 44100 Hz and estimate each acoustic onset before measuring post-strike and post-release windows."
+        "Decode stereo PCM24 at 44100 Hz and estimate each acoustic onset before measuring post-strike and post-release windows.",
+        "Use the complete dry AIFF to measure the 63 isolated strikes in the original dry MIDI. Zenodo lists MD5 47b1c174251d12e72a5ab3a205ee0477. Check all previously registered dry ranges against the same parent. The complete recording remains development calibration."
       ],
       "assets": [
         {
@@ -1254,6 +1255,20 @@
             "algorithm": "git-sha1",
             "value": "4989f1d78db7b39b46ba172881f558a414d07137",
             "sha256": "b3c0aa46c1dbdb2e456c34941e903a0a5ae60fe66b0df39749990b877a2387b8"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "dry-master",
+          "kind": "audio",
+          "role": "calibration",
+          "fileName": "isolated-note_no-pedal.aif",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif",
+          "expectedBytes": 75774722,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a0d3c372df7123cc192ca5c302813ba4de37de2e",
+            "sha256": "2248f9035c042d93df2a466f119531cc8570b445eb861bddd348f89cc34c5c1d"
           },
           "commitPolicy": "never-commit"
         }

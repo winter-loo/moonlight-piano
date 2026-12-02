@@ -15,12 +15,12 @@ WINDOWS = {"attackBody": (0.020, 0.100), "earlyHold": (0.100, 0.250)}
 SHIFTS = (-0.005, 0.0, 0.005)
 
 
-def window_features(samples):
+def window_features(samples, minimum_hz=100):
     rms_power = np.mean(samples**2)
     tapered = samples * np.hanning(len(samples))[:, None]
     powers = np.sum(np.abs(np.fft.rfft(tapered, axis=0))**2, axis=1)
     frequencies = np.fft.rfftfreq(len(samples), 1 / RATE)
-    band = (frequencies >= 100) & (frequencies <= 10000)
+    band = (frequencies >= minimum_hz) & (frequencies <= 10000)
     if rms_power <= 0 or np.sum(powers[band]) <= 0:
         raise ValueError("empty strike window")
     return dict(rmsDbfs=float(10*np.log10(rms_power)),
