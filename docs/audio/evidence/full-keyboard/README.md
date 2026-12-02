@@ -299,3 +299,18 @@ The explicit candidate's two 88-key soft sweeps had maximum adjacent steps of 6.
 The compiled pack's 88-key burst retained all 221 strings, with no callback allocations or frees, and sampled energy errors below 1e−12 J. The actual WebAssembly full-keyboard entry point produced identical scalar and SIMD128 samples at both sample rates and 64- and 512-frame blocks, matching the native PCM16 reference within half a quantization step.
 
 [Preselected comparisons, independent pickup results, candidate and compiled reports, hashes, and WASM comparison](bass-midrange-decay.zip). Reconstruct the explicit control with `python decay_surface.py BASE_PACK CONTROL_PACK` using d3be09d. The isolated decay and Disklavier archives above contain `compare.py` and `replay.py`. Use the former on the calibration sources and alongside `princeton.py RAW_DIRECTORY OUTPUT_JSON` for the independent views. Use the latter on the registered #64 MIDI and audio report. Run `soft_register.py PROBE CONTROL_PACK OUTPUT` from the repository root to reconstruct the two soft sweeps.
+
+### Matched first release across registers and velocities
+
+The 16 registered Yamaha Disklavier sequences in [#68](https://github.com/winter-loo/moonlight-piano/pull/68) have the same first 14 note-on and release events within each note/velocity group. This comparison uses only the first release, before the next strike. It measures stereo level 0.54–0.72 s after attack relative to 0.10–0.25 s. Each cell lists CC64 values 0 / 64 / 96 / 127 in that order, in dB.
+
+| Note and velocity | Recorded | Development pack | Half damper strength, linear pedal command |
+| --- | --- | --- | --- |
+| C2, 96 | −16.48 / −7.66 / −6.19 / −6.41 | −41.68 / −14.82 / −5.97 / −2.76 | −24.82 / −9.09 / −4.39 / −2.76 |
+| C4, 49 | −27.76 / −17.25 / −2.05 / −1.93 | −41.40 / −17.12 / −9.64 / −7.03 | −25.74 / −12.25 / −8.35 / −7.03 |
+| C4, 96 | −28.04 / −15.23 / −2.13 / −2.27 | −41.53 / −17.37 / −9.88 / −7.26 | −26.01 / −12.50 / −8.58 / −7.26 |
+| C7, 96 | −24.07 / −14.33 / −14.14 / −20.05 | −1.00 / −1.00 / −1.00 / −1.00 | — |
+
+Lower strength improved the dry release on all three damped comparisons. At CC64=64 it improved C2 and worsened both C4 comparisons. Two further controls kept the reduced strength and applied 1−(1−u)² and 1−(1−u)³ to the incoming normalized pedal command. At C4 velocity 96 the squared and cubed inputs produced −8.60 and −7.59 dB at CC64=64, further from the recorded −15.23 dB. At full pedal both controls still produced −7.26 dB. A command curve alone cannot close that endpoint difference. The C7 design has no local damper. The recorded C7 levels span almost 10 dB across four separate takes. There is one take per condition and no isolated measurement of remote strings' contribution.
+
+[Reproduction script, source hashes, score and WAV hashes, and all 52 renders' measured levels](register-pedal-transfer.zip). Run `python transfer.py SOURCE_REPORT_DIRECTORY RENDERER FULL_KEYBOARD_PACK OUTPUT` with the four #68 source reports. All 312 shifted window levels were independently recomputed from float WAV samples. The nonlinear transfer functions are experimental controls.
