@@ -1,4 +1,5 @@
 """Generate the independent A0–C8 development scale. SI units throughout."""
+import json
 import math
 from pathlib import Path
 
@@ -31,6 +32,10 @@ def smooth_ratio(note, low_note, high_note, low_ratio, high_ratio):
 
 
 def model():
+    calibration = json.loads(Path(__file__).with_name("elastic-calibration.json").read_bytes())
+    unloaded_tuning = calibration["unloadedTuningCents"]
+    if len(unloaded_tuning) != 88 or not all(math.isfinite(value) for value in unloaded_tuning):
+        raise ValueError("expected 88 finite unloaded tuning values in MIDI order")
     lines = ["MOONLIGHT_PHYSICAL_KEYBOARD_V1", "instrument_id=development-88-v1",
              "output_gain=0.022", "unison_width=1", "damper_clearance_lift=0.75"]
     for n in range(1, 17):
@@ -76,7 +81,12 @@ def model():
         lines.append(row("felt", note, stiffness, 1.2e7*(pitch/261.6256)**0.65))
         rest_strength = (smooth_ratio(note, 36, 60, 0.30, 0.55) if note <= 60
                          else smooth_ratio(note, 60, 86, 0.55, 1))
-        lines.append(row("damper", note, rest_strength * min(1.0, max(0.0, (90-note)/4))))
+        # The release fit used the serialized twelve-digit damper strengths as its input.
+        nominal_strength = float(f"{rest_strength * min(1.0, max(0.0, (90-note)/4)):.12g}")
+        c4_ratio = calibration["c4DamperStrength"] / 0.55
+        correction = (smooth_ratio(note, 36, 60, 1, c4_ratio) if note <= 60
+                      else smooth_ratio(note, 60, 86, c4_ratio, 1))
+        lines.append(row("damper", note, nominal_strength * correction))
         # Share the fundamental damping budget across the reciprocal ports.
         # Projection scales by 1/count on each course at its common bridge.
         port_ratio = smooth_ratio(note, 21, 60, 1/3, 1)
@@ -97,6 +107,8 @@ def model():
         left = math.cos((k+1)*0.61)*0.8
         right = math.cos((k+1)*0.84)*0.77
         lines.append(row("board_mode", freq, 1.7/(1+0.12*k), 0.5/(1+0.13*k), left, right, *shape))
+    lines.append(row("board_port_stiffness_n_per_m", calibration["boardPortStiffnessNPerM"]))
+    lines.append(row("unloaded_tuning_cents", *unloaded_tuning))
     return "\n".join(lines)+"\n"
 
 

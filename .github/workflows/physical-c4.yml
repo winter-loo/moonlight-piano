@@ -18,6 +18,7 @@ on:
       - "lib/audio/unison-comparison.json"
       - "lib/audio/resonance-gestures.json"
       - "fixtures/physical-octave/**"
+      - "fixtures/physical-keyboard/**"
       - "tools/acoustics/analysis.py"
       - "tools/acoustics/requirements.txt"
       - "docs/audio/physical-c4-tracer.md"
@@ -36,6 +37,7 @@ on:
       - "lib/audio/unison-comparison.json"
       - "lib/audio/resonance-gestures.json"
       - "fixtures/physical-octave/**"
+      - "fixtures/physical-keyboard/**"
       - "tools/acoustics/analysis.py"
       - "tools/acoustics/requirements.txt"
       - "docs/audio/physical-c4-tracer.md"
@@ -76,6 +78,10 @@ jobs:
       - name: Install pinned acoustic analysis dependencies
         run: |
           python3 -m pip install --only-binary=:all: -r tools/acoustics/requirements.txt
+      - name: Rebuild the calibrated 88-key instrument pack
+        run: |
+          python3 fixtures/physical-keyboard/generate.py
+          git diff --exit-code -- fixtures/physical-keyboard/full-keyboard.mlpiano
       - name: Measure all 127 hammer velocities and higher-rate convergence
         env:
           OPENBLAS_NUM_THREADS: "1"
