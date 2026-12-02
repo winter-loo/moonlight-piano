@@ -265,6 +265,22 @@ The WAV contains 5,653,588 stereo frames at 44.1 kHz. Its audio starts with the 
 
 The final A4 had MIDI velocity 25, a 1.414 s key hold and CC64 value 107 at both strike and release. Key-off maps to WAV time 126.202 s. Stereo RMS over 100–200 ms before and after key-off is −43.94 and −43.26 dBFS. Moving both windows by ±16.70 ms gives before-window readings of −44.31/−43.25 dBFS and after-window readings of −43.24/−43.39 dBFS. The readings include the ringing piano and room with sustain active. Isolated damper loss, calibrated strike speed, a silent-key contrast, and near/audience radiation still require controlled evidence.
 
+### Pedal lift after all keys are up
+
+After the last logged key-off, the Vienna sustain controller falls from 107 to 6. The report keeps all 67 subsequent CC64 messages, including repeated values. For each event it measures stereo RMS over a 50 ms window centered on its estimated audio time, then repeats at ±16.70 ms. Sixty-five events have complete audio for all three windows. The last two messages, both CC64 6, map beyond the end of the WAV.
+
+| First logged reading at or below | Actual CC64 | WAV time (s) | Centered RMS (dBFS) | Range across three placements (dBFS) |
+| ---: | ---: | ---: | ---: | ---: |
+| 96 | 96 | 126.861 | −44.18 | −44.43 to −43.42 |
+| 80 | 80 | 127.272 | −47.09 | −47.09 to −46.34 |
+| 64 | 63 | 127.412 | −45.25 | −45.43 to −45.25 |
+| 48 | 47 | 127.442 | −46.05 | −46.66 to −45.46 |
+| 32 | 31 | 127.492 | −48.06 | −48.31 to −47.38 |
+| 16 | 15 | 127.962 | −49.47 | −50.61 to −49.29 |
+| 8 | 8 | 127.992 | −51.40 | −53.20 to −50.13 |
+
+The 80-to-63 segment gets louder while the pedal rises. Elapsed decay, earlier ringing strings and room sound contribute to the measured level. A physical damping curve needs controlled repetitions and pedal calibration. The same Vienna reproduction command above writes the trajectory to `pedalAfterLastKeyOff`. Each event includes its original tick, raw controller value and estimated WAV time. The array of RMS measurements follows the order in `shiftsSeconds`.
+
 ## Steinway D early decay at string and audience microphone positions
 
 The bitKlavier team recorded a Steinway D with its lid open in Princeton's Taplin Auditorium in January 2021. An Earthworks omni pair inside the piano near the hammers supplies the Piano Bar view. The audience view uses a Schoeps CMC64 ORTF pair at the stage edge, approximately nine feet above the stage. Andrés Villalta recorded Matt Wang, with Dan Trueman producing. The recording guide documents an 18-channel Pro Tools session at 96 kHz/24 bit. Both Princeton deposits license the released audio under CC BY 4.0. [Recording, editing and credits](https://bitklavier.com/the-bitklavier-grand/) · [Piano Bar deposit](https://doi.org/10.34770/r75s-9j74) · [House ORTF deposit](https://doi.org/10.34770/5d16-w750) · [License](https://creativecommons.org/licenses/by/4.0/)
