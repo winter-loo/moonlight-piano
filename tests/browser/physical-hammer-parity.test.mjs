@@ -48,14 +48,14 @@ for (const rate of [44_100, 48_000]) {
         .map(line => line.split(",").map(Number));
       const expectedDiagnostics = (await readFile(fixture.replace(/\.f32le$/, ".diagnostics.csv"), "utf8"))
         .trim().split("\n").map(line => line.split(",").map(Number));
-      assert.equal(events.length, 9);
+      assert.equal(events.length, 12);
       assert.equal(native.length, Math.floor(rate / 2));
       if (reference) assert.deepEqual(native, reference, "block partitioning must not change native PCM");
       else reference = native;
 
       const { instance } = await WebAssembly.instantiate(wasm, {});
       const api = instance.exports;
-      assert.equal(api.moonlight_engine_abi_version(), 5);
+      assert.equal(api.moonlight_engine_abi_version(), 6);
       assert.equal(api.moonlight_engine_init(rate, 0x243f6a88, 0x85a308d3), 0);
       const eventPtr = api.moonlight_event_buffer_ptr();
       const outputPtr = api.moonlight_output_buffer_ptr();
@@ -91,7 +91,7 @@ for (const rate of [44_100, 48_000]) {
         }
         const expected = expectedDiagnostics[diagnosticIndex++];
         assert.equal(expected[0], end);
-        for (let index = 0; index < 15; index += 1) {
+        for (let index = 0; index < 17; index += 1) {
           const value = view.getFloat64(diagnosticPtr + index * 8, true);
           const tolerance = 1e-9 + Math.abs(expected[index + 1]) * 1e-6;
           assert.ok(Number.isFinite(value));

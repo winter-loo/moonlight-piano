@@ -117,6 +117,9 @@ pub fn parse_events(input: &str, total_frames: u64) -> Result<Vec<PianoEvent>, O
                 note,
                 velocity: value,
             },
+            "sustain" if (0.0..=1.0).contains(&value) => {
+                PianoEventKind::Sustain { position: value }
+            }
             "note_off" => PianoEventKind::NoteOff {
                 note,
                 release_velocity: value,
@@ -377,8 +380,13 @@ mod tests {
 
     #[test]
     fn parses_timestamped_events() {
-        let events = parse_events("0,note_on,60,0.8\n48000,note_off,60,0.5\n", 96_000).unwrap();
-        assert_eq!(events.len(), 2);
+        let events = parse_events(
+            "0,note_on,60,0.8\n48000,note_off,60,0.5\n48020,sustain,0,0.65\n",
+            96_000,
+        )
+        .unwrap();
+        assert_eq!(events.len(), 3);
+        assert_eq!(events[2].kind, PianoEventKind::Sustain { position: 0.65 });
         assert_eq!(events[1].frame, 48_000);
     }
 

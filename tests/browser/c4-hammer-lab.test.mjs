@@ -74,6 +74,16 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
   assert.equal(await value("queue overflow").innerText(), "0");
   assert.equal(await page.getByRole("button", { name: "扫描 127 档力度" }).isEnabled(), true);
 
+  for (const gesture of ["松键", "同力度复奏", "半踏板", "复踏捕获"]) {
+    await page.getByRole("button", { name: gesture, exact: true }).click();
+    await page.waitForFunction(() => {
+      const field = Array.from(document.querySelectorAll("dt")).find(node => node.textContent === "琴弦能量");
+      return Number.parseFloat(field?.nextElementSibling?.textContent) > 0;
+    });
+    if (gesture === "半踏板") await waitValue("制音器抬升", "50%");
+    await page.getByRole("button", { name: "停止试听", exact: true }).click();
+    await waitValue("累计输入能量", "0.000e+0 J");
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true,
     "contact diagnostics and velocity controls must fit a phone viewport");

@@ -15,11 +15,12 @@ if actual != expected:
     raise SystemExit('Realtime source set changed: update audited closure deliberately')
 # The thin public wrapper is part of the contract too. A change requires a
 # fresh explicit audit, not merely scanning the inner numeric loop.
-# Issue #7 audit: physical parameter validation/pole compilation stays in new;
+# Issues #7–8 audit: physical parameter validation/pole compilation stays in new;
 # process/reset/diagnostics/state_counts use only bounded numeric state, static
-# error mapping and borrowed buffers. Independent no_std/object + allocation
+# error mapping and borrowed buffers. Damper getters read two scalars; reset
+# and travel update at most MODE_CAPACITY preallocated coefficient sets. Independent no_std/object + allocation
 # tests cover the changed production closure; this digest records that review.
-expected_wrapper_sha256 = '120fe9db15d9291a2a2ecf4d08e74c364639a0e1efe2788435a94bb2e5bc4039'
+expected_wrapper_sha256 = '57e439b725e96a55d1337ef84e9b942543d139760ee4a8338ea376e61f371a5a'
 if hashlib.sha256((source/'lib.rs').read_bytes()).hexdigest() != expected_wrapper_sha256:
     raise SystemExit('Public render wrapper changed: re-audit call closure and allocation/error paths')
 for filename in ('realtime.rs', 'basic.rs'):

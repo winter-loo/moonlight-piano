@@ -88,7 +88,7 @@ pub enum RenderError {
     EventsOutOfOrder,
     UnsupportedNote(u8),
     InvalidVelocity,
-    UnsupportedControl,
+    InvalidPedalPosition,
     NonFiniteOutput,
 }
 
@@ -97,6 +97,9 @@ pub struct ModeState {
     pub mass: f64,
     pub stiffness: f64,
     pub damping: f64,
+    pub free_damping: f64,
+    pub felt_resistance: f64,
+    pub free_scales: [f64; 3],
     pub strike_weight: f64,
     pub output_weight: f64,
     pub velocity_scale: f64,
@@ -113,6 +116,9 @@ pub struct RealtimeState {
     pub mode_count: usize,
     pub modes: [ModeState; MODE_CAPACITY],
     pub key_down: bool,
+    pub pedal_lift: f64,
+    pub damper_lift: f64,
+    pub closing_speed: f64,
     pub hammer_parameters: HammerParameters,
     pub velocity_log_ratio: f64,
     pub step_seconds: f64,
@@ -174,6 +180,7 @@ impl RealtimeState {
                     applied_events += 1;
                 }
             }
+            self.move_damper();
             for _ in 0..HAMMER_SUBSTEPS {
                 self.step();
             }
@@ -203,6 +210,9 @@ impl RealtimeState {
             mode.midpoint_velocity = 0.0;
         }
         self.key_down = false;
+        self.pedal_lift = 0.0;
+        self.closing_speed = 40.0;
+        self.set_damper_lift(0.0);
         self.hammer_active = false;
         self.contacted = false;
         self.hammer_position = 0.0;
@@ -227,7 +237,13 @@ impl RealtimeState {
                 release_velocity,
             } => (note, release_velocity),
             PianoEventKind::Reset => return Ok(()),
-            PianoEventKind::Sustain { .. } => return Err(RenderError::UnsupportedControl),
+            PianoEventKind::Sustain { position } => {
+                return if (0.0..=1.0).contains(&position) {
+                    Ok(())
+                } else {
+                    Err(RenderError::InvalidPedalPosition)
+                }
+            }
         };
         if note != self.note {
             return Err(RenderError::UnsupportedNote(note));
@@ -243,9 +259,45 @@ impl RealtimeState {
             PianoEventKind::NoteOn { velocity, .. } => {
                 self.strike(f64::from(velocity).clamp(0.0, 1.0));
             }
-            PianoEventKind::NoteOff { .. } => self.key_down = false,
+            PianoEventKind::NoteOff {
+                release_velocity, ..
+            } => {
+                self.key_down = false;
+                self.closing_speed = 20.0 + 60.0 * f64::from(release_velocity).clamp(0.0, 1.0);
+            }
             PianoEventKind::Reset => self.reset(),
-            PianoEventKind::Sustain { .. } => {}
+            PianoEventKind::Sustain { position } => self.pedal_lift = f64::from(position),
+        }
+    }
+
+    fn move_damper(&mut self) {
+        let target = if self.key_down { 1.0 } else { self.pedal_lift };
+        if self.damper_lift == target {
+            return;
+        }
+        let frame_seconds = self.step_seconds * HAMMER_SUBSTEPS as f64;
+        let lift = if target > self.damper_lift {
+            (self.damper_lift + 160.0 * frame_seconds).min(target)
+        } else {
+            (self.damper_lift - self.closing_speed * frame_seconds).max(target)
+        };
+        self.set_damper_lift(lift);
+    }
+
+    fn set_damper_lift(&mut self, lift: f64) {
+        self.damper_lift = lift;
+        let depth = 1.0 - lift;
+        let h = self.step_seconds;
+        self.compliance = 0.5 * h * h / self.hammer_parameters.mass_kg;
+        for mode in self.modes.iter_mut().take(self.mode_count) {
+            let resistance = mode.felt_resistance * depth * depth;
+            mode.damping = mode.free_damping + resistance;
+            // Adding R to the midpoint impedance adds hR/(2m) to its denominator.
+            let ratio = 1.0 / (1.0 + mode.free_scales[0] * h * resistance / (2.0 * mode.mass));
+            mode.velocity_scale = mode.free_scales[0] * ratio;
+            mode.position_scale = mode.free_scales[1] * ratio;
+            mode.force_scale = mode.free_scales[2] * ratio;
+            self.compliance += h * mode.strike_weight * mode.force_scale;
         }
     }
 
