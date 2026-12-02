@@ -15,6 +15,15 @@ def row(name, *values):
     return name + "=" + ",".join(f"{v:.12g}" if isinstance(v, float) else str(v) for v in values)
 
 
+def stretch_and_pitch(note):
+    cents = 2.0 * ((note-69)/48)**3
+    return cents, 440 * 2**((note-69+cents/100)/12)
+
+
+def hammer_mass(note):
+    return 0.011 * (0.0038/0.011)**((note-21)/87)
+
+
 def model():
     lines = ["MOONLIGHT_PHYSICAL_KEYBOARD_V1", "instrument_id=development-88-v1",
              "output_gain=0.022", "unison_width=1"]
@@ -24,6 +33,8 @@ def model():
                (69, 0.65), (81, 0.35), (93, 0.18), (108, 0.065)]
     board_ports = []
     unison_ports = []
+    _, c6_pitch = stretch_and_pitch(84)
+    c6_stiffness = 5e10 * (c6_pitch/261.6256)**1.25
     for note in range(21, 109):
         count = 1 if note <= 32 else 2 if note <= 51 else 3
         x = (note-21)/87
@@ -35,17 +46,24 @@ def model():
         core_area = math.pi * core_diameter**2 / 4
         linear_mass = steel_density * core_area * (1 + 5.7*winding)
         bending_rigidity = 2e11 * math.pi * core_diameter**4 / 64
-        stretch_cents = 2.0 * ((note-69)/48)**3
-        pitch = 440 * 2**((note-69+stretch_cents/100)/12)
+        stretch_cents, pitch = stretch_and_pitch(note)
         tension = (2*pitch*length)**2 * linear_mass - math.pi**2*bending_rigidity/length**2
         dispersion = math.pi**2 * bending_rigidity / (tension * length**2)
         if tension <= 0 or not 0 < dispersion < 0.1:
             raise ValueError(f"Invalid scale at {note}")
         modal_mass = linear_mass * length / 2
-        hammer_mass = 0.011 * (0.0038/0.011)**x
+        mass = hammer_mass(note)
         lines.append(row("string", note, stretch_cents, dispersion, 1.60*0.28**x,
-                         0.145-0.045*x, hammer_mass, 4.2-0.6*x))
-        lines.append(row("felt", note, 5e10*(pitch/261.6256)**1.25, 1.2e7*(pitch/261.6256)**0.65))
+                         0.145-0.045*x, mass, 4.2-0.6*x))
+        stiffness = 5e10 * (pitch/261.6256)**1.25
+        if note > 84:
+            # A cubic spring at fixed hammer speed has contact time proportional to (m/K)**0.25.
+            # Above F#6 the target therefore holds ideal contact duration fixed in string periods.
+            target = c6_stiffness * (mass/hammer_mass(84)) * (pitch/c6_pitch)**4
+            u = min((note-84)/6, 1)
+            blend = u*u*(3-2*u)
+            stiffness *= (target/stiffness)**blend
+        lines.append(row("felt", note, stiffness, 1.2e7*(pitch/261.6256)**0.65))
         lines.append(row("damper", note, min(1.0, max(0.0, (90-note)/4))))
         # Share the fundamental damping budget across the reciprocal ports.
         # Projection scales by 1/count on each course at its common bridge.
