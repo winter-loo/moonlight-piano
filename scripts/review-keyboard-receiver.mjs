@@ -5,12 +5,12 @@ import { readFile, writeFile } from "node:fs/promises";
 const wasm = await readFile(new URL("../public/audio/moonlight_wasm.wasm", import.meta.url));
 const score = await readFile(new URL("../lib/audio/resonance-gestures.json", import.meta.url));
 const gesture = JSON.parse(score);
-const module = await WebAssembly.compile(wasm);
+const keyboardModule = await WebAssembly.compile(wasm);
 const seed = 17;
 const block = 128;
 
 async function measure(rate, hold, connected) {
-  const { exports: api } = await WebAssembly.instantiate(module);
+  const { exports: api } = await WebAssembly.instantiate(keyboardModule);
   assert.equal(api.moonlight_keyboard_init(rate, seed, 0), 0);
   const events = [[0, 6, 0, Number(connected)],
     [gesture.strikeSeconds, 1, gesture.driverNote, gesture.velocity],
