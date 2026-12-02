@@ -129,6 +129,11 @@ export function validateRegistryDocument(registry, policy, splits, holdout, clea
       const pinnedUrlError = validatePinnedAssetUrl(asset?.url, source?.origin);
       if (pinnedUrlError) errors.push(`${assetPrefix}: ${pinnedUrlError}`);
       if (!Number.isSafeInteger(asset?.expectedBytes) || asset.expectedBytes <= 0) errors.push(`${assetPrefix}: expectedBytes must be positive`);
+      if (asset?.byteRange !== undefined) {
+        const { start, totalBytes } = asset.byteRange ?? {};
+        if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(totalBytes) ||
+            start > totalBytes - asset.expectedBytes) errors.push(`${assetPrefix}: invalid source byte range`);
+      }
       if (asset?.integrity?.algorithm !== "git-sha1" || !/^[0-9a-f]{40}$/.test(asset?.integrity?.value ?? "")) {
         errors.push(`${assetPrefix}: a valid git-sha1 checksum is required`);
       }
@@ -202,9 +207,12 @@ function validateOrigin(origin, prefix, errors) {
   }
   if (origin?.canonicalUrl && !origin.canonicalUrl.startsWith("https://")) errors.push(`${prefix}: canonicalUrl must use HTTPS`);
   if (origin?.distributionDoi !== undefined) {
-    if (origin.distributionRepository !== "Princeton Data Commons" || !PRINCETON_DEPOSITS.has(origin.distributionDoi) ||
+    const zenodo = origin.distributionDoi === DISKLAVIER_DOI;
+    const known = zenodo ? origin.distributionRepository === "Zenodo" :
+      origin.distributionRepository === "Princeton Data Commons" && PRINCETON_DEPOSITS.has(origin.distributionDoi);
+    if (!known ||
         origin.canonicalUrl !== `https://doi.org/${origin.distributionDoi}` || origin.distributionCommit !== undefined) {
-      errors.push(`${prefix}: DOI must identify one reviewed Princeton deposit`);
+      errors.push(`${prefix}: DOI must identify one reviewed ${zenodo ? "Zenodo" : "Princeton"} deposit`);
     }
   } else if (!/^[0-9a-f]{40}$/.test(origin?.distributionCommit ?? "")) {
     errors.push(`${prefix}: distributionCommit must be immutable`);
@@ -325,15 +333,7 @@ async function ingestValidatedSource({ source, outputRoot, fetchImpl }) {
     if (asset.expectedBytes > 256 * 1024 * 1024) {
       throw new RegistryError("asset exceeds the 256 MiB ingestion budget", "ASSET_TOO_LARGE");
     }
-    const response = await fetchImpl(asset.url, {
-      redirect: "error",
-      signal: AbortSignal.timeout(60_000),
-    });
-    if (!response.ok) {
-      throw new RegistryError(`${source.id}:${asset.id} download failed with HTTP ${response.status}`, "DOWNLOAD_FAILED");
-    }
-    if (!response.body) throw new RegistryError("download has no body", "DOWNLOAD_FAILED");
-
+    const response = await fetchRegisteredAsset(source.id, asset, fetchImpl);
     const chunks = [];
     let byteCount = 0;
     for await (const chunk of response.body) {
@@ -372,6 +372,29 @@ async function ingestValidatedSource({ source, outputRoot, fetchImpl }) {
   const receiptPath = confinedPath(receiptDirectory, `${source.id}.json`);
   await writeOrVerifyFile(receiptPath, Buffer.from(`${JSON.stringify(receipt, null, 2)}\n`));
   return { receipt, receiptPath };
+}
+
+export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
+  const range = asset.byteRange;
+  const end = range && range.start + asset.expectedBytes - 1;
+  const response = await fetchImpl(asset.url, {
+    headers: {
+      "User-Agent": "moonlight-piano/0.1 (https://github.com/winter-loo/moonlight-piano)",
+      ...(range && { Range: `bytes=${range.start}-${end}` }),
+    },
+    redirect: "error",
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!response.ok) {
+    throw new RegistryError(`${sourceId}:${asset.id} download failed with HTTP ${response.status}`, "DOWNLOAD_FAILED");
+  }
+  if (range && (response.status !== 206 || response.headers.get("content-range") !==
+      `bytes ${range.start}-${end}/${range.totalBytes}`)) {
+    await response.body?.cancel();
+    throw new RegistryError("server did not return the registered source byte range", "INTEGRITY_MISMATCH");
+  }
+  if (!response.body) throw new RegistryError("download has no body", "DOWNLOAD_FAILED");
+  return response;
 }
 
 export function verifyAssetBuffer(sourceId, asset, buffer) {
@@ -618,6 +641,9 @@ const PRINCETON_DEPOSITS = new Map([
   ["10.34770/5d16-w750", "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/5d16-w750/389/"],
 ]);
 
+const DISKLAVIER_DOI = "10.5281/zenodo.3242149";
+const DISKLAVIER_RECORD = "https://zenodo.org/records/3242149/";
+
 function distributionIdentity(origin) {
   return origin.distributionDoi ? { distributionDoi: origin.distributionDoi } : { distributionCommit: origin.distributionCommit };
 }
@@ -625,6 +651,12 @@ function distributionIdentity(origin) {
 function validatePinnedAssetUrl(value, origin = {}) {
   const { distributionRepository: repository, distributionCommit: commit, canonicalUrl, distributionDoi } = origin ?? {};
   if (distributionDoi !== undefined) {
+    if (distributionDoi === DISKLAVIER_DOI) {
+      if (value === DISKLAVIER_RECORD + "export/datacite-xml") return null;
+      if (typeof value === "string" && value.startsWith(DISKLAVIER_RECORD) &&
+          /^files\/isolated-note_(no-pedal|pedal)\.(mid|aif)(?:\?bytes=\d+-\d+)?$/.test(value.slice(DISKLAVIER_RECORD.length))) return null;
+      return "URL must identify an isolated-note file or license record in the reviewed Disklavier deposit";
+    }
     const root = PRINCETON_DEPOSITS.get(distributionDoi);
     if (!root || typeof value !== "string" || !value.startsWith(root) ||
         !/^[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*$/.test(value.slice(root.length)) ||

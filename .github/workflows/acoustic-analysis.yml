@@ -80,6 +80,8 @@ jobs:
           done
           node scripts/acoustic-data-registry.mjs ingest --source vienna-4x22-chopin-op38-p01
           python3 -m tools.acoustics.vienna
+          node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling
+          python3 -m tools.acoustics.disklavier
           test -z "$(git ls-files -- work/acoustic-data/raw work/acoustic-analysis/fixtures)"
       - name: Record checkout identity without rewriting source
         run: |
