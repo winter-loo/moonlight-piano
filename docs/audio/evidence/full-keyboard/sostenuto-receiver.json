@@ -1,0 +1,74 @@
+{
+  "modelSha256": "23f1366a201ad69dfa12d06beff9bc9ac2ae4692b42f83e033a0b2a621a1ccff",
+  "gestureSha256": "102dc8443f4d4a9a4b55515b49b9f91dbe60e86047a82550c446c57d84c9b6f7",
+  "tailWindowSeconds": [
+    0.75,
+    1.45
+  ],
+  "rates": {
+    "44100": {
+      "sostenuto": {
+        "sha256": "2e86fe373cb1c2b47ccb4a750f63815061ea7c7cebb4c1c6896278910288f5b9",
+        "stereoSideRms": 0.001441682700917995,
+        "peak": 0.05481124301889096,
+        "rms": 0.0050204600860146355,
+        "tailRms": 1.7611305933066886e-05,
+        "peakDifferenceFromDampedPcm16Steps": 8,
+        "differenceFromDampedRms": 5.077504012499029e-05,
+        "tailDifferenceFromDampedRms": 1.7611305933066886e-05
+      },
+      "silentHold": {
+        "sha256": "2e86fe373cb1c2b47ccb4a750f63815061ea7c7cebb4c1c6896278910288f5b9",
+        "stereoSideRms": 0.001441682700917995,
+        "peak": 0.05481124301889096,
+        "rms": 0.0050204600860146355,
+        "tailRms": 1.7611305933066886e-05,
+        "peakDifferenceFromDampedPcm16Steps": 8,
+        "differenceFromDampedRms": 5.077504012499029e-05,
+        "tailDifferenceFromDampedRms": 1.7611305933066886e-05
+      },
+      "damped": {
+        "sha256": "5f6f6fb0d49ebd133016b094a005730032502bc1e038a7e751aae95eec63f15c",
+        "stereoSideRms": 0.0014416907342330258,
+        "peak": 0.05481124301889096,
+        "rms": 0.005026693909303165,
+        "tailRms": 0.0,
+        "peakDifferenceFromDampedPcm16Steps": 0,
+        "differenceFromDampedRms": 0.0,
+        "tailDifferenceFromDampedRms": 0.0
+      }
+    },
+    "48000": {
+      "sostenuto": {
+        "sha256": "b6fe7bd0c9774ddb67b88c54acea88250db1b879a63e31d59367e47a1355c41b",
+        "stereoSideRms": 0.0014416070611112392,
+        "peak": 0.05481124301889096,
+        "rms": 0.005020457915526076,
+        "tailRms": 1.7623802229000258e-05,
+        "peakDifferenceFromDampedPcm16Steps": 8,
+        "differenceFromDampedRms": 5.085868247290771e-05,
+        "tailDifferenceFromDampedRms": 1.7623802229000258e-05
+      },
+      "silentHold": {
+        "sha256": "b6fe7bd0c9774ddb67b88c54acea88250db1b879a63e31d59367e47a1355c41b",
+        "stereoSideRms": 0.0014416070611112392,
+        "peak": 0.05481124301889096,
+        "rms": 0.005020457915526076,
+        "tailRms": 1.7623802229000258e-05,
+        "peakDifferenceFromDampedPcm16Steps": 8,
+        "differenceFromDampedRms": 5.085868247290771e-05,
+        "tailDifferenceFromDampedRms": 1.7623802229000258e-05
+      },
+      "damped": {
+        "sha256": "85539494f9d5b3c143bb637566b6f5184618a80c4f55bed16dddd53a5e7ad392",
+        "stereoSideRms": 0.001441624191965675,
+        "peak": 0.05481124301889096,
+        "rms": 0.0050266757998938495,
+        "tailRms": 0.0,
+        "peakDifferenceFromDampedPcm16Steps": 0,
+        "differenceFromDampedRms": 0.0,
+        "tailDifferenceFromDampedRms": 0.0
+      }
+    }
+  }
+}

@@ -2,22 +2,73 @@ use crate::realtime::{
     process_block, BlockReport, KeyAction, PianoEvent, PianoEventKind, RenderError,
     RenderInstrument, HAMMER_SUBSTEPS, MODE_CAPACITY,
 };
-use moonlight_physics::{
-    soundboard::{BoardState, BridgePort, Mode},
-    unison::UnisonPartial,
+use moonlight_physics::soundboard::{BoardState, BridgePort, BridgeSpring, Mode};
+
+#[path = "unison/storage.rs"]
+mod storage;
+pub use storage::{
+    CaptureColumn, CaptureMode, Courses, DryCapture, Partial, Ray, StringGroup, CAPTURE_COLUMNS,
+    CAPTURE_ROWS,
 };
 
-pub struct Partial<const N: usize> {
-    pub model: UnisonPartial<N>,
-    pub radiation: f64,
-    pub bridge_shape: f64,
-    pub damper_rate: f64,
-}
+impl DryCapture {
+    fn pressure(&mut self, velocities: impl Iterator<Item = f64>) -> [f64; 2] {
+        let mut sources = [0.; CAPTURE_COLUMNS];
+        for (mode, velocity) in self.modes.iter_mut().zip(velocities) {
+            let difference = velocity - mode.previous_velocity;
+            mode.previous_velocity = velocity;
+            for (source, weight) in sources.iter_mut().zip(mode.shapes.iter()) {
+                *source += difference * weight;
+            }
+        }
+        let mut pressure = [0.; 2];
+        for (column, source) in self.columns.iter_mut().zip(sources) {
+            if let Some(slot) = column.history.get_mut(self.cursor) {
+                *slot = source;
+            }
+            for row in &column.rays {
+                for (output, ray) in pressure.iter_mut().zip(row) {
+                    let delay = ray.delay as usize;
+                    let alpha = ray.delay - delay as f64;
+                    let recent = self.cursor.wrapping_sub(delay);
+                    if let (Some(a), Some(b)) = (
+                        column.history.get(recent & self.mask),
+                        column.history.get(recent.wrapping_sub(1) & self.mask),
+                    ) {
+                        *output += ray.gain * (a + alpha * (b - a));
+                    }
+                }
+            }
+            match self.remaining {
+                0 => {}
+                1 => column.rays = column.targets,
+                _ => {
+                    for (ray, step) in column
+                        .rays
+                        .iter_mut()
+                        .flatten()
+                        .zip(column.increments.iter().flatten())
+                    {
+                        ray.delay += step.delay;
+                        ray.gain += step.gain;
+                    }
+                }
+            }
+        }
+        self.remaining = self.remaining.saturating_sub(1);
+        self.cursor = (self.cursor + 1) & self.mask;
+        pressure
+    }
 
-pub struct StringGroup<const N: usize> {
-    pub partials: [Option<Partial<N>>; MODE_CAPACITY],
-    pub bridge_inverse_mass: f64,
-    pub bridge_velocity: f64,
+    fn reset(&mut self) {
+        self.cursor = 0;
+        for mode in self.modes.iter_mut() {
+            mode.previous_velocity = 0.0;
+        }
+        for column in self.columns.iter_mut() {
+            column.history.fill(0.);
+        }
+    }
 }
 
 impl<const N: usize> BridgePort for StringGroup<N> {
@@ -29,7 +80,7 @@ impl<const N: usize> BridgePort for StringGroup<N> {
     }
     fn apply_impulse(&mut self, impulse_ns: f64) {
         self.bridge_velocity += impulse_ns * self.bridge_inverse_mass;
-        for partial in self.partials.iter_mut().flatten() {
+        for partial in self.partials.iter_mut() {
             partial
                 .model
                 .apply_bridge_impulse(partial.bridge_shape * impulse_ns);
@@ -42,7 +93,7 @@ impl<const N: usize> StringGroup<N> {
         let mut active_strings = [false; N];
         let mut active = 0;
         let mut configured = 0;
-        for p in self.partials.iter().flatten() {
+        for p in self.partials.iter() {
             configured += N;
             for (i, energy) in p.model.coordinate_energies_j().into_iter().enumerate() {
                 if energy > 0.0 {
@@ -60,20 +111,25 @@ impl<const N: usize> StringGroup<N> {
     fn position(&self) -> f64 {
         self.partials
             .iter()
-            .flatten()
             .map(|p| p.model.contact_position_m())
             .sum()
     }
 
-    fn retune(&mut self, width: f64, lift: f64) -> f64 {
+    fn damping_at_lift(&self, lift: f64) -> impl Fn(f64) -> f64 {
         let depth = 1.0 - lift;
+        let overlap = self
+            .inverse_damper_clearance
+            .map(|inverse| (1.0 - lift * inverse).max(0.0));
+        move |rest_rate| match overlap {
+            Some(overlap) => rest_rate * overlap,
+            None => rest_rate * depth * depth,
+        }
+    }
+    fn retune(&mut self, width: f64, lift: f64) -> f64 {
+        let damping = self.damping_at_lift(lift);
         self.partials
             .iter_mut()
-            .flatten()
-            .map(|p| {
-                p.model
-                    .set_width_and_damper(width, p.damper_rate * depth * depth)
-            })
+            .map(|p| p.model.set_width_and_damper(width, damping(p.damper_rate)))
             .sum()
     }
     fn free_frame<const BOARD: bool>(&mut self, action: &mut KeyAction) -> f64 {
@@ -82,7 +138,7 @@ impl<const N: usize> StringGroup<N> {
         let mut position = 0.0;
         let mut output = 0.0;
         self.bridge_velocity = 0.0;
-        for p in self.partials.iter_mut().flatten() {
+        for p in self.partials.iter_mut() {
             for step in 0..HAMMER_SUBSTEPS {
                 let (energy, loss) = p.model.free_step();
                 energies[step] += energy;
@@ -109,13 +165,18 @@ impl<const N: usize> StringGroup<N> {
         width: f64,
         tuning_changed: bool,
     ) -> f64 {
-        let damping_changed = action.move_damper();
+        let previous_lift = action.damper_lift;
+        let lift_changed = action.move_damper();
         if tuning_changed {
             action.diagnostics.tuning_work_joules += self.retune(width, action.damper_lift);
-        } else if damping_changed {
-            let depth = 1.0 - action.damper_lift;
-            for p in self.partials.iter_mut().flatten() {
-                p.model.set_damper_rate(p.damper_rate * depth * depth);
+        } else if lift_changed
+            && self
+                .inverse_damper_clearance
+                .is_none_or(|inverse| previous_lift.min(action.damper_lift) * inverse < 1.0)
+        {
+            let damping = self.damping_at_lift(action.damper_lift);
+            for p in self.partials.iter_mut() {
+                p.model.set_damper_rate(damping(p.damper_rate));
             }
         }
         if !sounded {
@@ -129,15 +190,14 @@ impl<const N: usize> StringGroup<N> {
             let mut before = 0.0;
             let mut free_position = 0.0;
             let mut compliance = 0.5 * h * h / action.hammer_parameters.mass_kg;
-            let motions = self.partials.each_mut().map(|p| {
-                p.as_mut().map(|p| {
-                    let motion = p.model.free_motion();
-                    before += motion.contact_position_before_m;
-                    free_position += motion.contact_position_after_m;
-                    compliance += motion.contact_compliance_m_per_n;
-                    motion
-                })
-            });
+            let mut motions: [_; MODE_CAPACITY] = core::array::from_fn(|_| None);
+            for (slot, p) in motions.iter_mut().zip(self.partials.iter_mut()) {
+                let motion = p.model.free_motion();
+                before += motion.contact_position_before_m;
+                free_position += motion.contact_position_after_m;
+                compliance += motion.contact_compliance_m_per_n;
+                *slot = Some(motion);
+            }
             let compression = action.hammer_position - before;
             let force = action.advance_hammer(compression, free_position, compliance);
             let mut energy = 0.0;
@@ -153,7 +213,7 @@ impl<const N: usize> StringGroup<N> {
         }
         let mut output = 0.0;
         self.bridge_velocity = 0.0;
-        for p in self.partials.iter().flatten() {
+        for p in self.partials.iter() {
             let velocity = p.model.bridge_velocity_mps();
             output += p.radiation * velocity;
             if BOARD {
@@ -163,21 +223,25 @@ impl<const N: usize> StringGroup<N> {
         output
     }
 
+    fn strike_position(&mut self, action: &mut KeyAction, shift: Option<f32>) -> f64 {
+        if let Some(shift) = shift {
+            if action.hammer_active {
+                action.catch_hammer(self.position());
+            }
+            for partial in self.partials.iter_mut() {
+                partial.model.set_grand_shift(f64::from(shift));
+            }
+        }
+        self.position()
+    }
+
     fn reset(&mut self, width: f64) {
         self.bridge_velocity = 0.0;
-        for p in self.partials.iter_mut().flatten() {
+        for p in self.partials.iter_mut() {
             p.model.reset();
         }
         self.retune(width, 0.0);
     }
-}
-
-// The host allocates all 13 key slots together before playback. Keep each bank inline.
-#[allow(clippy::large_enum_variant)]
-pub enum Courses {
-    Single(StringGroup<2>),
-    Double(StringGroup<4>),
-    Triple(StringGroup<6>),
 }
 
 pub struct UnisonKey {
@@ -188,6 +252,8 @@ pub struct UnisonKey {
     pub width: f64,
     pub target_width: f64,
     pub default_width: f64,
+    pub shift_position: f32,
+    pub applied_shift: f32,
 }
 
 impl UnisonKey {
@@ -200,6 +266,7 @@ impl UnisonKey {
     }
     pub fn reset(&mut self) {
         self.action.reset();
+        self.shift_position = 0.0;
         self.sounded = false;
         self.width = self.default_width;
         self.target_width = self.default_width;
@@ -211,10 +278,12 @@ impl UnisonKey {
     }
     fn event(&mut self, event: PianoEvent) {
         let position = if matches!(event.kind, PianoEventKind::NoteOn { .. }) {
-            match &self.group {
+            let shift = (self.shift_position != self.applied_shift).then_some(self.shift_position);
+            self.applied_shift = self.shift_position;
+            match &mut self.group {
                 Courses::Single(group) => group.position(),
-                Courses::Double(group) => group.position(),
-                Courses::Triple(group) => group.position(),
+                Courses::Double(group) => group.strike_position(&mut self.action, shift),
+                Courses::Triple(group) => group.strike_position(&mut self.action, shift),
             }
         } else {
             0.0
@@ -267,6 +336,13 @@ impl UnisonKeyboard<'_> {
 }
 impl RenderInstrument for UnisonKeyboard<'_> {
     fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError> {
+        if let PianoEventKind::UnaCorda { position } = event.kind {
+            return if (0.0..=1.0).contains(&position) {
+                Ok(())
+            } else {
+                Err(RenderError::InvalidPedalPosition)
+            };
+        }
         if let PianoEventKind::UnisonWidth { width } = event.kind {
             return if (0.0..=2.0).contains(&width) {
                 Ok(())
@@ -299,9 +375,14 @@ impl RenderInstrument for UnisonKeyboard<'_> {
                     key.target_width = f64::from(width);
                 }
             }
+            PianoEventKind::UnaCorda { position } => {
+                for key in self.keys.iter_mut() {
+                    key.shift_position = position;
+                }
+            }
             PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),
-            PianoEventKind::Sustain { .. } => {
+            PianoEventKind::Sustain { .. } | PianoEventKind::Sostenuto { .. } => {
                 for key in self.keys.iter_mut() {
                     key.event(event);
                 }
@@ -327,15 +408,17 @@ pub struct CouplingControl {
     pub increment: f64,
 }
 
-pub struct BoardKeyboard<'a> {
+pub struct BoardKeyboard<'a, const P: usize = 13> {
+    pub capture: Option<&'a mut DryCapture>,
     pub strings: UnisonKeyboard<'a>,
-    pub board: BoardState<13, &'a mut [Mode<13>]>,
+    pub board: BoardState<P, &'a mut [Mode<P>]>,
+    pub springs: Option<&'a mut [BridgeSpring; P]>,
     pub gain: f64,
     pub dissipated: &'a mut f64,
     pub coupling: &'a mut CouplingControl,
 }
 
-impl BoardKeyboard<'_> {
+impl<const P: usize> BoardKeyboard<'_, P> {
     fn stereo_frame(&mut self) -> [f64; 2] {
         let control = &mut self.coupling;
         if control.amount < control.target {
@@ -345,10 +428,14 @@ impl BoardKeyboard<'_> {
         }
         let mut dry = 0.0;
         for (port, key) in self.strings.keys.iter_mut().enumerate() {
+            let spring = self
+                .springs
+                .as_mut()
+                .and_then(|springs| springs.get_mut(port));
             let exchange = match &mut key.group {
-                Courses::Single(g) => self.board.couple_scaled(port, g, control.amount),
-                Courses::Double(g) => self.board.couple_scaled(port, g, control.amount),
-                Courses::Triple(g) => self.board.couple_scaled(port, g, control.amount),
+                Courses::Single(g) => self.board.couple_joint(port, g, control.amount, spring),
+                Courses::Double(g) => self.board.couple_joint(port, g, control.amount, spring),
+                Courses::Triple(g) => self.board.couple_joint(port, g, control.amount, spring),
             };
             if let Some(work) = exchange {
                 key.sounded |= work.impulse_ns != 0.0;
@@ -358,6 +445,9 @@ impl BoardKeyboard<'_> {
             dry += key.frame::<true>();
         }
         *self.dissipated += self.board.step();
+        if let Some(capture) = &mut self.capture {
+            return capture.pressure(self.board.mode_velocities_mps());
+        }
         self.board
             .stereo_velocity_mps()
             .map(|v| dry + self.gain * v)
@@ -395,7 +485,7 @@ impl BoardKeyboard<'_> {
     }
 }
 
-impl RenderInstrument for BoardKeyboard<'_> {
+impl<const P: usize> RenderInstrument for BoardKeyboard<'_, P> {
     fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError> {
         if let PianoEventKind::BoardCoupling { amount } = event.kind {
             return if (0.0..=1.0).contains(&amount) {
@@ -425,6 +515,14 @@ impl RenderInstrument for BoardKeyboard<'_> {
     fn reset(&mut self) {
         self.strings.reset();
         self.board.reset();
+        if let Some(capture) = &mut self.capture {
+            capture.reset();
+        }
+        if let Some(springs) = &mut self.springs {
+            for spring in springs.iter_mut() {
+                spring.reset();
+            }
+        }
         self.coupling.amount = 1.0;
         self.coupling.target = 1.0;
         *self.dissipated = 0.0;

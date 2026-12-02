@@ -1,0 +1,17 @@
+# 48 kHz, A0 to C8, damped release, silent key, chord and continuous sustain
+0,silent_key_down,72,0
+0,note_on,21,0.6
+4800,note_off,21,0.5
+6000,note_on,60,0.72
+6500,note_on,64,0.65
+7000,note_on,67,0.61
+8000,sustain,0,0.63
+10000,note_off,60,0.6
+10001,note_off,64,0.6
+10002,note_off,67,0.6
+13000,note_on,108,0.55
+16000,note_off,108,0.5
+18000,sustain,0,0
+18500,sustain,0,0.8
+21000,note_off,72,0.5
+22000,sustain,0,0

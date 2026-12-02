@@ -18,6 +18,7 @@ on:
       - "lib/audio/unison-comparison.json"
       - "lib/audio/resonance-gestures.json"
       - "fixtures/physical-octave/**"
+      - "fixtures/physical-keyboard/**"
       - "tools/acoustics/analysis.py"
       - "tools/acoustics/requirements.txt"
       - "docs/audio/physical-c4-tracer.md"
@@ -36,6 +37,7 @@ on:
       - "lib/audio/unison-comparison.json"
       - "lib/audio/resonance-gestures.json"
       - "fixtures/physical-octave/**"
+      - "fixtures/physical-keyboard/**"
       - "tools/acoustics/analysis.py"
       - "tools/acoustics/requirements.txt"
       - "docs/audio/physical-c4-tracer.md"
@@ -76,6 +78,18 @@ jobs:
       - name: Install pinned acoustic analysis dependencies
         run: |
           python3 -m pip install --only-binary=:all: -r tools/acoustics/requirements.txt
+      - name: Rebuild the calibrated 88-key instrument pack
+        run: |
+          python3 fixtures/physical-keyboard/generate.py
+          git diff --exit-code -- fixtures/physical-keyboard/full-keyboard.mlpiano
+          mkdir -p work/keyboard-calibrations
+          python3 fixtures/physical-keyboard/generate.py --bass-radiation --output work/keyboard-calibrations/bass-radiation.mlpiano
+          python3 fixtures/physical-keyboard/generate.py --dispersion-calibration fixtures/physical-keyboard/disklavier-dispersion.json --output work/keyboard-calibrations/measured-dispersion.mlpiano
+          python3 fixtures/physical-keyboard/generate.py --treble-felt --output work/keyboard-calibrations/treble-felt.mlpiano
+          python3 fixtures/physical-keyboard/generate.py --treble-felt --unloaded-tuning-correction fixtures/physical-keyboard/treble-felt-tuning.json --output work/keyboard-calibrations/treble-felt-centered.mlpiano
+          for pack in work/keyboard-calibrations/*.mlpiano; do
+            cargo run --quiet --release -p moonlight-offline --bin moonlight-render -- --model "$pack" --events fixtures/physical-keyboard/gestures.events.csv --sample-rate 48000 --seed 17 --block-size 128 --duration 0.56 --output-dir "${pack%.mlpiano}"
+          done
       - name: Measure all 127 hammer velocities and higher-rate convergence
         env:
           OPENBLAS_NUM_THREADS: "1"
@@ -103,6 +117,7 @@ jobs:
         with:
           name: physical-c4-${{ github.sha }}
           path: |
+            work/keyboard-calibrations/*.mlpiano
             work/board-review/resonance-review.json
             work/board-review/resonance/48000/*/octave-reference.wav
             work/board-review/board-review.json

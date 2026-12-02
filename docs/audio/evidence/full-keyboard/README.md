@@ -1,0 +1,808 @@
+# A0–C8 physical keyboard development pack
+
+PR #58 extends the octave's independent modal strings, two transverse coordinates per string, nonlinear hammers and shared reciprocal board. The initial full pack at 377748e has 88 key groups and 221 strings. MIDI 21–32 have one string each, 33–51 have two and 52–108 have three. Fourteen board modes have left and right pickups and 88 separate attachment weights. A key's physical coordinates persist across strikes, releases and pedal changes.
+
+The current development pack incorporates the [bass and midrange decay adjustment](#passive-bass-and-midrange-decay-in-the-development-pack) and the [register-dependent damper contact](#damper-contact-in-the-playable-development-pack). Earlier sweeps on this page identify their model and sampling conditions.
+
+## Scale and playing conditions
+
+The [generator](../../../../fixtures/physical-keyboard/generate.py) produces the complete pack deterministically. It interpolates speaking length and steel core diameter across the keyboard. The low bass includes a winding contribution to linear mass which tapers continuously to zero at MIDI 50. For a speaking length L, linear density μ and nominal frequency f, the scale uses T = (2fL)²μ − π²EI/L² and B = π²EI/(TL²), with circular-core flexural rigidity EI. The generator uses half the speaking mass for each transverse modal coordinate. This is an independently authored effective model of winding. Hammer mass, contact stiffness, contact damping, strike position and decay vary with register. Damper strength decreases over MIDI 86–90. From MIDI 90 onward, release leaves the string physically undamped. These engineering parameters have no real-piano calibration.
+
+In the engine lab select **Rust 物理全键盘**. The key selector covers A0–C8. The scale, chord, pedal and long-note controls use the coupled instrument. The offline fixture uses the same pack. From the repository root:
+
+~~~sh
+cargo run --release -p moonlight-offline --bin moonlight-render -- --model fixtures/physical-keyboard/full-keyboard.mlpiano --events fixtures/physical-keyboard/gestures.events.csv --sample-rate 48000 --block-size 128 --duration 0.56 --output-dir work/full-native
+cargo test --release -p moonlight-dsp --test realtime_contract eighty_eight -- --nocapture
+~~~
+
+At 377748e the 88-key burst strikes all notes over eight frames with full sustain. At 44.1/48 kHz, 6,168/6,252 physical coordinates are configured including the board. All 221 strings became active. Engine state used 1,221,136 bytes. The native heap observer saw zero allocations and zero frees during strike, release, batch rejection, reset and diagnostic reads. System energy balance errors sampled after release were 1.33e−12 and 1.11e−12 J. Local Chromium exercised A0 and C8 through the selector. In the 0.56 s cross-register score, scalar and SIMD128 WASM outputs were identical at both sample rates with 64- and 512-frame blocks. Each matched the native two-channel PCM16 data within half a quantization step.
+
+## Callback timing
+
+At 377748e all 1,024 timed callbacks missed on the shared Windows i7-10510U. Case medians spanned 6.73–9.76 callback periods and the maximum was 23.134. Each of the eight cases had 256 warm-up callbacks and 128 measured callbacks. The dense scene includes 88-note attacks, releases, half and full sustain. The current implementation needs substantial speed improvements for live playback. [Report and ordered trace](windows-full-pedal.zip)
+
+~~~sh
+moonlight-bench --mode smoke --scene full-keyboard-pedals-v1 --blocks 128 --device-id DEVICE --trace work/full.csv --output work/full.json
+python scripts/check-realtime-report.py work/full.json --enforce-budget
+~~~
+
+On the revised scale at ca7c16f, all 1,024 timed callbacks also exceeded their deadlines. Across the eight rate and block-size combinations the median took 6.46 to 9.96 callback periods. The longest took 25.62 periods at 44.1 kHz with 64 frames. The ordered trace agrees with each case's observation and miss counts and maxima. The evidence validator accepted the report structure and rejected the absolute timing budget. This shared-device run used 128 observations per case. [Revised report and trace](windows-revised-pedal.zip)
+
+## Acoustic scan
+
+The scan captures stereo float32 at seed 17, holds one key for 0.75 s and records the release through 1 s. It logs hammer input, stored string energy and the maximum observed system balance error at 256-frame boundaries. The primary spectral peak uses the 0.10–0.70 s held window. This 0.60 s window has approximately 1.67 Hz nominal resolution. Interpolation helps estimate an isolated peak, while beating or weak late signals can change which peak dominates. A deviation in this probe requires investigation before a tuning decision. Levels are RMS relative to full scale. Held change compares 0.10–0.25 s with 0.55–0.70 s. It measures early decay. Long-note T60 requires a longer capture.
+
+With --reference the loudest requested velocity also has a 0.20 s render at 4× device rate. The scan measures energy above device Nyquist in that reference and compares a low-pass decimation to device output. The common-band residual includes differences in the time integration and modal cutoff. It cannot isolate foldback distortion. Sparse velocity probes cannot establish the adjacent-MIDI-velocity limit.
+
+~~~sh
+python scripts/review-full-keyboard.py --notes 21 32 33 51 52 60 89 90 108 --rates 48000 --velocities 24 80 120 --reference --output work/full-scan
+~~~
+
+The initial nine-note, three-velocity scan found poor sustain and pitch tracking. At MIDI velocity 80, held RMS fell 48.55 dB between the early and late windows on A0, 39.89 dB at MIDI 32 and 44.12 dB at MIDI 33. The spectral peak error was +52.69 cents at MIDI 32 and −18.72 cents at MIDI 33. The C8 loud-strike 4× common-band relative RMS difference was 0.157. [Initial 27 acoustic probes and nine high-rate references](initial-register-probes.json)
+
+## Register-dependent bridge loading
+
+The fixed resistance of the initial scale applied a large load relative to modal mass in parts of the keyboard. The revised pack uses positive resistance values at each key. With modal mass m, first-partial amplitude T60 and n strings, its coefficients are 0.35 n c for the within-key bridge and 0.25 n c for the soundboard port, where c = 2 ln(1000) m / T60. These are authored engineering values. All gesture events, velocity values and output gains stayed fixed.
+
+In the same 27 probes the number of dominant fundamental peaks outside one cent or unresolved fell from 21 to 6. At velocity 80, A0 lost 5.17 dB across the two held windows and MIDI 32 lost 5.16 dB. Their dominant peak errors were −0.02 and +0.08 cents. MIDI 89 and 90 still exceeded two cents at this velocity. On C8 the 192 kHz reference power fraction above 24 kHz fell from 1.33e−4 to 6.76e−6, while the common-band relative RMS error increased from 0.157 to 0.532. Register-dependent loading improved specific sustain and tuning probes but leaves a significant treble convergence problem. [Revised probe rows and outliers](mass-scaled-register-probes.json)
+
+The six-script octave lab and the full pack have different boards and port loads. At 48 kHz we repeated the octave lab’s same C4 strike with C5 silently held and damped through the full keyboard. Both full-size variants produced a maximum difference of one PCM16 step and zero differential PCM16 in the 0.75–1.45 s window. The full pack has yet to carry the octave prototype’s measured sympathetic tail into the stereo output. [Damped versus silent full-keyboard control](c5-receiver.json)
+
+## String-count transitions
+
+With equal velocity 80 and the same 48 kHz stereo pickup and output gains, moving from MIDI 32 to 33 lowered held RMS by 5.03 dB. Moving from 51 to 52 lowered it by 2.94 dB. The earlier geometry applied the same continuously varying core diameter to each individual course, so the total core area jumped at both string-count transitions. An independent design revision apportions a continuously varying total steel core area among the strings of the key. It recomputes mass, tension and stiffness consistently from that geometry. Across the two boundaries the observed changes became +0.18 dB and −0.14 dB respectively. The comparison includes the two neighboring notes on either side of each boundary, at one velocity. Other velocities and perception remain to be evaluated. [Eight paired strikes](string-count-transitions.json)
+
+## Treble reference bandwidth control at ca7c16f
+
+At velocity 120, C8 retains four nominal partials at 44.1 kHz and five at 48 kHz. The device-rate model’s guard now includes each polarization and the full unison-width range. The 4× diagnostic can compile the entire physical pack at the device bandwidth while advancing it at the higher integration rate. It rejects the comparison if any extra coordinates survive. Both rates passed this topology check. The 88-key burst with the revised geometry had 6,174/6,252 coordinates, zero callback allocations, peak stereo sample magnitudes of 0.314/0.309 in the first 256 frames and sampled energy balance error below 1.2e−12 J.
+
+| Device rate | Full-band 4× common-band relative RMS difference | Same-coordinate 4× difference | Full-band reference power above device Nyquist |
+| --- | ---: | ---: | ---: |
+| 44.1 kHz | 0.9245 | 0.1762 | 3.41e−5 |
+| 48 kHz | 0.5323 | 0.1523 | 6.76e−6 |
+
+The additional reference partials materially change the loud-strike output even within the common band. The remaining same-coordinate errors also warrant investigation. A small amount of high-frequency energy alone does not explain the time-domain residual. These figures are engineering diagnostics. [Measured full and matched-band controls](c8-band-control.json)
+
+~~~sh
+python scripts/review-full-keyboard.py --notes 108 --rates 44100 48000 --velocities 120 --reference --matched-band --output work/full-band-control
+~~~
+
+## Silent receiver in the full-keyboard float output
+
+Using the ca7c16f Web engine, the fixed resonance gesture strikes C4, releases it at 0.35 s and compares a silently held C5 with the damped C5. The unstruck receiver reports zero hammer input in all eight runs. At 44.1 and 48 kHz the connected C5's sampled string energy in the 0.75–1.45 s tail reaches 1.33e−13 J when held, versus 3.84–3.88e−17 J when damped. The stereo float difference over this interval is 3.51e−8 RMS relative to full scale at both rates. Repeating both gestures with the board disconnected before the first strike yields zero receiver energy and bit-identical stereo output in the pair at both rates. This establishes measurable transfer through the full board. Its contribution at this gain is very weak and its perceptual equivalence remains open. [Paired float and mechanical measurements](c5-float-control.json)
+
+After building the Web audio WASM, run:
+
+~~~sh
+node scripts/review-keyboard-receiver.mjs
+~~~
+
+## CPU profile of the full-pedal scene
+
+The 48 kHz, 64-frame WebAssembly run uses the native benchmark’s repeated 88-key events, pedal positions and timing. After 256 warmup callbacks, V8 sampled another 512. On the release scalar build, 8,913 of 11,803 leaf samples occurred inside the inlined per-key frame. A diagnostic build retained function boundaries and produced the same stereo bytes. Its unforced string substep had 6,580 of 11,730 leaf samples (56.1%). Damper coefficient updates had 1,022 (8.7%). The production SIMD128 build also generated identical output over all 49,152 frames.
+
+The earlier coefficient-layout experiment and a new [passive bridge-loss calculation](https://github.com/winter-loo/moonlight-piano/commit/2b729d5) both reproduced the stereo digest. Across six unprofiled runs in baseline/loss/layout/layout/loss/baseline order, render-thread CPU times were 12.22, 11.66, 10.83, 12.55, 10.16 and 13.25 seconds. All ran on a shared machine. The bridge-loss candidate's native 88-key burst used 11,264 additional state bytes and passed the allocation and energy checks. All 1,024 timed callbacks in its revision-pinned native smoke run still missed their deadlines, with case medians of 9.88–15.20 periods and a maximum of 47.44. The two alternatives remain experiments. [Reproduction scripts, sampled profiles, crossover timings and native traces](callback-profile.zip)
+
+## Separating treble hammer contact from radiation
+
+At [0a23f5e](https://github.com/winter-loo/moonlight-piano/commit/0a23f5e), the offline control retains higher string partials for contact with the felt and for exchange within the unison. Only partials in the device passband feed the stereo pickup and shared soundboard. For each of three treble keys at velocity 120 we rendered four arms. Two run at device rate, with truncated or extended contact. Two run at 4× rate, with the same extended contact topology and either full or device-band radiation. The coordinate counts agree in all three extended-contact arms. All arms use the same pack text and seed 17. The table gives common-band RMS differences relative to the full 4× reference. [Per-arm mechanics, stereo hashes and comparisons](contact-band-controls.json)
+
+| Device rate | MIDI note | Device-band contact | Extended contact |
+| --- | ---: | ---: | ---: |
+| 44.1 kHz | 90 | 0.0298 | 0.0092 |
+| 44.1 kHz | 101 | 0.1523 | 0.0787 |
+| 44.1 kHz | 108 | 0.9245 | 0.2222 |
+| 48 kHz | 90 | 0.0185 | 0.0077 |
+| 48 kHz | 101 | 0.1460 | 0.0669 |
+| 48 kHz | 108 | 0.5323 | 0.2044 |
+
+For C8 the improvement persists against the 4× solver with device-band radiation (0.9270 to 0.2228 at 44.1 kHz, 0.5330 to 0.2047 at 48 kHz). The remaining error measures convergence across rates and leaves aliasing and perceptual acceptance open. To reproduce the four 48 kHz C8 arms, build the full_keyboard_probe example at the experiment revision and run:
+
+~~~sh
+full_keyboard_probe 48000 108 120 work/treble/truncated
+full_keyboard_probe 48000 108 120 work/treble/contact 48000 192000
+full_keyboard_probe 192000 108 120 work/treble/full
+full_keyboard_probe 192000 108 120 work/treble/fixed-pickup 48000 192000
+~~~
+
+Use the end-of-step alignment, FIR and FFT routine in scripts/review-full-keyboard.py on the resulting stereo float files.
+
+### Playback model cc2bfda
+
+The normal Web and offline hosts now compile separate radiation and hammer-contact bands from the same scale. The output guard checks all tunable polarizations. Higher partials below the four-substep solver guard can absorb and return hammer work. Their pickups and reciprocal soundboard projections are zero. The model parser validates these partials at the solver rate and the audible subset at the output rate. C8 retains nine additional contact partials at each device rate. An impulse at the soundboard port leaves them at zero energy, while a hammer impulse excites them in the compiled engine test.
+
+The integrated C8 model has common-band RMS errors of 0.2575 at 44.1 kHz and 0.2262 at 48 kHz against its own full 4× render. This high-rate renderer can itself retain mechanical partials above its pickup band. Against the 4× render with identical coordinates and pickup projections, the errors are 0.2228 and 0.2047. The fixed-reference experiment above and this current-version comparison use different full-band controls. The six local probe conditions each have one contact, finite stereo and a sampled system energy residual below 1.8e−13 J. [Integrated measurements](integrated-contact-band.json)
+
+The simultaneous 88-key burst retained all 221 strings and used 7,050/7,068 coordinates at 44.1/48 kHz. Engine state remained 1,221,136 bytes. The callback performed zero allocations and frees. Peak magnitudes in the first 256 frames were 0.3144/0.3096 and sampled energy balance errors were 9.47e−13/9.12e−13 J.
+
+The integrated native smoke run at cc2bfda missed 1,024 of 1,024 deadlines on the shared Windows device. Case medians were 10.15–17.69 periods and the slowest callback took 46.82 periods. Offline renders were running on the machine. The revision-pinned report passed structural validation and failed the absolute budget. [Timing JSON and ordered trace](windows-contact-pedal.zip)
+
+## C6 fundamental and unison width
+
+At 44.1 kHz the 0.10–0.70 s scan window placed the dominant spectral peak of a forte C6 outside the one-cent inspection band. We rendered MIDI 84 at velocities 24 and 120 with width 1 and width 0. Each width settled for 50 ms before the strike. The engine, pickup, pedal and output gain were identical. In the velocity-120, width-1 capture, peaks near the nominal fundamental were displaced by +2.70 and −2.70 cents in the short window. Over 0.10–2.50 s the strongest peaks were +1.12 and −1.11 cents. With width 0 the dominant peak was within 0.01 cents of the target in both windows. This single-key control links the short-window discrepancy to unison width and observation duration. The velocity-24 captures had whole-clip RMS below one PCM16 step and no resolved local peak in the late window. These weak-strike files cannot settle a tuning decision. Neighboring keys and the perceptual gate remain open. [Four event scores, windowed peaks, waveform hashes and reproduction script](c6-unison-window.zip)
+
+## 44.1 kHz baseline across all keys
+
+At ca7c16f, all 88 keys produced successively higher held RMS at velocities 24, 80 and 120. Of 264 fundamental measurements, 59 exceeded the one-cent inspection band or had an unresolved peak, all between MIDI 80 and 99. The C6 control above shows why a short-window peak needs further interpretation. At velocity 24 the largest adjacent-key held-level changes were −13.53 dB from MIDI 97 to 98 and +13.34 dB from 104 to 105. Both coincide with a change in the number of retained partials. Over these four keys the initial waveform peaks varied by only 1.3 dB, while the held signals lay between −116 and −135 dBFS. These are float captures. The weak-strike discrepancy warrants checking the hammer contact and energy left in the string after the attack. This baseline predates the extended contact band in cc2bfda. The archive covers the 264 device-rate renders and 88 high-rate references at this rate. [Measurements and verified capture hashes](baseline-44100-scan.zip)
+
+## Treble hammer excitation at soft strikes
+
+The earlier ca7c16f baseline scan is also complete at 48 kHz. All keys increased held RMS across the two tested velocity steps. As at 44.1 kHz, 59 pitch measurements were outside the one-cent inspection band or unresolved. The largest low-velocity adjacent steps were −13.57 dB from 97 to 98 and +13.49 dB from 104 to 105. The largest full-band 4× relative RMS discrepancy was 1.1763 at MIDI 106. [All 264 device and 88 reference captures at 48 kHz](baseline-48000-scan.zip)
+
+The 44.1 kHz sweep of the extended-contact model before the stiffness change covers 264 device renders and 176 high-rate controls. Every key increased held RMS at each of the two velocity steps. Sixty short-window pitch measurements were outside the one-cent inspection band or unresolved. The maximum common-band RMS discrepancy against the full 4× reference was 0.4691 at MIDI 106, followed by 0.3606 at 107. The largest sampled system energy residual was 3.98e−13 J. The acoustic and high-rate metrics were recomputed from the hashed raw captures. [Pre-change extended-contact sweep](contact-44100-scan.zip)
+
+At 48 kHz the pre-change extended-contact sweep also covered all 88 keys and three velocities. The largest soft adjacent step was −14.06 dB (MIDI 97 to 98). The 4× relative RMS discrepancies peaked at MIDI 106 for both full-band (0.4070) and matched-band (0.4086) references. All 88 keys increased held RMS with velocity. Sixty short-window pitch estimates exceeded one cent or were unresolved. [264 device and 176 high-rate captures](contact-48000-scan.zip)
+
+The playable pack with the C6 stiffness adjustment completed the same full sweep at 44.1 kHz. The largest soft step fell from 14.00 to 6.51 dB in magnitude and now occurs from MIDI 83 to 84. The maximum relative RMS discrepancies against the full- and matched-band 4× references fell from 0.4691 and 0.4447 to 0.1959 and 0.1599, respectively, with the current maxima at C8. All 88 keys increased held RMS with velocity. Of 264 short-window pitch estimates, 59 still exceeded one cent or were unresolved. Maximum sampled system energy residual was 3.98e−13 J. [264 device and 176 high-rate captures on the playable pack](treble-44100-scan.zip)
+
+The playable pack also completed the full 48 kHz sweep. The largest soft step fell from 14.06 to 6.52 dB (MIDI 83 to 84). All 176 within-key velocity steps increased held RMS. The maximum full- and matched-band discrepancies against 4× moved from 0.4070/0.4086 to 0.1725/0.1507, both at C8. As at 44.1 kHz, 59 of the 264 short-window pitch estimates were outside one cent or unresolved. Maximum sampled system energy residual was 4.03e−13 J. [Verified 48 kHz measurements and capture hashes](treble-48000-scan.zip)
+
+With the extended contact band, the two largest weak-strike discrepancies are already visible in the hammer force. At 44.1 kHz and MIDI velocity 24, we sampled the contact force, struck-key energy and stereo output at the end of every device frame for the first 20 ms. We projected the force onto the nominal fundamental and normalized its magnitude by the total impulse. The 176.4 kHz reference repeats the strike with identical mechanical and radiation bandwidths. The levels below use the same pickup and gain for all four notes.
+
+| MIDI note | Held stereo RMS (dBFS, 0.10–0.70 s) | Fundamental / total impulse (dB), 44.1 / 176.4 kHz | String energy after last positive force sample (J), 44.1 kHz |
+| --- | ---: | ---: | ---: |
+| 97 | −116.83 | −63.17 / −63.29 | 1.17e−10 |
+| 98 | −130.83 | −78.36 / −78.97 | 8.39e−12 |
+| 104 | −133.65 | −84.24 / −83.24 | 2.21e−12 |
+| 105 | −120.75 | −71.36 / −71.16 | 2.34e−11 |
+
+Multiplying only the felt stiffness of these four notes by four changed the adjacent held-level steps from −14.00 and +12.90 dB to −2.48 and −1.27 dB. Across the two stiffnesses and velocities 24 and 120, all 32 one-second device or 200 ms matched-reference renders had one contact. The largest sampled system energy residual was 1.78e−13 J. The first 882 stereo frames of all 14 available prior device captures matched the new frame-by-frame trace byte for byte.
+
+A second control tested a continuous stiffness curve on every semitone from MIDI 83 through 108. For a hammer compressing a cubic spring at fixed incoming speed, contact time scales as the fourth root of mass divided by stiffness. Choosing stiffness proportional to hammer mass times the fourth power of fundamental frequency therefore gives constant duration in fundamental periods in this idealized collision. The experimental pack anchors the curve at C6 and blends into it over six semitones. The actual engine still solves the moving string, felt damping and reciprocal bridge.
+
+Across those 25 adjacent steps, the largest absolute step in the **unnormalized fundamental force impulse** fell from 15.29 to 6.11 dB at velocity 24, from 9.63 to 2.09 dB at 80, and from 6.37 to 1.17 dB at 120. At velocity 24 the remaining 6.11 dB step is B5–C6, where the two packs are identical. The sweep measures the force spectrum at 44.1 kHz. Adoption requires checking the resulting sound level, spectrum and high-rate error, including at C8, across the playing range.
+
+The [scripts and numerical reports](treble-felt-controls.zip) reproduce the comparisons with NumPy and SciPy. Build the release `full_keyboard_probe` example, extract the archive and run `compare.py PROBE PACK report.json`, `force.py PROBE PACK force.json` and `continuous.py PROBE PACK continuous` with Python. Use the generated `continuous/continuous.mlpiano` with `scripts/review-full-keyboard.py --model` to measure the candidate at both device rates. For an individual trace, run `full_keyboard_probe --strike-trace --model PACK 176400 98 24 OUTPUT 44100`. The CSV records the last solver-substep force available at each output frame. The reference repeats the sampling at four times the device rate.
+
+At velocities 24 and 120 the continuous candidate was rendered at both device rates on the two problematic pairs and C8. The held stereo steps from MIDI 97 to 98 at velocity 24 became +1.22 dB at both rates. From 104 to 105 they became +0.96 dB at 44.1 kHz and +0.95 dB at 48 kHz. Both pairs therefore also changed in the audio after separation. The C8 forte common-band waveform error against the candidate's own full-band 4× reference was 0.1959/0.1725 at 44.1/48 kHz, compared with 0.2575/0.2262 for the previous pack. This error includes the effect of changing mechanical bandwidth and time integration. It cannot establish perceptual equivalence or certify alias suppression.
+
+Run `scripts/review-full-keyboard.py --model continuous/continuous.mlpiano --notes 108 97 98 104 105 --velocities 24 120 --rates 44100 48000 --reference --matched-band` with Python. [All 20 device measurements, 20 high-rate controls and verified stereo/mechanics hashes](continuous-treble-acoustic.zip)
+
+## Development pack treble transition
+
+The pack used by the full-keyboard offline renderer and the WebAssembly engine now applies the C6-anchored stiffness curve. The generator changes 24 felt stiffnesses from MIDI 85 to 108. The hammer masses, damping, pickup and gain retain their previous values. With the generator's full-precision inputs the normalized pack text SHA-256 is `e9ebc4d4ef9347f795f17e0892973f91c90538a65cec5f32c3d1368d9a2df458`. Eleven serialized stiffness coefficients differ from the explicit experimental pack by at most 7.64e−12 relative, because that experiment started with the rounded values in a saved pack.
+
+Repeating all 40 device and reference captures through the compiled pack reproduced 32 stereo buffers byte for byte. The maximum absolute sample difference from the experimental pack was 1.87e−9, with a maximum relative RMS difference of 4.63e−10. The two weak-strike steps in the compiled pack remain +1.22 and +0.96 dB at 44.1 kHz and +1.22 and +0.95 dB at 48 kHz. A0–C8 pedal gestures in the scalar WebAssembly host and native PCM16 render matched within half a PCM16 step at 64- and 512-frame blocks on both device rates. [Compiled-pack captures, hashes and per-buffer differences](playback-treble-acoustic.zip)
+
+The complete before/after comparison spans all 26 keys from B5 through C8. It uses the extended-contact pre-change pack and the explicit C6 candidate. All 312 stereo captures and mechanics records were hash-verified. The twelve unaffected B5 and C6 captures matched across builds. Both packs produced monotonically increasing held RMS at velocities 24, 80 and 120 on every tested key. The table gives the largest absolute adjacent-key held-level step at each velocity over this register.
+
+| Device rate | MIDI velocity | Previous (dB) | C6 candidate (dB) |
+| --- | ---: | ---: | ---: |
+| 44.1 kHz | 24 / 80 / 120 | 14.00 / 9.46 / 5.46 | 6.51 / 1.26 / 0.46 |
+| 48 kHz | 24 / 80 / 120 | 14.06 / 9.33 / 5.44 | 6.52 / 1.32 / 0.48 |
+
+MIDI 106 and 107 had the largest pre-change 44.1 kHz full-band discrepancies. On the compiled C6 pack at velocity 120, their common-band relative RMS errors against full 4× were 0.1412 and 0.1662 at 44.1 kHz, and 0.1227 and 0.1456 at 48 kHz. [Register measurements, high-rate controls and verified hashes](treble-register-comparison.zip)
+
+The choice also reflects the behavior of an earlier transition starting at C5. At velocity 24 it improved the B5–C6 crossing but moved a −8.86 dB step in the 10–20 ms stereo RMS to MIDI 94→95. In a separate control with a 32-fold C8 stiffness multiplier, the 94→95 step was −11.70 dB. Scaling the felt damping as stiffness to the three-quarter power instead produced a +8.52 dB step at 95→96. For a cubic elastic force and damping proportional to squared compression times velocity, this scaling holds the dimensionless loss constant at fixed hammer mass and incoming speed. None of the C5 variants improved the worst weak-strike transition relative to the C6 study. The C6 choice still has a −6.51 dB held-level step into C6. It remains an uncalibrated development instrument.
+
+To reproduce the earlier controls, use the [pack before the new curve](https://github.com/winter-loo/moonlight-piano/blob/ebb51b6/fixtures/physical-keyboard/full-keyboard.mlpiano) as `BASE`. With Python, run `continuous.py PROBE BASE continuous` from the [felt study](treble-felt-controls.zip), then `compare_transition.py PROBE BASE continuous/continuous.mlpiano transition` and `loss_transition.py PROBE BASE loss-transition`. [Scripts and 555 short-strike measurements](treble-transition-controls.zip)
+
+### Replay of a measured pedal lift
+
+At d7c2553 the full engine replayed the last A4 from the Vienna Chopin Op. 38 take at its logged MIDI velocity 25 and key hold of 1.414 s. It received 100 ms of pedal preroll, the logged CC64 values during the hold, and the 65 subsequent CC64 messages inside the 3.4 s render. The control held the pedal at its key-off value of 107. Both used a release velocity of 0.5 because this event stream supplies no release speed. The single isolated strike omits the preceding performance. [Recording, clock mapping and event provenance](https://github.com/winter-loo/moonlight-piano/blob/e6bf7f7/docs/audio/objective-acoustic-reports.md#pedal-lift-after-all-keys-are-up)
+
+At 44.1 kHz, both arms had the same peak and the same 100 ms RMS observations before the lift. In the 2.2–2.3 s window the recorded lift reduced RMS by about 1.5 dB relative to the held control. The difference reached 22.46 dB at 2.8–2.9 s and about 85 dB at 3.3–3.4 s. The model's absolute levels already differed strongly from the full piano and room recording before the pedal moved. This run demonstrates a response to the continuous control and leaves calibration of the decay open.
+
+The [scores, renderer reports, 100 ms levels and reproduction script](vienna-pedal-replay.zip) include the source attribution and file hashes. With the Vienna JSON from #61 and the registered source files, run `python replay.py REPORT p01.match p01.wav RENDERER PACK OUTPUT`. The script checks both input hashes and evaluates the original recording at all three clock shifts.
+
+The two native PCM16 WAVs were **byte-identical** at the original gain despite the relative decay difference. The offline renderer can also export full-precision audio with `moonlight-render --float-reference` plus the normal render arguments. It writes `<prefix>-float.wav` using the engine's interleaved IEEE float32 samples and records the choice in the report. In that export the two arms first differed at frame 88,338. They differed over 61,602 stereo frames, with a peak difference of −106.39 dBFS and whole-render RMS difference of −116.85 dBFS. Quantizing either float file reproduced its entire PCM16 counterpart. The absolute level limits what this gesture can demonstrate about audible pedal behavior. [Independent WAV decode, sample verification and checksums](vienna-float-reference.zip)
+
+### Isolated-note decay and A4 controls
+
+The compiled 88-key pack also rendered held keys with no pedal at MIDI velocities 24 and 96. The twelve licensed calibration recordings cover two published layers on each of A0/C4/C7 from Alexander Holm’s Salamander Yamaha C5 and A0/A4/A7 from Simon Dalzell’s Knight upright. The library layers have no measured MIDI velocities. Release timing and pedal trajectories are unknown. In each stereo WAV we located the first 5 ms block within 40 dB of its peak block RMS. The figures below compare the 1.80–2.00 s window after that onset to the 0.10–0.30 s window, pooling mean-square energy over both channels at the source rate.
+
+| Key | Full model, velocity 24 / 96 (dB) | Yamaha C5, layers 1 / 16 (dB) | Knight upright, layers 1 / 2 (dB) |
+| --- | --- | --- | --- |
+| A0 | −18.6 / −18.8 | −6.3 / −7.9 | −6.7 / −7.9 |
+| C4 | −34.8 / −35.1 | −13.5 / −25.4 | — |
+| A4 | −44.2 / −44.0 | — | −22.3 / −20.1 |
+| C7 | −32.0 / −32.0 | −10.6 / −34.3 | — |
+| A7 | −37.7 / −38.0 | — | −22.3 / window exceeds recording |
+
+The late-window deficit is also present in isolated bass and midrange strikes. At A4, velocity 24, disconnecting the soundboard changed the late-window drop from 44.2 to 38.7 dB. Doubling only A4’s intrinsic partial decay times with the board connected reduced the drop to 33.8 dB. At the original decay times the same envelope dropped 34.3 dB with zero unison width and 27.1 dB with twice the default width. The late RMS is sensitive to both damping and the interference between detuned strings. Calibrating damping from a single tail window would confound the two. These diagnostic packs did not change the playable model.
+
+[Checksummed source and render measurements, window definitions and control scripts](isolated-decay-controls.zip). From the repository root, prepare the registered Salamander and Knight sources at registry revision 81a5488. Run `python compare.py RENDERER PACK work/acoustic-data/raw OUTPUT`, followed by `python a4_controls.py RENDERER PACK OUTPUT`. All 32 source and output hashes and all available window values were checked against the WAVs. These are development measurements of specific recordings with their native gains and pickup conditions.
+
+At A0 the intrinsic decay and the two bridge resistances can also be varied independently. At velocity 24 the late-window drop changed from 18.58 to 12.92 dB when intrinsic decay times doubled, and to 15.35 dB when only the A0 unison and soundboard port resistances were halved. Together these changes gave 9.72 dB. A threefold intrinsic decay time and one-third port resistances gave 6.70 and 6.85 dB at velocities 24 and 96, inside the observed late-window range of the two calibration pianos. At 0.90–1.10 s the corresponding drops were only 2.99 and 3.05 dB. Agreement at one time and one key does not determine a bass-scale voicing. The same archive contains all ten float output hashes and the control script. Run `python a0_controls.py RENDERER PACK OUTPUT` after the isolated-note comparison.
+
+### Matched Disklavier pedal inputs on the full pack
+
+Twelve float renders replayed the C2, C4 and C7 isolated strikes and release velocities from the [QMUL recordings](https://github.com/winter-loo/moonlight-piano/blob/8883d57/docs/audio/objective-acoustic-reports.md#matched-pedal-depths-on-a-yamaha-disklavier). The model received the original CC64 values and event intervals. Within each strike the 1.65–1.90 s stereo RMS was measured relative to 0.10–0.35 s after its observed attack. Subtracting the full-pedal result yielded the following single-strike contrasts in dB.
+
+| Note | Recorded half minus full | Model half minus full | Recorded three-quarter minus full | Model three-quarter minus full |
+| --- | ---: | ---: | ---: | ---: |
+| C2 | −3.76 | −38.44 | +0.05 | −9.71 |
+| C4 | −14.14 | −38.69 | −0.62 | −9.69 |
+| C7 | +6.97 | approximately 0 | +1.01 | approximately 0 |
+
+The prototype removes substantially more energy after partial lift in the two damped registers. C7 is above the pack's damper range; the modeled difference is below 0.000001 dB. Room pickup, other strings and between-strike differences contribute to each recording. The C7 observation cannot identify a direct C7 damper force.
+
+A separate [repeated-C4 recording](https://github.com/winter-loo/moonlight-piano/blob/3eff10f/docs/audio/objective-acoustic-reports.md#repeated-c4-with-a-matched-dry-release) has equal first-strike and release commands for all four CC64 settings. Twelve further renders tested the first release, ending before the next strike. They varied only the C4 damper strength in the pack. The first-gap level at 0.54–0.72 s is relative to the earlier held level at 0.10–0.25 s. All levels are dB.
+
+| C4 damper strength | Dry | Half | Three-quarter | Full |
+| --- | ---: | ---: | ---: | ---: |
+| Recorded | −28.04 | −15.23 | −2.13 | −2.27 |
+| Current 1.00 | −43.62 | −19.65 | −12.26 | −9.68 |
+| Control 0.50 | −28.19 | −14.84 | −10.98 | −9.68 |
+| Control 0.25 | −19.50 | −12.31 | −10.34 | −9.68 |
+
+Half strength brought the dry and half-pedal measurements to within 0.39 dB of these two observations. It leaves discrepancies of 8.85 and 7.41 dB in the three-quarter and full-pedal recordings. Changing damper strength cannot correct the full-pedal decay when the damper is entirely lifted. These control packs remain experimental. This is calibration against one real piano and capture, with no Pianoteq or listener result.
+
+Sixteen further renders retained half C4 damper strength and changed passive parameters. Each row gives the first-gap minus held level in dB. Each control can be regenerated with `python passive_packs.py REPEATED_REPORT RENDERER PACK OUTPUT`.
+
+| Control | Dry | Half | Three-quarter | Full |
+| --- | ---: | ---: | ---: | ---: |
+| Double the intrinsic C4 string decay time | −26.01 | −12.50 | −8.58 | −7.26 |
+| Halve the two C4 bridge resistance entries | −26.74 | −13.25 | −9.35 | −8.03 |
+| Change both decay and bridge resistance | −24.57 | −10.91 | −6.94 | −5.61 |
+| Set the pack's unison width to zero | −26.91 | −13.33 | −9.38 | −8.04 |
+
+The combined change narrowed the full-pedal discrepancy from 7.41 to 3.34 dB, while the half-pedal discrepancy grew from 0.39 to 4.32 dB. These four controls therefore do not establish a single calibration across the four pedal positions. All 16 regenerated float WAVs matched the original hashes, and the 96 shifted held and released window levels were recalculated from the samples.
+
+[Reproduction scripts, float hashes, shifted windows and paired results](disklavier-pedal-controls.zip). With the source reports from commits 8883d57 and 3eff10f respectively, run `python replay.py MEASUREMENT_SCRIPT ISOLATED_REPORT RENDERER PACK OUTPUT` using `tools/acoustics/disklavier.py` from 8883d57, then `python repeated_controls.py REPEATED_REPORT RENDERER PACK OUTPUT`. Reproduce the native float renderer from 9da064a at 44.1 kHz. The reports bind the source and engine results by hash.
+
+### C4 restrikes with progressively shorter gaps
+
+Four renders replayed all 14 matched key-down and release events on the playable pack. The score retains the recorded MIDI velocity, release velocity and pedal condition. After aligning the first acoustic attack separately for each recording and render, each subsequent strike uses its MIDI offset. The table shows the mean-square level from 5 to 30 ms after the predicted second strike relative to the level from 30 to 5 ms before it. That strike arrives 804 ms after the first.
+
+| CC64 | Recorded rise, dB | Model rise, dB |
+| ---: | ---: | ---: |
+| 0 | 26.15 | 73.55 |
+| 64 | 21.72 | 35.96 |
+| 96 | 10.47 | 20.95 |
+| 127 | 10.47 | 15.90 |
+
+The model's dry second-strike contrast exceeds the recorded one by 47.41 dB using unrounded levels. The dry recording gave 22.63–32.17 dB across ±5 ms window shifts, versus 73.15–73.84 dB for the model. This observation includes the preceding sound floor, release decay, capture space and mechanical timing. At the shortest analyzed inter-onset interval (92 ticks, 95.8 ms), the dry contrasts were 2.43 dB recorded and 7.94 dB modeled. One take per pedal condition and first-attack alignment limit inference about individual hammer reset times.
+
+All 312 shifted contrasts across the 13 restrikes and four pedal settings were verified independently against the recorded PCM24 and rendered float32. [Replay, capture hashes and per-strike results](disklavier-restrikes.zip). Run `python restrikes.py REPEATED_REPORT RAW_SOURCE_DIRECTORY RENDERER PACK OUTPUT` with the #65 registered recordings and the same renderer and pack as above.
+
+### C4 bridge acceleration and stereo decay
+
+The [three measured concert-grand takes](https://github.com/winter-loo/moonlight-piano/blob/b6de1b7/docs/audio/objective-acoustic-reports.md#simultaneous-c4-key-impact-bridge-motion-and-radiated-sound) provide an independent physical observable at the bridge. The probe projects the board's modal velocity onto the struck key's coupling port and takes a first difference at the device rate. Its other two channels are the current digital stereo output. Each modeled C4 stays held for two seconds. Each channel uses its own 0.10–0.25 s level as a reference for the 1.80–2.00 s window.
+
+| Configuration | Bridge acceleration change (dB) | Left change (dB) | Right change (dB) |
+| --- | ---: | ---: | ---: |
+| Three real C4 takes | −21.92 to −21.06 | −24.43 to −24.29 | −26.83 to −26.77 |
+| Current pack | −49.65 | −35.42 | −35.41 |
+| Double all soundboard modal decay times | −39.22 | −35.43 | −35.42 |
+| Double only C4 intrinsic string decay time | −36.82 | −26.11 | −26.11 |
+| Double both | −29.02 | −26.12 | −26.11 |
+
+The modeled rows show MIDI velocity 80 at 44.1 kHz. All four configurations were also run at velocities 24 and 120 and at 48 kHz. Changing the board alone moved the bridge response by 10.43 dB while changing each stereo result by less than 0.01 dB at velocity 80. Lengthening C4 string decay affected both. The three real keyboard impacts have known key-bottom force, with no matching hammer speed, release timing or digital pressure calibration. These are comparisons of windowed decay, and the control settings remain experiments.
+
+[All 24 capture hashes, measured windows and reproduction scripts](bridge-decay-controls.zip). Build `cargo build --release -p moonlight-dsp --example bridge_decay`. Use the native release example as `PROBE` in `python bridge_decay.py RECORDED_REPORT PROBE PACK OUTPUT` and `python bridge_controls.py RECORDED_REPORT PROBE PACK OUTPUT`. The probe writes little-endian float64 triples in board-velocity (m/s), digital-left, digital-right order. All 144 channel RMS levels were recomputed from the source buffers.
+
+Before the release event, the three C4 velocity traces at each device rate reproduced 207,225 stereo frames from the earlier pinned sweep byte for byte after casting the captured digital output back to float32.
+
+### Continuous measured foot motion on a released key
+
+In the real Yamaha baby-grand passage the first marked full-pedal release occurs at 22.28 s and the next depression at 22.40 s. The [source report](https://github.com/winter-loo/moonlight-piano/blob/07351e7/docs/audio/objective-acoustic-reports.md#continuous-physical-pedal-gesture-synchronized-with-piano-audio) supplies synchronized continuous sensor readings between those labels. For this engineering replay, the median sensor values for the publisher's up and full labels map linearly to 0 and 1, with clipping at the endpoints. The host receives the measured 20 ms window means at their midpoints.
+
+A C2 or C4 strike at MIDI velocity 96 is released at velocity 85 before the foot lifts. Each key has three renders: the measured gesture, a foot that stays up after the lift, and a foot held down at its pre-lift value. During the 0.99–1.09 s window of the controlled score, repedalling preserves 8.28 dB more level at C2 and 13.74 dB at C4 than staying up. At 1.25–1.45 s those differences reach 21.57 and 30.25 dB. Absolute measured-gesture levels in the latter window are −91.88 and −97.19 dBFS. The two arms match sample for sample before frame 40,131. All 24 window levels were independently recomputed from the six float exports. This replay measures the model's response to a real foot gesture over a controlled note. The original performance contains a changing passage, and the endpoint mapping does not establish damper travel.
+
+[Source hashes, levels, score construction and replay](continuous-foot-gesture.zip). Run `python gesture_replay.py SOURCE_REPORT RENDERER PACK OUTPUT` with the continuous-pedal source report and float renderer above.
+
+### Passive bass and midrange decay in the development pack
+
+The generator lengthens the strings' intrinsic decay times by factors of 3 at A0 and 2 at C4, smoothly returning to 1 at C7. The two passive port resistance multipliers increase from one third at A0 to 1 at C4. Interpolation uses a cubic smoothstep in log ratio, with zero endpoint slopes. These controls came from the isolated A0 and instrumented C4 measurements above. The independent Princeton Steinway D views were evaluated after fixing the control curve. No physical strike velocity is known for the library layers.
+
+| Held-note comparison | Earlier pack, velocities 24 / 96 (dB) | Current pack, velocities 24 / 96 (dB) | Recorded observations (dB) |
+| --- | ---: | ---: | --- |
+| A0 | −18.58 / −18.82 | −6.70 / −6.85 | Princeton near −8.74, house −8.28. Yamaha C5 and Knight layers −6.3 to −7.9. |
+| C4 | −34.81 / −35.06 | −25.66 / −25.85 | Princeton near −14.58, house −13.34. Yamaha C5 layers −13.5 and −25.4. |
+| A4 | −44.24 / −44.03 | −34.99 / −34.24 | Knight layers −22.3 and −20.1. |
+
+These are stereo levels at 1.80–2.00 s relative to 0.10–0.30 s. The matched Disklavier report uses its original windows and MIDI events. With dry C2 held for two seconds, the late level moved from −20.42 to −8.81 dB against −12.03 dB recorded. C4 moved from −35.45 to −26.98 dB against −18.41 dB recorded. Absolute levels across the four C2 and C4 pedal conditions moved closer to these observations, but the half-minus-full contrast worsened by 0.84 dB at C2 and 0.43 dB at C4. Pedal depth remains a separate calibration problem.
+
+The explicit candidate's two 88-key soft sweeps had maximum adjacent steps of 6.57/6.57 dB at 44.1/48 kHz, compared with 6.51/6.52 dB before this adjustment. The compiled pack's normalized SHA-256 is `b8d940e6eaa30741dd668fb8115d3805a7d47e5769167bdfd50b4fcdb5715f0f`. Regeneration from the full-precision scale instead of editing its serialized text changes 54 numeric entries by at most 6.12e−12 relative. All 14 held renders and 12 Disklavier renders were repeated with the compiled pack. The largest differences between the two packs were below 2e−13 dB for held level changes and 8e−11 dB for Disklavier window levels.
+
+The compiled pack's 88-key burst retained all 221 strings, with no callback allocations or frees, and sampled energy errors below 1e−12 J. The actual WebAssembly full-keyboard entry point produced identical scalar and SIMD128 samples at both sample rates and 64- and 512-frame blocks, matching the native PCM16 reference within half a quantization step.
+
+[Preselected comparisons, independent pickup results, candidate and compiled reports, hashes, and WASM comparison](bass-midrange-decay.zip). Reconstruct the explicit control with `python decay_surface.py BASE_PACK CONTROL_PACK` using d3be09d. The isolated decay and Disklavier archives above contain `compare.py` and `replay.py`. Use the former on the calibration sources and alongside `princeton.py RAW_DIRECTORY OUTPUT_JSON` for the independent views. Use the latter on the registered #64 MIDI and audio report. Run `soft_register.py PROBE CONTROL_PACK OUTPUT` from the repository root to reconstruct the two soft sweeps.
+
+### Matched first release across registers and velocities
+
+The 16 registered Yamaha Disklavier sequences in [#68](https://github.com/winter-loo/moonlight-piano/pull/68) have the same first 14 note-on and release events within each note/velocity group. This comparison uses only the first release, before the next strike. It measures stereo level 0.54–0.72 s after attack relative to 0.10–0.25 s. Each cell lists CC64 values 0 / 64 / 96 / 127 in that order, in dB.
+
+| Note and velocity | Recorded | Development pack | Half damper strength, linear pedal command |
+| --- | --- | --- | --- |
+| C2, 96 | −16.48 / −7.66 / −6.19 / −6.41 | −41.68 / −14.82 / −5.97 / −2.76 | −24.82 / −9.09 / −4.39 / −2.76 |
+| C4, 49 | −27.76 / −17.25 / −2.05 / −1.93 | −41.40 / −17.12 / −9.64 / −7.03 | −25.74 / −12.25 / −8.35 / −7.03 |
+| C4, 96 | −28.04 / −15.23 / −2.13 / −2.27 | −41.53 / −17.37 / −9.88 / −7.26 | −26.01 / −12.50 / −8.58 / −7.26 |
+| C7, 96 | −24.07 / −14.33 / −14.14 / −20.05 | −1.00 / −1.00 / −1.00 / −1.00 | — |
+
+Lower strength improved the dry release on all three damped comparisons. At CC64=64 it improved C2 and worsened both C4 comparisons. Two further controls kept the reduced strength and applied 1−(1−u)² and 1−(1−u)³ to the incoming normalized pedal command. At C4 velocity 96 the squared and cubed inputs produced −8.60 and −7.59 dB at CC64=64, further from the recorded −15.23 dB. At full pedal both controls still produced −7.26 dB. A command curve alone cannot close that endpoint difference. The C7 design has no local damper. The recorded C7 levels span almost 10 dB across four separate takes. There is one take per condition and no isolated measurement of remote strings' contribution.
+
+[Reproduction script, source hashes, score and WAV hashes, and all 52 renders' measured levels](register-pedal-transfer.zip). Run `python transfer.py SOURCE_REPORT_DIRECTORY RENDERER FULL_KEYBOARD_PACK OUTPUT` with the four #68 source reports. All 312 shifted window levels were independently recomputed from float WAV samples. The nonlinear transfer functions are experimental controls.
+
+### Dry restrikes and their onset clocks
+
+A passive damper control sets the C2 resting strength to 0.30 and C4 to 0.55. All four commands were replayed across all 14 strikes of each C2/96, C4/49 and C4/96 take. These strengths were selected from the first release. The later strikes use the same performances and serve as a within-take check.
+
+| Note/velocity | Recorded first dry drop (dB) | Pack → control first dry drop (dB) | Median absolute error over the next 13 dry restrike rises, pack → control (dB) |
+| --- | ---: | ---: | ---: |
+| C2/96 | −16.48 | −41.68 → −16.83 | 5.00 → 4.25 |
+| C4/49 | −27.76 | −41.40 → −27.40 | 14.48 → 9.08 |
+| C4/96 | −28.04 | −41.53 → −27.67 | 7.85 → 4.46 |
+
+The original clock anchors to the first steepest 5 ms RMS rise. For modeled C2 this is 14.85 ms after the MIDI note-on. The nominal 30–5 ms pre-strike window can therefore already contain attack audio. For comparison, a second clock selects the first three consecutive 1 ms blocks exceeding both ten times the preroll RMS and 1% of local peak block RMS. It moves the dry C2 first attack 16.1 ms earlier in the recording and 15.1 ms earlier in the model. Under this clock the dry second strike rises 30.7 dB recorded, 57.5 dB in the current pack and 27.2 dB in the control. The median dry C2 errors on this clock are 18.7 and 2.1 dB. The source-clock result above remains part of the evidence. Neither clock directly senses the physical instant of impact.
+
+At C4/96 the alternate-clock median errors for half pedal rise from 1.5 to 4.7 dB even while dry errors fall from 10.8 to 2.4 dB. At full pedal the control reproduces the baseline score response. The register-dependent strengths improve dry releases while still leaving an error in partial contact.
+
+[All 24 renders, both clock estimates, per-strike contrasts, hashes and scripts](register-restrikes.zip). Run `python later_strikes.py REPORT_DIRECTORY RAW_DIRECTORY RENDERER BASE_PACK OUTPUT`, then `python alternate_clock.py RAW_DIRECTORY OUTPUT REPORT_DIRECTORY`. The second script recomputes all 1,872 original-clock source and model contrasts across the 24 renders from the pinned audio. The 12 recording takes appear in both model arms.
+
+### Whole-keyboard regression after the decay change
+
+For the pack at 347bb2a, each device rate has 264 measured strikes and 176 high-rate references, with the mechanics and audio hashes verified and the spectra and comparison metrics recomputed from the retained buffers. All 176 adjacent velocity increments per rate are positive. The largest adjacent-key held-level step at velocity 24 still occurs from MIDI 83 to 84.
+
+| Device rate | Largest soft step | Maximum relative RMS error, full / matched-band 4× (C8) | Maximum sampled energy residual | Short-window pitch estimates beyond one cent or unresolved |
+| --- | ---: | --- | ---: | ---: |
+| [44.1 kHz report and hashes](compiled-decay-44100.zip) | −6.566 dB | 0.19595 / 0.15992 | 5.24e−13 J | 60 of 264 |
+| [48 kHz report and hashes](compiled-decay-48000.zip) | −6.574 dB | 0.17246 / 0.15066 | 7.59e−13 J | 60 of 264 |
+
+At both rates MIDI 80, velocity 24, went from approximately −0.79 cents to −1.23 cents over 0.10–0.70 s, bringing the count up from 59. An independent continuous-frequency Fourier estimate gives −1.28 cents for the same capture and −0.002 cents over 0.10–0.40 s. In a width-zero control the estimate is within 0.001 cents of target on MIDI 79–81 at both rates. Unison interference and analysis-window choice affect the observed peak. The original one-cent results above are retained. [Twelve captures, both estimators, window details and reproduction script](gsharp5-width-control.zip).
+
+### Damper contact in the playable development pack
+
+The full-size pack specifies a normalized clearance lift of 0.75. Its viscous contact loss decreases linearly with the remaining overlap and reaches zero at clearance. Continuous lift, including key and pedal travel during transitions, is still advanced each frame. Resting strength is 0.30 through C2 and 0.55 at C4. It interpolates smoothly in log ratio to 1.0 at MIDI 86 before the existing transition to undamped strings. The C2 and C4 anchors use the matched Disklavier releases. Values between anchors and the normalized clearance are engineering approximations. The recording does not supply damper displacement in millimetres.
+
+| First-release drop, dB | Recorded, CC64 0 / 64 / 96 / 127 | Current development pack, same events |
+| --- | --- | --- |
+| C2/96 | −16.48 / −7.66 / −6.19 / −6.41 | −16.87 / −7.86 / −2.76 / −2.76 |
+| C4/49 | −27.76 / −17.25 / −2.05 / −1.93 | −27.48 / −14.53 / −7.03 / −7.03 |
+| C4/96 | −28.04 / −15.23 / −2.13 / −2.27 | −27.74 / −14.79 / −7.26 / −7.26 |
+
+All three first dry drops are within 0.40 dB of these calibration observations. At CC64=64 the C4/49 difference grows from 0.13 to 2.72 dB. The model still retains too much energy at full pedal on C2 and too little on C4. The undamped C7 first release remains near −1 dB. Using the alternate onset clock above, median errors on the next 13 dry strikes fall from 18.7 to 2.1 dB at C2/96, from 15.6 to 9.5 dB at C4/49 and from 10.8 to 2.3 dB at C4/96. On half pedal C4/96 worsens from 1.5 to 3.7 dB. Each group is one real take per pedal condition.
+
+In the separate continuous foot-gesture replay the 1.25–1.45 s repedal levels are −60.13 dBFS at C2 and −76.36 dBFS at C4, respectively 23.78 and 38.54 dB above leaving the pedal up. Sixteen legacy-pack renders with the optional clearance field omitted reproduce the earlier float WAV bytes exactly. All 68 release-workspace tests passed. The 88-key burst retained 221 strings, zero callback allocations/frees and maximum sampled energy residuals below 1e−12 J. Scalar WebAssembly and SIMD128 outputs were identical at 44.1 and 48 kHz, 64 and 512 frames, and agreed with native PCM16 to within half a quantization step.
+
+[Original commands, measured levels, independent onset checks, legacy hashes and WebAssembly comparisons](damper-clearance.zip). For the normalized pack SHA-256 `e8fc238509627f4ffc42dab2c7ed7794c548170df0fe3c4aef8fee6467577fb8`, run `python physical.py SOURCE_REPORTS SOURCE_AUDIO RENDERER PACK OUTPUT` followed by `python check_physical_restrikes.py SOURCE_AUDIO OUTPUT SOURCE_REPORTS --arms physical`. The 24 exploratory clearance simulations used equivalent constant commands on the earlier quadratic loss law. The 16 first strikes and 12 accelerating sequences for this pack used the original recorded commands, with the new law acting inside the physical engine.
+
+At 6c43552 the full 88-key scan retained the same 60 short-window pitch flags at each rate. All 352 increments across adjacent tested velocities were positive. Relative to the previous decay pack the largest absolute held-level change was 0.284 dB. The largest weak-strike adjacent-key step grew from 6.566 to 6.620 dB at 44.1 kHz and from 6.574 to 6.629 dB at 48 kHz. Both steps remain MIDI 83→84. The maximum full/matched 4× relative RMS discrepancies were 0.19595/0.15992 and 0.17246/0.15066 respectively. All maxima occurred at C8. The maximum sampled energy residual across both rates was 8.04e−13 J or less. [44.1 kHz report and hashes](compiled-clearance-44100.zip) · [48 kHz report and hashes](compiled-clearance-48000.zip)
+
+### Player-ear response and the board pickup
+
+The [three real C4 takes](https://github.com/winter-loo/moonlight-piano/blob/231c16b/docs/audio/objective-acoustic-reports.md#simultaneous-bridge-and-ear-observations) have early right/left levels of +1.96 to +2.02 dB, falling to −0.53 to −0.32 dB late. Their aligned correlations fall from 0.803–0.825 to 0.575–0.616. The development pack's stereo output and the dummy-head pressure pair use different pickup geometries. The real takes have no measured hammer speed matching a model velocity.
+
+At velocity 80 and 44.1 kHz the current pack yielded early/late right-over-left levels of −0.008/+0.002 dB and aligned correlations of 0.99998/1.00000. A zero board pickup multiplier yields identical left and right. Raising the multiplier from 1.2 to 100 produced −2.13/−0.26 dB, with correlations 0.947/0.974. The early inter-ear level difference moves in the opposite direction from the measured pair. The normalized pressure phase difference near C4 changes by about 1.3 rad from early to late in the real pair, compared with about 0.02 rad at multiplier 100. A gain increase alone is insufficient to reproduce this spatial behavior.
+
+All 18 C4 captures cover velocities 24, 80 and 120 at 44.1/48 kHz and three pickup multipliers. For each rate/velocity group the bridge-velocity bytes matched across pickup settings. All 36 stereo window levels, lags, correlations and fundamental-bin phases were independently recomputed. The production pickup multiplier stays at 1.2. [Reproduction script, settings, hashes and measured features](board-ear-pickups.zip). Run `python pickup.py ANALYSIS_TOOLS PLATH_REPORT BRIDGE_DECAY_EXE FULL_PACK OUTPUT` using the acoustics tools and real-take report from 231c16b.
+
+### Damper clearance and callback cost
+
+At 8019822 a control bypassed coefficient updates while a moving damper remained entirely above its clearance. Eight 48 kHz WebAssembly runs used the same full-pedal gesture, 64 frames per callback, 256 warmup callbacks and 512 measured callbacks. Each rendered the same 49,152 stereo frames byte for byte. The median render-thread CPU time on shared Windows was 8.656 s across four original runs and 8.743 s across four control runs. Both exceed the 0.683 s audio duration of the timed blocks. This check supplied no measured speedup. The candidate keeps its existing implementation. [All eight timings, render hashes, replay and experimental patch](clearance-callback-check.zip)
+
+### Full playback of the paired listening inputs
+
+The b4e448e development keyboard rendered every registered input from [the paired MIDI pack](https://github.com/winter-loo/moonlight-piano/pull/72) at 48 kHz, seed 17, in 512-frame blocks. The nine stereo outputs contained 17,494,848 frames and consumed 4,059 input events. Every declared section that contained a hammer strike produced nonzero PCM, and all peaks were below 2,428 PCM16 counts. The receiver-only sequence produced exactly zero even in the float output. The largest single-file peak occurred in the touch task.
+
+In the window from 0.1 to 1.1 s after releasing the exciter, the RMS difference between holding the receiver and striking alone was −152.91 dBFS for C3/C4, −139.37 dBFS for C4/C5 and −180.61 dBFS for G3/D5. These differences were respectively 90.89, 72.03 and 114.82 dB below the dry comparison in the same windows. This gives a measurable weak-transfer failure mode for the shared board. These are engineering replays of the development pack. The professional listening decisions remain open.
+
+[Per-file input, float and PCM hashes, event tables, measured differences and reproduction scripts](paired-midi-replay.zip). Unpack the manifest and CSVs into work/listening-v1. Use a release build of the b4e448e offline renderer and run `python replay-nine.py PATH_TO_RENDERER`, then `python verify-nine.py work/listening-v1` from the repository root, with NumPy and SoundFile installed.
+
+### Elastic bridge coupling and loaded tuning
+
+The optional pack field `board_port_stiffness_n_per_m` adds a spring at each string-group connection to the shared board. The spring stores energy from displacement across the connection. Diagnostics track that energy separately from the board's modal energy. The following experiment used the same stiffness at every connection and varied no pickup gains. The values are engineering controls. The control pack at 9f87b35 used its original resistive connections.
+
+| Stiffness (N/m) | C3/C4 | C4/C5 | G3/D5 |
+| ---: | ---: | ---: | ---: |
+| 0 | −90.89 | −72.03 | −114.82 |
+| 50 | −51.74 | −42.09 | −84.29 |
+| 500 | −17.80 | −10.67 | −44.56 |
+| 5,000 | −13.69 | −17.22 | −29.57 |
+| 50 with unloaded strings retuned | −52.82 | −43.00 | −85.22 |
+
+Entries are the RMS difference in dB relative to the dry tail at 48 kHz, 0.1–1.1 s after exciter release. Each column gives the struck key followed by the silently held key. The receiver hammer supplied zero joules throughout. Raising stiffness also shifted pitch. At 50 N/m the uncompensated velocity-96 scan had 85 of 88 keys unresolved or outside one cent at 48 kHz, with a maximum resolved error of 24.24 cents. Adjusting each unloaded string against the original fixed acoustic target reduced the count to one in the next fit iteration. These are calibration observations. Empirical sympathetic-reference levels and professional playing judgments remain outstanding.
+
+Across the 24 scalar/SIMD WebAssembly comparisons at 500 N/m, the largest difference from native float output was 9.10e−13 or less. For the pack with no stiffness field, 12 captures spanning 552,600 stereo frames matched the previously archived float bytes and mechanics reports exactly.
+
+[Probe sources, pack settings, PCM hashes and measurements](elastic-bridge-study.zip). Extract to `work/bridge-elastic-study`. From the repository root, build its Cargo manifest and the workspace's `full_keyboard_probe` release example. Run `python STUDY/study.py fixtures/physical-keyboard/full-keyboard.mlpiano JOINT_REVIEW STUDY/48000 48000` and repeat at 44100. Run `python STUDY/strikes.py STUDY FULL_KEYBOARD_PROBE` and `python STUDY/loaded_tuning.py STUDY FULL_KEYBOARD_PROBE`. To reproduce the retuned transfer row, pass the generated `loaded-tuning/iteration-2.mlpiano` to `study.py` as the pack and append the final argument `50`. For the web comparison set an absolute `CARGO_TARGET_DIR`, build the native workspace once to create its lockfile, install the wasm32-unknown-unknown Rust target, then run `python STUDY/build_wasm.py STUDY` and `node STUDY/web.mjs STUDY`.
+
+### Keep the assembled pitch target during calibration
+
+The `string` row gives the requested tuning in cents from 12-tone equal temperament. The optional `unloaded_tuning_cents` row specifies the unloaded string tuning in the same units, ordered from MIDI 21 to 108. Compilation uses these values for the modal frequencies. The full-keyboard probe reports the original assembled target when comparing measured audio. A pack without the new row uses its requested tuning for both.
+
+For the 50 N/m candidate, two iterations adjusted the unloaded tuning at 48 kHz, velocity 96, using the fixed 88-key target. The following independent cross-rate and cross-velocity sweep measured the post-fit pack. Each cell gives the largest absolute short-window fundamental error in cents across all 88 keys. The largest error was on A1 in every column. All 704 fundamental estimates resolved.
+
+| Sample rate | Velocity 24 | Velocity 80 | Velocity 96 | Velocity 120 |
+| --- | ---: | ---: | ---: | ---: |
+| 44.1 kHz | 0.3900 | 0.3452 | 0.3393 | 0.3331 |
+| 48 kHz | 0.3900 | 0.3452 | 0.3393 | 0.3331 |
+
+The 48 kHz velocity-96 column rechecks the fitted conditions. The other seven columns use another rate, velocity or both. At the registered dry first-release window this candidate changed the modeled C2/96 drop from −16.87 to −16.45 dB (recorded −16.48). At C4/49 and C4/96 the modeled drops changed from −27.48 and −27.74 to −26.98 and −27.07 dB (recorded −27.76 and −28.04). The complete release report also retains the discrepancies in the three nonzero pedal settings. These transfer, tuning and release tests use the development instrument.
+
+[All 704 estimates and float hashes, model pack, release measurements and replay scripts](loaded-tuning.zip). Extract alongside the elastic bridge study and run its fit and sweeps first. Run `encode_tuning.py ORIGINAL_PACK STUDY/loaded-tuning/iteration-2.mlpiano STUDY/loaded-tuning/compensated.mlpiano` and `check_encoding.py STUDY FULL_KEYBOARD_PROBE` to check the equivalent pack representation against the original fixed targets and rendered bytes.
+
+### Playable elastic bridge and C4 damper calibration
+
+The development pack now uses 50 N/m per attachment, the fixed acoustic tuning targets above, and a C4 damper strength of 0.580998. The adjustment tapers smoothly to the preceding values at C2 and MIDI 86. Only the first dry C4/96 release set this new strength. The C4/49 and C4/80 comparisons used separate recorded performances at those velocities. The source supplies no measured damper travel or stiffness. This pack is a development instrument.
+
+| First dry release | Recorded drop | Earlier resistive pack | Elastic, retuned and damper adjusted |
+| --- | ---: | ---: | ---: |
+| C2/96 | −16.48 dB | −16.87 dB | −16.45 dB |
+| C4/49 | −27.76 dB | −27.48 dB | −27.99 dB |
+| C4/80 | −29.31 dB | −27.64 dB | −28.02 dB |
+| C4/96 | −28.04 dB | −27.74 dB | −28.05 dB |
+
+At C4/80 and CC64=64 the error increased from 0.56 to 0.64 dB. At CC64=127 the measured drop was −1.99 dB, compared with −7.18 dB before and −6.66 dB after the adjustment. At C2/96 and full pedal the new model gives −2.55 dB versus a recorded −6.41 dB. The C7 recording has a much larger drop than this pack's undamped C7. The archived reports retain all four pedal positions and alternate-onset checks of the 13 subsequent restrikes.
+
+The compensated representation reproduced all 192 selected float outputs byte for byte across the two rates. The check included every key at velocity 96 and the lowest, highest, A1 and C4 keys at velocities 24 and 120. The mechanics reports agreed except for the explicitly corrected target field. Normalized playable pack SHA-256 is `9429675cc3d8d7a04a559c7528f1aaf04497322899bae8ad7297c2ab8f1aaf8f`.
+
+[Anchor fit, release and restrike results, representation parity and sweep script](elastic-release-calibration.zip). Use the pre-elastic pack from 9f87b35 for the original-pack argument in the preceding experiments. Extract the release-analysis Python files from damper-clearance.zip into STUDY/release-tools. Run `fit_damper.py STUDY RENDERER REPORTS`, then `check_velocity80.py STUDY RENDERER REPORTS ORIGINAL_PACK`. Repeat the physical.py and check_physical_restrikes.py commands above for the fitted pack.
+
+The playable pack at 6e8baf8 passed 24 native/production WebAssembly comparisons across both device rates, three receiver pairs, held/dry arms, scalar 64-frame blocks and SIMD128 512-frame blocks. The scalar and SIMD stereo floats matched bit for bit. Maximum native-to-Web sample difference was 2.92e−11 or less. The receiver hammer supplied zero energy throughout. At 48 kHz the three held-minus-dry tail levels were −52.50, −42.25 and −84.59 dB relative to dry. The matching 44.1 kHz levels were −52.50, −42.25 and −84.60 dB.
+
+The profiled 48 kHz, 64-frame WebAssembly pedal stress captured 512 callbacks covering 0.683 s of audio. Its render thread consumed 17.08 CPU seconds on shared Windows with sampling enabled. The largest self sample count was in the compiled per-key string frame. This profile diagnoses the remaining deadline failure. [Native and Web hashes, samples comparison, transfer, replay script and CPU profile](elastic-web-parity.zip). Build scalar and SIMD WebAssembly from 6e8baf8, place the binaries beside the two rate directories and run web.mjs there using the joint-review captures produced by study.py with final argument 50.
+
+### String-frame coefficient layout
+
+Keeping the midpoint and bridge coefficients contiguous across the two polarizations of each string group changed neither the integrator nor its four substeps. Sixteen interleaved WebAssembly replays of the same full-keyboard pedal stress produced the same stereo hash across both builds and layouts. Each timing run warmed 256 callbacks and measured 512 more at 48 kHz, 64 frames. On shared Windows the median render-thread CPU times for the scalar build were 17.593 s before and 16.320 s after. SIMD128 went from 13.969 s to 13.297 s. Three of four pairs improved for each build. The measured audio interval is only 0.683 s, so the realtime gate remains open. [Timing order, CPU and wall measurements, binary hashes and reproduction scripts](string-frame-timing.zip). Build scalar and SIMD artifacts with the 6e8baf8 pack before and after the layout change, name them scalar.wasm and simd.wasm, place profile.mjs next to the before binaries, and run `python timing.py BEFORE_DIR AFTER_DIR`.
+
+### Six held treble keys on a recorded Disklavier
+
+We compared the playable pack with six levels of free-string damping, using six isolated velocity-96 strikes held for two seconds with the sustain pedal up. A common multiplier on string T60 starts at unity at C5, reaches the trial value at C6 and stays constant above C6. Bridge, hammer, pickups, detuning and dampers were fixed. The score uses the change from 0.10–0.25 s to 0.54–0.72 s after attack. Broadband and fundamental-band absolute errors carry equal weight. The central window selected the multiplier on MIDI 84, 92 and 100. MIDI 88, 96 and 104 were reserved for a separate development check.
+
+| T60 multiplier | Training mean absolute error, dB |
+| --- | ---: |
+| 1.00 (playable pack) | 11.019 |
+| 0.60 | 6.486 |
+| 0.40 | 8.098 |
+| 0.30 | 9.836 |
+| 0.22 | 15.446 |
+| 0.16 | 27.818 |
+
+On the three check keys, the 0.60 trial reduced central-window mean broadband error from 13.46 to 10.84 dB and fundamental-band error from 15.36 to 12.68 dB. Both mean errors also fell at −25 and +25 ms. At E6, broadband error grew from 1.48 to 6.20 dB. At C7, the model lost 7.35 dB against a recorded loss of 26.02 dB. Longer tails also disagree. In the 1.25–1.40 s window the check-key mean errors grew from 7.89 to 11.74 dB broadband and from 10.09 to 13.76 dB in the fundamental band. These results leave the playable pack at its existing calibration.
+
+[All 36 trials, shifts, file hashes, scores and reproduction scripts](held-treble-decay-fit.zip). Reproduce the reference JSON using the #75 measurement command. From that analysis checkout, run the archived `treble_fit.py PACK RENDERER SOURCE_JSON OUTPUT_DIR` with the 6e8baf8 development pack and its release-mode offline renderer. Then run `score_treble.py OUTPUT_DIR/review.json SOURCE_JSON scores.json`. These recordings are calibration material by Beici Liang, *Dataset for Analysing Effects of Piano Pedalling Techniques*, Zenodo, 2019, CC BY 4.0. [Dataset](https://doi.org/10.5281/zenodo.3242149) · [Registered comparison](https://github.com/winter-loo/moonlight-piano/pull/58#issuecomment-7350991107)
+
+To reconstruct the playable pack, run `python fixtures/physical-keyboard/generate.py` from the repository root. The generator reads the [calibrated 50 N/m attachments, C4 damper anchor and 88 unloaded tuning values in MIDI order](../../../../fixtures/physical-keyboard/elastic-calibration.json). The release-fit and loaded-tuning archives above document those inputs. The normalized SHA-256 of this revision is `9429675cc3d8d7a04a559c7528f1aaf04497322899bae8ad7297c2ab8f1aaf8f`.
+
+### Independent decay on the two string polarizations
+
+The strings already support two transverse polarizations. Four further runs combined a primary loss-time multiplier of 0.45 or 0.60 with secondary/primary decay ratios of 2 or 3, blending from the playable settings between C5 and C6. The hammer and bridge directions stayed fixed. As registered, selection used both 0.54–0.72 s and 1.25–1.40 s relative to 0.10–0.25 s, in both bands on keys 84/92/100. The 0.60/3 candidate had the lowest mean absolute error (4.044 dB, playable baseline 10.840 dB). Its pack hash is `6f41a65a9790c3a7c6ca2267126d816fc022d007dee79faa36dd0e7fa74ca70a`.
+
+| Central-window mean absolute error on separate keys 88/96/104 | Playable | Common 0.60 | Two polarizations 0.60/3 |
+| --- | ---: | ---: | ---: |
+| 0.54–0.72 s, broadband | 13.46 dB | 10.84 dB | 10.39 dB |
+| 0.54–0.72 s, fundamental band | 15.36 dB | 12.68 dB | 12.29 dB |
+| 1.25–1.40 s, broadband | 7.89 dB | 11.74 dB | 5.89 dB |
+| 1.25–1.40 s, fundamental band | 10.09 dB | 13.76 dB | 8.45 dB |
+
+Eleven of the twelve check-key mean errors across both windows, both bands and all three offsets declined versus the playable pack. The +25 ms fundamental-band tail worsened from 10.047 to 10.077 dB. In the central window the C7 fundamental-band decay missed the earlier measured loss by 23.4 dB, while E6 lost 14.6 dB too much in the later window. The full-keyboard scan of the selected candidate includes extrapolation above MIDI 104.
+
+[All 24 new renders, acoustic measurements, pack and PCM hashes, scoring and reproduction code](held-treble-polarizations.zip). Run `polarization_fit.py` with the same arguments as `treble_fit.py` above. Supply the #75 checkout in `PYTHONPATH` for the recorded-window analysis. Run `score_polarization.py ORIGINAL_REVIEW NEW_REVIEW SOURCE_JSON SCORES_JSON` using the measured single-loss controls from the preceding archive. [Registered comparison](https://github.com/winter-loo/moonlight-piano/pull/58#issuecomment-7351977880)
+
+### Coordinate layout timing trial
+
+A second layout experiment gathered masses, stiffnesses, resistances, hammer weights and bridge impulse scales by coordinate. The 16 interleaved scalar/SIMD128 runs produced the same stereo SHA-256 as the playable build. The four-pair CPU medians on the shared Windows laptop changed from 25.837 to 25.766 seconds for scalar and 20.422 to 20.195 seconds for SIMD128. Two of the four scalar pairs and three of the four SIMD pairs improved. Durations varied with concurrent work. Both layouts remained well above the 0.683 seconds of measured audio. The playable implementation keeps the existing coordinate representation. [Experimental patch, paired run order, raw timing, hashes and harness](axis-layout-timing.zip)
+
+### Zero impulse at a resting bridge
+
+When the midpoint solve returns an impulse of exactly zero, the bridge now skips the writes to string and board velocities. The spring displacement and dissipated-work calculation still run. A regression test exercises a completely resting port and confirms that relative motion as small as 10⁻¹⁵ m/s still transfers an impulse. The silent-key scene moves all 88 keys and the pedal with no hammer strikes. Its 12 WebAssembly renders produced the SHA-256 of literal stereo silence. The 12 near-simultaneous full-pedal chord renders retained the previous stereo hash. The table gives per-thread CPU seconds for the 512 measured 64-frame callbacks at 48 kHz, after 256 warmup callbacks, on shared Windows.
+
+| Scene | WebAssembly build | Previous median, s | Revised median, s | Faster pairs |
+| --- | --- | ---: | ---: | ---: |
+| silent | scalar | 5.110 | 3.249 | 3/3 |
+| silent | simd | 5.265 | 3.453 | 3/3 |
+| dense | scalar | 45.781 | 45.938 | 1/3 |
+| dense | simd | 39.188 | 39.671 | 2/3 |
+
+All six silent-key timing pairs improved. The dense-scene medians rose slightly during a variable shared-machine run. Both scenes remain over the 0.683-second audio budget. [Measured CPU and wall times, binary and stereo hashes, and paired reproduction harness](zero-bridge-impulse.zip). Place the original scalar and SIMD builds and `profile.mjs` in a baseline directory, the revised builds and `silent-keys.mjs` in a second directory, then run `python compare.py BASELINE REVISED`.
+
+### Nine-gesture replay on the playable elastic-bridge pack
+
+The 6e8baf8 renderer replayed the registered 4,059 events as 17,494,848 stereo frames at 48 kHz. All nine inputs reached the registered end clock. Every expected sounding section produced finite audio within PCM16 headroom. The complete receiver-only gesture remained digital silence in floating point. In the 0.10–1.10 s after exciter release, the receiver-and-strike minus struck-only RMS was 52.50, 42.25 and 84.59 dB below struck-only for C3/C4, C4/C5 and G3/D5. The earlier b4e448e development pack measured 90.89, 72.03 and 114.82 dB below its own dry arms on those same gestures.
+
+A separate end-to-end playback check matched the two development revisions at a common −44 LUFS anchor. The earlier pack required −0.271099 dB throughout its nine files and the revised pack required −0.037869 dB. Both exported anchors were within 4×10⁻⁹ LU of target. Every exported stereo sample in both arms equaled its original sample multiplied by that arm’s fixed gain and stored as float32. The check used Moonlight on both sides. Formal §18.3 evidence still requires the registered licensed comparator and brand-hidden playing trials.
+
+[Inputs, native renderer and pack identities, all output hashes, complete measurements and reproduction scripts](elastic-paired-midi-replay.zip). Extract the archive, copy the 6e8baf8 compiled pack as `model.mlpiano` and run `python replay-nine.py RENDERER EXTRACTED_DIR` followed by `python verify-nine.py EXTRACTED_DIR`. From the analysis checkout with #76 merged, run `python compare_replay_gain.py EARLIER_REPLAY_DIR REVISED_REPLAY_DIR RESULT.json`. Put the result on the same filesystem as both replays for the temporary input hard links. The fixed-gain exports are verified before their temporary directory is removed.
+
+### Treble calibration across strike velocities
+
+The experimental two-polarization decay pack was tuned at velocity 96 and 48 kHz by correcting its unloaded frequencies against the fixed target on MIDI 73–108. The maximum absolute dominant-peak error on these 36 calibration keys fell from 1.46090 to 0.00290 cents. Rendering the six reference strikes again gave check-key central mean errors of 10.387/12.286 dB for the earlier window and 5.896/8.448 dB for the later window (broadband/fundamental). At +25 ms the fundamental-band tail error remained above the playable control, 10.077 versus 10.047 dB.
+
+C8 passed the one-cent pitch check at both rates and all four probe velocities. B7 passed at 80, 96 and 120, but its quiet strike at 24 landed 1.383 cents sharp. A separate fixed adjustment of −0.690549 cents to B7 centered the eight rate/velocity measurements. The following table uses fresh native renders after that correction. The three velocities in the last columns were excluded from the selection. The strongest fundamental peak at velocity 60 is outside the one-cent inspection band on both rates.
+
+| Rate | 24 | 80 | 96 | 120 | 36 | 60 | 108 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 44.1 kHz | +0.692 | −0.693 | −0.691 | −0.691 | +0.693 | −2.150 | −0.691 |
+| 48 kHz | +0.693 | −0.692 | −0.691 | −0.690 | +0.693 | −2.153 | −0.690 |
+
+The playable pack keeps its previous tuning. The earlier single-loss and two-polarization scans stopped after 19 and 9 completed rate/key groups respectively. Their measurements and reasons for stopping are retained. [Calibration registration](https://github.com/winter-loo/moonlight-piano/pull/58#issuecomment-7353706195) · [Measured spectra and pitch estimates, 4× references, model packs and reproduction scripts](treble-tuning-cross-velocity.zip)
+
+Run the archived `retune_polarization.py PACK PROBE review-full-keyboard.py polarization-scan/report.json OUTPUT` with the preceding 0.60/3 pack and the release `full_keyboard_probe` from 6e8baf8. The two tuning phases produce `OUTPUT/adjusted.mlpiano`. Run `review_retuned_top_pair.py EXTRACTED_DIR PROBE OUTPUT/adjusted.mlpiano`, then `balance_b7.py OUTPUT/adjusted.mlpiano EXTRACTED_DIR/retuned-top-pair/report.json PROBE review-full-keyboard.py BALANCED_DIR`. To repeat the separate six-key decay comparison, run `check_adjusted_treble.py OUTPUT/adjusted.mlpiano RENDERER REFERENCE_TREBLE_JSON REVIEW_DIR` with the #75 analysis modules in the Python path.
+
+### Recorded stiffness across the keyboard
+
+The #79 Disklavier master gives one dry strike at each of 21 notes and velocities 49, 80 and 96. A held crop ends five milliseconds before MIDI note-off. Each of three onset estimates supplies its own start frame, 80 ms before the detected attack. The existing guarded partial tracker estimates equivalent stiff-string dispersion on the more energetic channel. A reading qualifies for calibration only with a resolved fundamental, at least four partials, positive B and fit R² ≥ 0.95. On the central onset, 13, 14 and 13 of the 21 notes qualified at the three respective velocities. The archive retains the partial indices and the failed fits. Synthetic strings with 4, 10 and 12 partials recovered their known B within 0.001% relative error. A single-partial control remained unavailable. [Source and attribution](https://doi.org/10.5281/zenodo.3242149) · [Measurement registration](https://github.com/winter-loo/moonlight-piano/issues/22#issuecomment-7353848628)
+
+The experimental 88-key pack uses seven velocity-80 anchors on MIDI 24, 32, 56, 64, 72, 80 and 88. Inside each string-count register it interpolates the log ratio between measured and original B. An unmeasured register endpoint retains its original B, and the two-string register has no qualifying training anchors. Of 88 string rows, 66 change in the B field alone. The separate check keys lie halfway between the sampled training notes. Each measured partial is compared to its order times the measured fundamental, with equal weight per key.
+
+| Check velocity | Eligible check keys | Original analytic partial error | Fitted analytic partial error |
+| ---: | ---: | ---: | ---: |
+| 49 | 7 | 14.71 cents | 4.71 cents |
+| 80 | 7 | 19.33 cents | 4.58 cents |
+| 96 | 7 | 19.35 cents | 4.50 cents |
+
+These errors apply to the analytic string-frequency formula. The coupled instrument can shift the observed peaks and suppress partials. The playable pack remains subject to native rendering, pitch, dynamic and realtime checks. [Surface registration](https://github.com/winter-loo/moonlight-piano/issues/22#issuecomment-7353879532) · [Recorded partials, synthetic controls, fitted pack, analytic scores and native comparison scripts](recorded-dispersion-surface.zip)
+
+Use the analysis modules from 843f2d1 on the Python path. Run `measure_scale_stretch.py SCALE_JSON DRY_AIFF PLAYABLE_PACK recorded.json`, then `fit_scale_stretch.py PLAYABLE_PACK recorded.json FIT_DIR`. The playback baseline is the 6e8baf8 elastic pack. Run `render_scale_stretch.py SCALE_JSON recorded.json PLAYABLE_PACK FIT_DIR/measured-stretch.mlpiano RENDERER NATIVE_DIR` and `score_native_stretch.py recorded.json NATIVE_DIR/native.json scores.json` for the same-order comparison on real renderer output. Each native/model pair has the same crop length as its real observation. Missing peaks remain in the coverage report.
+
+### B7 unison peaks and a mid-velocity excitation loss
+
+Twelve float renders on the balanced experimental B7 pack vary unison width, velocity and rate. At velocity 60 and normal width the dominant peak measured −2.150/−2.153 cents from 0.10 to 0.70 s at 44.1/48 kHz. Over 0.10–2.50 s it shifted to −2.330/−2.329 cents. With width zero it measured −0.611/−0.610 cents in the short window and −0.676/−0.674 cents in the long one. All captures had the same 2.7 s MIDI hold. The late velocity-60 signal was very weak, −125.5 to −129.8 dBFS depending on width and rate. These float measurements do not establish perceived pitch. The velocity-60 short-window level fell below velocity 24 at both widths and both rates. [Registered window and width control](https://github.com/winter-loo/moonlight-piano/pull/58#issuecomment-7353780021)
+
+On the playable elastic pack, 381 separate force traces cover every velocity on MIDI 106, 107 and 108 at 48 kHz. Each trace covers the first 20 ms with one force observation per output frame. Total impulse rose at every velocity step on all three keys. Its projection at the target fundamental fell over parts of the range. Between velocities 12 and 120, the largest peak-to-subsequent-trough reductions were 22.45 dB on MIDI 106 (41→56), 23.14 dB on MIDI 107 (43→60) and 27.76 dB on MIDI 108 (45→63). This is a strike-force diagnostic; the audible change also depends on the strings and pickup. [Registered mechanical check](https://github.com/winter-loo/moonlight-piano/pull/58#issuecomment-7353918043) · [All 381 mechanics records and 12 spectral observations, hashes and reproduction scripts](treble-velocity-contact.zip)
+
+Use `b7_width.py BALANCED_PACK RENDERER BALANCED_REPORT OUTPUT_DIR` with the pack and tuning report from the preceding treble tuning archive. Run `scan_contact_velocity.py PROBE PLAYABLE_PACK OUTPUT_DIR` with the 6e8baf8 full keyboard probe to reproduce the force traces.
+
+### Full sweep of the playable elastic-bridge pack
+
+The 6e8baf8 playable model with fitted damper strength completed 704 native renders (88 keys × four velocities × two rates) and 352 separate 4× references at velocity 120. Every device-rate fundamental estimate resolved within 0.3900 cents of its assembled target. All 528 comparisons between consecutive tested velocities (24, 80, 96 and 120) increased in held RMS. Intermediate velocities require separate coverage; the B7 force measurements above locate a dip between the tested commands.
+
+| Device rate | Largest adjacent-key held step | Largest full-band 4× residual | Largest matched-band 4× residual | Max sampled energy-balance error |
+| --- | --- | ---: | ---: | ---: |
+| 44.1 kHz | −6.609 dB, MIDI 83→84, velocity 24 | 0.19430, C8 | 0.15829, C8 | 6.64 × 10⁻¹³ J |
+| 48 kHz | −6.618 dB, MIDI 83→84, velocity 24 | 0.17109, C8 | 0.14927, C8 | 5.42 × 10⁻¹³ J |
+
+The residual compares the device waveform with the low-pass decimation of the oversampled waveform. All 176 matched-band comparisons retained the same coordinate count as their device-rate render. C8 remains a convergence outlier even at matched bandwidth. [All 1,056 capture hashes, mechanics, acoustics, high-rate comparisons and sweep audit](elastic-playable-full-scan.zip). From the full-keyboard checkout run `scan_fitted.py STUDY PROBE PLAYABLE_PACK`, then `audit_complete_scan.py STUDY/fitted-scan/report.json PLAYABLE_PACK PROBE AUDIT_JSON`.
+
+### Upper-register felt coefficients across all velocities
+
+Four physical felt variants used a smooth log coefficient transition from MIDI 96 to 106. Each variant produced 127 B7 strike-force traces on the 48 kHz native engine. The registered selection criterion measures the largest fall in absolute force impulse projected at the nominal fundamental from any velocity to a higher one between MIDI 12 and 120.
+
+| Upper-register stiffness multiplier | Damping multiplier | Largest reduction | Velocity interval |
+| ---: | ---: | ---: | --- |
+| 1 | 1 | 23.14 dB | 43→60 |
+| 0.75 | 1 | 28.76 dB | 48→65 |
+| 0.75 | 2 | 23.88 dB | 49→65 |
+| 1.75 | 1 | 31.70 dB | 33→49 |
+| 1.75 | 2 | 28.15 dB | 33→49 |
+
+All four changes deepened the worst dip. The earlier experimental tuning and polarization pack also exhibited reductions of 22.65, 23.29 and 23.46 dB on MIDI 106, 107 and 108. Neither unloaded tuning nor these four felt settings resolved the mid-velocity excitation problem. The playable pack retains its existing values. [Trial registration](https://github.com/winter-loo/moonlight-piano/pull/58#issuecomment-7353981927) · [All four packs and their 508 force records, tuning controls and reproduction code](treble-felt-velocity-sweep.zip). Run `fit_contact.py PLAYABLE_PACK BASELINE_CONTACT_JSON PROBE OUTPUT_DIR` using the 48 kHz baseline contact file in the preceding study.
+
+### Held stereo levels at the mid-velocity treble dip
+
+The playable pack showed the force dip at both rates. The 44.1 kHz control adds 381 force traces with positive, strictly increasing total impulse on each key and measured separation at every velocity. The velocity of the weakest projected impulse moved by one MIDI unit for B7 and C8 between rates. To compare audible output at identical commands, the stereo captures use the 48 kHz force-selected velocity pairs at both rates.
+
+| Key | Fixed velocity pair | Held stereo RMS reduction at 44.1 / 48 kHz | Worst projected-force drop at 44.1 / 48 kHz |
+| --- | --- | ---: | ---: |
+| B♭7 | 41→56 | 17.14 / 17.16 dB | 32.65 / 22.45 dB |
+| B7 | 43→60 | 10.74 / 12.24 dB | 31.77 / 23.14 dB |
+| C8 | 45→63 | 9.82 / 10.90 dB | 27.19 / 27.76 dB |
+
+The 40 stereo measurements reuse 18 byte-identified four-velocity sweep captures. All other captures were newly rendered on the same native probe and pack. The held window is 0.10–0.70 s. The reduction with increasing velocity persists in the physical output across all three keys. [Raw mechanics, stereo and force-trace hashes, held levels, capture and reproduction code](treble-velocity-output.zip). Run `probe_contact_grid.py PROBE PACK OUTPUT_DIR --notes 107 106 108 --rate 44100` and `check_contact_output.py PACK PROBE review-full-keyboard.py FULL_SCAN_JSON CONTACT_48000_JSON OUTPUT_DIR`.
+
+### Moving a damper above string clearance
+
+Once a damper is clear of the strings, the overlap is exactly zero throughout further upward travel and until it recrosses clearance. The engine now reuses the current zero-overlap coefficients during that interval. It continues moving the mechanical damper on every frame, recalculates coefficients at crossings, and still retunes during width motion. Packs without a clearance field keep their original continuous quadratic law.
+
+The before/after stereo hashes matched for the dense chord scene and the silent lifted-pedal scene. Two further captures crossed the clearance threshold and automated unison width with a sounding key at 44.1/48 kHz and 128/64 frames. Both WASM builds reproduced the prior stereo bytes. Across six alternating pairs in one Node process, the median thread CPU seconds for 128 callbacks (0.171 s of audio) changed as follows on shared Windows.
+
+| Scene | Scalar before / after | SIMD128 before / after |
+| --- | ---: | ---: |
+| Pedal moving above clearance, silent strings | 0.578 / 0.094 | 0.696 / 0.101 |
+| Dense 88-key pedal stress | 6.102 / 6.032 | 5.266 / 4.821 |
+
+In the separate-process crossover, all eight silent pairs also improved. The four-pair dense medians rose from 4.617 to 5.149 s scalar and from 3.789 to 4.180 s SIMD128. The dense timing is variable and remains far over the callback budget. [Run order, build and stereo hashes, timings and reproduction code](damper-clear-motion.zip). Name the two WASM artifacts in each revision directory `scalar.wasm` and `simd.wasm`. Place the scripts in the changed directory and run `python match.py PREVIOUS CHANGED`. For the single-process checks run `node interleave.mjs BEFORE_WASM AFTER_WASM SCENE` with `silent` and `dense`.
+
+### Development keyboard against the 63 recorded dry strikes
+
+All 63 MIDI note/velocity pairs from #79 were replayed at 44.1 kHz using the playable pack, with sustain up, two-second holds and the recorded release velocity. One constant +13.1083 dB matches the modeled C4/80 early hold to the recording. The same gain is used across the grid. An identity replay and a +6 dB control verified the scoring calculation on all 2,268 alignments. Each onset/offset comparison uses the same estimator and bandwidth in both arms.
+
+| Window after acoustic onset | Mean absolute level error | Median model / recorded centroid | Mean absolute change-from-early-hold error |
+| --- | ---: | ---: | ---: |
+| 0.020–0.100 s | 6.63 dB | 0.545 | 1.78 dB |
+| 0.100–0.250 s | 6.43 dB | 0.564 | Anchor window |
+| 0.540–0.720 s | 6.65 dB | 0.581 | 5.88 dB |
+| 1.250–1.400 s | 6.47 dB | 0.517 | 6.20 dB |
+
+The table uses the central acoustic landmark and time offset on each of 63 strikes. All three landmarks and all three offsets are retained. Early-hold levels increased on all 42 adjacent tested velocity pairs in each arm, but the mean absolute discrepancy in the size of those steps was 2.70 dB. On MIDI 104 at velocity 49 the model's early hold was 23.1 dB quieter than the recorded take after the single C4 gain match. The models' pickup and recorded microphones differ. Absolute SPL and source repeatability remain unknown. [Recorded source](https://doi.org/10.5281/zenodo.3242149) · [Native scores, hashes, fixed-gain comparison and replay scripts](dry-scale-model-comparison.zip)
+
+Use the #79 analysis modules in the Python path. Run `compare_scale_model.py REFERENCE_SCALE_JSON PLAYABLE_PACK RENDERER OUTPUT_DIR`, then `score_scale_model.py REFERENCE_SCALE_JSON OUTPUT_DIR/model.json scores.json`. The replay can resume completed strikes if its original inputs and measurement script still match.
+
+### Recorded string dispersion on held-out keys
+
+Generate this alternate development instrument with the pinned SciPy in `tools/acoustics/requirements.txt`:
+
+```sh
+python fixtures/physical-keyboard/generate.py --dispersion-calibration fixtures/physical-keyboard/disklavier-dispersion.json --output measured.mlpiano
+```
+
+The seven velocity-80 anchors represent equivalent string inharmonicity B. The generator interpolates the logarithm of measured-to-design B independently within each string-count register. The generated pack has SHA-256 `b7aceb5f6727389ecbb1c7f7b0780393c1f2808bb3e91aca75e4e723439397d2`.
+
+Sixty native renders covered both packs, ten excluded keys and three velocities. Seven recorded keys at each velocity met the predeclared source-fit criteria. At the central onset, mean absolute error of measurable partial-frequency ratios fell from 11.54 to 6.87 cents at velocity 49, 13.93 to 6.78 at 80, and 14.92 to 7.44 at 96. All three onset rules gave the same direction. Only 26/59, 34/61 and 40/61 recorded upper partials were common to both arms. At velocity 49 the candidate missed one additional recorded partial. A separate bass/middle/treble chord and release produced byte-identical float32 stereo in native, scalar WASM and SIMD128 WASM with the generated external pack at both 44.1 and 48 kHz. [Native renders, per-key errors, omitted partials, playback hashes and replay scripts](native-dispersion-check.zip)
+
+### Parallel linear and cubic felt contact in the top register
+
+Four native solver variants replayed all 127 B7 velocities. Adding a unilateral linear term with a matching quadratic energy, blended from MIDI 96 to 106, removed the mechanical reversal at two tested stiffness settings. The zero-linear-term control reproduced all 127 previous force trace hashes. The weakest tested setting (eta 1.6) deepened the B7 impulse drop to 40.10 dB. Both tied settings (eta 0.6 and 1.0) produced monotonically increasing projected impulse on velocities 12–120 on MIDI 106–108 at both sample rates. Peak tracked system energy error in the 40 matched stereo renders was 4.57e-14 J for eta 1.0.
+
+| MIDI note and velocity pair | Previous held-level step at 44.1 / 48 kHz | Eta 1.0 held-level step at 44.1 / 48 kHz |
+| --- | ---: | ---: |
+| 106, 41 to 56 | −17.14 / −17.16 dB | +4.19 / +4.15 dB |
+| 107, 43 to 60 | −10.74 / −12.24 dB | +4.57 / +4.51 dB |
+| 108, 45 to 63 | −9.82 / −10.90 dB | +4.47 / +4.38 dB |
+
+With the existing C4/80 fixed gain and the same MIDI 104/49 Disklavier take, early-hold level error changed from −23.14 to +4.61 dB. The soft tail remained 21.29 dB below the real take, the velocity-96 late hold remained 19.50 dB above it, and velocity-80 attack error worsened from −1.70 to −3.57 dB. The maximum absolute pitch error of the 40 candidate renders was 1.49 cents. These results leave upper-register tuning and decay open. The [solver build, selection, held-out traces, stereo and measured-control reports](parallel-contact-check.zip) include the tied and rejected arms. Baseline inputs for scoring come from the preceding dry-scale and velocity-output archives.
+
+The selected eta 1.0 contact law is available as a development pack. Generate it with `python fixtures/physical-keyboard/generate.py --treble-felt --output treble-felt.mlpiano` and open it in the 88-key browser lab or native renderer. The optional per-key row `felt_linear_n_per_m=note,stiffness` accepts 0 through 10,000,000 N/m. Missing rows use zero. The development pack authors 12 values for MIDI 97–108. Force uses the divided difference of the one-sided potential `k1*x²/2 + k3*x⁴/4` with positive compression; the same potential enters the energy balance.
+
+All twelve device-rate stereo renders for the six reported velocity pairs reproduced the compiled study's held level within 1.5e-10 dB and peak force within 3.4e-13 relative error after pack serialization. A chord on the three affected keys produced identical native, scalar WASM and SIMD128 stereo float samples at both rates. Two zero-linear-stiffness controls reproduced the previous playable audio hashes exactly. [Pack verification, per-render diagnostics and replay scripts](authored-treble-felt.zip)
+
+[Download the original and revised treble auditions](treble-felt-audition.zip). Each stereo FLAC opens with the same C4/80 strike, followed at one-second intervals by the two velocities on MIDI 106, then 107, then 108. Both files use one fixed gain from the identical first second at −23 LUFS. Comparing strikes within each pair reveals the direction of the level change. The archive includes the frame-timed events, level report, checksums, and replay script.
+
+### Bass energy above the sixteenth partial
+
+Twenty-four paired dry strikes use the same native WAV hashes as the full dry-scale comparison. On each key the split frequency is 1.05 times the sixteenth partial of the authored unloaded stiff string. A stereo Hann power estimate counts energy from that split to 10 kHz as a share of the 20 Hz–10 kHz band. The original recording exceeded its pre-key upper-band background by more than 10 dB on 414 of 432 attack/hold alignments. The remaining 18 observations are retained with their ambiguity flag.
+
+| Key and split frequency | Recorded early-hold upper-band share at MIDI velocity 49 / 80 / 96 | Model share at all three velocities |
+| --- | ---: | ---: |
+| MIDI 24, 547 Hz | 20.91% / 36.28% / 38.46% | below 0.000001% |
+| MIDI 28, 691 Hz | 10.57% / 27.62% / 30.57% | below 0.000001% |
+
+Both low keys cleared the recorded upper-band background by at least 51.9 dB at the central early-hold landmark. C4/49 was only 4.16 dB above background at its 4.41 kHz split. These are band-energy observations on one instrument and pickup. They do not separately identify acoustic power from transverse modes, longitudinal modes, action noise or the room. [Per-window band power, background, hashes and replay script](bass-radiation-band.zip)
+
+On MIDI 24 and 28 the excess recorded energy persists in narrow frequency bands. Across six takes and all 54 onset/shift alignments, the eight strongest separated peaks from 0.10–0.70 s accounted for 77.9–93.4% of that window's upper-band power. Measuring the same five-bin bands in the later 0.70–1.30 s window captured 88.8–97.0%. Shifting the bands by half the measured fundamental captured at most 0.25%. At velocity 80 the two strongest early peaks were near 702/663 Hz on MIDI 24 and 913/865 Hz on MIDI 28. The low-order stiff-string fit extrapolates near several peaks; individual partial and source-mechanism assignments remain uncertain. [Per-peak frequencies, controls, relative powers and estimator](bass-upper-peaks.zip)
+
+Holding the existing excitation and pickup weights fixed, 16, 24 and 32 coupled transverse orders gave mean training errors of 14.7950, 14.7944 and 14.7945 percentage points in upper-band power share on MIDI 24/32/40 at velocity 80. The preregistered choice of 24 was replayed on the other 21 strikes. For the 20 resolved central early holds, the mean mismatch was 8.4697 percentage points with 24 orders and 8.4701 with 16. Mean modeled/recorded centroid ratio over all 21 checks was 0.2885 versus 0.2886. At MIDI 48 and 60 the struck strings retained 16 orders, but the extra modes on other keys changed the shared-board response. Six additional 16-order controls verified the original WAV hashes; the largest sample difference with the expanded bass was 8.53e-8. The playable model keeps its previous order budget. [Both trial counts, separate-key results and replay scripts](bass-transverse-orders.zip)
+
+The optional centered tuning for the treble-felt pack shifts the unloaded strings on MIDI 106, 107 and 108 by +0.68951, +0.73144 and +0.74723 cents. Their target pitches stay fixed. Generate the pack with `python fixtures/physical-keyboard/generate.py --treble-felt --unloaded-tuning-correction fixtures/physical-keyboard/treble-felt-tuning.json --output treble-felt-centered.mlpiano`. The correction checks the input pack hash before applying, and the resulting SHA-256 is `3cd81f1e54cc8c908455c7b4da41c601f95772ccd104a3d25b84a5f5ded1df6a`.
+
+Across the three keys, ten velocities and two rates, the unadjusted felt pack exceeded one cent in 24/60 observations (maximum 1.4945 cents). The corrected pack met the criterion in all 60 (maximum 0.7474 cents). Velocities 32, 52, 72 and 104 supplied 24 separate checks after fitting the centers on 24, 64 and 120. Peak system-energy residual remained below 2.02e-13 J. [Both arms, per-strike values, hashes and replay](centered-felt-pitch.zip)
+### Hammer return during fast repetition
+
+A native action trial scales hammer launch speed by the available return travel after key release. With release-to-next-strike gap `g` and trial time `T`, the scale is `u(2-u)` for `u = min(g/T, 1)`. Fresh strikes get full travel. The zero-time control reproduced the production C4/96 dry render byte for byte. On that 14-strike Disklavier take, the median absolute attack-contrast error of the last six restrikes was 3.859 dB with immediate return, 3.744 dB at 70 ms and 3.541 dB at 120 ms.
+
+The selected 120 ms improved eight of ten separate performances at the central alignment. Four improved at all three predeclared alignments (−5, 0 and +5 ms). On C4/80 with CC64 at 64 the central error grew from 2.808 to 3.923 dB. Dry C2/96 grew from 1.660 to 2.060 dB. The same partial pedal on C4/96 improved from 4.364 to 3.872 dB. The playable pack retains its original action. The recordings constrain the combined acoustic response, with key-return travel unmeasured.
+
+[Preregistered action trial, build script, waveform hashes and all 24 per-strike results](repetition-return-travel.zip). From the repository root, extract the archive to a study directory and run `python build_return_travel.py TRIAL_DIRECTORY`. Run `python check_return_travel.py REFERENCE_REPORTS RAW_REPETITIONS BASE_PACK ORIGINAL_RENDERER TRIAL_DIRECTORY REGISTER_RESTRIKES_ZIP` with the previous study's recording excerpts, keyboard pack, original renderer built at ee48bfb and [registered timing analysis](register-restrikes.zip).
+
+### Upper-register check on the authored felt profile
+
+For MIDI 96–108, 156 native strikes cover six velocities at 44.1 and 48 kHz on the uncentered treble-felt pack. Four of 130 adjacent held-level steps declined. Between velocities 24 and 48, MIDI 99 fell 1.97/1.86 dB and MIDI 100 fell 1.46/1.39 dB (44.1/48 kHz). The one-cent pitch criterion failed on 13 strikes, all on MIDI 106–108. The worst pitch error was −1.4945 cents. Maximum absolute system-energy residual was 1.90e−13 J or less.
+
+At velocity 120, all 26 device-rate groups have both a four-times-rate full model and a reference with the device modal bandwidth. The largest common-band relative RMS differences were 21.37% and 17.37% respectively, both on MIDI 108 at 44.1 kHz. [All output levels, pitches, four-times-rate comparisons, hashes, analysis and preregistration](authored-treble-register.zip). Extract the archive and run `python scan_authored_treble.py STUDY_DIRECTORY PROBE TREBLE_FELT_PACK` with the external-model probe from the [authored-felt comparison](authored-treble-felt.zip).
+
+### Bass radiation from higher transverse orders
+
+Generate the development pack with `python fixtures/physical-keyboard/generate.py --bass-radiation --output bass-radiation.mlpiano`. Load it in the 88-key engine lab or pass it to `moonlight-render --model`. The pack extends the low register to 24 transverse orders through MIDI 36, tapering back to 16 at MIDI 48. Orders 17–24 use an additional direct radiation weight of `3.9 × (1 − cos(π × (order − 16)/8))/2`. The full-keyboard text field `partial_counts` supplies one integer per MIDI key from 21 to 108. Each count is between one and the number of defined partials, capped at 24. Existing packs retain their original 16-order limit when the field is absent.
+
+On the three velocity-80 training strikes, six candidate weights gave mean upper-band power-share errors from 14.7944 percentage points with the original readout to 13.6317 with the selected weight. Among 21 other strikes, the central early-hold comparison resolved 20 above the measured background. Their mean error dropped from 8.4697 to 7.3935 points. The central attack error dropped from 9.6313 to 8.2901. On all 21 early holds the mean centroid ratio rose from 0.2885 to 0.3048 (recorded centroid = 1), with mean absolute fixed-gain level error 7.204 versus 7.157 dB. Most benefit was on stronger low notes. On MIDI 24/96 the early-hold error fell from 38.45 to 24.71 points, while MIDI 24/49 moved only from 20.908 to 20.899. The development comparison uses one Disklavier and its recorded pickup.
+
+At velocity 80 on MIDI 24/32/40, all six device-rate pairs had identical per-block string energy, hammer force, board energy, spring energy, dissipation, string work and system balance with the readout off/on. Their stereo waveform hashes differed. [Recorded and modeled power by window, trial weights, mechanical controls and replay scripts](bass-modal-radiation.zip). The analysis uses the [24-order control](bass-transverse-orders.zip) and its fixed gain. Source, scalar WASM and SIMD128 use the same pack parameters. The four native/WASM chord comparisons on MIDI 24/32/40 produced identical stereo float samples at 44.1 and 48 kHz. The larger fixed banks increased initial WASM linear memory for the embedded pack from 5,046,272 to 6,750,208 bytes at 48 kHz. Loading the authored bass pack used 6,684,672 bytes.
+
+[Download the paired seven-second bass auditions](bass-radiation-audition.zip). Each 48 kHz stereo FLAC starts with C4/80 and then plays MIDI 24, 28 and 32 at velocities 49 and 96. Both files use the gain measured on the original C4 anchor (+19.603 dB, target −23 LUFS). The archive includes the frame-timed score, measured levels, and native/scalar/SIMD chord comparisons. The files are offline renders of the two playable model packs.
+
+The full-keyboard engine now allocates each coupled string group's configured partials during preparation and borrows its fixed slice during rendering. At 48 kHz the embedded pack used 2,555,904 bytes of WASM linear memory at initialization (previously 6,750,208), and the bass pack used 2,621,440 bytes (previously 6,684,672). Both reproduced their preceding stereo float hashes through two four-note chord strikes and releases. Scalar/SIMD/native agreement also held on the bass chord at both device rates. The shared-host timing run exceeded the 2.67 ms deadline for 128-frame callbacks. [Interleaved callback timings, memory observations, waveform hashes and replay](compact-partials.zip).
+
+The standard native host replayed all 24 registered Disklavier event files using the authored bass pack. Every stereo float WAV matched its corresponding previously measured trial by SHA-256, covering all three training strikes and the 21 separate checks. [Per-strike source event and waveform hashes and replay script](authored-bass-replay.zip).
+
+Four independently generated felt profiles moved the start of the smooth treble stiffness transition to MIDI 92, 94, 96 or 98 while fixing its upper endpoint at 106. On the MIDI 99/48 kHz training velocities 24, 36 and 48, starting at 98 improved the smaller of the two adjacent held-level steps from −3.71 to +7.27 dB. The larger check used MIDI 98–101, ten velocities and both sample rates. For the existing onset at 96, 14 of 72 adjacent steps declined and the worst decline was 3.60 dB. For onset 98, 18 declined and the worst decline was 7.49 dB. One pitch check exceeded one cent with onset 98; all 80 stayed within one cent with onset 96. The authored profile retains onset 96. [Preregistration, all 166 native observations, input hashes and replay](treble-felt-onset.zip).
+
+On MIDI 98–101, the total hammer impulse increased on all 80 adjacent low-velocity pairs across the two felt profiles and sample rates. Nevertheless, 30 held levels decreased. On all 30 the actual contact-force Fourier amplitude at the target fundamental also decreased. Its direction agreed with held output on 76/80 pairs, compared with 70/80 for the string energy just after contact. On the two central keys, all 16 separate step directions were preserved in four-times-rate, device-bandwidth force controls, although the numerical step magnitudes differed by up to 3.78 dB. This narrows the next test to the contact pulse spectrum. [120 force traces summarized with hashes, separated string energy and acoustic step comparisons](treble-force-spectrum.zip).
+
+### Grand shift-pedal mechanism control
+
+Twenty-four native captures isolate lateral hammer engagement on one-, two- and three-string notes at velocity 80. The force and contact displacement use the same normalized course weights. With full shift the hammer misses the first string of each multi-string note. With bridge connections removed, that string had exactly zero energy at 5, 20, 100 and 500 ms. With coupling restored, the missed string on MIDI 36 held 7.75e−9 J at 5 ms and 7.20e−7 J at 20 ms (48 kHz). The single-course MIDI 24 waveform remained identical at all three positions. The zero-shift captures reproduced the unmodified probe on all six note/rate pairs.
+
+Changing string participation alone reduced held RMS on MIDI 36 by 0.81 dB at full shift and changed MIDI 60 by about +0.001 dB. The shift geometry thus changes excitation and passive energy transfer without reproducing a uniformly softer voicing across this register. Felt contact away from the grooves and upright hammer travel remain separate calibration problems. The trial is an offline mechanics control. [Predeclared settings, course energies, acoustic measurements and reproducible build](grand-shift-control.zip). The physical basis is described by [Miranda Valiente and colleagues](https://eprints.soton.ac.uk/499445/) and [Yamaha's grand and upright action guide](https://usa.yamaha.com/musical-instruments/pianos/explore/musical-instrument-guide/piano/selection/index.html).
+
+### Treble felt loss against recorded E7 and held-note controls
+
+The six-dose loss trial kept the strike speed, both elastic felt terms, bridge and pickup fixed. All six doses produced eight falling fundamental-force intervals on the training strikes. The registered tie-break selected the eightfold center damping coefficient. On the two-rate held stereo check (MIDI 98–101), the largest downward level step improved from −3.60 to −2.85 dB. The number of downward steps increased from 14/72 to 15/72, with the additional reversal on MIDI 98. Each arm resolved all 80 pitches within one cent. The largest energy residual across both arms was 1.90e−13 J.
+
+Three dry Disklavier E7 recordings, velocities 49, 80 and 96, supplied independent comparisons. Both packs produced identical C4/80 anchor audio and used its +13.1083 dB matching gain. Central-window mean absolute level errors changed from 2.18 to 2.10 dB at attack, 2.34 to 2.30 dB in early hold, 7.65 to 7.32 dB in late hold and 10.25 to 9.90 dB in the tail. Across all nine landmark/offset combinations the attack error grew from 2.44 to 2.47 dB. At velocity 96 the selected tail was still 14.89 dB above the recording centrally. The additional reversal and residual acoustic errors leave the existing pack in use.
+
+The [trial archive](felt-loss-holdout.zip) contains both comparison packs, 120 force and 160 held observations, the matched real-recording measurements, and scoring scripts. Reproduce the matched comparison with the repository on `PYTHONPATH` and the analysis requirements installed. Run `compare_recording.py REFERENCE_JSON loss-1.mlpiano loss-8.mlpiano RENDERER recorded.json` using the #79 Disklavier-scale report and the release offline renderer at 50c4d27. Run `score.py results.json recorded.json scores.json` to rescore both checks. The force and held trial reads the original onset-96 inputs in [the onset study](treble-felt-onset.zip) and [force study](treble-force-spectrum.zip). [Registered selection and holdout conditions](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7357842108) · [Beici Liang's recorded dataset, CC BY 4.0](https://doi.org/10.5281/zenodo.3242149)
+
+### Dry stereo capture of the bridge region
+
+The offline probe can export the signed normal velocity at all 88 bridge attachments, one little-endian float32 per port per frame in MIDI order. The capture experiment maps these velocities onto a 1.30 m × 0.16 m baffled strip and integrates delayed normal acceleration over its area. The strip assumes uniform velocity across its narrow dimension. The instrument and the two-channel development mix produce identical native stereo and mechanics hashes with tracing on or off on six strikes. The independent capture uses the port traces and outputs pressure in Pa. The formulation follows the [published piano soundboard radiation model, §2.6](https://doi.org/10.1051/aacus/2022024).
+
+Three 0.18 m stereo pairs share the same C2, C4 and C6 strikes at MIDI velocity 80. An impulse on the uniform strip reached both inside microphones at frame 35, the performer pair at 108 and the audience pair at 319 (48 kHz), matching geometric travel after fractional-delay interpolation. The 22×4 and 44×8 grids differed by at most 0.137 dB across the 70 populated octave bands of the eighteen note/rate/placement cases. For C4 at 48 kHz, stereo correlations were −0.709 inside, +0.986 at the performer and +0.995 at the audience. Summing the channels to mono lost up to 15.16 dB on the performer pair across the six strikes. The dry study leaves mono compatibility, whole-board and case radiation, occlusion, microphone automation, realtime performance and comparison against real microphone pairs open.
+
+Build `cargo build --release --locked -p moonlight-dsp --example full_keyboard_probe`. Run `full_keyboard_probe --bridge-line 48000 60 80 STUDY/60-48000` and repeat for MIDI 36, 60 and 84 at 44100 and 48000 Hz. Run `python -m tools.acoustics.bridge_capture STUDY/60-48000/bridge-velocity.f32le inside.wav --rate 48000 --placement inside` for the stereo float pressure file. The CLI accepts a pair center in metres with `--center X Y Z`. To reproduce all comparisons, place the built probe in the study directory as `probe.exe` (the filename used for hashing), put the repository on `PYTHONPATH` and run the archived `check.py STUDY`. The [study archive](bridge-line-capture.zip) includes the registered conditions, waveform hashes, per-band errors and three C4 listening files using one common gain of 7.0214 digital units/Pa. [Preregistration](https://github.com/winter-loo/moonlight-piano/issues/17#issuecomment-7358613867)
+
+### Coincident directional capture
+
+The offline pressure renderer also supports two coincident cardioids, 90° apart. Each capsule weights each cell's arriving pressure by its own angle of incidence. Both use the same geometric path delay. Use `--layout xy-cardioid` with any placement or center. Optionally set the point that the stereo pair faces with `--aim X Y Z` in metres.
+
+On the same six native strikes and three positions, the 18 cm spaced pair had six broadband mono-fold losses exceeding 3 dB (largest 15.16 dB). The coincident pair had two (largest 4.31 dB). Both residual broadband failures were C6 from the performer position. Among populated octaves the largest losses were 19.77 dB spaced and 7.29 dB coincident. Six of 74 populated coincident bands still exceeded 3 dB, including the performer 1 kHz band on C6. Every stereo pair retained a nonzero difference signal. The −3 dB flag is a development comparison set in advance. The [full results and two C6 performer FLACs at a common gain](bridge-xy-comparison.zip) include both the failures and replay script. Reuse the first study's source traces and report in `compare_xy.py STUDY`. [Registered comparison](https://github.com/winter-loo/moonlight-piano/issues/17#issuecomment-7358786877)
+
+### A moving receiver during a held C4
+
+One unbroken C4 strike drives a stereo pair moving from inside the instrument toward the audience, or a coincident XY pair turning in place toward a point directly above it. The receiver eases between sample frames at 0.125 and 0.625 s. For each arriving sample, the reference evaluates each strip cell's distance, directional response and retarded emission time. The two cardioid capsules rotate together along the shortest rotation between their endpoint frames. Both layouts were tested at 44.1 and 48 kHz. Of the six cases, the largest relative RMS discrepancy across stationary, before-motion and after-motion controls was 7.70 × 10⁻¹⁴. A separate single-emitter frequency test covered approach and recession at both rates within 0.2 Hz of the analytical midpoint frequency. These are direct-field controls. Body shielding and a real moving-microphone recording remain open. [Registered motion comparison](https://github.com/winter-loo/moonlight-piano/issues/17#issuecomment-7359384852)
+
+The archive contains five 48 kHz FLACs with one shared gain, per-case unscaled pressure hashes, and the replay script. Run `python -m tools.acoustics.bridge_capture TRACE OUTPUT.wav --rate 48000 --placement inside --layout xy-cardioid --move-to 0 2 1.2 --move-frames 6000 30000` with the 48 kHz C4 bridge trace. To reproduce the turn, use `--move-to 0.18 0.05 0.25 --end-aim 0.18 0.05 1.25` with the same frames. [Receiver trajectories, recordings and controls](moving-receiver.zip)
+
+### Native and WebAssembly pressure from fixed microphones
+
+At commit `442fe4b`, the keyboard host prepared a fixed filter for each board mode. All 36 C2, C4 and C6 pressure renders met the registered Python comparison at 44.1 and 48 kHz. The worst relative RMS error was 6.35 × 10⁻⁷ and the maximum absolute error was 3.55 × 10⁻⁸ Pa (both rounded upward). All initial propagation silences were preserved, and the 12 C4 cases had identical native WAV hashes at block sizes 128 and 512. Each WASM build passed 36 captures and two default-mix controls against native. For each build, 28/36 captured WAVs matched the native hash, and the largest relative RMS difference was 5.20 × 10⁻¹¹. [Registered comparison](https://github.com/winter-loo/moonlight-piano/issues/17#issuecomment-7358922708)
+
+Deadline measurements on the shared Windows host failed. Across the captured cases the 128-frame p95 was 62–562 ms in scalar WASM and 49–478 ms in SIMD, against 2.67–2.90 ms per block. Default-mix controls also exceeded the deadline. The fixed-pose filters used 39,536–85,680 bytes in addition to the instrument. These results identify the fixed-filter implementation and include the failed timings. To replay, build the native renderer and WASM from that commit, extract the two preceding bridge studies for their reports, then run `check_stream.py RENDERER PROBE MODEL report.json xy.json stream.json` and `node check_wasm_capture.mjs WASM RENDERER MODEL stream.json OUTPUT.json` for each WASM build. Set `PYTHONPATH` to the repository root. [Independent source comparisons, native/WASM hashes and callback timings](streaming-microphones.zip)
+
+### Moving microphones in the paired native and Web hosts
+
+At `c9ef12f`, one history per emitting strip column carries its acceleration across receiver moves. A 128-frame control point describes the new center and XY focus. Smaller propagation-delay and sensitivity changes at each sample steer each ray to that point. At both rates the same C4 continued to ring through the half-second move. For inside-to-audience travel (omni and XY) and an XY turn in place, all six native cases matched the independent per-sample focus reference within the registered 0.005 relative RMS margin. The worst relative RMS was 0.000179 overall and 0.000000160 in the after-motion section. Changing the native output block from 128 to 512 left all six output hashes unchanged. All 36 stationary cases also passed. [Registered moving-host controls](https://github.com/winter-loo/moonlight-piano/issues/17#issuecomment-7359689924)
+
+The production worklet processed the same six scores per WASM build. Every left and right float sample matched native at the worklet seed, and the WASM heap stayed fixed at 2,949,120 bytes. The capture arrays used 371,648 bytes at both rates. The shared-device 128-frame p95 ranged from 80.5 to 410.7 ms (scalar) and 54.9 to 76.1 ms (SIMD), over the 2.67–2.90 ms deadline throughout. The real Chromium test exercised the lab's position and aim controls and observed the propagation delay change. The peer checks cover modeled dry waves; comparisons with the actual lid, case and specified Pianoteq reference are open.
+
+Run `check_live.py PROBE RENDERER MODEL report.json OUTPUT_DIR` and `node check_live_worklet.mjs WASM RENDERER MODEL public/audio/physical-c4-worklet.js OUTPUT.json` from the repo root. Use the source-pinned probe and original trace report in the bridge-line study. The stationary controls reuse `check_stream.py`. The raw numerical results record the binary and model hashes. [Moving and fixed conformance, deadline results and replay scripts](moving-microphone-conformance.zip)
+
+### Finite piano lid
+
+The point-pulse control and two-rate C4/C6 study test a rigid lid in the offline field. Grid refinement passed the 0.25 dB criterion in every populated band, but the 30° panel increased level at several heights where published real-piano sequence measurements reported a decrease. The full keyboard retains its direct-field capture while body radiation and occlusion remain open. [Geometry, methods and comparison](../../piano-lid-radiation-sources.md) · [Measurements and fixed-gain listening files](finite-lid-controls.zip)
+
+### One structural sensor and two player-position pressures
+
+Three CC BY 4.0 Plath C4 takes measure signed normal bridge acceleration and binaural pressure together at 50 kHz. The development comparison uses the modeled C4 attachment's centered acceleration and performer-position stereo pressures at both device rates. At each of eight nominal harmonics, four overlapping 100 ms Hann observations estimate a complex transfer from acceleration to each ear. All three offsets of the 0.10–0.35 s observation window are retained, along with coherence, input power and interaural differences. The gain reference is 1 Pa per m/s². The accelerometer location, orientation, head transfer and excitation differ between the recorded and modeled configurations. The measured channel pair therefore constrains their combined response. Identifying a full soundboard field or a bridge driving-point mobility would require more observations. [Licensed recordings and methods](https://zenodo.org/records/3271370) · [Registered eligibility rules](https://github.com/winter-loo/moonlight-piano/issues/23#issuecomment-7360230876)
+
+The first three harmonics met the input-power and coherence criteria in both ears across all three real central windows and both modeled layouts at both rates. Of 64 central comparisons, 24 qualified and all 24 modeled gains fell outside the observed three-take ranges. Distances from the nearest range edge ran from 0.16 to 15.28 dB. The other 40 comparisons remain in the report with their flags. At the fundamental, the measured right-minus-left gain was +2.63 to +2.72 dB, versus +2.65 dB for the omnis and −11.20 dB for XY. At the second harmonic the measured right-ear advantage was +4.55 to +5.24 dB, versus −1.24 and −0.26 dB respectively. A different microphone arrangement changes the errors, and a single output-gain correction cannot resolve their frequency and channel dependence. The three calibration takes describe the observed range for this test and instrument.
+
+Use `node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-c4`, install the pinned acoustic-analysis requirements, then run `python -m tools.acoustics.bridge_ear --probe PROBE --pack fixtures/physical-keyboard/full-keyboard.mlpiano --trace-report report.json --output work/bridge-ear.json`. The probe and frozen C4 trace hashes come from the bridge-line study. The unit tests recover signed phase and known unequal gains at all three rates and reject an unexcited input. [Three-take data, complex gains and model comparisons](bridge-ear-controls.zip)
+
+### Bass and treble structural-to-ear controls
+
+The [licensed C2/C6 acquisition in PR #80](https://github.com/winter-loo/moonlight-piano/pull/80) extends the same measurement to three takes on MIDI 36 and three on MIDI 84. Both hosted reports were inspected; all six peak keybed forces, early/late level changes and shifted-window ear gain and lag measurements reproduced locally. The model review retained the C4 estimator, performer microphone coordinates, velocity 80 and level scale. Each note uses its own struck attachment and eight nominal harmonics. The public recordings do not label an equivalent hammer speed. [Registered extension](https://github.com/winter-loo/moonlight-piano/issues/23#issuecomment-7360473168)
+
+For C2, 46 of 64 central ear/rate/layout/harmonic comparisons met the joint bridge-power and coherence thresholds. All 46 gains fell outside the corresponding three-take ranges by 2.75–28.68 dB. For C6, 16 of 64 qualified (the fundamental and second harmonic) and all 16 fell outside by 1.68–19.36 dB. The C2 fundamental itself did not qualify. Together with C4 this gives 86 eligible comparisons across the three notes and no modeled gain inside its respective measured range. The low/high error patterns and all exclusions remain available for source-field and receiver work. These are development measurements from one instrument and one local bridge sensor per strike.
+
+Run the C4 reproduction command above with `--note c2` and `--note c6` after `node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-registers`. The complete reports retain each take, both modeled rates, three window offsets, phase and interaural differences. [Register reports and hosted cross-check](register-bridge-ear.zip)
+
+### Coupled soundboard field at C2
+
+The optional native probe flag `--board-field` writes one signed 64-bit little-endian modal velocity per mode per sample in pack order, alongside the 88 original bridge-port velocities. Projecting the modes onto the original attachments reconstructed all six C2/C4/C6 traces at 44.1 and 48 kHz. All port hashes matched the previous probe. The largest relative RMS difference was 2.54 × 10⁻⁸ and the largest sample error was 5.83 × 10⁻¹¹ m/s.
+
+A simply supported orthotropic rectangle supplies the structural modes and spatial shapes for two experimental packs. A C2 strike at velocity 80 drives the same action and string scale in all arms. The new pickups integrate signed surface acceleration across the board with path-dependent delay, area and microphone directivity. The geometry, boundary, damping and bridge position are assumptions. The three licensed C2 takes provide a local bridge sensor and two ear pressures. [Registered experiment](https://github.com/winter-loo/moonlight-piano/issues/23#issuecomment-7360725808) · [Material and measurement sources](../../soundboard-field-sources.md)
+
+For the 46 ear/rate/layout/harmonic observations supported in all four arms, the table gives mean absolute distance in dB beyond the observed three-take range. Zero indicates a gain inside the range. Both experimental orders supported 56 of the 64 observations individually. None of the common 46 fell inside the measured range for any arm.
+
+| Board modes | Original board and bridge strip | New board and bridge strip | New board and 32 × 40 surface | New board and 64 × 80 surface |
+| --- | ---: | ---: | ---: | ---: |
+| 32 | 15.61 | 13.98 | 12.33 | 12.33 |
+| 128 | 15.61 | 17.30 | 13.99 | 14.13 |
+
+All 56 jointly supported mesh comparisons at order 32 stayed within the registered 0.25 dB refinement threshold (maximum 0.100 dB). At order 128, 10 of 56 exceeded it (maximum 0.519 dB). The largest system-energy residual across the native strikes was below 4.69 × 10⁻¹⁴ J. The low-order surface reduces mean gain error for this bass key, but the remaining discrepancy, sensitivity to modal order and high-order integration failures keep the packs experimental.
+
+Build `cargo build --release -p moonlight-dsp --example full_keyboard_probe`. From the repository root, make its Python packages importable with `PYTHONPATH=.`. Extract the drivers from the archive. Run `python check_board_field.py PROBE PACK report.json board-field.json` with the report from the bridge-line archive. Run `python check_supported.py PROBE PACK bridge-ear-c2.json supported.json` with the baseline from the register archive. For the latter use the Git blob of `fixtures/physical-keyboard/full-keyboard.mlpiano` with LF line endings to reproduce the registered input hash. The archive includes both development packs, all window offsets and exclusions. [Candidate packs, replay scripts and measurements](supported-board-c2.zip)
+
+At 128 modes, refining the 64 × 80 grid to 128 × 160 kept all 56 jointly supported gains within 0.129 dB, below the registered 0.25 dB threshold, with no change in eligibility. All 56 still missed the measured ranges by 7.62–33.04 dB. The source modal and port traces matched the original pilot byte for byte. Replay with `python check_refine.py PROBE supported-128.mlpiano supported.json bridge-ear-c2.json refine.json`. [Refinement plan](https://github.com/winter-loo/moonlight-piano/issues/23#issuecomment-7360978203) · [Full comparison and driver](supported-board-c2.zip)
+
+### Full velocity range of the three centered treble keys
+
+Every MIDI velocity from 1 to 127 on keys 106–108 produced a measurable held pitch at both device rates on the frozen parallel-felt development pack. All 762 measurements met the one-cent pitch criterion. The largest absolute deviation was 0.7474 cents. All 756 adjacent held-level steps increased, with a minimum of +0.2255 dB. The largest energy residual was below 2.76 × 10⁻¹³ J. This result covers these three keys and the device-rate renders. Four-times-rate convergence, the remaining keys, reference timbre and listening each have separate evidence requirements.
+
+Extract the archive and run `python felt-centered/score.py felt-centered/velocity-grid.json score.json` to check coverage and recompute the six pitch ranges, every negative or flat step and mechanical extrema. To recreate the captures, pass the centered pack, the original authored-felt probe, the included rendered calibration, the included analyzer and a fresh JSON output path to `full_felt_velocity.py`. It verifies the pinned pack and probe identities before reuse. [Complete sweep, model, per-strike hashes and replay](centered-felt-all-velocities.zip)
+
+The four-times-rate follow-up replayed velocities 24 and 120 for the same keys and device rates. All 12 device PCM hashes matched the full sweep, and all 12 matched-band references retained the same number of coordinates. The largest common-band relative RMS error was 29.40% (MIDI 108, velocity 24, 44.1 kHz) against the full higher-rate model and 25.19% (MIDI 107, velocity 24, 44.1 kHz) with the modal bandwidth fixed. Pitch and held-level coverage therefore coexist with a substantial transient waveform discrepancy. Replay with `python felt-centered/check_band.py PROBE felt-centered/centered.mlpiano review-full-keyboard.py felt-centered/velocity-grid.json band.json`. [Registered comparison](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7360943379) · [Both reference arms and hashes](centered-felt-all-velocities.zip)
+
+### Source of the centered treble timestep discrepancy
+
+At MIDI 106–108, velocities 24 and 120, and both device rates, 12 connected strikes reproduced both original PCM hashes. A second pack disconnected the shared soundboard by removing the spring and zeroing all 88 board resistances. Its string groups, unison resistance, radiation weights, hammer and note velocity stayed fixed. The shared board's removal increased, rather than resolved, the common-band device versus matched-band 4× relative RMS discrepancy in every group. Changes were only 0.10–0.20 percentage points.
+
+For each strike, the force trace contains the final solver force at each output frame. Sampling the 4× trace at the same frame endpoints gives a weak-strike force RMS discrepancy of just 1.00–1.57%. Yet at the target fundamental, where contributions over the contact pulse can cancel, its complex force projection differed by −3.36 to +5.99 dB and +0.21 to +1.27 radians. On the 20–80 ms pressure window after the hammer separated, the left fundamental phase differed by +0.42 to +0.92 radians. The corresponding loud-strike pressure phases differed by +0.071 to +0.086 radians. Sampling the dense reference's weak-strike force only at device endpoints changed its fundamental projection by as much as −5.25 dB, so this force trace alone cannot recover the substep impulse history. All three sampling schedules and both ears' pressure projections are retained. An injected one-sample time shift was recovered by the complex force estimator.
+
+Run `python check_transient.py PROBE centered.mlpiano band.json transient.json` with the probe and inputs from the preceding centered-felt studies. It reproduces the source hashes and the earlier common-band metric before comparing the early and held portions of each sound. [Registered diagnostic](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7361104905) · [Trial output, controls and replay](centered-treble-transients.zip)
+
+### Timestep and held-force compliance on the three highest keys
+
+Changing only the number of string/hammer substeps separated integration error from a change in modal bandwidth. Both the board clock and the pack compiler retained their original rates and coordinates. Twelve device-rate strikes on the centered felt pack covered keys 106–108 at velocities 24 and 120 and at both device rates. For each, the reference has four times the device rate and 16 internal string steps per reference frame. Increasing the reference from eight to 16 internal steps changed its waveform by at most 0.342% relative RMS. All 12 device groups improved at eight and again at 16 internal steps. [Registered refinement](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7361160097)
+
+| Device-rate integration | Minimum common-band RMS error | Maximum common-band RMS error |
+| --- | ---: | ---: |
+| Four substeps, existing coefficients | 14.02% | 26.87% |
+| Eight substeps, existing coefficients | 3.64% | 7.28% |
+| Sixteen substeps, existing coefficients | 0.84% | 2.98% |
+| Four substeps, corrected contact-only compliance | 5.22% | 12.46% |
+
+The optional full-keyboard pack field `contact_only_discretization=static-compliance-v1` keeps the four substeps. For a contact-only mode of physical mass m, damped angular frequency ω and decay rate σ, its static stiffness under a sustained force is m(ω² + σ²). The original midpoint discretization preserves the free damped poles but warps the stiffness, affecting how far the string moves under the hammer. At normal unison width the new option preserves both the poles and the static stiffness by scaling the equivalent midpoint mass, stiffness and damping together. The same scale is applied to all three width anchors. Primary radiating coordinates retain the original coefficients. Conversion runs once at load time. An omitted field or explicit `fixed-mass-v1` selects the original model.
+
+Against the earlier matched-band reference, all 12 four-substep errors fell from 13.03–25.19% to 4.30–10.80%. All 12 also improved against the denser reference summarized above. Measured pitch stayed within 0.748 cents, held levels changed by −0.77 to +0.11 dB, and energy-balance residuals stayed below 1.45 × 10⁻¹³ J in these strikes. The synthetic held-force check compares sampled displacement to a continuous oscillator, including at 0.4 cycles per step. The Rust check exercises the force solve and its energy balance at the lower bound of authored physical mass. An initial prototype passed the *effective* integration mass through the pack's *physical* mass validation and failed to load. The implementation validates the authored mass first, then computes the solver coefficients. [Registered coefficient trial](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7361408938)
+
+Extract `static-compliance.mlpiano` and load it as a custom full-keyboard instrument in the Web lab or pass it to the native renderer with `--model`. The normal worklet loader played the original and experimental packs at both rates on scalar and SIMD128 WASM. All eight worklet float outputs matched native sample for sample. The candidate changed the test gesture's waveform by 7.70% and 7.98% relative RMS at 44.1 and 48 kHz. Shared-host p95 callbacks across these runs took 95.6–267.8 ms for 128 frames, well over their deadlines. The experimental pack remains available for listening and register checks. [Model pack, experiment drivers, per-strike outputs and worklet comparison](treble-contact-compliance.zip)
+
+A separate performance trial skipped the integration of never-struck contact-only modes until hammer excitation. The baseline and trial gave identical stereo float and energy hashes in all 16 half-second native renders. Four interleaved pairs per scene gave process CPU medians of 5.891 s versus 6.094 s for silent/struck keys and 9.141 s versus 9.492 s for an 88-key full-pedal burst. The trial did not demonstrate a speedup, and the implementation remains in its experiment archive. [Patch, CPU samples, hashes and replay](resting-contact-modes.zip)
+
+A headless Edge session also loaded the corrected pack through the production browser engine and its actual AudioWorklet. A C8 strike at velocity 120 produced nonzero output at both device rates. The archive records the browser version, WASM and pack hashes, readiness and observed output peak.
+
+The 48 kHz listening pair plays MIDI 106, 107 and 108 in that order, each at velocities 24 and 120. Each note is held for 0.60 s; the next attack starts 1 s after the last. Both six-second native renders use the same pickup, seed and one shared playback gain. The 24-bit stereo files preserve the measured differences between the two development packs. [Paired FLAC audio and replay](treble-compliance-audio.zip)

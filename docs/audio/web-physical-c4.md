@@ -88,6 +88,22 @@ continuous release and repedal behavior remain issue #8.
 
 ## Validate the web path
 
+To audition a full-keyboard calibration, open `/lab/engine`, select the
+88-key physical keyboard, choose the same `.mlpiano` file used with
+`moonlight-render --model`, and start the engine. The browser reads the file
+locally. A dedicated worker builds the candidate with the same Rust validator
+at the device sample rate. The V1 full-keyboard text pack limit is 1 MiB,
+including comments. Playback continues while the candidate is checked. An
+invalid file leaves the running instrument and the previously selected pack
+available. The lab shows the accepted model for the next explicit start.
+Select **恢复内置模型** to stage the bundled instrument. Startup currently
+builds the selected model again in the new worklet.
+
+The external-pack parity test doubles the pack's output gain and compares
+the rendered samples with native PCM16 at 44.1 and 48 kHz, using 64- and
+512-frame blocks. Scalar and SIMD128 WASM produced identical samples in
+these runs. Both stayed within half a PCM16 step of the native render.
+
 ```sh
 npm run build
 npx playwright install chromium
@@ -104,3 +120,27 @@ without losing sample-frame progress, stop, and switch back to the basic piano.
 `test:score-audio` protects
 the existing basic piano's standalone practice-player integration. A preinstalled
 compatible Chromium can be selected with `PIANO_CHROMIUM_PATH`.
+
+In the 88-key lab, select a key and attack velocity to compare six equal strikes at 2 or 8 Hz. Each press lasts 80 ms, leaving 420 or 45 ms before the next strike. The two release gestures hold the same note for 400 ms and vary only the MIDI release velocity (16 or 112). Each button starts from reset so that damper and string history within a sequence are repeatable.
+
+### Una corda on grand models
+
+The unison, board and full physical keyboard accept continuous grand hammer shift in the lab's Una corda slider and as `una_corda` in offline scores. Each strike latches the current position. On two- and three-string notes the outer string progressively leaves the hammer footprint, with the remaining strings carrying the contact force. The omitted string can still receive bridge energy. A single-string note keeps its normal projection. Softer felt at a different impact location and the upright's shorter hammer travel require separate models. WebAssembly ABI 8 adds event kind 9 and reports pedal position as diagnostic 18 (zero-based). [Isolated and coupled string measurements](evidence/full-keyboard/grand-shift-control.zip)
+
+To replay a coupled control, run `cargo run --release -p moonlight-dsp --example full_keyboard_probe -- --grand-shift 0.5 48000 36 80 work/shift-c2`. Compare the SHA-256 of `stereo.f32le` with the archive's `una-corda/rows.json` entry for `[36,48000,false,0.5]`. The same command accepts MIDI 24, 36 and 60, rates 44100 and 48000, and positions 0, 0.5 and 1 for the 18 coupled controls.
+
+### Dry microphone placement and motion
+
+In the 88-key lab, choose the microphone position and pair under **下次启动的拾音机位**, then start the engine. Performer, inside and audience positions each support an 18 cm spaced omni pair and a coincident 90° XY cardioid pair. The lab displays the earliest propagation delay, the filter storage, stereo correlation and the level change on folding to mono. The last two readings require a measurable signal. To compare positions, replay the same gesture with one monitor gain.
+
+The offline renderer accepts the same positions. Add `--capture inside/xy-cardioid --float-reference` to a full-keyboard render to save the modeled stereo pressure in pascals alongside the PCM16 audition. To specify that geometry in metres, use `--capture 0.18,0.05,0.25/xy-cardioid --capture-aim 0,0,0`. The center must sit at least 5 cm above the source plane and within 8 m of its origin. The XY pair aims at the origin by default. These renders include direct radiation from the bridge strip. In **演奏中移动麦克风**, adjust left/right position, front/back position and height while the strings are sounding. XY also lets you slide its point of aim across the source plane. Each control eases over half a second of engine time and the metre readouts show the applied coordinates. Lid and cabinet radiation, occlusion and room reflections remain open.
+
+To render a half-second move from inside to the audience at 48 kHz, add `--move-to 0,2,1.2 --move-frames 6000,30000` to the native capture command. For a turn in place, use `--move-to 0.18,0.05,0.25 --move-frames 6000,30000 --end-aim 0.8,0,0` with the inside XY pair. The target pose and frame interval appear in the render report. Both hosts interpolate propagation delay and pickup strength between successive receiver positions. The native control interval is 128 frames regardless of output block size. For an independent per-sample bridge-field comparison, use the Python tool's `--orientation focus` option.
+
+### Sostenuto on the physical keyboard
+
+In the board or full-keyboard lab choose **三踏板交叠 · 捕获 C5 后击 G4**. A C5 strike precedes the sostenuto catch. With the hammer shifted to 75% and sustain at 50%, the player releases C5 and strikes G4. Sustain releases first, followed by the shift and then the latch. The three sliders display the engine's applied positions. At 44.1 and 48 kHz, the board-octave stereo control changed by up to 77, 40 and 179 PCM16 steps when sustain, sostenuto and una corda were individually removed. Run `python scripts/review-soundboard.py` and inspect the four `threePedals` render directories under each rate in `work/board-review/resonance`. [Score and stereo control hashes](evidence/full-keyboard/three-pedal-gesture.json)
+
+The middle pedal catches depressed keys on crossing MIDI controller position 0.5, including a silently depressed key with a damper. Notes played later remain independent until another pedal press. The held damper stays lifted while the key returns. Releasing the latch restores the ordinary continuous sustain and key-controlled damper trajectory. The full-keyboard lab and board lab expose the slider. **中踏板捕获 C5** releases the silent receiver before playing the driver so the catch can be heard and inspected. Offline CSV uses `sostenuto` with a position between 0 and 1. WebAssembly carries the same sample-timed event as kind 8 and reports the applied position.
+
+In the board-octave control, releasing C5 under sostenuto produced the same stereo PCM16 file as holding the key until the latch released, at 44.1 and 48 kHz. Both differed from the damped control by up to eight PCM16 steps. The native integration test also exercises later strikes, partial sustain, repeated controller messages and reset. [Control hashes and release-tail measurements](evidence/full-keyboard/sostenuto-receiver.json)

@@ -2,6 +2,7 @@ import {
   resolveEventTimeSeconds,
   validateSoundEngineEvent,
   type SoundEngine,
+  type KeyboardCapture,
   type SoundEngineClock,
   type SoundEngineEvent,
   type SoundEngineListener,
@@ -10,10 +11,23 @@ import {
   type SoundEventTime,
 } from "./sound-engine.ts";
 
+export const WORKLET_MODELS = {
+  basic: { id: "basic-piano", label: "Rust 基础全键盘", profile: "analytic-basic-piano-worklet" },
+  c4: { id: "physical-c4", label: "Rust 物理 C4", profile: "physical-c4-worklet" },
+  octave: { id: "physical-octave", label: "Rust 物理八度", profile: "physical-octave-worklet" },
+  unison: { id: "physical-unison", label: "Rust 同音弦八度", profile: "physical-unison-worklet" },
+  board: { id: "physical-board", label: "Rust 共享音板八度", profile: "physical-board-worklet" },
+  keyboard: { id: "physical-keyboard", label: "Rust 物理全键盘", profile: "physical-keyboard-worklet" },
+} as const;
+
+type WorkletMode = keyof typeof WORKLET_MODELS;
+
 type Options = {
   context?: AudioContext;
   ownsContext?: boolean;
-  mode?: "c4" | "basic" | "octave" | "unison" | "board";
+  mode?: WorkletMode;
+  keyboardPack?: Blob;
+  keyboardCapture?: KeyboardCapture;
   wasmUrl?: string;
   workletUrl?: string;
   outputGain?: number;
@@ -37,12 +51,14 @@ type HammerTelemetry = {
   inContact: number;
   damperLift: number;
   sustainPosition: number;
+  sostenutoPosition: number;
+  unaCordaPosition: number;
   endFrame: number;
 };
 
 type WorkletMessage =
   | { type: "ready"; memoryBytes: number }
-  | { type: "telemetry"; blockSize: number; deadlineRatio: number; memoryBytes: number; underruns: number; lateEvents: number; overflowEvents: number; activeVoices: number; hammer: HammerTelemetry }
+  | { type: "telemetry"; blockSize: number; deadlineRatio: number; memoryBytes: number; underruns: number; lateEvents: number; overflowEvents: number; activeVoices: number; hammer: HammerTelemetry; capture?: SoundEngineSnapshot["capture"] }
   | ({ type: "board" } & NonNullable<SoundEngineSnapshot["board"]>)
   | { type: "error"; message: string };
 
@@ -52,7 +68,11 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
 
   private contextValue: AudioContext | null;
   private readonly ownsContext: boolean;
-  private readonly mode: "c4" | "basic" | "octave" | "unison" | "board";
+  private readonly hasBoard: boolean;
+  private readonly mode: WorkletMode;
+  private readonly keyboardPack?: Blob;
+  private readonly keyboardCapture?: KeyboardCapture;
+  private capture?: SoundEngineSnapshot["capture"];
   private readonly outputGain: number;
   private readonly wasmUrl: string;
   private readonly workletUrl: string;
@@ -75,12 +95,15 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
 
   constructor(options: Options = {}) {
     this.mode = options.mode ?? "c4";
+    this.keyboardPack = options.keyboardPack;
+    this.keyboardCapture = options.keyboardCapture;
+    this.hasBoard = this.mode === "board" || this.mode === "keyboard";
     this.outputGain = options.outputGain ?? 1;
     if (!Number.isFinite(this.outputGain) || this.outputGain < 0) throw new RangeError("Invalid output gain.");
     this.wasmUrl = options.wasmUrl ?? "/audio/moonlight_wasm.wasm";
     this.workletUrl = options.workletUrl ?? "/audio/physical-c4-worklet.js";
-    this.id = this.mode === "board" ? "physical-board" : this.mode === "basic" ? "basic-piano" : this.mode === "unison" ? "physical-unison" : this.mode === "octave" ? "physical-octave" : "physical-c4";
-    this.label = this.mode === "board" ? "Rust 共享音板八度" : this.mode === "basic" ? "Rust 基础全键盘" : this.mode === "unison" ? "Rust 同音弦八度" : this.mode === "octave" ? "Rust 物理八度" : "Rust 物理 C4";
+    this.id = WORKLET_MODELS[this.mode].id;
+    this.label = WORKLET_MODELS[this.mode].label;
     this.contextValue = options.context ?? null;
     this.ownsContext = options.ownsContext ?? options.context === undefined;
   }
@@ -145,15 +168,15 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
     for (const event of batch) {
       validateSoundEngineEvent(event);
       if (event.type === "note-on" || event.type === "note-off" || event.type === "silent-key-down") {
-        if (event.type === "silent-key-down" && this.mode !== "board") throw new Error("Silent key depression requires the shared-board octave.");
+        if (event.type === "silent-key-down" && !this.hasBoard) throw new Error("Silent key depression requires the shared-board octave.");
         if (this.mode === "c4" && event.note !== 60) throw new RangeError("The physical tracer currently supports C4 (MIDI 60) only.");
         if ((this.mode === "board" || this.mode === "octave" || this.mode === "unison") && (event.note < 60 || event.note > 72)) throw new RangeError("The physical octave supports MIDI 60–72.");
-        if (this.mode === "basic" && (event.note < 21 || event.note > 108)) throw new RangeError("The basic piano supports MIDI 21–108.");
+        if ((this.mode === "basic" || this.mode === "keyboard") && (event.note < 21 || event.note > 108)) throw new RangeError("The full keyboard supports MIDI 21–108.");
       } else if (event.type === "parameter" && event.parameterId === "unison-width") {
-        if ((this.mode !== "unison" && this.mode !== "board") || event.value < 0 || event.value > 2) throw new RangeError("Unison width requires the unison model and a value from 0 to 2.");
+        if ((this.mode !== "unison" && !this.hasBoard) || event.value < 0 || event.value > 2) throw new RangeError("Unison width requires the unison model and a value from 0 to 2.");
       } else if (event.type === "parameter" && event.parameterId === "board-coupling") {
-        if (this.mode !== "board" || event.value < 0 || event.value > 1) throw new RangeError("Board coupling requires the shared board and a value from 0 to 1.");
-      } else if (event.type === "sostenuto" || event.type === "una-corda") {
+        if (!this.hasBoard || event.value < 0 || event.value > 1) throw new RangeError("Board coupling requires the shared board and a value from 0 to 1.");
+      } else if ((event.type === "sostenuto" && this.mode === "basic") || (event.type === "una-corda" && this.mode !== "unison" && !this.hasBoard)) {
         throw new Error(`${event.type} is not yet supported by ${this.label}.`);
       }
     }
@@ -165,6 +188,10 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       const frame = immediate ? Math.max(nominal, clock.currentSampleFrame + leadFrames) : nominal;
       if (event.type === "parameter" && (event.parameterId === "unison-width" || event.parameterId === "board-coupling")) {
         node.port.postMessage({ type: "event", frame, kind: event.parameterId === "board-coupling" ? 6 : 5, note: 0, value: event.value });
+        continue;
+      }
+      if (event.type === "sostenuto" || event.type === "una-corda") {
+        node.port.postMessage({ type: "event", frame, kind: event.type === "sostenuto" ? 8 : 9, note: 0, value: event.position });
         continue;
       }
       if (event.type === "sustain") {
@@ -245,16 +272,21 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
     };
   }
 
+  moveMicrophone(coordinate: number, metres: number): void {
+    if (this.ready && this.keyboardCapture) this.node?.port.postMessage({ type: "move-microphone", coordinate, metres });
+  }
+
   snapshot(): SoundEngineSnapshot {
     return {
       id: this.id,
       label: this.label,
       state: this.stateValue,
       ready: this.ready,
-      profile: this.mode === "board" ? "physical-board-worklet" : this.mode === "basic" ? "analytic-basic-piano-worklet" : this.mode === "unison" ? "physical-unison-worklet" : this.mode === "octave" ? "physical-octave-worklet" : "physical-c4-worklet",
+      profile: WORKLET_MODELS[this.mode].profile,
       activeVoices: this.activeVoices,
       board: this.board,
-      pedals: { sustain: this.sustain, sostenuto: 0, unaCorda: 0 },
+      capture: this.capture,
+      pedals: { sustain: this.sustain, sostenuto: this.hammer?.sostenutoPosition ?? 0, unaCorda: this.hammer?.unaCordaPosition ?? 0 },
       parameters: {
         blockSize: this.telemetry.blockSize,
         renderDeadlineRatio: this.telemetry.deadlineRatio,
@@ -349,6 +381,12 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
 
       const wasmBytes = await waitFor(response.arrayBuffer());
       assertCurrent();
+      if (this.mode === "keyboard" && this.keyboardPack && this.keyboardPack.size > 1024 * 1024) {
+        throw new Error("全键盘模型文件超过 1 MiB。");
+      }
+      const keyboardPack = this.mode === "keyboard" && this.keyboardPack
+        ? await waitFor(this.keyboardPack.arrayBuffer()) : undefined;
+      assertCurrent();
 
       await waitFor(context.audioWorklet.addModule(this.workletUrl));
       assertCurrent();
@@ -356,8 +394,8 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       const createdNode = new AudioWorkletNode(context, this.mode === "basic" ? "moonlight-basic-piano" : "moonlight-physical-c4", {
         numberOfInputs: 0,
         numberOfOutputs: 1,
-        outputChannelCount: [this.mode === "basic" || this.mode === "board" ? 2 : 1],
-        processorOptions: { wasmBytes, mode: this.mode },
+        outputChannelCount: [this.mode === "basic" || this.hasBoard ? 2 : 1],
+        processorOptions: { wasmBytes, mode: this.mode, keyboardPack, keyboardCapture: this.keyboardCapture },
       });
       const createdMaster = context.createGain();
       node = createdNode;
@@ -427,12 +465,13 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
           }
           if (message.type === "telemetry") {
             if (!isCurrentInitialization()) return;
-            if (this.mode === "board" && performance.now() >= this.nextBoardRead) {
+            if (this.hasBoard && performance.now() >= this.nextBoardRead) {
               this.nextBoardRead = performance.now() + 200;
               createdNode.port.postMessage({ type: "read-board" });
             }
             this.telemetry = message;
             this.hammer = message.hammer;
+            this.capture = message.capture;
             if (this.mode !== "basic") this.sustain = message.hammer.sustainPosition;
             this.activeVoices = message.activeVoices;
             this.emit();

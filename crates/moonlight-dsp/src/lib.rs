@@ -2,9 +2,11 @@
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
-use moonlight_model::{ModelError, ModelPack, RigidOctave, OCTAVE_FIRST, OCTAVE_LAST};
+use moonlight_model::{ModelError, ModelPack, PhysicalKeyboard, KEYBOARD_PORTS, OCTAVE_PORTS};
 
 mod basic;
+mod capture;
+pub use capture::{CaptureLayout, CapturePose};
 mod realtime;
 mod unison;
 pub use basic::{BasicError, BasicPianoEngine, FIRST_NOTE, LAST_NOTE, MAX_VOICES};
@@ -142,9 +144,13 @@ impl PianoEngine {
                 note: pack.note,
                 key_down: false,
                 pedal_lift: 0.0,
+                sostenuto_position: 0.0,
+                caught_by_sostenuto: false,
                 damper_lift: 0.0,
+                has_damper: true,
                 closing_speed: 40.0,
                 hammer_parameters: hammer,
+                felt_linear_n_per_m: 0.0,
                 velocity_log_ratio: (hammer.loudest_velocity_mps
                     / hammer.softest_midi_velocity_mps)
                     .ln(),
@@ -190,6 +196,10 @@ impl PianoEngine {
         self.realtime.action.pedal_lift
     }
 
+    pub fn sostenuto_position(&self) -> f32 {
+        self.realtime.action.sostenuto_position
+    }
+
     pub fn damper_lift(&self) -> f64 {
         self.realtime.action.damper_lift
     }
@@ -209,24 +219,34 @@ impl PianoEngine {
     }
 }
 
-const OCTAVE_KEYS: usize = (OCTAVE_LAST - OCTAVE_FIRST + 1) as usize;
-pub struct OctaveEngine {
+pub type OctaveEngine = KeyboardEngine<OCTAVE_PORTS>;
+pub type FullKeyboardEngine = KeyboardEngine<KEYBOARD_PORTS>;
+
+pub struct KeyboardEngine<const P: usize> {
+    first_note: u8,
     realtime: OctaveState,
-    board: Option<Box<InstalledBoard>>,
+    board: Option<Box<InstalledBoard<P>>>,
 }
 
-struct InstalledBoard {
-    model: moonlight_physics::soundboard::Soundboard<OCTAVE_KEYS>,
+struct InstalledBoard<const P: usize> {
+    capture: Option<unison::DryCapture>,
+    model: moonlight_physics::soundboard::Soundboard<P>,
+    springs: Option<Box<[moonlight_physics::soundboard::BridgeSpring; P]>>,
     gain: f64,
     dissipated: f64,
     coupling: unison::CouplingControl,
 }
 
-impl InstalledBoard {
-    fn keyboard<'a>(&'a mut self, keys: &'a mut [unison::UnisonKey]) -> unison::BoardKeyboard<'a> {
+impl<const P: usize> InstalledBoard<P> {
+    fn keyboard<'a>(
+        &'a mut self,
+        keys: &'a mut [unison::UnisonKey],
+    ) -> unison::BoardKeyboard<'a, P> {
         unison::BoardKeyboard {
+            capture: self.capture.as_mut(),
             strings: unison::UnisonKeyboard { keys },
             board: self.model.borrow_mut(),
+            springs: self.springs.as_deref_mut(),
             gain: self.gain,
             dissipated: &mut self.dissipated,
             coupling: &mut self.coupling,
@@ -236,6 +256,8 @@ impl InstalledBoard {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct BoardDiagnostics {
+    /// Elastic attachments store energy separately from the board modes.
+    pub spring_energy_j: f64,
     pub energy_j: f64,
     pub active_modes: usize,
     pub dissipated_j: f64,
@@ -252,27 +274,35 @@ fn compile_group<const N: usize>(
     key: &moonlight_model::OctaveKey,
     rate: u32,
     bridge: f64,
+    damper_clearance_lift: Option<f64>,
+    contact_static_compliance: bool,
 ) -> Result<unison::StringGroup<N>, ProcessError> {
     use moonlight_physics::unison::{Polarization, UnisonPartial};
-    let mut partials = std::array::from_fn(|_| None);
+    let count = key
+        .model
+        .mode_count
+        .saturating_add(key.contact_only_modes.len());
+    if count > MODE_CAPACITY {
+        return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount));
+    }
+    let mut partials = Vec::with_capacity(count);
     let fundamental = key.model.modes[0].frequency_hz;
     let h = 1.0 / (rate as f64 * HAMMER_SUBSTEPS as f64);
-    let mut count = 0;
-    for (i, mode) in key.model.modes[..key.model.mode_count].iter().enumerate() {
+    for (i, mode) in key.model.modes[..key.model.mode_count]
+        .iter()
+        .chain(&key.contact_only_modes)
+        .enumerate()
+    {
+        let radiates = i < key.model.mode_count;
+        let guard_rate = if radiates { f64::from(rate) } else { 1.0 / h };
         let shape = (std::f64::consts::PI * (i + 1) as f64 * key.strike_position_ratio).sin();
         let axes: [Polarization; N] = std::array::from_fn(|j| {
             let course = key.courses[j / 2];
             let secondary = j % 2 == 1;
             let phi = course.hammer_angle_degrees.to_radians();
             let theta = course.bridge_angle_degrees.to_radians();
-            let cents = course.detune_cents
-                + if secondary {
-                    course.polarization_cents
-                } else {
-                    0.0
-                };
             Polarization {
-                frequency_hz: mode.frequency_hz * 2.0_f64.powf(cents / 1200.0),
+                frequency_hz: course.frequency_hz(mode.frequency_hz, secondary),
                 t60_seconds: mode.t60_seconds
                     * course.decay_ratio
                     * if secondary {
@@ -291,46 +321,79 @@ fn compile_group<const N: usize>(
             a.frequency_hz
                 .max(a.frequency_hz * a.frequency_hz / mode.frequency_hz)
                 .max(mode.frequency_hz)
-                >= f64::from(rate) * 0.5 * moonlight_model::NYQUIST_GUARD_RATIO
+                >= guard_rate * 0.5 * moonlight_model::NYQUIST_GUARD_RATIO
         }) {
             break;
         }
-        let model =
-            UnisonPartial::with_width_range(axes, mode.frequency_hz, h, bridge).map_err(|_| {
-                ProcessError::InvalidModel(ModelError::InvalidMode {
-                    index: i,
-                    reason: "invalid coupled partial",
-                })
-            })?;
-        partials[i] = Some(unison::Partial {
+        let model = if !radiates && contact_static_compliance {
+            UnisonPartial::with_contact_static_compliance(axes, mode.frequency_hz, h, bridge)
+        } else {
+            UnisonPartial::with_width_range(axes, mode.frequency_hz, h, bridge)
+        }
+        .map_err(|_| {
+            ProcessError::InvalidModel(ModelError::InvalidMode {
+                index: i,
+                reason: "invalid coupled partial",
+            })
+        })?;
+        partials.push(unison::Partial {
             model,
-            radiation: mode.amplitude,
+            radiation: if radiates { mode.amplitude } else { 0.0 },
             // Normalized end slopes have alternating signs in a sine modal basis.
-            bridge_shape: if i % 2 == 0 { 1.0 } else { -1.0 },
-            damper_rate: 48.0 * (mode.frequency_hz / fundamental).sqrt(),
+            bridge_shape: if !radiates {
+                0.0
+            } else if i % 2 == 0 {
+                1.0
+            } else {
+                -1.0
+            },
+            damper_rate: key.damper_strength * 48.0 * (mode.frequency_hz / fundamental).sqrt(),
         });
-        count += 1;
     }
-    if count == 0 {
+    if partials.is_empty() {
         return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount));
     }
     let bridge_inverse_mass = partials
         .iter()
-        .flatten()
         .map(|p| p.bridge_shape * p.bridge_shape * p.model.bridge_inverse_mass_per_kg())
         .sum();
     Ok(unison::StringGroup {
-        partials,
+        partials: partials.into_boxed_slice(),
+        inverse_damper_clearance: damper_clearance_lift.map(f64::recip),
         bridge_inverse_mass,
         bridge_velocity: 0.0,
     })
 }
 
-impl OctaveEngine {
-    pub fn new(octave: &RigidOctave, rate: u32, seed: u64) -> Result<Self, ProcessError> {
+impl<const P: usize> KeyboardEngine<P> {
+    pub fn new(octave: &PhysicalKeyboard<P>, rate: u32, seed: u64) -> Result<Self, ProcessError> {
+        Self::new_with_capture(octave, rate, seed, None)
+    }
+
+    pub fn new_with_capture(
+        octave: &PhysicalKeyboard<P>,
+        rate: u32,
+        seed: u64,
+        pose: Option<CapturePose>,
+    ) -> Result<Self, ProcessError> {
+        let capture = pose
+            .map(|p| {
+                let board = octave
+                    .board
+                    .as_ref()
+                    .ok_or(ProcessError::UnsupportedControl)?;
+                capture::prepare(&board.modes, rate, p)
+            })
+            .transpose()?;
         let mut coupled = Vec::new();
-        let mut keys = Vec::with_capacity(OCTAVE_KEYS);
-        for key in octave.keys() {
+        let mut keys = Vec::new();
+        let first_note = octave
+            .keys()
+            .first()
+            .ok_or(ProcessError::InvalidModel(ModelError::InvalidNote))?
+            .model
+            .note;
+        for (index, key) in octave.keys().iter().enumerate() {
             let mut hammer = HammerParameters {
                 mass_kg: key.hammer_mass_kg,
                 strike_position_ratio: key.strike_position_ratio,
@@ -341,12 +404,26 @@ impl OctaveEngine {
                 hammer.stiffness_newtons_per_cubic_meter = stiffness;
                 hammer.damping_newton_seconds_per_cubic_meter = damping;
             }
-            let state = PianoEngine::new_with_hammer(&key.model, rate, seed, hammer)?.realtime;
-            if let Some(bridge) = octave.bridge_resistance {
+            let mut state = PianoEngine::new_with_hammer(&key.model, rate, seed, hammer)?.realtime;
+            state.action.felt_linear_n_per_m = key.felt_linear_stiffness_n_per_m;
+            let resistance = octave
+                .unison_ports
+                .as_ref()
+                .map(|ports| ports[index])
+                .or(octave.bridge_resistance);
+            if let Some(bridge) = resistance {
+                let clearance = octave.damper_clearance_lift;
+                let compliance = octave.contact_static_compliance;
                 let group = match key.courses.len() {
-                    1 => unison::Courses::Single(compile_group(key, rate, bridge)?),
-                    2 => unison::Courses::Double(compile_group(key, rate, bridge)?),
-                    3 => unison::Courses::Triple(compile_group(key, rate, bridge)?),
+                    1 => unison::Courses::Single(compile_group(
+                        key, rate, bridge, clearance, compliance,
+                    )?),
+                    2 => unison::Courses::Double(compile_group(
+                        key, rate, bridge, clearance, compliance,
+                    )?),
+                    3 => unison::Courses::Triple(compile_group(
+                        key, rate, bridge, clearance, compliance,
+                    )?),
                     _ => return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount)),
                 };
                 let mut voice = unison::UnisonKey {
@@ -357,7 +434,10 @@ impl OctaveEngine {
                     width: octave.unison_width,
                     target_width: octave.unison_width,
                     default_width: octave.unison_width,
+                    shift_position: 0.0,
+                    applied_shift: 0.0,
                 };
+                voice.action.has_damper = key.damper_strength > 0.0;
                 voice.reset();
                 coupled.push(voice);
             } else {
@@ -369,6 +449,17 @@ impl OctaveEngine {
                 .board
                 .as_ref()
                 .map(|spec| {
+                    let springs = spec
+                        .port_stiffness_n_per_m
+                        .map(|k| {
+                            moonlight_physics::soundboard::BridgeSpring::new(k)
+                                .map(|s| Box::new([s; P]))
+                                .ok_or(ProcessError::InvalidModel(ModelError::InvalidMode {
+                                    index: 0,
+                                    reason: "invalid bridge spring",
+                                }))
+                        })
+                        .transpose()?;
                     moonlight_physics::soundboard::Soundboard::new(
                         &spec.modes,
                         1.0 / f64::from(rate),
@@ -376,7 +467,9 @@ impl OctaveEngine {
                     )
                     .map(|model| {
                         Box::new(InstalledBoard {
+                            capture,
                             model,
+                            springs,
                             gain: spec.output_gain,
                             coupling: unison::CouplingControl {
                                 amount: 1.0,
@@ -396,6 +489,7 @@ impl OctaveEngine {
                 .transpose()?;
             return Ok(Self {
                 board,
+                first_note,
                 realtime: OctaveState::Unison(coupled.into_boxed_slice()),
             });
         }
@@ -404,9 +498,10 @@ impl OctaveEngine {
             .map_err(|_| ProcessError::InvalidModel(ModelError::InvalidNote))?;
         Ok(Self {
             board: None,
+            first_note,
             realtime: OctaveState::Rigid(Box::new(realtime::KeyboardState {
                 keys,
-                sounded: [false; OCTAVE_KEYS],
+                sounded: [false; OCTAVE_PORTS],
             })),
         })
     }
@@ -465,7 +560,7 @@ impl OctaveEngine {
 
     /// Observe one physical key at the current block boundary without advancing it.
     pub fn key_diagnostics(&self, note: u8) -> Option<(f64, HammerDiagnostics)> {
-        let i = usize::from(note.checked_sub(OCTAVE_FIRST)?);
+        let i = usize::from(note.checked_sub(self.first_note)?);
         let action = match &self.realtime {
             OctaveState::Rigid(keyboard) => &keyboard.keys.get(i)?.action,
             OctaveState::Unison(keys) => &keys.get(i)?.action,
@@ -473,8 +568,55 @@ impl OctaveEngine {
         Some((action.damper_lift, action.diagnostics))
     }
 
+    pub fn board_port_velocity_mps(&self, note: u8) -> Option<f64> {
+        let port = usize::from(note.checked_sub(self.first_note)?);
+        self.board.as_ref()?.model.port_velocity_mps(port)
+    }
+
+    pub fn grand_shift_position(&self) -> f32 {
+        match &self.realtime {
+            OctaveState::Rigid(_) => 0.0,
+            OctaveState::Unison(keys) => keys[0].shift_position,
+        }
+    }
+
     pub fn board_mode_energies(&self) -> Option<impl ExactSizeIterator<Item = f64> + '_> {
         Some(self.board.as_ref()?.model.mode_energies_j())
+    }
+
+    /// Signed end-of-frame normal velocities in model-pack mode order, in metres per second.
+    pub fn board_mode_velocities(&self) -> Option<impl ExactSizeIterator<Item = f64> + '_> {
+        Some(self.board.as_ref()?.model.mode_velocities_mps())
+    }
+
+    /// Earliest propagation delay (frames) and bytes owned by the microphone filter.
+    pub fn capture_info(&self) -> Option<(usize, usize)> {
+        let capture = self.board.as_ref()?.capture.as_ref()?;
+        let first = capture
+            .columns
+            .iter()
+            .flat_map(|column| column.rays.iter().flatten())
+            .map(|ray| ray.delay as usize)
+            .min()?;
+        let bytes = std::mem::size_of_val(capture.modes.as_ref())
+            + std::mem::size_of_val(capture.columns.as_ref())
+            + capture
+                .columns
+                .iter()
+                .map(|column| std::mem::size_of_val(column.history.as_ref()))
+                .sum::<usize>();
+        Some((first, bytes))
+    }
+
+    /// Slew each source-to-capsule propagation path to the next receiver control point.
+    /// Source histories and the vibrating instrument continue across control boundaries.
+    pub fn move_capture_to(&mut self, pose: CapturePose, frames: u32) -> Result<(), ProcessError> {
+        let capture = self
+            .board
+            .as_mut()
+            .and_then(|board| board.capture.as_mut())
+            .ok_or(ProcessError::UnsupportedControl)?;
+        capture::advance_to(capture, pose, frames)
     }
 
     pub fn board_diagnostics(&self) -> Option<BoardDiagnostics> {
@@ -490,7 +632,10 @@ impl OctaveEngine {
             d.energy_j += energy;
             d.active_modes += usize::from(energy > 0.0);
         }
-        d.system_balance_error_j = d.energy_j + d.dissipated_j;
+        if let Some(springs) = &board.springs {
+            d.spring_energy_j = springs.iter().map(|s| s.energy_j()).sum();
+        }
+        d.system_balance_error_j = d.energy_j + d.dissipated_j + d.spring_energy_j;
         for key in keys {
             let k = &key.action.diagnostics;
             d.string_work_j += k.bridge_work_joules;
@@ -499,6 +644,13 @@ impl OctaveEngine {
                 - k.tuning_work_joules;
         }
         Some(d)
+    }
+
+    pub fn sostenuto_position(&self) -> f32 {
+        match &self.realtime {
+            OctaveState::Rigid(keyboard) => keyboard.keys[0].action.sostenuto_position,
+            OctaveState::Unison(keys) => keys[0].action.sostenuto_position,
+        }
     }
 
     pub fn sustain_position(&self) -> f64 {
@@ -519,6 +671,9 @@ impl OctaveEngine {
             counts.active_modes += board.model.mode_energies_j().filter(|v| *v > 0.0).count();
             counts.state_bytes +=
                 std::mem::size_of_val(board.as_ref()) + board.model.mode_storage_bytes();
+            if let Some(springs) = &board.springs {
+                counts.state_bytes += std::mem::size_of_val(springs.as_ref());
+            }
         }
         let keyboard = match &self.realtime {
             OctaveState::Rigid(keyboard) => {
@@ -646,6 +801,70 @@ mod unison_contact_tests {
     use moonlight_physics::unison::{Polarization, UnisonPartial};
 
     #[test]
+    fn treble_contact_modes_receive_hammer_work_outside_the_pickup_and_board_passband() {
+        use moonlight_physics::soundboard::BridgePort;
+        let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        for rate in [44_100, 48_000] {
+            let pack = moonlight_model::parse_physical_keyboard(text, rate).unwrap();
+            let key = pack.keys().last().unwrap();
+            let mut group = compile_group::<6>(
+                key,
+                rate,
+                *pack.unison_ports.as_ref().unwrap().last().unwrap(),
+                pack.damper_clearance_lift,
+                pack.contact_static_compliance,
+            )
+            .unwrap();
+            group.apply_impulse(0.001);
+            let mut hidden = 0;
+            for (i, partial) in group.partials.iter_mut().enumerate() {
+                if i < key.model.mode_count {
+                    assert!(partial.radiation > 0.0);
+                    assert!(partial.model.bridge_velocity_mps() != 0.0);
+                } else {
+                    assert_eq!(partial.radiation, 0.0);
+                    assert_eq!(partial.bridge_shape, 0.0);
+                    assert_eq!(partial.model.coordinate_energies_j(), [0.0; 6]);
+                    let work = partial.model.free_motion().advance(1.0);
+                    assert!(work.stored_joules > 0.0);
+                    hidden += 1;
+                }
+            }
+            assert_eq!(hidden, key.contact_only_modes.len());
+            assert!(hidden > 0);
+        }
+    }
+
+    #[test]
+    fn unilateral_felt_gradient_integrates_work_across_contact_and_separation() {
+        let hammer = HammerParameters::default();
+        let linear = 650_000.0;
+        let energy = |x: f64| {
+            let compression = x.max(0.0);
+            0.5 * linear * compression.powi(2)
+                + 0.25 * hammer.stiffness_newtons_per_cubic_meter * compression.powi(4)
+        };
+        for before in [-2e-5, 0.0, 1e-5, 5e-5] {
+            for after in [-2e-5, 0.0, 1e-5, 5e-5] {
+                let force = hammer.elastic_gradient(before, after, linear);
+                assert!(force >= 0.0);
+                assert!(
+                    (force * (after - before) - (energy(after) - energy(before))).abs() < 1e-17
+                );
+                if before == after {
+                    let x = before.max(0.0);
+                    assert!(
+                        (force
+                            - (linear * x + hammer.stiffness_newtons_per_cubic_meter * x.powi(3)))
+                        .abs()
+                            < 1e-12
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn one_felt_hammer_exchanges_work_with_two_coupled_partials() {
         let hammer = HammerParameters::default();
         let h = 1.0 / (48_000.0 * HAMMER_SUBSTEPS as f64);
@@ -678,8 +897,13 @@ mod unison_contact_tests {
                     .iter()
                     .map(|m| m.contact_compliance_m_per_n)
                     .sum::<f64>();
-            let force =
-                hammer.solve_contact(before, position + h * speed - free_position, compliance, h);
+            let force = hammer.solve_contact(
+                before,
+                position + h * speed - free_position,
+                compliance,
+                h,
+                0.0,
+            );
             assert!(force >= 0.0);
             let midpoint = speed - 0.5 * h * force / hammer.mass_kg;
             position += h * midpoint;
@@ -690,7 +914,7 @@ mod unison_contact_tests {
             }
             let after = position - partials.iter().map(|p| p.contact_position_m()).sum::<f64>();
             let damping = hammer.damping_force(before, after, h);
-            let elastic = hammer.elastic_gradient(before, after);
+            let elastic = hammer.elastic_gradient(before, after, 0.0);
             let loss_force = if elastic + damping > 0.0 {
                 damping
             } else {

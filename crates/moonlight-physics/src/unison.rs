@@ -18,9 +18,32 @@ pub enum UnisonError {
 
 mod state;
 use state::Axis;
-pub use state::{FreeMotion, StepWork, UnisonPartial};
+pub use state::{FreeMotion, StepWork, UnisonPartial, HAMMER_SUBSTEPS};
 
 impl<const N: usize> UnisonPartial<N> {
+    /// Match the normal-width static deflection under a held force as well as
+    /// the free discrete poles. These coordinates have no acoustic pickup.
+    pub fn with_contact_static_compliance(
+        normal: [Polarization; N],
+        center_hz: f64,
+        h: f64,
+        resistance: f64,
+    ) -> Result<Self, UnisonError> {
+        let mut group = Self::with_width_range(normal, center_hz, h, resistance)?;
+        for (axis, spec) in group.axes.iter_mut().zip(normal) {
+            let decay = 3.0 * std::f64::consts::LN_10 / spec.t60_seconds;
+            let omega = std::f64::consts::TAU * spec.frequency_hz;
+            let scale = spec.mass_kg * (omega * omega + decay * decay) / axis.stiffness;
+            axis.mass *= scale;
+            axis.stiffness *= scale;
+            axis.stiffness_anchors = axis.stiffness_anchors.map(|k| k * scale);
+            axis.free_resistance *= scale;
+            axis.impulse_velocity_scale /= scale;
+        }
+        group.set_damper_rate(0.0);
+        Ok(group)
+    }
+
     pub fn with_width_range(
         normal: [Polarization; N],
         center_hz: f64,
@@ -84,18 +107,23 @@ impl<const N: usize> UnisonPartial<N> {
                 stiffness,
                 resistance,
                 hammer: spec.hammer_weight,
-                bridge: spec.bridge_weight,
+                normal_hammer: spec.hammer_weight,
                 impulse_velocity_scale: spec.bridge_weight / mass,
                 stiffness_anchors: [stiffness; 3],
                 free_resistance: resistance,
-                ..Axis::default()
             };
         }
         let mut result = Self {
             axes,
+            bridge: strings.map(|axis| axis.bridge_weight),
+            inverse: [0.0; N],
+            position_scale: [0.0; N],
+            bridge_scale: [0.0; N],
+            force_scale: [0.0; N],
             h,
             bridge_factor: 0.0,
             contact_compliance: 0.0,
+            damper_rate: 0.0,
             bridge_resistance: bridge_resistance_ns_per_m,
             position: [0.0; N],
             velocity: [0.0; N],
@@ -117,6 +145,46 @@ mod tests {
             hammer_weight: if i == 0 { 1.0 } else { 0.0 },
             bridge_weight: [1.0, 0.14, -0.92, 0.18][i],
         })
+    }
+
+    #[test]
+    fn contact_only_step_preserves_static_stiffness_and_resolves_held_force_displacement() {
+        let h = 1.0 / 176_400.0;
+        for fraction in [0.05, 0.21, 0.4] {
+            let spec = Polarization {
+                mass_kg: 1e-5,
+                frequency_hz: fraction / h,
+                t60_seconds: 1000.0,
+                hammer_weight: 1.0,
+                bridge_weight: 0.0,
+            };
+            let axes = [
+                spec,
+                Polarization {
+                    hammer_weight: 0.0,
+                    ..spec
+                },
+            ];
+            let mut group =
+                UnisonPartial::with_contact_static_compliance(axes, spec.frequency_hz, h, 0.0)
+                    .unwrap();
+            let omega = std::f64::consts::TAU * spec.frequency_hz;
+            let decay = 3.0 * std::f64::consts::LN_10 / spec.t60_seconds;
+            let k = spec.mass_kg * (omega * omega + decay * decay);
+            assert!((group.axes[0].stiffness / k - 1.0).abs() < 1e-14);
+            let mut work = 0.0;
+            for step in 1..=40 {
+                let result = group.free_motion().advance(1.0);
+                work +=
+                    result.applied_joules - result.string_loss_joules - result.bridge_loss_joules;
+                let t = f64::from(step) * h;
+                let phase = omega * t;
+                let expected =
+                    1.0 - (-decay * t).exp() * (phase.cos() + decay / omega * phase.sin());
+                assert!((group.contact_position_m() * k - expected).abs() < 1e-6);
+                assert!(((result.stored_joules - work) * k).abs() < 1e-12);
+            }
+        }
     }
 
     #[test]

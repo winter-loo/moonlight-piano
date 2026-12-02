@@ -5,8 +5,9 @@ from pathlib import Path
 
 def check(defined, undefined):
     for renderer, entry in [('RealtimeState', 'process_block'), ('KeyboardState', 'process_block'),
-                            ('UnisonKeyboard', 'process_block'), ('BoardKeyboard', 'process_block'),
-                            ('BoardKeyboard', 'process_stereo_block')]:
+                            ('UnisonKeyboard', 'process_block'), ('BoardKeyboard13', 'process_block'),
+                            ('BoardKeyboard13', 'process_stereo_block'), ('BoardKeyboard88', 'process_block'),
+                            ('BoardKeyboard88', 'process_stereo_block')]:
         retained = any(
             len(fields := line.split()) >= 3 and fields[1] == 'T'
             and renderer in line and entry in line

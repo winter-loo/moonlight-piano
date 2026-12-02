@@ -1,4 +1,4 @@
-use moonlight_physics::soundboard::{BoardError, BoardMode, Soundboard};
+use moonlight_physics::soundboard::{BoardError, BoardMode, BridgePort, BridgeSpring, Soundboard};
 use moonlight_physics::unison::{Polarization, UnisonPartial};
 
 const H: f64 = 1.0 / 48000.0;
@@ -85,6 +85,87 @@ fn run(struck: usize, resistance: f64) -> Probe {
 }
 
 #[test]
+fn resting_attachment_leaves_the_string_bank_asleep_until_it_exchanges_an_impulse() {
+    struct Port {
+        speed: f64,
+        impulses: usize,
+    }
+    impl BridgePort for Port {
+        fn velocity_mps(&self) -> f64 {
+            self.speed
+        }
+        fn inverse_mass_per_kg(&self) -> f64 {
+            1.0
+        }
+        fn apply_impulse(&mut self, impulse_ns: f64) {
+            self.impulses += 1;
+            self.speed += impulse_ns;
+        }
+    }
+    let mut board = Soundboard::new(&modes(), H, [0.0; 2]).unwrap();
+    let mut string = Port {
+        speed: 0.0,
+        impulses: 0,
+    };
+    let mut spring = BridgeSpring::new(50.0).unwrap();
+    let at_rest = board
+        .couple_joint(0, &mut string, 1.0, Some(&mut spring))
+        .unwrap();
+    assert_eq!(at_rest.impulse_ns, 0.0);
+    assert_eq!(string.impulses, 0);
+    string.speed = 1e-15;
+    let moving = board
+        .couple_joint(0, &mut string, 1.0, Some(&mut spring))
+        .unwrap();
+    assert_ne!(moving.impulse_ns, 0.0);
+    assert_eq!(string.impulses, 1);
+    assert!(spring.energy_j() > 0.0);
+}
+
+#[test]
+fn elastic_bridge_accounts_for_stored_work_as_a_charged_port_disconnects_and_reconnects() {
+    for resistance in [0.0, 1.7] {
+        let mut board = Soundboard::new(&modes(), H, [resistance; 2]).unwrap();
+        let mut string = strings();
+        let mut spring = BridgeSpring::new(800.0).unwrap();
+        let input = string.free_motion().advance(11.0);
+        let mut loss = input.string_loss_joules + input.bridge_loss_joules;
+        let mut peak_spring = 0.0_f64;
+        for frame in 0..4096 {
+            let amount = match frame {
+                0..512 => 1.0,
+                512..1024 => (1024 - frame) as f64 / 512.0,
+                1024..2048 => 0.0,
+                2048..2560 => (frame - 2048) as f64 / 512.0,
+                _ => 1.0,
+            };
+            let before = spring.energy_j();
+            let work = board
+                .couple_joint(0, &mut string, amount, Some(&mut spring))
+                .unwrap();
+            let after = spring.energy_j();
+            peak_spring = peak_spring.max(after);
+            assert!(work.loss_j >= 0.0);
+            assert!(
+                (work.string_work_j + work.board_work_j + work.loss_j + (after - before)).abs()
+                    < 1e-16
+            );
+            if amount == 0.0 {
+                assert_eq!(work.impulse_ns, 0.0);
+                assert_eq!(before, after);
+            }
+            let (energy, dissipation) = string.free_step();
+            loss += work.loss_j + dissipation + board.step();
+            let total = energy + after + board.mode_energies_j().sum::<f64>() + loss;
+            assert!((total - input.applied_joules).abs() < 1e-15);
+        }
+        assert!(peak_spring > 0.0);
+        spring.reset();
+        assert_eq!(spring.energy_j(), 0.0);
+    }
+}
+
+#[test]
 fn reciprocal_board_transfers_work_to_an_unstruck_string_and_changes_stereo_by_port() {
     let left = run(0, 1.7);
     let right = run(1, 1.7);
@@ -143,4 +224,22 @@ fn board_validates_mode_data_supports_variable_order_and_rejects_unknown_ports()
             Err(BoardError::InvalidMode)
         ));
     }
+}
+
+#[test]
+fn board_port_velocity_matches_a_pickup_with_the_same_mode_shapes() {
+    let mut modes = modes();
+    for mode in &mut modes {
+        mode.pickups = mode.bridge_shapes;
+    }
+    let mut board = Soundboard::new(&modes, H, [0.5; 2]).unwrap();
+    let mut string = strings();
+    string.free_motion().advance(11.0);
+    board.couple(0, &mut string).unwrap();
+    board.step();
+    let pickups = board.stereo_velocity_mps();
+    assert_ne!(pickups, [0.0, 0.0]);
+    assert_eq!(board.port_velocity_mps(0), Some(pickups[0]));
+    assert_eq!(board.port_velocity_mps(1), Some(pickups[1]));
+    assert_eq!(board.port_velocity_mps(2), None);
 }

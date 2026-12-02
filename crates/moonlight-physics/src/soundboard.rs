@@ -19,7 +19,7 @@ pub enum BoardError {
 }
 
 mod state;
-pub use state::{BoardState, BridgePort, Exchange, Mode};
+pub use state::{BoardState, BridgePort, BridgeSpring, Exchange, Mode};
 pub type Soundboard<const P: usize> = BoardState<P, Box<[Mode<P>]>>;
 
 impl<const P: usize> Soundboard<P> {

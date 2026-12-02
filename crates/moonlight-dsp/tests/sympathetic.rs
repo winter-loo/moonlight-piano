@@ -169,3 +169,75 @@ fn flutter_over_a_held_chord_slews_the_undriven_dampers_without_resetting_the_bo
         assert!(max_edge_delta < 1.0 / 32767.0 && largest_error < 1e-11);
     }
 }
+
+#[test]
+fn sostenuto_catches_held_keys_once_and_hands_their_dampers_back_to_sustain() {
+    use PianoEventKind::*;
+    let mut piano = OctaveEngine::new(&parse_rigid_octave(MODEL, RATE).unwrap(), RATE, 17).unwrap();
+    let mut frame = 0;
+    let mut step = |piano: &mut OctaveEngine, kinds: &[PianoEventKind]| {
+        let events: Vec<_> = kinds
+            .iter()
+            .map(|&kind| PianoEvent { frame, kind })
+            .collect();
+        piano
+            .process_block(frame, &events, &mut [0.0; 2048])
+            .unwrap();
+        frame += 2048;
+    };
+    let off = |note| NoteOff {
+        note,
+        release_velocity: 0.9,
+    };
+    step(
+        &mut piano,
+        &[
+            Sustain { position: 1.0 },
+            SilentKeyDown { note: 72 },
+            NoteOn {
+                note: 61,
+                velocity: 0.6,
+            },
+        ],
+    );
+    step(
+        &mut piano,
+        &[
+            Sostenuto { position: 0.5 },
+            off(72),
+            off(61),
+            NoteOn {
+                note: 64,
+                velocity: 0.7,
+            },
+        ],
+    );
+    step(
+        &mut piano,
+        &[
+            Sostenuto { position: 1.0 },
+            off(64),
+            Sustain { position: 0.25 },
+        ],
+    );
+    let (silent_lift, silent) = piano.key_diagnostics(72).unwrap();
+    assert_eq!((silent_lift, silent.input_energy_joules), (1.0, 0.0));
+    assert_eq!(piano.key_diagnostics(61).unwrap().0, 1.0);
+    assert_eq!(piano.key_diagnostics(64).unwrap().0, 0.25);
+    assert_eq!(piano.key_diagnostics(65).unwrap().0, 0.25);
+    step(&mut piano, &[Sostenuto { position: 0.49 }]);
+    assert_eq!(piano.key_diagnostics(72).unwrap().0, 0.25);
+    assert_eq!(piano.key_diagnostics(61).unwrap().0, 0.25);
+    step(
+        &mut piano,
+        &[
+            SilentKeyDown { note: 60 },
+            Sostenuto { position: 1.0 },
+            off(60),
+        ],
+    );
+    assert_eq!(piano.key_diagnostics(60).unwrap().0, 1.0);
+    step(&mut piano, &[Reset]);
+    assert_eq!(piano.sostenuto_position(), 0.0);
+    assert_eq!(piano.key_diagnostics(60).unwrap().0, 0.0);
+}

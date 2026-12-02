@@ -1,0 +1,249 @@
+{
+  "modelSha256": "75a7d30aeba959a1af6bd67948bc34284006c7b58a0eed4cc65a0c8a2fc77d4d",
+  "probeSha256": "feeaf7ad406ee312123c17b990534b5d668792190baa62cb17ce39d2c9a59797",
+  "seed": 17,
+  "fundamentalWindowSeconds": [
+    0.1,
+    0.7
+  ],
+  "releaseSeconds": 0.75,
+  "requestedRates": [
+    44100,
+    48000
+  ],
+  "requestedNotes": [
+    90,
+    101,
+    108
+  ],
+  "requestedVelocities": [
+    120
+  ],
+  "fullBandReference": true,
+  "matchedBandReference": true,
+  "complete": true,
+  "rows": [
+    {
+      "rate": 44100,
+      "note": 90,
+      "velocity": 120,
+      "targetHz": 1480.1208715720613,
+      "nominalPartials": 13,
+      "contactOnlyPartials": 3,
+      "modelBandRateHz": 44100,
+      "instrumentCoordinates": 7050,
+      "inputJ": 0.022415580482372476,
+      "peakStringJ": 0.0033857506998820766,
+      "finalStringJ": 3.056575661753898e-05,
+      "maxSystemBalanceErrorJ": 6.986897144331408e-14,
+      "contacts": 1,
+      "peak": 0.06078285723924637,
+      "heldRms": 0.0067972515513823545,
+      "earlyHeldRms": 0.012348858224409974,
+      "lateHeldRms": 0.0031730739214568026,
+      "releaseRms": 0.003691551564536007,
+      "dominantFundamentalHz": 1481.9254207278689,
+      "dominantFundamentalErrorCents": 2.1094183007044003,
+      "heldChangeDb": -11.80293229654157,
+      "oversampling": {
+        "referenceRateHz": 176400,
+        "commonBandRelativeRmsError": 0.009152486044945401,
+        "referencePowerFractionAboveDeviceNyquist": 1.318210079037688e-10
+      },
+      "matchedBandOversampling": {
+        "referenceRateHz": 176400,
+        "commonBandRelativeRmsError": 0.00915086206290386,
+        "referencePowerFractionAboveDeviceNyquist": 4.965647953494453e-16
+      },
+      "matchedBandNominalPartials": 13
+    },
+    {
+      "rate": 44100,
+      "note": 101,
+      "velocity": 120,
+      "targetHz": 2794.7823275046944,
+      "nominalPartials": 7,
+      "contactOnlyPartials": 9,
+      "modelBandRateHz": 44100,
+      "instrumentCoordinates": 7050,
+      "inputJ": 0.018849618661672507,
+      "peakStringJ": 0.00026294538728702016,
+      "finalStringJ": 1.1456475045565352e-06,
+      "maxSystemBalanceErrorJ": 8.609526453017957e-14,
+      "contacts": 1,
+      "peak": 0.04329928383231163,
+      "heldRms": 0.00240838394961297,
+      "earlyHeldRms": 0.002163661921579593,
+      "lateHeldRms": 0.0005728387431580393,
+      "releaseRms": 0.000797973709840117,
+      "dominantFundamentalHz": 2793.657679150026,
+      "dominantFundamentalErrorCents": -0.6968061028819168,
+      "heldChangeDb": -11.543140375361212,
+      "oversampling": {
+        "referenceRateHz": 176400,
+        "commonBandRelativeRmsError": 0.0787395315329115,
+        "referencePowerFractionAboveDeviceNyquist": 6.690516746564401e-08
+      },
+      "matchedBandOversampling": {
+        "referenceRateHz": 176400,
+        "commonBandRelativeRmsError": 0.07873766910234481,
+        "referencePowerFractionAboveDeviceNyquist": 6.080434984066157e-16
+      },
+      "matchedBandNominalPartials": 7
+    },
+    {
+      "rate": 44100,
+      "note": 108,
+      "velocity": 120,
+      "targetHz": 4188.603696367181,
+      "nominalPartials": 4,
+      "contactOnlyPartials": 9,
+      "modelBandRateHz": 44100,
+      "instrumentCoordinates": 7050,
+      "inputJ": 0.016874622515773118,
+      "peakStringJ": 1.1493301119323808e-05,
+      "finalStringJ": 3.311750707379901e-08,
+      "maxSystemBalanceErrorJ": 1.5160004345214683e-13,
+      "contacts": 1,
+      "peak": 0.03184961900115013,
+      "heldRms": 0.0007481014349811223,
+      "earlyHeldRms": 0.0008716744105905615,
+      "lateHeldRms": 0.00035619934734230907,
+      "releaseRms": 0.00010942163987541536,
+      "dominantFundamentalHz": 4188.603519674553,
+      "dominantFundamentalErrorCents": -7.303061404846949e-05,
+      "heldChangeDb": -7.773223547585452,
+      "oversampling": {
+        "referenceRateHz": 176400,
+        "commonBandRelativeRmsError": 0.25745284769917254,
+        "referencePowerFractionAboveDeviceNyquist": 3.1406736261594386e-05
+      },
+      "matchedBandOversampling": {
+        "referenceRateHz": 176400,
+        "commonBandRelativeRmsError": 0.22277903646014247,
+        "referencePowerFractionAboveDeviceNyquist": 1.3872735380418117e-15
+      },
+      "matchedBandNominalPartials": 4
+    },
+    {
+      "rate": 48000,
+      "note": 90,
+      "velocity": 120,
+      "targetHz": 1480.1208715720613,
+      "nominalPartials": 14,
+      "contactOnlyPartials": 2,
+      "modelBandRateHz": 48000,
+      "instrumentCoordinates": 7068,
+      "inputJ": 0.022415580482372476,
+      "peakStringJ": 0.0033915141698644805,
+      "finalStringJ": 3.051393360913631e-05,
+      "maxSystemBalanceErrorJ": 5.811047196438776e-14,
+      "contacts": 1,
+      "peak": 0.060762789100408554,
+      "heldRms": 0.006791706897124478,
+      "earlyHeldRms": 0.012338836776423076,
+      "lateHeldRms": 0.0031704083995449843,
+      "releaseRms": 0.0036884672133536338,
+      "dominantFundamentalHz": 1481.925428742601,
+      "dominantFundamentalErrorCents": 2.1094276637783866,
+      "heldChangeDb": -11.803180185977052,
+      "oversampling": {
+        "referenceRateHz": 192000,
+        "commonBandRelativeRmsError": 0.007727032796756015,
+        "referencePowerFractionAboveDeviceNyquist": 4.135296927275394e-11
+      },
+      "matchedBandOversampling": {
+        "referenceRateHz": 192000,
+        "commonBandRelativeRmsError": 0.007726385308997747,
+        "referencePowerFractionAboveDeviceNyquist": 5.014337256631305e-16
+      },
+      "matchedBandNominalPartials": 14
+    },
+    {
+      "rate": 48000,
+      "note": 101,
+      "velocity": 120,
+      "targetHz": 2794.7823275046944,
+      "nominalPartials": 7,
+      "contactOnlyPartials": 9,
+      "modelBandRateHz": 48000,
+      "instrumentCoordinates": 7068,
+      "inputJ": 0.018849618661672507,
+      "peakStringJ": 0.0002591682662575747,
+      "finalStringJ": 1.1229342124768002e-06,
+      "maxSystemBalanceErrorJ": 3.5053927339370744e-14,
+      "contacts": 1,
+      "peak": 0.043454356491565704,
+      "heldRms": 0.0023846808979112524,
+      "earlyHeldRms": 0.0021440236253462107,
+      "lateHeldRms": 0.0005673332591722996,
+      "releaseRms": 0.0007898900058455829,
+      "dominantFundamentalHz": 2793.6572988992552,
+      "dominantFundamentalErrorCents": -0.6970417448975421,
+      "heldChangeDb": -11.547826447006852,
+      "oversampling": {
+        "referenceRateHz": 192000,
+        "commonBandRelativeRmsError": 0.06690211116355457,
+        "referencePowerFractionAboveDeviceNyquist": 6.765635403486157e-08
+      },
+      "matchedBandOversampling": {
+        "referenceRateHz": 192000,
+        "commonBandRelativeRmsError": 0.06690025304639396,
+        "referencePowerFractionAboveDeviceNyquist": 5.480748122662253e-16
+      },
+      "matchedBandNominalPartials": 7
+    },
+    {
+      "rate": 48000,
+      "note": 108,
+      "velocity": 120,
+      "targetHz": 4188.603696367181,
+      "nominalPartials": 5,
+      "contactOnlyPartials": 9,
+      "modelBandRateHz": 48000,
+      "instrumentCoordinates": 7068,
+      "inputJ": 0.016874622515773118,
+      "peakStringJ": 1.2421598344401512e-05,
+      "finalStringJ": 3.566918420366012e-08,
+      "maxSystemBalanceErrorJ": 1.7619044413816776e-13,
+      "contacts": 1,
+      "peak": 0.03162096440792084,
+      "heldRms": 0.0007766198407545898,
+      "earlyHeldRms": 0.0009054174226286951,
+      "lateHeldRms": 0.00036955056643705493,
+      "releaseRms": 0.00011348521987684215,
+      "dominantFundamentalHz": 4188.603509406001,
+      "dominantFundamentalErrorCents": -7.727481331347896e-05,
+      "heldChangeDb": -7.783499498512416,
+      "oversampling": {
+        "referenceRateHz": 192000,
+        "commonBandRelativeRmsError": 0.22616299617886176,
+        "referencePowerFractionAboveDeviceNyquist": 6.448139816324645e-06
+      },
+      "matchedBandOversampling": {
+        "referenceRateHz": 192000,
+        "commonBandRelativeRmsError": 0.20468517938389624,
+        "referencePowerFractionAboveDeviceNyquist": 1.5514117938157204e-15
+      },
+      "matchedBandNominalPartials": 5
+    }
+  ],
+  "summary": {
+    "pitchOutsideOneCentOrUnresolved": [
+      {
+        "rate": 44100,
+        "velocity": 120,
+        "note": 90,
+        "errorCents": 2.1094183007044003
+      },
+      {
+        "rate": 48000,
+        "velocity": 120,
+        "note": 90,
+        "errorCents": 2.1094276637783866
+      }
+    ],
+    "adjacentKeyStepsByMagnitude": [],
+    "velocitySteps": []
+  }
+}
