@@ -10,6 +10,10 @@ const MODEL: &str = include_str!("../../../fixtures/physical-keyboard/full-keybo
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1).peekable();
     let strike_trace = args.next_if(|arg| arg == "--strike-trace").is_some();
+    let bridge_line = args.next_if(|arg| arg == "--bridge-line").is_some();
+    if strike_trace && bridge_line {
+        return Err("select one trace at a time".into());
+    }
     let shift: f32 = if args.next_if(|arg| arg == "--grand-shift").is_some() {
         args.next()
             .ok_or("expected grand shift position")?
@@ -102,30 +106,51 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Ok(());
     }
     let mut output = BufWriter::new(File::create(dir.join("stereo.f32le"))?);
+    let mut bridge = if bridge_line {
+        Some(BufWriter::new(File::create(
+            dir.join("bridge-velocity.f32le"),
+        )?))
+    } else {
+        None
+    };
     let mut left = [0.0; 256];
     let mut right = [0.0; 256];
     let mut max_error = 0.0_f64;
     let mut peak_string_j = 0.0_f64;
-    for start in (0..len).step_by(left.len()) {
-        let n = left.len().min(len - start);
+    let block_size = if bridge_line { 1 } else { left.len() };
+    for start in (0..len).step_by(block_size) {
+        let n = block_size.min(len - start);
         let batch = &events[events.partition_point(|e| e.frame < start as u64)
             ..events.partition_point(|e| e.frame < (start + n) as u64)];
         engine.process_stereo_block(start as u64, batch, &mut left[..n], &mut right[..n])?;
+        if let Some(trace) = &mut bridge {
+            for port_note in 21..=108 {
+                let velocity = engine
+                    .board_port_velocity_mps(port_note)
+                    .ok_or("missing bridge port")?;
+                trace.write_all(&(velocity as f32).to_le_bytes())?;
+            }
+        }
         for (l, r) in left[..n].iter().zip(&right[..n]) {
             output.write_all(&l.to_le_bytes())?;
             output.write_all(&r.to_le_bytes())?;
         }
-        max_error = max_error.max(
-            engine
-                .board_diagnostics()
-                .unwrap()
-                .system_balance_error_j
-                .abs(),
-        );
-        peak_string_j =
-            peak_string_j.max(engine.key_diagnostics(note).unwrap().1.string_energy_joules);
+        if (start + n) % left.len() == 0 || start + n == len {
+            max_error = max_error.max(
+                engine
+                    .board_diagnostics()
+                    .unwrap()
+                    .system_balance_error_j
+                    .abs(),
+            );
+            peak_string_j =
+                peak_string_j.max(engine.key_diagnostics(note).unwrap().1.string_energy_joules);
+        }
     }
     output.flush()?;
+    if let Some(mut trace) = bridge {
+        trace.flush()?;
+    }
     let d = engine.key_diagnostics(note).unwrap().1;
     let report = format!("{{\"targetHz\":{target},\"nominalPartials\":{partials},\"contactOnlyPartials\":{contact_only},\"modelBandRateHz\":{band_rate},\"instrumentCoordinates\":{coordinates},\"inputJ\":{},\"peakStringJ\":{peak_string_j},\"finalStringJ\":{},\"maxSystemBalanceErrorJ\":{max_error},\"contacts\":{},\"hammerContactSeconds\":{},\"hammerPeakForceN\":{},\"hammerPeakCompressionM\":{}}}\n",
                           d.input_energy_joules, d.string_energy_joules, d.contact_count, d.contact_seconds,
