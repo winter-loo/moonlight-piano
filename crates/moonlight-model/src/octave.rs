@@ -57,6 +57,7 @@ pub struct OctaveKey {
     pub loudest_velocity_mps: f64,
     pub damper_strength: f64,
     pub felt_coefficients: Option<(f64, f64)>,
+    pub felt_linear_stiffness_n_per_m: f64,
 }
 
 impl OctaveKey {
@@ -166,6 +167,7 @@ fn parse_keyboard<const P: usize>(
     let last = first + (P - 1) as u8;
     let mut damper_strength = [None; P];
     let mut felt = [None; P];
+    let mut felt_linear = [None; P];
     for line in lines {
         let (name, value) = line
             .split_once('=')
@@ -292,6 +294,18 @@ fn parse_keyboard<const P: usize>(
                     .ok_or(ModelError::InvalidNote)?;
                 set_once(slot, bounded(strength, 0.0, 4.0)?, "damper")?;
             }
+            "felt_linear_n_per_m" if magic == KEYBOARD_MAGIC => {
+                let [note, stiffness] = fields(value)?;
+                let note = note.parse::<u8>().map_err(|_| ModelError::InvalidNote)?;
+                if !(first..=last).contains(&note) {
+                    return Err(ModelError::InvalidNote);
+                }
+                set_once(
+                    &mut felt_linear[usize::from(note - first)],
+                    bounded(stiffness, 0.0, 1e7)?,
+                    "felt_linear_n_per_m",
+                )?;
+            }
             "felt" => {
                 let [note, stiffness, damping] = fields(value)?;
                 let note = note.parse::<u8>().map_err(|_| ModelError::InvalidNote)?;
@@ -416,6 +430,7 @@ fn parse_keyboard<const P: usize>(
             loudest_velocity_mps,
             damper_strength: damper_strength[usize::from(note - first)].unwrap_or(1.0),
             felt_coefficients: felt[usize::from(note - first)],
+            felt_linear_stiffness_n_per_m: felt_linear[usize::from(note - first)].unwrap_or(0.0),
         });
     }
     let board = match (board_modes.is_empty(), board_resistance, board_gain) {
@@ -478,6 +493,26 @@ mod tests {
             parse_physical_keyboard(&format!("{text}damper_clearance_lift=1\n"), 48_000).is_err()
         );
     }
+    #[test]
+    fn optional_linear_felt_maps_only_the_authored_note() {
+        let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let input = format!("{text}\nfelt_linear_n_per_m=107,650000\n");
+        let pack = parse_physical_keyboard(&input, 48_000).unwrap();
+        for key in pack.keys() {
+            assert_eq!(
+                key.felt_linear_stiffness_n_per_m,
+                if key.model.note == 107 { 650000.0 } else { 0.0 }
+            );
+        }
+        for invalid in ["107,0", "109,1", "96,-1", "96,1e8", "96,NaN"] {
+            assert!(parse_physical_keyboard(
+                &format!("{input}felt_linear_n_per_m={invalid}"),
+                48_000
+            )
+            .is_err());
+        }
+    }
+
     #[test]
     fn full_keyboard_requires_all_physical_mappings_and_filters_ultrasonic_partials() {
         let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");

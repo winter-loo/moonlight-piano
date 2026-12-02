@@ -77,7 +77,7 @@ def calibrated_dispersions(scale, anchors):
     return fitted
 
 
-def model(dispersion_anchors=None):
+def model(dispersion_anchors=None, treble_felt=False):
     calibration = json.loads(Path(__file__).with_name("elastic-calibration.json").read_bytes())
     unloaded_tuning = calibration["unloadedTuningCents"]
     if len(unloaded_tuning) != 88 or not all(math.isfinite(value) for value in unloaded_tuning):
@@ -113,6 +113,12 @@ def model(dispersion_anchors=None):
             blend = u*u*(3-2*u)
             stiffness *= (target/stiffness)**blend
         lines.append(row("felt", note, stiffness, 1.2e7*(pitch/261.6256)**0.65))
+        if treble_felt and note > 96:
+            position = min((note-96)/10, 1.0)
+            blend = position**2 * (3-2*position)
+            # A small-compression half-cycle on a rigid support lasts one string period.
+            linear_stiffness = blend * mass * (math.pi*pitch)**2
+            lines.append(row("felt_linear_n_per_m", note, linear_stiffness))
         rest_strength = (smooth_ratio(note, 36, 60, 0.30, 0.55) if note <= 60
                          else smooth_ratio(note, 60, 86, 0.55, 1))
         # The release fit used the serialized twelve-digit damper strengths as its input.
@@ -150,12 +156,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dispersion-calibration", type=Path, help="JSON with equivalent string B anchors by MIDI note")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--treble-felt", action="store_true", help="use the measured-response trial with parallel linear felt above MIDI 96")
     args = parser.parse_args()
     anchors = None
+    if (args.treble_felt or args.dispersion_calibration) and args.output is None:
+        parser.error("select an --output pack path for an alternate calibration")
     if args.dispersion_calibration:
-        if args.output is None:
-            parser.error("--dispersion-calibration requires an --output pack path")
         values = json.loads(args.dispersion_calibration.read_bytes())["anchors"]
         anchors = {int(note): b for note, b in values.items()}
     output = args.output or Path(__file__).with_name("full-keyboard.mlpiano")
-    output.write_bytes(model(anchors).encode("ascii"))
+    output.write_bytes(model(anchors, args.treble_felt).encode("ascii"))

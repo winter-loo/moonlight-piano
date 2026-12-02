@@ -146,6 +146,7 @@ impl PianoEngine {
                 has_damper: true,
                 closing_speed: 40.0,
                 hammer_parameters: hammer,
+                felt_linear_n_per_m: 0.0,
                 velocity_log_ratio: (hammer.loudest_velocity_mps
                     / hammer.softest_midi_velocity_mps)
                     .ln(),
@@ -366,7 +367,8 @@ impl<const P: usize> KeyboardEngine<P> {
                 hammer.stiffness_newtons_per_cubic_meter = stiffness;
                 hammer.damping_newton_seconds_per_cubic_meter = damping;
             }
-            let state = PianoEngine::new_with_hammer(&key.model, rate, seed, hammer)?.realtime;
+            let mut state = PianoEngine::new_with_hammer(&key.model, rate, seed, hammer)?.realtime;
+            state.action.felt_linear_n_per_m = key.felt_linear_stiffness_n_per_m;
             let resistance = octave
                 .unison_ports
                 .as_ref()
@@ -737,6 +739,35 @@ mod unison_contact_tests {
     }
 
     #[test]
+    fn unilateral_felt_gradient_integrates_work_across_contact_and_separation() {
+        let hammer = HammerParameters::default();
+        let linear = 650_000.0;
+        let energy = |x: f64| {
+            let compression = x.max(0.0);
+            0.5 * linear * compression.powi(2)
+                + 0.25 * hammer.stiffness_newtons_per_cubic_meter * compression.powi(4)
+        };
+        for before in [-2e-5, 0.0, 1e-5, 5e-5] {
+            for after in [-2e-5, 0.0, 1e-5, 5e-5] {
+                let force = hammer.elastic_gradient(before, after, linear);
+                assert!(force >= 0.0);
+                assert!(
+                    (force * (after - before) - (energy(after) - energy(before))).abs() < 1e-17
+                );
+                if before == after {
+                    let x = before.max(0.0);
+                    assert!(
+                        (force
+                            - (linear * x + hammer.stiffness_newtons_per_cubic_meter * x.powi(3)))
+                        .abs()
+                            < 1e-12
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn one_felt_hammer_exchanges_work_with_two_coupled_partials() {
         let hammer = HammerParameters::default();
         let h = 1.0 / (48_000.0 * HAMMER_SUBSTEPS as f64);
@@ -769,8 +800,13 @@ mod unison_contact_tests {
                     .iter()
                     .map(|m| m.contact_compliance_m_per_n)
                     .sum::<f64>();
-            let force =
-                hammer.solve_contact(before, position + h * speed - free_position, compliance, h);
+            let force = hammer.solve_contact(
+                before,
+                position + h * speed - free_position,
+                compliance,
+                h,
+                0.0,
+            );
             assert!(force >= 0.0);
             let midpoint = speed - 0.5 * h * force / hammer.mass_kg;
             position += h * midpoint;
@@ -781,7 +817,7 @@ mod unison_contact_tests {
             }
             let after = position - partials.iter().map(|p| p.contact_position_m()).sum::<f64>();
             let damping = hammer.damping_force(before, after, h);
-            let elastic = hammer.elastic_gradient(before, after);
+            let elastic = hammer.elastic_gradient(before, after, 0.0);
             let loss_force = if elastic + damping > 0.0 {
                 damping
             } else {

@@ -42,13 +42,19 @@ impl HammerParameters {
         free_compression: f64,
         compliance: f64,
         step_seconds: f64,
+        linear_n_per_m: f64,
     ) -> f64 {
         // H(delta) is monotone. Since delta(F)=a-bF with b>0, the
         // residual F-max(0,H(a-bF)) is strictly increasing. This bracket
         // follows directly; no unbounded search or convergence loop.
         let mut low: f64 = 0.0;
         let mut high = self
-            .contact_force(compression_before, free_compression, step_seconds)
+            .contact_force(
+                compression_before,
+                free_compression,
+                step_seconds,
+                linear_n_per_m,
+            )
             .max(0.0);
         let resolution = high / (1_u64 << CONTACT_ITERATIONS) as f64;
         // The clipped law H(F) decreases with trial force, so H(high)
@@ -60,6 +66,7 @@ impl HammerParameters {
                     compression_before,
                     free_compression - compliance * high,
                     step_seconds,
+                    linear_n_per_m,
                 )
                 .max(0.0),
             );
@@ -68,6 +75,7 @@ impl HammerParameters {
                     compression_before,
                     free_compression - compliance * low,
                     step_seconds,
+                    linear_n_per_m,
                 )
                 .max(0.0),
             );
@@ -82,7 +90,12 @@ impl HammerParameters {
             let middle = 0.5 * (low + high);
             let compression_after = free_compression - compliance * middle;
             let candidate = self
-                .contact_force(compression_before, compression_after, step_seconds)
+                .contact_force(
+                    compression_before,
+                    compression_after,
+                    step_seconds,
+                    linear_n_per_m,
+                )
                 .max(0.0);
             if middle < candidate {
                 low = middle;
@@ -93,21 +106,29 @@ impl HammerParameters {
         0.5 * (low + high)
     }
 
-    fn contact_force(&self, before: f64, after: f64, step_seconds: f64) -> f64 {
-        self.elastic_gradient(before, after) + self.damping_force(before, after, step_seconds)
+    fn contact_force(
+        &self,
+        before: f64,
+        after: f64,
+        step_seconds: f64,
+        linear_n_per_m: f64,
+    ) -> f64 {
+        self.elastic_gradient(before, after, linear_n_per_m)
+            + self.damping_force(before, after, step_seconds)
     }
 
-    pub(crate) fn elastic_gradient(&self, before: f64, after: f64) -> f64 {
+    pub(crate) fn elastic_gradient(&self, before: f64, after: f64, linear_n_per_m: f64) -> f64 {
         let a = before.max(0.0);
         let b = after.max(0.0);
         let coefficient = 0.25 * self.stiffness_newtons_per_cubic_meter;
         if before >= 0.0 && after >= 0.0 {
-            // Factored quartic divided difference, also valid when a == b.
-            coefficient * (a + b) * (a * a + b * b)
+            coefficient * (a + b) * (a * a + b * b) + 0.5 * linear_n_per_m * (a + b)
         } else if a > 0.0 {
             coefficient * a * a * a * (a / (before - after))
+                + 0.5 * linear_n_per_m * a * (a / (before - after))
         } else if b > 0.0 {
             coefficient * b * b * b * (b / (after - before))
+                + 0.5 * linear_n_per_m * b * (b / (after - before))
         } else {
             0.0
         }
@@ -225,6 +246,7 @@ pub struct KeyAction {
     pub has_damper: bool,
     pub closing_speed: f64,
     pub hammer_parameters: HammerParameters,
+    pub(crate) felt_linear_n_per_m: f64,
     pub velocity_log_ratio: f64,
     pub step_seconds: f64,
     pub hammer_position: f64,
@@ -395,6 +417,7 @@ impl KeyAction {
     fn felt_energy(&self, compression: f64) -> f64 {
         let squared = compression.max(0.0) * compression.max(0.0);
         0.25 * self.hammer_parameters.stiffness_newtons_per_cubic_meter * squared * squared
+            + 0.5 * self.felt_linear_n_per_m * squared
     }
 
     fn strike(&mut self, velocity: f64, string_position: f64) {
@@ -469,7 +492,13 @@ impl KeyAction {
         let mut force = 0.0;
         let free_compression = self.hammer_position + h * self.hammer_velocity - free_string_after;
         if self.hammer_active {
-            force = parameters.solve_contact(compression_before, free_compression, compliance, h);
+            force = parameters.solve_contact(
+                compression_before,
+                free_compression,
+                compliance,
+                h,
+                self.felt_linear_n_per_m,
+            );
             let midpoint_velocity = self.hammer_velocity - h * force / (2.0 * parameters.mass_kg);
             self.hammer_position += h * midpoint_velocity;
             self.hammer_velocity = 2.0 * midpoint_velocity - self.hammer_velocity;
@@ -489,7 +518,11 @@ impl KeyAction {
         let parameters = self.hammer_parameters;
         if self.hammer_active {
             let compression_after = self.hammer_position - string_after;
-            let elastic = parameters.elastic_gradient(compression_before, compression_after);
+            let elastic = parameters.elastic_gradient(
+                compression_before,
+                compression_after,
+                self.felt_linear_n_per_m,
+            );
             let damping = parameters.damping_force(compression_before, compression_after, h);
             // Use the law's theoretical dissipation, not a balancing residual:
             // the finite bisection error stays visible in max_energy_error.
@@ -685,7 +718,7 @@ impl RealtimeState {
     }
 
     /// Coupled implicit-midpoint mechanical step, with a discrete gradient for
-    /// the one-sided quartic felt potential. The modal free motion and force
+    /// the one-sided felt potential. The modal free motion and force
     /// compliance are affine, so only one scalar nonnegative force is solved.
     fn step(&mut self) {
         let h = self.action.step_seconds;
