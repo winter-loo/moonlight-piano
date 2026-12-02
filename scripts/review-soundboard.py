@@ -89,6 +89,8 @@ def review_resonance(output, renderer, rate, preset):
     for name, tail in tails.items():
         delta = rms((a-b for a,b in zip(tail,tails["damped"])),len(tail))
         observations[name]["tailDifferenceFromDampedRms"] = delta
+    if observations["silentHold"]["tailDifferenceFromDampedRms"] == 0:
+        raise ValueError(f"Silent hold vanished in the PCM16 release tail at {rate} Hz")
     if not all(0 < obs["peak"] < 1 for obs in observations.values()):
         raise ValueError("silent or clipped pedal gesture")
     if len({obs["sha256"] for obs in observations.values()}) != len(observations):
