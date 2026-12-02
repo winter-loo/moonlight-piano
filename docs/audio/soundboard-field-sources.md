@@ -19,3 +19,18 @@ The Politecnico records and proceedings identify the work, but I found no downlo
 ## Licensed control for an independent plate solver
 
 He and colleagues published four rectangular plate specimens with dimensions, material construction, excitation and receiver layouts, and numeric resonance tables under CC BY 4.0. Sample A measured 698.86 × 497.91 × 9.26 mm with density 481.05 kg/m³ and cross-suspension at the centerlines. In Table 3 its four reported resonances for hammer point 2 and microphone point 9 are 20.0, 55.3, 105.3 and 134.8 Hz. Point labels refer to Fig. 2. The published amplitudes are separately normalized microphone spectra. The data availability statement identifies the article itself as the data source. These numbers can test an independently built free-plate solver before adding ribs or rim constraints. They supply neither a full piano's acoustic field nor a signed force-referenced mobility matrix. [Methods, Tables 1 and 3, data statement and licence](https://www.mdpi.com/1996-1944/17/5/1004)
+
+## Independent free-plate calculation
+
+The offline solver projects orthotropic Kirchhoff–Love bending energy onto a tensor basis of mass-normalized Legendre polynomials. A free perimeter gives natural boundary conditions. Constant displacement and the two rigid tilts span the zero-curvature space and are removed before solving. Shape assignment maximizes spatial overlap with the four predeclared polynomial patterns. It uses no measured frequency in the assignment. For the numerical control the 698.86 mm side is x, the 497.91 mm side is y, and the longitudinal-loading Poisson ratio is assumed to be 0.30 with reciprocal transverse coupling. The elastic and shear constants are the authors' frequency-derived values, so this is a consistency test on specimen A. [He et al., Tables 1, 3 and 4, CC BY 4.0](https://www.mdpi.com/1996-1944/17/5/1004) · [Registered controls](https://github.com/winter-loo/moonlight-piano/issues/23#issuecomment-7360531710)
+
+| Shape | Degree-10 model (Hz) | Measured at [2,9] (Hz) | Measured at [4,7] (Hz) |
+| --- | ---: | ---: | ---: |
+| (2,0) | 19.91 | 20.0 | 20.0 |
+| (1,1) | 48.69 | 55.3 | 53.0 |
+| (0,2) | 109.98 | 105.3 | 111.7 |
+| (2,2) | 224.72 | 134.8 | 134.9 |
+
+All four frequencies moved less than 0.089% between degree 8 and 10 across Poisson ratios 0.15, 0.30 and 0.45. The largest mass-orthogonality error over nine solves was 4.28 × 10⁻¹⁴. Mobility was reciprocal in the sampled positions and its collocated real part stayed positive across 200 frequencies from 10 to 500 Hz with 1% modal damping. The assigned (2,2) prediction exceeds both measured peaks by about 90 Hz even after numerical convergence. Its measured peak remains unexplained. The free rectangular plate supplies a signed two-dimensional field for further checks; it has yet to account for the bridge, ribs and installed cabinet constraints of a grand piano.
+
+Run `python -m tools.acoustics.free_plate work/plate.json` for the three basis orders, three Poisson assumptions and two recorded measurement configurations. The central degree-10 result contains a 17 × 13 grid of each mass-normalized signed shape. Coordinate labels [2,9] and [4,7] are the experiment's excitation and microphone location numbers. [Signed fields, residuals and mobility checks](evidence/full-keyboard/free-plate-control.zip)
