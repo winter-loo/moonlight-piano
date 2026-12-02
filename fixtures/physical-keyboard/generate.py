@@ -78,7 +78,7 @@ def calibrated_dispersions(scale, anchors):
     return fitted
 
 
-def model(dispersion_anchors=None, treble_felt=False, tuning_correction=None):
+def model(dispersion_anchors=None, treble_felt=False, tuning_correction=None, bass_radiation=False):
     calibration = json.loads(Path(__file__).with_name("elastic-calibration.json").read_bytes())
     unloaded_tuning = calibration["unloadedTuningCents"]
     if len(unloaded_tuning) != 88 or not all(math.isfinite(value) for value in unloaded_tuning):
@@ -87,6 +87,13 @@ def model(dispersion_anchors=None, treble_felt=False, tuning_correction=None):
              "output_gain=0.022", "unison_width=1", "damper_clearance_lift=0.75"]
     for n in range(1, 17):
         lines.append(row("partial", 6.0 / n**0.52, 1.0 / n**1.2))
+    if bass_radiation:
+        for n in range(17, 25):
+            taper = (1 - math.cos(math.pi * (n - 16) / 8)) / 2
+            weight = float(f"{1/n**1.2:.12g}") + 3.9 * taper
+            lines.append(row("partial", 6.0 / n**0.52, weight))
+        counts = [16 + round(8 * min(12, max(0, 48 - note)) / 12) for note in range(21, 109)]
+        lines.append(row("partial_counts", *counts))
     board_ports = []
     unison_ports = []
     scale = string_scale()
@@ -172,14 +179,15 @@ if __name__ == "__main__":
     parser.add_argument("--dispersion-calibration", type=Path, help="JSON with equivalent string B anchors by MIDI note")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--treble-felt", action="store_true", help="use the measured-response trial with parallel linear felt above MIDI 96")
+    parser.add_argument("--bass-radiation", action="store_true", help="add measured upper-bass radiation weights on up to eight additional transverse orders")
     parser.add_argument("--unloaded-tuning-correction", type=Path, help="apply measured bare-string pitch offsets for this exact base pack")
     args = parser.parse_args()
     anchors = None
-    if (args.treble_felt or args.dispersion_calibration or args.unloaded_tuning_correction) and args.output is None:
+    if (args.treble_felt or args.dispersion_calibration or args.unloaded_tuning_correction or args.bass_radiation) and args.output is None:
         parser.error("select an --output pack path for an alternate calibration")
     if args.dispersion_calibration:
         values = json.loads(args.dispersion_calibration.read_bytes())["anchors"]
         anchors = {int(note): b for note, b in values.items()}
     output = args.output or Path(__file__).with_name("full-keyboard.mlpiano")
     correction = json.loads(args.unloaded_tuning_correction.read_bytes()) if args.unloaded_tuning_correction else None
-    output.write_bytes(model(anchors, args.treble_felt, correction).encode("ascii"))
+    output.write_bytes(model(anchors, args.treble_felt, correction, args.bass_radiation).encode("ascii"))

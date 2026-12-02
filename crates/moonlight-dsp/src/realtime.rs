@@ -2,7 +2,7 @@
 //! Host-owned event/output slices are borrowed, never queued or retained.
 #![forbid(unsafe_code)]
 
-pub const MODE_CAPACITY: usize = 16;
+pub const MODE_CAPACITY: usize = 24;
 pub const MAX_BLOCK_FRAMES: usize = 16_384;
 pub const MAX_EVENTS_PER_BLOCK: usize = 256;
 pub use moonlight_physics::unison::HAMMER_SUBSTEPS;

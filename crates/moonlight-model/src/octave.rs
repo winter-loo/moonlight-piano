@@ -156,6 +156,7 @@ fn parse_keyboard<const P: usize>(
     let mut id = None;
     let mut gain = None;
     let mut partials = Vec::new();
+    let mut partial_counts = None;
     let mut strings = Vec::new();
     let mut courses: [Vec<StringCourse>; P] = std::array::from_fn(|_| Vec::new());
     let mut bridge_resistance = None;
@@ -194,6 +195,15 @@ fn parse_keyboard<const P: usize>(
             )?,
             "instrument_id" => set_once(&mut id, value.trim().to_owned(), "instrument_id")?,
             "output_gain" => set_once(&mut gain, parse_f64(value.trim())?, "output_gain")?,
+            "partial_counts" if magic == KEYBOARD_MAGIC => {
+                let mut counts = [0_usize; P];
+                for (count, cell) in counts.iter_mut().zip(fields::<P>(value)?) {
+                    *count = cell
+                        .parse()
+                        .map_err(|_| ModelError::InvalidInteger(cell.to_owned()))?;
+                }
+                set_once(&mut partial_counts, counts, "partial_counts")?;
+            }
             "partial" => {
                 if partials.len() == MAX_MODES {
                     return Err(ModelError::InvalidModeCount);
@@ -332,6 +342,16 @@ fn parse_keyboard<const P: usize>(
     }
     let id = id.ok_or(ModelError::MissingField("instrument_id"))?;
     let gain = gain.ok_or(ModelError::MissingField("output_gain"))?;
+    if let Some(counts) = &partial_counts {
+        if counts
+            .iter()
+            .any(|count| !(1..=partials.len()).contains(count))
+        {
+            return Err(ModelError::InvalidModeCount);
+        }
+    } else if partials.len() > super::V1_DEFAULT_MODE_LIMIT {
+        return Err(ModelError::InvalidModeCount);
+    }
     if strings.len() != P {
         return Err(ModelError::InvalidNote);
     }
@@ -385,7 +405,10 @@ fn parse_keyboard<const P: usize>(
         let pickup_guard = f64::from(rate) * 0.5 * NYQUIST_GUARD_RATIO;
         let solver_guard = f64::from(solver_rate) * 0.5 * NYQUIST_GUARD_RATIO;
         let mut radiating_count = 0;
-        for (i, &(t60, amplitude)) in partials.iter().enumerate() {
+        let count = partial_counts
+            .as_ref()
+            .map_or(partials.len(), |counts| counts[usize::from(note - first)]);
+        for (i, &(t60, amplitude)) in partials[..count].iter().enumerate() {
             let frequency_hz = rigid_string_frequency(ideal_string_hz, i as u32 + 1, inharmonicity)
                 .map_err(|_| ModelError::InvalidMode {
                     index: i,
@@ -471,6 +494,28 @@ fn parse_keyboard<const P: usize>(
 mod tests {
     use super::*;
     const MODEL: &str = include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano");
+    #[test]
+    fn full_keyboard_requires_explicit_bounded_counts_for_extended_orders() {
+        let base = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let extra = "partial=0.3,1\n".repeat(8);
+        let pack = format!("{base}\n{extra}");
+        assert!(parse_physical_keyboard(&pack, 48_000).is_err());
+        let mut counts = ["16"; 88];
+        counts[0] = "24";
+        let extended = format!("{pack}partial_counts={}\n", counts.join(","));
+        let keyboard = parse_physical_keyboard(&extended, 48_000).unwrap();
+        assert_eq!(keyboard.keys()[0].model.mode_count, 24);
+        assert_eq!(keyboard.keys()[1].model.mode_count, 16);
+        for invalid in ["0", "25", "NaN"] {
+            counts[0] = invalid;
+            assert!(parse_physical_keyboard(
+                &format!("{pack}partial_counts={}", counts.join(",")),
+                48_000
+            )
+            .is_err());
+        }
+        assert!(parse_physical_keyboard(&format!("{extended}partial=0.3,1\n"), 48_000).is_err());
+    }
     #[test]
     fn full_keyboard_bounds_encoded_bytes_before_parsing() {
         let mut text =

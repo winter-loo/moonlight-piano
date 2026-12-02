@@ -83,6 +83,7 @@ jobs:
           python3 fixtures/physical-keyboard/generate.py
           git diff --exit-code -- fixtures/physical-keyboard/full-keyboard.mlpiano
           mkdir -p work/keyboard-calibrations
+          python3 fixtures/physical-keyboard/generate.py --bass-radiation --output work/keyboard-calibrations/bass-radiation.mlpiano
           python3 fixtures/physical-keyboard/generate.py --dispersion-calibration fixtures/physical-keyboard/disklavier-dispersion.json --output work/keyboard-calibrations/measured-dispersion.mlpiano
           python3 fixtures/physical-keyboard/generate.py --treble-felt --output work/keyboard-calibrations/treble-felt.mlpiano
           python3 fixtures/physical-keyboard/generate.py --treble-felt --unloaded-tuning-correction fixtures/physical-keyboard/treble-felt-tuning.json --output work/keyboard-calibrations/treble-felt-centered.mlpiano
