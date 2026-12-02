@@ -9,6 +9,7 @@ const MODEL: &str = include_str!("../../../fixtures/physical-keyboard/full-keybo
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1).peekable();
+    let strike_trace = args.next_if(|arg| arg == "--strike-trace").is_some();
     let alternate_model = if args.peek().is_some_and(|arg| arg == "--model") {
         args.next();
         Some(fs::read_to_string(
@@ -67,6 +68,28 @@ fn main() -> Result<(), Box<dyn Error>> {
             },
         },
     ];
+    if strike_trace {
+        let mut trace = BufWriter::new(File::create(dir.join("strike.csv"))?);
+        writeln!(trace, "endFrame,forceN,stringEnergyJ,left,right")?;
+        for frame in 0..u64::from(rate) / 50 {
+            let mut left = [0.0];
+            let mut right = [0.0];
+            let strike = if frame == 0 { &events[..1] } else { &[] };
+            engine.process_stereo_block(frame, strike, &mut left, &mut right)?;
+            let d = engine.key_diagnostics(note).unwrap().1;
+            writeln!(
+                trace,
+                "{},{},{},{},{}",
+                frame + 1,
+                d.force_newtons,
+                d.string_energy_joules,
+                left[0],
+                right[0]
+            )?;
+        }
+        trace.flush()?;
+        return Ok(());
+    }
     let mut output = BufWriter::new(File::create(dir.join("stereo.f32le"))?);
     let mut left = [0.0; 256];
     let mut right = [0.0; 256];

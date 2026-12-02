@@ -54,7 +54,7 @@ def summarize(rows):
             "velocitySteps":velocity_steps}
 
 
-def capture(probe, directory, rate, note, velocity, band_rate=None):
+def capture(probe, directory, rate, note, velocity, band_rate=None, *, model=None):
     folder = directory / str(rate) / str(note) / str(velocity)
     if band_rate is not None:
         folder = folder / f"model-band-{band_rate}"
@@ -67,7 +67,10 @@ def capture(probe, directory, rate, note, velocity, band_rate=None):
         valid = all(hashlib.sha256((folder/name).read_bytes()).hexdigest() == hashes.get(name)
                     for name in ("stereo.f32le", "mechanics.json"))
     if not valid:
-        args = [str(probe), str(rate), str(note), str(velocity), str(folder)]
+        args = [str(probe)]
+        if model is not None:
+            args.extend(["--model", str(model)])
+        args.extend([str(rate), str(note), str(velocity), str(folder)])
         if band_rate is not None:
             args.append(str(band_rate))
         subprocess.run(args, check=True)
@@ -121,13 +124,16 @@ def main():
     parser.add_argument("--rates", nargs="+", type=int, choices=[44100,48000], default=[44100,48000])
     parser.add_argument("--velocities", nargs="+", type=int, choices=range(1,128), default=[24,80,120])
     parser.add_argument("--output", type=Path, default=ROOT/"work/full-scan")
+    parser.add_argument("--model", type=Path, help="Scan an explicit physical keyboard pack")
     parser.add_argument("--reference", action="store_true", help="Render the loudest requested strike at 4x rate")
     parser.add_argument("--matched-band", action="store_true",
                         help="Also run the 4x solver with the entire model compiled at the device bandwidth")
     args = parser.parse_args()
     if args.matched_band and not args.reference:
         parser.error("--matched-band requires --reference")
-    model_hash = hashlib.sha256(MODEL.read_text().encode()).hexdigest()
+    source = args.model or MODEL
+    model_text = source.read_text(encoding="utf-8").encode("utf-8")
+    model_hash = hashlib.sha256(model_text).hexdigest()
     subprocess.run(["cargo","build","--release","-p","moonlight-dsp","--example","full_keyboard_probe"],
                    cwd=ROOT, check=True)
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT/"target")).resolve()
@@ -135,7 +141,7 @@ def main():
     binary_hash = hashlib.sha256(probe.read_bytes()).hexdigest()
     directory = args.output.resolve() / binary_hash
     directory.mkdir(parents=True, exist_ok=True)
-    if hashlib.sha256(MODEL.read_text().encode()).hexdigest() != model_hash:
+    if source.read_text(encoding="utf-8").encode("utf-8") != model_text:
         raise ValueError("Model changed during probe compilation")
     pinned = directory/probe.name
     if not pinned.exists():
@@ -147,6 +153,18 @@ def main():
             copy.replace(pinned)
     if hashlib.sha256(pinned.read_bytes()).hexdigest() != binary_hash:
         raise ValueError("Cached probe hash mismatch")
+    pack = None
+    if args.model is not None:
+        directory = directory / model_hash
+        directory.mkdir(exist_ok=True)
+        pack = directory / "model.mlpiano"
+        if not pack.exists():
+            with tempfile.TemporaryDirectory(dir=directory) as staging:
+                snapshot = Path(staging) / pack.name
+                snapshot.write_bytes(model_text)
+                snapshot.replace(pack)
+        if pack.read_bytes() != model_text:
+            raise ValueError("Cached model hash mismatch")
     rows = []
     path = args.output/"report.json"
     report = {"modelSha256":model_hash, "probeSha256":binary_hash, "seed":17,
@@ -158,14 +176,14 @@ def main():
     for rate in args.rates:
         for note in args.notes:
             for velocity in sorted(set(args.velocities)):
-                x, mechanics = capture(pinned, directory, rate, note, velocity)
+                x, mechanics = capture(pinned, directory, rate, note, velocity, model=pack)
                 metrics = acoustic(x, rate, mechanics["targetHz"])
                 row = {"rate":rate, "note":note, "velocity":velocity, **mechanics, **metrics}
                 if args.reference and velocity == max(args.velocities):
-                    high, _ = capture(pinned, directory, 4*rate, note, velocity)
+                    high, _ = capture(pinned, directory, 4*rate, note, velocity, model=pack)
                     row["oversampling"] = high_rate_check(x, high, rate)
                     if args.matched_band:
-                        limited, limited_mechanics = capture(pinned, directory, 4*rate, note, velocity, rate)
+                        limited, limited_mechanics = capture(pinned, directory, 4*rate, note, velocity, rate, model=pack)
                         row["matchedBandOversampling"] = high_rate_check(x, limited, rate)
                         row["matchedBandNominalPartials"] = limited_mechanics["nominalPartials"]
                 rows.append(row)

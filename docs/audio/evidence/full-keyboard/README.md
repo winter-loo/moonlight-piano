@@ -122,3 +122,22 @@ At 44.1 kHz the 0.10–0.70 s scan window placed the dominant spectral peak of a
 ## 44.1 kHz baseline across all keys
 
 At ca7c16f, all 88 keys produced successively higher held RMS at velocities 24, 80 and 120. Of 264 fundamental measurements, 59 exceeded the one-cent inspection band or had an unresolved peak, all between MIDI 80 and 99. The C6 control above shows why a short-window peak needs further interpretation. At velocity 24 the largest adjacent-key held-level changes were −13.53 dB from MIDI 97 to 98 and +13.34 dB from 104 to 105. Both coincide with a change in the number of retained partials. Over these four keys the initial waveform peaks varied by only 1.3 dB, while the held signals lay between −116 and −135 dBFS. These are float captures. The weak-strike discrepancy warrants checking the hammer contact and energy left in the string after the attack. This baseline predates the extended contact band in cc2bfda. The archive covers the 264 device-rate renders and 88 high-rate references at this rate. [Measurements and verified capture hashes](baseline-44100-scan.zip)
+
+## Treble hammer excitation at soft strikes
+
+With the extended contact band, the two largest weak-strike discrepancies are already visible in the hammer force. At 44.1 kHz and MIDI velocity 24, we sampled the contact force, struck-key energy and stereo output at the end of every device frame for the first 20 ms. We projected the force onto the nominal fundamental and normalized its magnitude by the total impulse. The 176.4 kHz reference repeats the strike with identical mechanical and radiation bandwidths. The levels below use the same pickup and gain for all four notes.
+
+| MIDI note | Held stereo RMS (dBFS, 0.10–0.70 s) | Fundamental / total impulse (dB), 44.1 / 176.4 kHz | String energy after last positive force sample (J), 44.1 kHz |
+| --- | ---: | ---: | ---: |
+| 97 | −116.83 | −63.17 / −63.29 | 1.17e−10 |
+| 98 | −130.83 | −78.36 / −78.97 | 8.39e−12 |
+| 104 | −133.65 | −84.24 / −83.24 | 2.21e−12 |
+| 105 | −120.75 | −71.36 / −71.16 | 2.34e−11 |
+
+Multiplying only the felt stiffness of these four notes by four changed the adjacent held-level steps from −14.00 and +12.90 dB to −2.48 and −1.27 dB. Across the two stiffnesses and velocities 24 and 120, all 32 one-second device or 200 ms matched-reference renders had one contact. The largest sampled system energy residual was 1.78e−13 J. The first 882 stereo frames of all 14 available prior device captures matched the new frame-by-frame trace byte for byte.
+
+A second control tested a continuous stiffness curve on every semitone from MIDI 83 through 108. For a hammer compressing a cubic spring at fixed incoming speed, contact time scales as the fourth root of mass divided by stiffness. Choosing stiffness proportional to hammer mass times the fourth power of fundamental frequency therefore gives constant duration in fundamental periods in this idealized collision. The experimental pack anchors the curve at C6 and blends into it over six semitones. The actual engine still solves the moving string, felt damping and reciprocal bridge.
+
+Across those 25 adjacent steps, the largest absolute step in the **unnormalized fundamental force impulse** fell from 15.29 to 6.11 dB at velocity 24, from 9.63 to 2.09 dB at 80, and from 6.37 to 1.17 dB at 120. At velocity 24 the remaining 6.11 dB step is B5–C6, where the two packs are identical. The sweep measures the force spectrum at 44.1 kHz. Adoption requires checking the resulting sound level, spectrum and high-rate error, including at C8, across the playing range.
+
+The [scripts and numerical reports](treble-felt-controls.zip) reproduce the comparisons with NumPy and SciPy. Build the release `full_keyboard_probe` example, extract the archive and run `compare.py PROBE PACK report.json`, `force.py PROBE PACK force.json` and `continuous.py PROBE PACK continuous` with Python. Use the generated `continuous/continuous.mlpiano` with `scripts/review-full-keyboard.py --model` to measure the candidate at both device rates. For an individual trace, run `full_keyboard_probe --strike-trace --model PACK 176400 98 24 OUTPUT 44100`. The CSV records the last solver-substep force available at each output frame. The reference repeats the sampling at four times the device rate.
