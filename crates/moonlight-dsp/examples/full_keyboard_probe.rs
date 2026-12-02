@@ -1,0 +1,79 @@
+use moonlight_dsp::{FullKeyboardEngine, PianoEvent, PianoEventKind};
+use moonlight_model::parse_physical_keyboard;
+use std::error::Error;
+use std::fs::{self, File};
+use std::io::{BufWriter, Write};
+use std::path::PathBuf;
+
+const MODEL: &str = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let mut args = std::env::args().skip(1);
+    let rate: u32 = args.next().ok_or("expected sample rate")?.parse()?;
+    let note: u8 = args.next().ok_or("expected MIDI note")?.parse()?;
+    let velocity: u8 = args.next().ok_or("expected MIDI velocity")?.parse()?;
+    let dir = PathBuf::from(args.next().ok_or("expected output directory")?);
+    if ![44100, 48000, 176400, 192000].contains(&rate)
+        || !(21..=108).contains(&note)
+        || !(1..=127).contains(&velocity)
+        || args.next().is_some()
+    {
+        return Err("unsupported probe arguments".into());
+    }
+    fs::create_dir_all(&dir)?;
+    let pack = parse_physical_keyboard(MODEL, rate)?;
+    let key = &pack.keys()[usize::from(note - 21)];
+    let target = key.model.modes[0].frequency_hz;
+    let mut engine = FullKeyboardEngine::new(&pack, rate, 17)?;
+    let len = if rate > 48000 {
+        rate as usize / 5
+    } else {
+        rate as usize
+    };
+    let events = [
+        PianoEvent {
+            frame: 0,
+            kind: PianoEventKind::NoteOn {
+                note,
+                velocity: f32::from(velocity) / 127.0,
+            },
+        },
+        PianoEvent {
+            frame: 3 * u64::from(rate) / 4,
+            kind: PianoEventKind::NoteOff {
+                note,
+                release_velocity: 0.6,
+            },
+        },
+    ];
+    let mut output = BufWriter::new(File::create(dir.join("stereo.f32le"))?);
+    let mut left = [0.0; 256];
+    let mut right = [0.0; 256];
+    let mut max_error = 0.0_f64;
+    let mut peak_string_j = 0.0_f64;
+    for start in (0..len).step_by(left.len()) {
+        let n = left.len().min(len - start);
+        let batch = &events[events.partition_point(|e| e.frame < start as u64)
+            ..events.partition_point(|e| e.frame < (start + n) as u64)];
+        engine.process_stereo_block(start as u64, batch, &mut left[..n], &mut right[..n])?;
+        for (l, r) in left[..n].iter().zip(&right[..n]) {
+            output.write_all(&l.to_le_bytes())?;
+            output.write_all(&r.to_le_bytes())?;
+        }
+        max_error = max_error.max(
+            engine
+                .board_diagnostics()
+                .unwrap()
+                .system_balance_error_j
+                .abs(),
+        );
+        peak_string_j =
+            peak_string_j.max(engine.key_diagnostics(note).unwrap().1.string_energy_joules);
+    }
+    output.flush()?;
+    let d = engine.key_diagnostics(note).unwrap().1;
+    let report = format!("{{\"targetHz\":{target},\"inputJ\":{},\"peakStringJ\":{peak_string_j},\"finalStringJ\":{},\"maxSystemBalanceErrorJ\":{max_error},\"contacts\":{}}}\n",
+                          d.input_energy_joules, d.string_energy_joules, d.contact_count);
+    fs::write(dir.join("mechanics.json"), report)?;
+    Ok(())
+}

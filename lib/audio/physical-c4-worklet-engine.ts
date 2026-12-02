@@ -10,10 +10,21 @@ import {
   type SoundEventTime,
 } from "./sound-engine.ts";
 
+export const WORKLET_MODELS = {
+  basic: { id: "basic-piano", label: "Rust 基础全键盘", profile: "analytic-basic-piano-worklet" },
+  c4: { id: "physical-c4", label: "Rust 物理 C4", profile: "physical-c4-worklet" },
+  octave: { id: "physical-octave", label: "Rust 物理八度", profile: "physical-octave-worklet" },
+  unison: { id: "physical-unison", label: "Rust 同音弦八度", profile: "physical-unison-worklet" },
+  board: { id: "physical-board", label: "Rust 共享音板八度", profile: "physical-board-worklet" },
+  keyboard: { id: "physical-keyboard", label: "Rust 物理全键盘", profile: "physical-keyboard-worklet" },
+} as const;
+
+type WorkletMode = keyof typeof WORKLET_MODELS;
+
 type Options = {
   context?: AudioContext;
   ownsContext?: boolean;
-  mode?: "c4" | "basic" | "octave" | "unison" | "board" | "keyboard";
+  mode?: WorkletMode;
   wasmUrl?: string;
   workletUrl?: string;
   outputGain?: number;
@@ -53,7 +64,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
   private contextValue: AudioContext | null;
   private readonly ownsContext: boolean;
   private readonly hasBoard: boolean;
-  private readonly mode: "c4" | "basic" | "octave" | "unison" | "board" | "keyboard";
+  private readonly mode: WorkletMode;
   private readonly outputGain: number;
   private readonly wasmUrl: string;
   private readonly workletUrl: string;
@@ -81,8 +92,8 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
     if (!Number.isFinite(this.outputGain) || this.outputGain < 0) throw new RangeError("Invalid output gain.");
     this.wasmUrl = options.wasmUrl ?? "/audio/moonlight_wasm.wasm";
     this.workletUrl = options.workletUrl ?? "/audio/physical-c4-worklet.js";
-    this.id = this.mode === "keyboard" ? "physical-keyboard" : this.mode === "board" ? "physical-board" : this.mode === "basic" ? "basic-piano" : this.mode === "unison" ? "physical-unison" : this.mode === "octave" ? "physical-octave" : "physical-c4";
-    this.label = this.mode === "keyboard" ? "Rust 物理全键盘" : this.mode === "board" ? "Rust 共享音板八度" : this.mode === "basic" ? "Rust 基础全键盘" : this.mode === "unison" ? "Rust 同音弦八度" : this.mode === "octave" ? "Rust 物理八度" : "Rust 物理 C4";
+    this.id = WORKLET_MODELS[this.mode].id;
+    this.label = WORKLET_MODELS[this.mode].label;
     this.contextValue = options.context ?? null;
     this.ownsContext = options.ownsContext ?? options.context === undefined;
   }
@@ -253,7 +264,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       label: this.label,
       state: this.stateValue,
       ready: this.ready,
-      profile: this.mode === "keyboard" ? "physical-keyboard-worklet" : this.mode === "board" ? "physical-board-worklet" : this.mode === "basic" ? "analytic-basic-piano-worklet" : this.mode === "unison" ? "physical-unison-worklet" : this.mode === "octave" ? "physical-octave-worklet" : "physical-c4-worklet",
+      profile: WORKLET_MODELS[this.mode].profile,
       activeVoices: this.activeVoices,
       board: this.board,
       pedals: { sustain: this.sustain, sostenuto: 0, unaCorda: 0 },
