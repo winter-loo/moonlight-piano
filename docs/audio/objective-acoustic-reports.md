@@ -459,6 +459,21 @@ Full pedal raised the first-gap level relative to dry by 10.07 dB at C2 and by 2
 
 After ingesting `qmul-disklavier-repetitions`, run `python -m tools.acoustics.disklavier_repetitions --case CASE` with `c2-v96`, `c4-v49`, `c4-v80`, `c4-v96` or `c7-v96`. The original C4/96 command and output filename remain supported.
 
+## Free decay across the upper register
+
+Six isolated Yamaha Disklavier strikes have MIDI velocity 96, release velocity 85, CC64=0 and a two-second key hold. The late window (0.54–0.72 s after observed attack) and the early window (0.10–0.25 s) both precede key-off. The table compares the change in full-band stereo RMS with that of a Hann-windowed power band extending 4% to either side of the equal-tempered fundamental. Stereo channel powers are summed before conversion to dB. The last column compares late band power with the same band during preroll.
+
+| MIDI note | Full-band change | Fundamental-band change | Late fundamental band above preroll |
+| ---: | ---: | ---: | ---: |
+| 84 | −17.11 dB | −16.10 dB | 69.33 dB |
+| 88 | −13.72 dB | −12.17 dB | 68.80 dB |
+| 92 | −28.25 dB | −28.03 dB | 55.13 dB |
+| 96 | −26.02 dB | −26.39 dB | 51.80 dB |
+| 100 | −16.30 dB | −16.54 dB | 47.30 dB |
+| 104 | −19.16 dB | −19.45 dB | 42.57 dB |
+
+One strike per key supports a register check on this instrument. The measured decline varies by key, including between neighboring sampled notes. Reproduce with `node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling` and `python -m tools.acoustics.disklavier_treble`. The JSON records the original source ranges by registered asset ID, hashes, source-frame onsets, six windows from preroll through 1.40 s, three onset shifts and the analysis versions. [Beici Liang, QMUL piano pedalling dataset, CC BY 4.0](https://doi.org/10.5281/zenodo.3242149).
+
 ## Isolated C4 strikes at three known velocities
 
 Three separate strikes from the QMUL isolated-note recording share the same stereo microphone setup, MIDI note 60, two-second commanded hold, CC64=0 and release velocity 85. For each take the report locates the acoustic rise approximately 0.50 s after the MIDI timestamp. The table gives the change in stereo RMS and the ratio of power-weighted centroids from 100 Hz to 10 kHz. All windows start from the observed acoustic rise and use the original recording gain.
