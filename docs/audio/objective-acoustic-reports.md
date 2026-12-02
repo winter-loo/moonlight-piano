@@ -89,6 +89,28 @@ for note in a0 c4 c7; do
 done
 ```
 
+## Knight upright register and layer measurements
+
+Six stereo sustain recordings from a Knight upright supply upright-specific calibration material for Bright Upright. Simon Dalzell of Ivy Audio recorded this instrument for Versilian Studios. The publisher describes a whole-tone sampling sequence from the low A, and its key chart identifies MIDI 21, 69 and 105 at indices 000, 024 and 042. The distributed WAVs label these notes A-1, A3 and A6. Their observed fundamentals confirm scientific A0, A4 and A7. All six files belong to one calibration source. An independent upright evaluation requires another instrument. [Pinned recording notes and key chart](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Upright%20Piano%2C%20Knight) · [Collection license](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE)
+
+| Note | Published layer | Fundamental (Hz) | Integrated LUFS | Spectral centroid (Hz) |
+| --- | ---: | ---: | ---: | ---: |
+| A0 | 1 | 27.39 | −33.80 | 163 |
+| A0 | 2 | 27.38 | −29.97 | 178 |
+| A4 | 1 | 439.67 | −37.98 | 467 |
+| A4 | 2 | 439.88 | −28.44 | 538 |
+| A7 | 1 | 3605.20 | −42.47 | 749 |
+| A7 | 2 | 3605.23 | −38.88 | 2036 |
+
+Each second layer is louder in the distributed file. Exact impact speed, MIDI velocity, gain, microphone geometry, pedal state and key-off timing are undocumented for these takes. The centroid includes energy below the nominal fundamental, particularly in the soft A7 capture. These observations describe this piano and recording chain. Bright Upright still needs its own parameter fit and paired listening assessment.
+
+Run the registry preparation and analyzer with case IDs `vcsl-knight-upright-{a0,a4,a7}-{v1,v2}`. For example:
+
+~~~sh
+node scripts/prepare-acoustic-analysis.mjs --case vcsl-knight-upright-a4-v1 --output work/acoustic-analysis/knight-job.json
+python -m tools.acoustics.cli --manifest work/acoustic-analysis/knight-job.json --output work/acoustic-analysis/reference-knight
+~~~
+
 ## Inspect released pedal-up and pedal-down recordings
 
 The [pinned Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e)

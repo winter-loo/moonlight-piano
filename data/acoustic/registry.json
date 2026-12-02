@@ -634,6 +634,164 @@
           "commitPolicy": "never-commit"
         }
       ]
+    },
+    {
+      "id": "vcsl-knight-upright",
+      "title": "Knight upright piano, two published sustain layers",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Simon Dalzell of Ivy Audio for Versilian Studios",
+        "instrument": "Knight upright piano",
+        "canonicalUrl": "https://versilian-studios.com/vcsl/",
+        "distributionRepository": "sgossner/VCSL",
+        "distributionCommit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC0-1.0",
+        "evidenceAssetId": "license",
+        "attribution": "Knight upright piano recorded by Simon Dalzell of Ivy Audio for Versilian Studios. VCSL distribution, CC0 1.0 Universal."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Use the pinned VCSL recordings at distributed gain and compare published layer ranks on the same piano.",
+        "The publisher describes a whole-tone sequence from the low A and supplies a MIDI key chart. Scientific pitch names here use A4 = MIDI 69.",
+        "Both layers and all selected keys from this instrument belong to upright development calibration."
+      ],
+      "assets": [
+        {
+          "id": "a0-v1",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "Player_vl1_rr1_A-1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Upright%20Piano%2C%20Knight/Sustains/Player_vl1_rr1_A-1.wav",
+          "expectedBytes": 4500238,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "6506b03a6d64c8c9b6d0050d6217bf0e65f6e364",
+            "sha256": "32f3cda282b64a65c6b2b071c91d98019514e8ffe80154a915431fa03443ee93"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "a0-v2",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "Player_vl2_rr1_A-1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Upright%20Piano%2C%20Knight/Sustains/Player_vl2_rr1_A-1.wav",
+          "expectedBytes": 6918652,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "27d53546a018acfdfd0c178bf44f0d6656d029a8",
+            "sha256": "529ef60490fcb922cf3d469c420608a2205042b9b329db04abc0147aa5f4ea63"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "a4-v1",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "Player_vl1_rr1_A3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Upright%20Piano%2C%20Knight/Sustains/Player_vl1_rr1_A3.wav",
+          "expectedBytes": 3204940,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "77f7bc50e751c377f8e3db7c88c14861395d1288",
+            "sha256": "a00ae1a2b2a78c154b067a9709afc1ce2d3be9f08d9f4ad3c9c869a7db80eb75"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "a4-v2",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "Player_vl2_rr1_A3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Upright%20Piano%2C%20Knight/Sustains/Player_vl2_rr1_A3.wav",
+          "expectedBytes": 4721116,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f223d77b03f9ea0874ccdf9fd5d75349e0d76391",
+            "sha256": "cc8b22d1779248f6edc88fa5d072b8ce8b51b06fbe62be3d3d19a324d1da9030"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "a7-v1",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "Player_vl1_rr1_A6.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Upright%20Piano%2C%20Knight/Sustains/Player_vl1_rr1_A6.wav",
+          "expectedBytes": 633034,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e4a96a87b47956e4d7db505b756f1f148394c30c",
+            "sha256": "11dce969f3f159c10fbcdf4a743e4f18937b59e5e259fc24d197965fc241514d"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "a7-v2",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "Player_vl2_rr1_A6.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Upright%20Piano%2C%20Knight/Sustains/Player_vl2_rr1_A6.wav",
+          "expectedBytes": 472108,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "c0a670664148ec327664f9525b32c7b445bc029e",
+            "sha256": "9690e7ef1935f22787898a3766fc9cd96f83e18dcee9dae1e8338674386dc190"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "recording-note",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "Info.txt",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Upright%20Piano%2C%20Knight/Info.txt",
+          "expectedBytes": 222,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "8c61848cb6122d89af54a9d558db6fd1e5c0ea20",
+            "sha256": "f82dcfd2fa0b842851b67d3eed6c92b234cbd1685573834efc447b30b351b5b1"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "pitch-chart",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "PitchValueConversionChart.txt",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Upright%20Piano%2C%20Knight/PitchValueConversionChart.txt",
+          "expectedBytes": 338,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e59ab607be6408ba065ba80f34f315c62548f879",
+            "sha256": "9ccfbdee3d58873e9632ba188ed5837979948eb7868e824ec24e0d3eb4e3fda8"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "license",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "LICENSE",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE",
+          "expectedBytes": 7048,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0e259d42c996742e9e3cba14c677129b2c1b6311",
+            "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+          },
+          "commitPolicy": "never-commit"
+        }
+      ]
     }
   ]
 }
