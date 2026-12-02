@@ -14,8 +14,9 @@ recorded velocity, release timing and pedal conditions unspecified. Two CC0
 Steinway B C4 files add observations of recorded pedal-up and pedal-down states.
 The QMUL Disklavier measurements below add three registers at known MIDI strike
 and release velocities with three matched pedal depths. The dry recording has
-a different release time. Outstanding comparisons include a dry release with
-matched timing, silent-key sympathetic resonance, and synchronized recordings
+a different release time. A separate repeated-C4 recording now supplies a dry
+release matched to all three pedalled conditions. Outstanding comparisons
+include silent-key sympathetic resonance and synchronized recordings
 from separate microphone positions. Synthetic fixtures verify the estimators.
 
 ## Reproduce the estimator validation
@@ -176,7 +177,7 @@ done
 | Comparison | Required capture and metadata |
 | --- | --- |
 | Known strike conditions | The Disklavier cases establish MIDI velocity 96 and release velocity 85 across three registers. They leave independent physical hammer-speed calibration open. |
-| Pedal contrast | The half, three-quarter and full commands share strike and release conditions. The dry arm needs a matched release. Independent pedal displacement and repeat-strike variation remain unmeasured. |
+| Pedal contrast | The half, three-quarter and full commands share strike and release conditions. The repeated C4 sequence also covers a matched dry release. Independent pedal displacement and between-take variation remain unmeasured. |
 | Sympathetic resonance | Record matched trials with the same excitation and pedal state, with the target key either silently held or left at rest. Record the target note, confirm it was unstruck, and identify the observation interval after the excitation note is damped. |
 | Microphone contrast | Capture the same take at independently documented close and distant positions on common-clock channels. Preserve microphone identities, positions, channel mapping, polarity and any gain differences. |
 
@@ -373,3 +374,25 @@ node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedallin
 python -m pip install -r tools/acoustics/requirements.txt
 python -m tools.acoustics.disklavier
 ```
+
+## Repeated C4 with a matched dry release
+
+A second recording from the same QMUL session supplies the dry contrast missing from the isolated-note takes. Its MIDI commands 15 C4 strikes at velocity 96 with release velocity 85. Relative MIDI ticks for the first 14 attacks and releases match exactly across CC64 0, 64, 96 and 127. The final attack also matches, but its key hold lasts 480 ticks in the dry file and 30 ticks in the three pedalled arms. The final release is excluded from paired interpretation. Both selections from this piano remain in calibration. [Published experiment and attribution](https://doi.org/10.5281/zenodo.3242149)
+
+The first key releases 386 ticks (0.402 s) after its attack. The next strike occurs 772 ticks (0.804 s) after the first. Each file has an acoustic attack approximately 0.503 s after its MIDI command. For this first gap, the table compares the stereo RMS from 0.54–0.72 s to the held level from 0.10–0.25 s after the observed attack. The shifted windows stay within the same key states.
+
+| Commanded CC64 | Released minus held (dB) | Change relative to dry (dB) | Change at −25 / +25 ms (dB) |
+| ---: | ---: | ---: | ---: |
+| 0 | −28.04 | 0.00 | 0.00 / 0.00 |
+| 64 | −15.23 | +12.82 | +10.81 / +14.53 |
+| 96 | −2.13 | +25.91 | +23.28 / +27.93 |
+| 127 | −2.27 | +25.77 | +23.11 / +27.79 |
+
+Each condition contains one eight-second excerpt from a single repeated-note sequence. The results identify level changes for this C4 strike and capture. Physical pedal travel, between-take repeatability and the contribution of any individual unstruck string remain unresolved.
+
+```sh
+node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-repetitions
+python -m tools.acoustics.disklavier_repetitions
+```
+
+The JSON lists the original 15 MIDI attack and release pairs, aligned frames, source byte hashes, levels and window shifts. All four audio excerpts together occupy 8.47 MB.

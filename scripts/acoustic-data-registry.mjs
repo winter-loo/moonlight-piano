@@ -654,8 +654,8 @@ function validatePinnedAssetUrl(value, origin = {}) {
     if (distributionDoi === DISKLAVIER_DOI) {
       if (value === DISKLAVIER_RECORD + "export/datacite-xml") return null;
       if (typeof value === "string" && value.startsWith(DISKLAVIER_RECORD) &&
-          /^files\/isolated-note_(no-pedal|pedal)\.(mid|aif)(?:\?bytes=\d+-\d+)?$/.test(value.slice(DISKLAVIER_RECORD.length))) return null;
-      return "URL must identify an isolated-note file or license record in the reviewed Disklavier deposit";
+          /^files\/(?:isolated-note_(?:no-pedal|pedal)|repeated-note_(?:no-pedal|anticipatory-pedal))\.(mid|aif)(?:\?bytes=\d+-\d+)?$/.test(value.slice(DISKLAVIER_RECORD.length))) return null;
+      return "URL must identify a reviewed performance file or license record in the reviewed Disklavier deposit";
     }
     const root = PRINCETON_DEPOSITS.get(distributionDoi);
     if (!root || typeof value !== "string" || !value.startsWith(root) ||
