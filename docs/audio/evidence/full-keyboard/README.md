@@ -546,3 +546,17 @@ The 6e8baf8 playable model with fitted damper strength completed 704 native rend
 | 48 kHz | −6.618 dB, MIDI 83→84, velocity 24 | 0.17109, C8 | 0.14927, C8 | 5.42 × 10⁻¹³ J |
 
 The residual compares the device waveform with the low-pass decimation of the oversampled waveform. All 176 matched-band comparisons retained the same coordinate count as their device-rate render. C8 remains a convergence outlier even at matched bandwidth. [All 1,056 capture hashes, mechanics, acoustics, high-rate comparisons and sweep audit](elastic-playable-full-scan.zip). From the full-keyboard checkout run `scan_fitted.py STUDY PROBE PLAYABLE_PACK`, then `audit_complete_scan.py STUDY/fitted-scan/report.json PLAYABLE_PACK PROBE AUDIT_JSON`.
+
+### Upper-register felt coefficients across all velocities
+
+Four physical felt variants used a smooth log coefficient transition from MIDI 96 to 106. Each variant produced 127 B7 strike-force traces on the 48 kHz native engine. The registered selection criterion measures the largest fall in absolute force impulse projected at the nominal fundamental from any velocity to a higher one between MIDI 12 and 120.
+
+| Upper-register stiffness multiplier | Damping multiplier | Largest reduction | Velocity interval |
+| ---: | ---: | ---: | --- |
+| 1 | 1 | 23.14 dB | 43→60 |
+| 0.75 | 1 | 28.76 dB | 48→65 |
+| 0.75 | 2 | 23.88 dB | 49→65 |
+| 1.75 | 1 | 31.70 dB | 33→49 |
+| 1.75 | 2 | 28.15 dB | 33→49 |
+
+All four changes deepened the worst dip. The earlier experimental tuning and polarization pack also exhibited reductions of 22.65, 23.29 and 23.46 dB on MIDI 106, 107 and 108. Neither unloaded tuning nor these four felt settings resolved the mid-velocity excitation problem. The playable pack retains its existing values. [Trial registration](https://github.com/winter-loo/moonlight-piano/pull/58#issuecomment-7353981927) · [All four packs and their 508 force records, tuning controls and reproduction code](treble-felt-velocity-sweep.zip). Run `fit_contact.py PLAYABLE_PACK BASELINE_CONTACT_JSON PROBE OUTPUT_DIR` using the 48 kHz baseline contact file in the preceding study.
