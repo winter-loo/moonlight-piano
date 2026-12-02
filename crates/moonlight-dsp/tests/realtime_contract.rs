@@ -270,12 +270,16 @@ fn octave_polyphony_controls_and_rejected_batches_are_allocation_free() {
 #[test]
 fn eighty_eight_key_pedal_burst_retains_every_string_without_callback_allocations() {
     let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
-    let elastic = format!("{text}\nboard_port_stiffness_n_per_m=500\n");
+    let resistive = text
+        .lines()
+        .filter(|line| !line.starts_with("board_port_stiffness_n_per_m="))
+        .collect::<Vec<_>>()
+        .join("\n");
     for (rate, model) in [
         (44_100, text),
         (48_000, text),
-        (44_100, elastic.as_str()),
-        (48_000, elastic.as_str()),
+        (44_100, resistive.as_str()),
+        (48_000, resistive.as_str()),
     ] {
         let pack = moonlight_model::parse_physical_keyboard(model, rate).unwrap();
         let expected_strings: usize = pack.keys().iter().map(|k| k.courses.len()).sum();
@@ -349,7 +353,7 @@ fn eighty_eight_key_pedal_burst_retains_every_string_without_callback_allocation
         assert_eq!(cleared_count.active_strings, 0);
         assert_eq!(before.energy_j, after.energy_j);
         assert_eq!(before.spring_energy_j, after.spring_energy_j);
-        assert_eq!(before.spring_energy_j > 0.0, model == elastic);
+        assert_eq!(before.spring_energy_j > 0.0, model == text);
         assert_eq!(engine.board_diagnostics().unwrap().spring_energy_j, 0.0);
         assert!(before.energy_j > 0.0 && before.system_balance_error_j.abs() < 1e-10 && rang);
         assert!(left.into_iter().chain(right).all(|s| s == 0.0));

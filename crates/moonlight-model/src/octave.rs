@@ -569,8 +569,12 @@ mod tests {
 
     #[test]
     fn bridge_load_compensation_keeps_the_acoustic_pitch_target() {
-        let pack = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
-        let base = parse_physical_keyboard(pack, 48_000).unwrap();
+        let pack = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano")
+            .lines()
+            .filter(|line| !line.starts_with("unloaded_tuning_cents="))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let base = parse_physical_keyboard(&pack, 48_000).unwrap();
         let mut cents: Vec<_> = base
             .keys()
             .iter()

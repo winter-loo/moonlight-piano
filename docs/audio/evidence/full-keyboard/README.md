@@ -382,7 +382,7 @@ In the window from 0.1 to 1.1 s after releasing the exciter, the RMS difference 
 
 ### Elastic bridge coupling and loaded tuning
 
-The optional pack field `board_port_stiffness_n_per_m` adds a spring at each string-group connection to the shared board. The spring stores energy from displacement across the connection. Diagnostics track that energy separately from the board's modal energy. The following experiment used the same stiffness at every connection and varied no pickup gains. The values are engineering controls. The playable pack still uses its original resistive connections.
+The optional pack field `board_port_stiffness_n_per_m` adds a spring at each string-group connection to the shared board. The spring stores energy from displacement across the connection. Diagnostics track that energy separately from the board's modal energy. The following experiment used the same stiffness at every connection and varied no pickup gains. The values are engineering controls. The control pack at 9f87b35 used its original resistive connections.
 
 | Stiffness (N/m) | C3/C4 | C4/C5 | G3/D5 |
 | ---: | ---: | ---: | ---: |
@@ -412,3 +412,20 @@ For the 50 N/m candidate, two iterations adjusted the unloaded tuning at 48 kHz,
 The 48 kHz velocity-96 column rechecks the fitted conditions. The other seven columns use another rate, velocity or both. At the registered dry first-release window this candidate changed the modeled C2/96 drop from −16.87 to −16.45 dB (recorded −16.48). At C4/49 and C4/96 the modeled drops changed from −27.48 and −27.74 to −26.98 and −27.07 dB (recorded −27.76 and −28.04). The complete release report also retains the discrepancies in the three nonzero pedal settings. These transfer, tuning and release tests use the development instrument.
 
 [All 704 estimates and float hashes, model pack, release measurements and replay scripts](loaded-tuning.zip). Extract alongside the elastic bridge study and run its fit and sweeps first. Run `encode_tuning.py ORIGINAL_PACK STUDY/loaded-tuning/iteration-2.mlpiano STUDY/loaded-tuning/compensated.mlpiano` and `check_encoding.py STUDY FULL_KEYBOARD_PROBE` to check the equivalent pack representation against the original fixed targets and rendered bytes.
+
+### Playable elastic bridge and C4 damper calibration
+
+The development pack now uses 50 N/m per attachment, the fixed acoustic tuning targets above, and a C4 damper strength of 0.580998. The adjustment tapers smoothly to the preceding values at C2 and MIDI 86. Only the first dry C4/96 release set this new strength. The C4/49 and C4/80 comparisons used separate recorded performances at those velocities. The source supplies no measured damper travel or stiffness. This pack is a development instrument.
+
+| First dry release | Recorded drop | Earlier resistive pack | Elastic, retuned and damper adjusted |
+| --- | ---: | ---: | ---: |
+| C2/96 | −16.48 dB | −16.87 dB | −16.45 dB |
+| C4/49 | −27.76 dB | −27.48 dB | −27.99 dB |
+| C4/80 | −29.31 dB | −27.64 dB | −28.02 dB |
+| C4/96 | −28.04 dB | −27.74 dB | −28.05 dB |
+
+At C4/80 and CC64=64 the error increased from 0.56 to 0.64 dB. At CC64=127 the measured drop was −1.99 dB, compared with −7.18 dB before and −6.66 dB after the adjustment. At C2/96 and full pedal the new model gives −2.55 dB versus a recorded −6.41 dB. The C7 recording has a much larger drop than this pack's undamped C7. The archived reports retain all four pedal positions and alternate-onset checks of the 13 subsequent restrikes.
+
+The compensated representation reproduced all 192 selected float outputs byte for byte across the two rates. The check included every key at velocity 96 and the lowest, highest, A1 and C4 keys at velocities 24 and 120. The mechanics reports agreed except for the explicitly corrected target field. Normalized playable pack SHA-256 is `9429675cc3d8d7a04a559c7528f1aaf04497322899bae8ad7297c2ab8f1aaf8f`.
+
+[Anchor fit, release and restrike results, representation parity and sweep script](elastic-release-calibration.zip). Use the pre-elastic pack from 9f87b35 for the original-pack argument in the preceding experiments. Extract the release-analysis Python files from damper-clearance.zip into STUDY/release-tools. Run `fit_damper.py STUDY RENDERER REPORTS`, then `check_velocity80.py STUDY RENDERER REPORTS ORIGINAL_PACK`. Repeat the physical.py and check_physical_restrikes.py commands above for the fitted pack.
