@@ -3,10 +3,44 @@ import unittest
 
 import numpy as np
 
-from tools.acoustics.bridge_capture import DEPTH_M, SPACING_M, SPEED_MPS, WIDTH_M, dry_pressure
+from tools.acoustics.bridge_capture import DEPTH_M, SPACING_M, SPEED_MPS, WIDTH_M, dry_pressure, moving_pressure
 
 
 class BridgeCaptureTests(unittest.TestCase):
+    def test_moving_receiver_matches_fixed_endpoints_through_sustained_motion(self):
+        velocity = np.random.default_rng(28).normal(size=(2048, 88))
+        center, end = (0., -0.55, 0.60), (0.18, 0.05, 0.25)
+        for layout in ("xy-cardioid", "spaced-omni"):
+            for rate in (44100, 48000):
+                static = dry_pressure(velocity, rate, center, (3, 2), layout)
+                fixed = moving_pressure(velocity, rate, center, center, (400, 1500), (3, 2), layout)
+                np.testing.assert_allclose(fixed, static, rtol=1e-8, atol=1e-9)
+                moving = moving_pressure(velocity, rate, center, end, (400, 1500), (3, 2), layout)
+                final = dry_pressure(velocity, rate, end, (3, 2), layout)
+                np.testing.assert_allclose(moving[:401], static[:401], rtol=1e-8, atol=1e-9)
+                np.testing.assert_allclose(moving[1500:], final[1500:], rtol=1e-8, atol=1e-9)
+                self.assertTrue(np.isfinite(moving).all())
+                self.assertGreater(np.linalg.norm(moving[800:1100] - static[800:1100]), 1.)
+
+    def test_moving_receiver_shifts_the_frequency_of_a_single_emitter(self):
+        for rate in (44100, 48000):
+            samples = np.arange(rate // 5)
+            frequency = 1200.
+            speed = np.cumsum(np.sin(2 * np.pi * frequency * samples / rate)) / rate
+            velocity = np.broadcast_to(speed[:, None], (len(samples), 88))
+            start, stop = rate // 20, 3 * rate // 20
+            for z0, z1 in ((0.4, 2.4), (2.4, 0.4)):
+                center, end = (SPACING_M / 2, 0., z0), (SPACING_M / 2, 0., z1)
+                left = moving_pressure(velocity, rate, center, end, (start, stop), (1, 1))[:, 0]
+                mid = (start + stop) // 2
+                crossings = np.where((left[:-1] < 0.) & (left[1:] >= 0.))[0]
+                crossings = crossings[abs(crossings - mid) < rate * 0.002]
+                self.assertGreaterEqual(len(crossings), 3)
+                times = crossings - left[crossings] / (left[crossings + 1] - left[crossings])
+                observed = rate / np.mean(np.diff(times))
+                peak_speed = 1.5 * (z1 - z0) * rate / (stop - start)
+                self.assertAlmostEqual(observed, frequency * (1 - peak_speed / SPEED_MPS), delta=0.2)
+
     def test_a_unit_velocity_step_has_two_retarded_pressure_taps_per_microphone(self):
         for rate in (44100, 48000):
             velocity = np.ones((256, 88), dtype=np.float32)
