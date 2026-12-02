@@ -458,3 +458,14 @@ The same Yamaha Disklavier study also provides matched first releases at C2 and 
 Full pedal raised the first-gap level relative to dry by 10.07 dB at C2 and by 25.83/27.32/25.77 dB at C4 velocities 49/80/96. At C7 the observed full-pedal increment was 4.03 dB, smaller than either partial-pedal increment. These are single performances of each gesture; there is no per-string damper measurement. The reports retain readings at −25, 0 and +25 ms and all 15 MIDI events, excluding the unequal last release from the matched observations.
 
 After ingesting `qmul-disklavier-repetitions`, run `python -m tools.acoustics.disklavier_repetitions --case CASE` with `c2-v96`, `c4-v49`, `c4-v80`, `c4-v96` or `c7-v96`. The original C4/96 command and output filename remain supported.
+
+## Isolated C4 strikes at three known velocities
+
+Three separate strikes from the QMUL isolated-note recording share the same stereo microphone setup, MIDI note 60, two-second commanded hold, CC64=0 and release velocity 85. For each take the report locates the acoustic rise approximately 0.50 s after the MIDI timestamp. The table gives the change in stereo RMS and the ratio of power-weighted centroids from 100 Hz to 10 kHz. All windows start from the observed acoustic rise and use the original recording gain.
+
+| MIDI velocity change | RMS change at 20–100 ms | Centroid ratio at 20–100 ms | RMS change at 100–250 ms | Centroid ratio at 100–250 ms |
+| --- | ---: | ---: | ---: | ---: |
+| 49 → 80 | +8.55 dB | 1.229 | +8.12 dB | 1.120 |
+| 80 → 96 | +2.91 dB | 1.056 | +2.60 dB | 1.038 |
+
+Reproduce with `node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling` and `python -m tools.acoustics.disklavier_dynamics`. The JSON records all six combinations of window and onset offset per take, original signal/MIDI/license hashes and tool versions. Each velocity has one isolated performance on this instrument. The same-piano repeated-note recording supplies a separate comparison. Both belong to calibration. [Beici Liang, QMUL piano pedalling dataset, CC BY 4.0](https://doi.org/10.5281/zenodo.3242149).
