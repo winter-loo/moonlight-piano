@@ -572,3 +572,16 @@ The playable pack showed the force dip at both rates. The 44.1 kHz control adds 
 | C8 | 45→63 | 9.82 / 10.90 dB | 27.19 / 27.76 dB |
 
 The 40 stereo measurements reuse 18 byte-identified four-velocity sweep captures. All other captures were newly rendered on the same native probe and pack. The held window is 0.10–0.70 s. The reduction with increasing velocity persists in the physical output across all three keys. [Raw mechanics, stereo and force-trace hashes, held levels, capture and reproduction code](treble-velocity-output.zip). Run `probe_contact_grid.py PROBE PACK OUTPUT_DIR --notes 107 106 108 --rate 44100` and `check_contact_output.py PACK PROBE review-full-keyboard.py FULL_SCAN_JSON CONTACT_48000_JSON OUTPUT_DIR`.
+
+### Moving a damper above string clearance
+
+Once a damper is clear of the strings, the overlap is exactly zero throughout further upward travel and until it recrosses clearance. The engine now reuses the current zero-overlap coefficients during that interval. It continues moving the mechanical damper on every frame, recalculates coefficients at crossings, and still retunes during width motion. Packs without a clearance field keep their original continuous quadratic law.
+
+The before/after stereo hashes matched for the dense chord scene and the silent lifted-pedal scene. Two further captures crossed the clearance threshold and automated unison width with a sounding key at 44.1/48 kHz and 128/64 frames. Both WASM builds reproduced the prior stereo bytes. Across six alternating pairs in one Node process, the median thread CPU seconds for 128 callbacks (0.171 s of audio) changed as follows on shared Windows.
+
+| Scene | Scalar before / after | SIMD128 before / after |
+| --- | ---: | ---: |
+| Pedal moving above clearance, silent strings | 0.578 / 0.094 | 0.696 / 0.101 |
+| Dense 88-key pedal stress | 6.102 / 6.032 | 5.266 / 4.821 |
+
+In the separate-process crossover, all eight silent pairs also improved. The four-pair dense medians rose from 4.617 to 5.149 s scalar and from 3.789 to 4.180 s SIMD128. The dense timing is variable and remains far over the callback budget. [Run order, build and stereo hashes, timings and reproduction code](damper-clear-motion.zip). Name the two WASM artifacts in each revision directory `scalar.wasm` and `simd.wasm`. Place the scripts in the changed directory and run `python match.py PREVIOUS CHANGED`. For the single-process checks run `node interleave.mjs BEFORE_WASM AFTER_WASM SCENE` with `silent` and `dense`.

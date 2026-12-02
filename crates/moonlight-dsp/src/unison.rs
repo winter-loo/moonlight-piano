@@ -117,10 +117,15 @@ impl<const N: usize> StringGroup<N> {
         width: f64,
         tuning_changed: bool,
     ) -> f64 {
-        let damping_changed = action.move_damper();
+        let previous_lift = action.damper_lift;
+        let lift_changed = action.move_damper();
         if tuning_changed {
             action.diagnostics.tuning_work_joules += self.retune(width, action.damper_lift);
-        } else if damping_changed {
+        } else if lift_changed
+            && self
+                .inverse_damper_clearance
+                .is_none_or(|inverse| previous_lift.min(action.damper_lift) * inverse < 1.0)
+        {
             let damping = self.damping_at_lift(action.damper_lift);
             for p in self.partials.iter_mut().flatten() {
                 p.model.set_damper_rate(damping(p.damper_rate));
