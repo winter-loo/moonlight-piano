@@ -74,3 +74,43 @@ After building the Web audio WASM, run:
 ~~~sh
 node scripts/review-keyboard-receiver.mjs
 ~~~
+
+## CPU profile of the full-pedal scene
+
+The 48 kHz, 64-frame WebAssembly run uses the native benchmark’s repeated 88-key events, pedal positions and timing. After 256 warmup callbacks, V8 sampled another 512. On the release scalar build, 8,913 of 11,803 leaf samples occurred inside the inlined per-key frame. A diagnostic build retained function boundaries and produced the same stereo bytes. Its unforced string substep had 6,580 of 11,730 leaf samples (56.1%). Damper coefficient updates had 1,022 (8.7%). The production SIMD128 build also generated identical output over all 49,152 frames.
+
+The earlier coefficient-layout experiment and a new [passive bridge-loss calculation](https://github.com/winter-loo/moonlight-piano/commit/2b729d5) both reproduced the stereo digest. Across six unprofiled runs in baseline/loss/layout/layout/loss/baseline order, render-thread CPU times were 12.22, 11.66, 10.83, 12.55, 10.16 and 13.25 seconds. All ran on a shared machine. The bridge-loss candidate's native 88-key burst used 11,264 additional state bytes and passed the allocation and energy checks. All 1,024 timed callbacks in its revision-pinned native smoke run still missed their deadlines, with case medians of 9.88–15.20 periods and a maximum of 47.44. The two alternatives remain experiments. [Reproduction scripts, sampled profiles, crossover timings and native traces](callback-profile.zip)
+
+## Separating treble hammer contact from radiation
+
+At [0a23f5e](https://github.com/winter-loo/moonlight-piano/commit/0a23f5e), the offline control retains higher string partials for contact with the felt and for exchange within the unison. Only partials in the device passband feed the stereo pickup and shared soundboard. For each of three treble keys at velocity 120 we rendered four arms. Two run at device rate, with truncated or extended contact. Two run at 4× rate, with the same extended contact topology and either full or device-band radiation. The coordinate counts agree in all three extended-contact arms. All arms use the same pack text and seed 17. The table gives common-band RMS differences relative to the full 4× reference. [Per-arm mechanics, stereo hashes and comparisons](contact-band-controls.json)
+
+| Device rate | MIDI note | Device-band contact | Extended contact |
+| --- | ---: | ---: | ---: |
+| 44.1 kHz | 90 | 0.0298 | 0.0092 |
+| 44.1 kHz | 101 | 0.1523 | 0.0787 |
+| 44.1 kHz | 108 | 0.9245 | 0.2222 |
+| 48 kHz | 90 | 0.0185 | 0.0077 |
+| 48 kHz | 101 | 0.1460 | 0.0669 |
+| 48 kHz | 108 | 0.5323 | 0.2044 |
+
+For C8 the improvement persists against the 4× solver with device-band radiation (0.9270 to 0.2228 at 44.1 kHz, 0.5330 to 0.2047 at 48 kHz). The remaining error measures convergence across rates and leaves aliasing and perceptual acceptance open. To reproduce the four 48 kHz C8 arms, build the full_keyboard_probe example at the experiment revision and run:
+
+~~~sh
+full_keyboard_probe 48000 108 120 work/treble/truncated
+full_keyboard_probe 48000 108 120 work/treble/contact 48000 192000
+full_keyboard_probe 192000 108 120 work/treble/full
+full_keyboard_probe 192000 108 120 work/treble/fixed-pickup 48000 192000
+~~~
+
+Use the end-of-step alignment, FIR and FFT routine in scripts/review-full-keyboard.py on the resulting stereo float files.
+
+### Playback model cc2bfda
+
+The normal Web and offline hosts now compile separate radiation and hammer-contact bands from the same scale. The output guard checks all tunable polarizations. Higher partials below the four-substep solver guard can absorb and return hammer work. Their pickups and reciprocal soundboard projections are zero. The model parser validates these partials at the solver rate and the audible subset at the output rate. C8 retains nine additional contact partials at each device rate. An impulse at the soundboard port leaves them at zero energy, while a hammer impulse excites them in the compiled engine test.
+
+The integrated C8 model has common-band RMS errors of 0.2575 at 44.1 kHz and 0.2262 at 48 kHz against its own full 4× render. This high-rate renderer can itself retain mechanical partials above its pickup band. Against the 4× render with identical coordinates and pickup projections, the errors are 0.2228 and 0.2047. The fixed-reference experiment above and this current-version comparison use different full-band controls. The six local probe conditions each have one contact, finite stereo and a sampled system energy residual below 1.8e−13 J. [Integrated measurements](integrated-contact-band.json)
+
+The simultaneous 88-key burst retained all 221 strings and used 7,050/7,068 coordinates at 44.1/48 kHz. Engine state remained 1,221,136 bytes. The callback performed zero allocations and frees. Peak magnitudes in the first 256 frames were 0.3144/0.3096 and sampled energy balance errors were 9.47e−13/9.12e−13 J.
+
+The integrated native smoke run at cc2bfda missed 1,024 of 1,024 deadlines on the shared Windows device. Case medians were 10.15–17.69 periods and the slowest callback took 46.82 periods. Offline renders were running on the machine. The revision-pinned report passed structural validation and failed the absolute budget. [Timing JSON and ordered trace](windows-contact-pedal.zip)
