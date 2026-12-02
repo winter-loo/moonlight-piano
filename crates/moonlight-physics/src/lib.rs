@@ -105,4 +105,24 @@ mod tests {
     }
 }
 
+pub mod soundboard;
 pub mod unison;
+
+fn midpoint_modal_coefficients(
+    mass: f64,
+    frequency_hz: f64,
+    t60_seconds: f64,
+    h: f64,
+) -> (f64, f64) {
+    // Invert the midpoint pole map so a free coordinate has the
+    // prescribed damped frequency and amplitude decay at this step size.
+    let radius = 10_f64.powf(-3.0 * h / t60_seconds);
+    let phase = std::f64::consts::TAU * frequency_hz * h;
+    let denominator = (1.0 - radius).powi(2) + 4.0 * radius * (phase * 0.5).cos().powi(2);
+    let sigma = 2.0 * (1.0 - radius * radius) / (h * denominator);
+    let omega = 4.0 * radius * phase.sin() / (h * denominator);
+    let stiffness = mass * (sigma * sigma + omega * omega);
+    let resistance = 2.0 * mass * sigma;
+
+    (stiffness, resistance)
+}

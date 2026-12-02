@@ -133,6 +133,19 @@ impl<const N: usize> UnisonPartial<N> {
             .sum()
     }
 
+    pub fn bridge_inverse_mass_per_kg(&self) -> f64 {
+        self.axes
+            .iter()
+            .map(|axis| axis.bridge * axis.bridge / axis.mass)
+            .sum()
+    }
+
+    pub fn apply_bridge_impulse(&mut self, impulse_ns: f64) {
+        for (axis, v) in self.axes.iter().zip(&mut self.velocity) {
+            *v += impulse_ns * axis.bridge / axis.mass;
+        }
+    }
+
     pub fn contact_position_m(&self) -> f64 {
         self.axes
             .iter()
