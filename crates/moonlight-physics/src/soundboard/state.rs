@@ -66,7 +66,19 @@ impl<const P: usize, M: AsRef<[Mode<P>]> + AsMut<[Mode<P>]>> BoardState<P, M> {
     /// Implicit midpoint coupling of a string port with the local board velocity.
     /// Equal and opposite impulses dissipate R * dt * midpoint_slip².
     pub fn couple(&mut self, port: usize, strings: &mut impl BridgePort) -> Option<Exchange> {
-        let &rh = self.resistance_step.get(port)?;
+        self.couple_scaled(port, strings, 1.0)
+    }
+
+    pub fn couple_scaled(
+        &mut self,
+        port: usize,
+        strings: &mut impl BridgePort,
+        amount: f64,
+    ) -> Option<Exchange> {
+        if !(0.0..=1.0).contains(&amount) {
+            return None;
+        }
+        let rh = self.resistance_step.get(port)? * amount;
         if rh == 0.0 {
             return Some(Exchange::default());
         }

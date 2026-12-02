@@ -295,6 +295,7 @@ impl RenderInstrument for UnisonKeyboard<'_> {
                     key.target_width = f64::from(width);
                 }
             }
+            PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),
             PianoEventKind::Sustain { .. } => {
                 for key in self.keys.iter_mut() {
@@ -316,21 +317,34 @@ impl RenderInstrument for UnisonKeyboard<'_> {
     }
 }
 
+pub struct CouplingControl {
+    pub amount: f64,
+    pub target: f64,
+    pub increment: f64,
+}
+
 pub struct BoardKeyboard<'a> {
     pub strings: UnisonKeyboard<'a>,
     pub board: BoardState<13, &'a mut [Mode<13>]>,
     pub gain: f64,
     pub dissipated: &'a mut f64,
+    pub coupling: &'a mut CouplingControl,
 }
 
 impl BoardKeyboard<'_> {
     fn stereo_frame(&mut self) -> [f64; 2] {
+        let control = &mut self.coupling;
+        if control.amount < control.target {
+            control.amount = (control.amount + control.increment).min(control.target);
+        } else if control.amount > control.target {
+            control.amount = (control.amount - control.increment).max(control.target);
+        }
         let mut dry = 0.0;
         for (port, key) in self.strings.keys.iter_mut().enumerate() {
             let exchange = match &mut key.group {
-                Courses::Single(g) => self.board.couple(port, g),
-                Courses::Double(g) => self.board.couple(port, g),
-                Courses::Triple(g) => self.board.couple(port, g),
+                Courses::Single(g) => self.board.couple_scaled(port, g, control.amount),
+                Courses::Double(g) => self.board.couple_scaled(port, g, control.amount),
+                Courses::Triple(g) => self.board.couple_scaled(port, g, control.amount),
             };
             if let Some(work) = exchange {
                 key.sounded |= work.impulse_ns != 0.0;
@@ -379,10 +393,19 @@ impl BoardKeyboard<'_> {
 
 impl RenderInstrument for BoardKeyboard<'_> {
     fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError> {
+        if let PianoEventKind::BoardCoupling { amount } = event.kind {
+            return if (0.0..=1.0).contains(&amount) {
+                Ok(())
+            } else {
+                Err(RenderError::UnsupportedControl)
+            };
+        }
         self.strings.validate_event(event)
     }
     fn apply_event(&mut self, event: PianoEvent) {
-        if matches!(event.kind, PianoEventKind::Reset) {
+        if let PianoEventKind::BoardCoupling { amount } = event.kind {
+            self.coupling.target = f64::from(amount);
+        } else if matches!(event.kind, PianoEventKind::Reset) {
             self.reset();
         } else {
             self.strings.apply_event(event);
@@ -398,6 +421,8 @@ impl RenderInstrument for BoardKeyboard<'_> {
     fn reset(&mut self) {
         self.strings.reset();
         self.board.reset();
+        self.coupling.amount = 1.0;
+        self.coupling.target = 1.0;
         *self.dissipated = 0.0;
     }
 }

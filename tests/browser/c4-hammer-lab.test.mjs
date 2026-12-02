@@ -120,6 +120,11 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
     return Number.parseFloat(field?.nextElementSibling?.textContent) > 0 && document.querySelectorAll("meter").length === 9;
   });
   assert.equal(await value("振动模态").innerText(), "9 / 9");
+  await page.getByRole("button", {name: "同一和弦 · 断开琴桥"}).click();
+  await waitValue("振动模态", "0 / 9");
+  await waitValue("活动 voice", "6");
+  await page.getByRole("button", {name: "同一和弦 · 接通琴桥"}).click();
+  await waitValue("振动模态", "9 / 9");
   assert.equal(await value("queue overflow").innerText(), "0");
 
   // Switching back preserves the accepted default engine's controls.

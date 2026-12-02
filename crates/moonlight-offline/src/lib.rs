@@ -119,6 +119,9 @@ pub fn parse_events(input: &str, total_frames: u64) -> Result<Vec<PianoEvent>, O
                 note,
                 velocity: value,
             },
+            "board_coupling" if (0.0..=1.0).contains(&value) => {
+                PianoEventKind::BoardCoupling { amount: value }
+            }
             "unison_width" if (0.0..=2.0).contains(&value) => {
                 PianoEventKind::UnisonWidth { width: value }
             }

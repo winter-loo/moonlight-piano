@@ -219,6 +219,7 @@ struct InstalledBoard {
     model: moonlight_physics::soundboard::Soundboard<OCTAVE_KEYS>,
     gain: f64,
     dissipated: f64,
+    coupling: unison::CouplingControl,
 }
 
 impl InstalledBoard {
@@ -228,6 +229,7 @@ impl InstalledBoard {
             board: self.model.borrow_mut(),
             gain: self.gain,
             dissipated: &mut self.dissipated,
+            coupling: &mut self.coupling,
         }
     }
 }
@@ -376,6 +378,11 @@ impl OctaveEngine {
                         Box::new(InstalledBoard {
                             model,
                             gain: spec.output_gain,
+                            coupling: unison::CouplingControl {
+                                amount: 1.0,
+                                target: 1.0,
+                                increment: 50.0 / f64::from(rate),
+                            },
                             dissipated: 0.0,
                         })
                     })

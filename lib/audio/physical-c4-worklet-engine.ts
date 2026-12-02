@@ -150,6 +150,8 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
         if (this.mode === "basic" && (event.note < 21 || event.note > 108)) throw new RangeError("The basic piano supports MIDI 21–108.");
       } else if (event.type === "parameter" && event.parameterId === "unison-width") {
         if ((this.mode !== "unison" && this.mode !== "board") || event.value < 0 || event.value > 2) throw new RangeError("Unison width requires the unison model and a value from 0 to 2.");
+      } else if (event.type === "parameter" && event.parameterId === "board-coupling") {
+        if (this.mode !== "board" || event.value < 0 || event.value > 1) throw new RangeError("Board coupling requires the shared board and a value from 0 to 1.");
       } else if (event.type === "sostenuto" || event.type === "una-corda") {
         throw new Error(`${event.type} is not yet supported by ${this.label}.`);
       }
@@ -160,8 +162,8 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       const immediate = !event.time || event.time.kind === "now";
       const nominal = Math.round(resolveEventTimeSeconds(event.time, clock) * context.sampleRate);
       const frame = immediate ? Math.max(nominal, clock.currentSampleFrame + leadFrames) : nominal;
-      if (event.type === "parameter" && event.parameterId === "unison-width") {
-        node.port.postMessage({ type: "event", frame, kind: 5, note: 0, value: event.value });
+      if (event.type === "parameter" && (event.parameterId === "unison-width" || event.parameterId === "board-coupling")) {
+        node.port.postMessage({ type: "event", frame, kind: event.parameterId === "board-coupling" ? 6 : 5, note: 0, value: event.value });
         continue;
       }
       if (event.type === "sustain") {

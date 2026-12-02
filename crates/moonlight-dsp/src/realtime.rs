@@ -153,6 +153,7 @@ pub enum PianoEventKind {
     NoteOff { note: u8, release_velocity: f32 },
     Sustain { position: f32 },
     UnisonWidth { width: f32 },
+    BoardCoupling { amount: f32 },
     Reset,
 }
 
@@ -323,7 +324,9 @@ impl KeyAction {
                 release_velocity,
             } => (note, release_velocity),
             PianoEventKind::Reset => return Ok(()),
-            PianoEventKind::UnisonWidth { .. } => return Err(RenderError::UnsupportedControl),
+            PianoEventKind::UnisonWidth { .. } | PianoEventKind::BoardCoupling { .. } => {
+                return Err(RenderError::UnsupportedControl)
+            }
             PianoEventKind::Sustain { position } => {
                 return if (0.0..=1.0).contains(&position) {
                     Ok(())
@@ -352,7 +355,7 @@ impl KeyAction {
                 self.key_down = false;
                 self.closing_speed = 20.0 + 60.0 * f64::from(release_velocity).clamp(0.0, 1.0);
             }
-            PianoEventKind::UnisonWidth { .. } => {}
+            PianoEventKind::UnisonWidth { .. } | PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),
             PianoEventKind::Sustain { position } => self.pedal_lift = f64::from(position),
         }
@@ -763,7 +766,7 @@ impl RenderInstrument for KeyboardState {
                     self.sounded[index] |= self.keys[index].action.hammer_active;
                 }
             }
-            PianoEventKind::UnisonWidth { .. } => {}
+            PianoEventKind::UnisonWidth { .. } | PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),
             PianoEventKind::Sustain { .. } => {
                 for key in &mut self.keys {

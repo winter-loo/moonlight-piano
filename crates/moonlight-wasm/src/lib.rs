@@ -254,6 +254,9 @@ pub extern "C" fn moonlight_process_block(
                 5 => PianoEventKind::UnisonWidth {
                     width: source.value,
                 },
+                6 => PianoEventKind::BoardCoupling {
+                    amount: source.value,
+                },
                 _ => return 7,
             };
             *event = PianoEvent { frame, kind };
