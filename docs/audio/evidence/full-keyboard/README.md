@@ -125,6 +125,8 @@ At ca7c16f, all 88 keys produced successively higher held RMS at velocities 24, 
 
 ## Treble hammer excitation at soft strikes
 
+The earlier ca7c16f baseline scan is also complete at 48 kHz. All keys increased held RMS across the two tested velocity steps. As at 44.1 kHz, 59 pitch measurements were outside the one-cent inspection band or unresolved. The largest low-velocity adjacent steps were −13.57 dB from 97 to 98 and +13.49 dB from 104 to 105. The largest full-band 4× relative RMS discrepancy was 1.1763 at MIDI 106. [All 264 device and 88 reference captures at 48 kHz](baseline-48000-scan.zip)
+
 The 44.1 kHz sweep of the extended-contact model before the stiffness change covers 264 device renders and 176 high-rate controls. Every key increased held RMS at each of the two velocity steps. Sixty short-window pitch measurements were outside the one-cent inspection band or unresolved. The maximum common-band RMS discrepancy against the full 4× reference was 0.4691 at MIDI 106, followed by 0.3606 at 107. The largest sampled system energy residual was 3.98e−13 J. The acoustic and high-rate metrics were recomputed from the hashed raw captures. [Pre-change extended-contact sweep](contact-44100-scan.zip)
 
 With the extended contact band, the two largest weak-strike discrepancies are already visible in the hammer force. At 44.1 kHz and MIDI velocity 24, we sampled the contact force, struck-key energy and stereo output at the end of every device frame for the first 20 ms. We projected the force onto the nominal fundamental and normalized its magnitude by the total impulse. The 176.4 kHz reference repeats the strike with identical mechanical and radiation bandwidths. The levels below use the same pickup and gain for all four notes.
@@ -153,6 +155,15 @@ Run `scripts/review-full-keyboard.py --model continuous/continuous.mlpiano --not
 The pack used by the full-keyboard offline renderer and the WebAssembly engine now applies the C6-anchored stiffness curve. The generator changes 24 felt stiffnesses from MIDI 85 to 108. The hammer masses, damping, pickup and gain retain their previous values. With the generator's full-precision inputs the normalized pack text SHA-256 is `e9ebc4d4ef9347f795f17e0892973f91c90538a65cec5f32c3d1368d9a2df458`. Eleven serialized stiffness coefficients differ from the explicit experimental pack by at most 7.64e−12 relative, because that experiment started with the rounded values in a saved pack.
 
 Repeating all 40 device and reference captures through the compiled pack reproduced 32 stereo buffers byte for byte. The maximum absolute sample difference from the experimental pack was 1.87e−9, with a maximum relative RMS difference of 4.63e−10. The two weak-strike steps in the compiled pack remain +1.22 and +0.96 dB at 44.1 kHz and +1.22 and +0.95 dB at 48 kHz. A0–C8 pedal gestures in the scalar WebAssembly host and native PCM16 render matched within half a PCM16 step at 64- and 512-frame blocks on both device rates. [Compiled-pack captures, hashes and per-buffer differences](playback-treble-acoustic.zip)
+
+The complete before/after comparison spans all 26 keys from B5 through C8. It uses the extended-contact pre-change pack and the explicit C6 candidate. All 312 stereo captures and mechanics records were hash-verified. The twelve unaffected B5 and C6 captures matched across builds. Both packs produced monotonically increasing held RMS at velocities 24, 80 and 120 on every tested key. The table gives the largest absolute adjacent-key held-level step at each velocity over this register.
+
+| Device rate | MIDI velocity | Previous (dB) | C6 candidate (dB) |
+| --- | ---: | ---: | ---: |
+| 44.1 kHz | 24 / 80 / 120 | 14.00 / 9.46 / 5.46 | 6.51 / 1.26 / 0.46 |
+| 48 kHz | 24 / 80 / 120 | 14.06 / 9.33 / 5.44 | 6.52 / 1.32 / 0.48 |
+
+MIDI 106 and 107 had the largest pre-change 44.1 kHz full-band discrepancies. On the compiled C6 pack at velocity 120, their common-band relative RMS errors against full 4× were 0.1412 and 0.1662 at 44.1 kHz, and 0.1227 and 0.1456 at 48 kHz. [Register measurements, high-rate controls and verified hashes](treble-register-comparison.zip)
 
 The choice also reflects the behavior of an earlier transition starting at C5. At velocity 24 it improved the B5–C6 crossing but moved a −8.86 dB step in the 10–20 ms stereo RMS to MIDI 94→95. In a separate control with a 32-fold C8 stiffness multiplier, the 94→95 step was −11.70 dB. Scaling the felt damping as stiffness to the three-quarter power instead produced a +8.52 dB step at 95→96. For a cubic elastic force and damping proportional to squared compression times velocity, this scaling holds the dimensionless loss constant at fixed hammer mass and incoming speed. None of the C5 variants improved the worst weak-strike transition relative to the C6 study. The C6 choice still has a −6.51 dB held-level step into C6. It remains an uncalibrated development instrument.
 
