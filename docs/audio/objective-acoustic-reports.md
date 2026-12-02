@@ -282,3 +282,13 @@ Pool squared samples from both channels without downmixing. For each file comput
 | C4 | HouseORTF | 1,490,592 | -3.98 | -4.08 to -3.83 |
 | C7 | PianoBar | 368,304 | -7.79 | -9.01 to -7.79 |
 | C7 | HouseORTF | 368,064 | -12.92 | -13.87 to -10.63 |
+
+
+The six independent per-file reports use the normal registry and analysis commands. For example, reproduce the inside-piano C4 case from the repository root:
+
+~~~sh
+node scripts/prepare-acoustic-analysis.mjs --case bitklavier-grand-piano-bar-c4-v8 --output work/acoustic-analysis/c4-piano-bar-job.json
+python -m tools.acoustics.cli --manifest work/acoustic-analysis/c4-piano-bar-job.json --output work/acoustic-analysis/reference-c4-piano-bar
+~~~
+
+In each JSON report, `cases[0].measurement.fileWindowLevels` contains both absolute window levels and their within-file change for every offset. The analysis workflow publishes all six reports. The registry pins each file and the publisher's license notice to its own Princeton deposit and assigns the audio to cross-piano development validation.

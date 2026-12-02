@@ -69,7 +69,7 @@ class EvidenceCli(unittest.TestCase):
         output = self.root/'reports/one'
         main(['--manifest', str(path), '--output', str(output)])
         parsed = json.loads(Path(str(output)+'.json').read_text())
-        self.assertEqual(parsed['toolVersion'], '0.1.0')
+        self.assertEqual(parsed['toolVersion'], '0.1.1')
         self.assertIn('not LUFS', Path(str(output)+'.md').read_text())
 
 

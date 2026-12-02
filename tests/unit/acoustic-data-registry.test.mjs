@@ -37,6 +37,19 @@ test("the committed registry and sealed-access protocol validate", async () => {
   assert.equal(result.holdout.access.reveal, "one-shot-after-candidate-freeze");
 });
 
+test("Princeton DOI sources bind each recording to its own catalogued deposit", async () => {
+  const [registry, policy, splits, holdout] = await fixtureDocuments();
+  const source = registry.sources.find(item => item.id === "bitklavier-grand-piano-bar");
+  const url = source.assets[0].url;
+  for (const invalid of [url.replace("r75s-9j74/36", "5d16-w750/389"), url.replace("/36/", "/36/../"), url + "?revision=latest"]) {
+    source.assets[0].url = invalid;
+    assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /declared Princeton deposit/);
+  }
+  source.assets[0].url = url;
+  source.origin.distributionCommit = "0".repeat(40);
+  assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /one reviewed Princeton deposit/);
+});
+
 test("Git blob integrity detects byte changes", async () => {
   const [registry] = await fixtureDocuments();
   const asset = registry.sources[0].assets[0];

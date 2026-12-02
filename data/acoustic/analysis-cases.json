@@ -216,6 +216,102 @@
         "Two separately published positions share note and layer labels. Same-take clock alignment is not documented.",
         "The source does not provide gain calibration, microphone coordinates or exact geometry."
       ]
+    },
+    {
+      "id": "bitklavier-grand-piano-bar-a0-v8",
+      "assetReference": "bitklavier-grand-piano-bar:a0-v8",
+      "conditions": {
+        "note": 21,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "Earthworks omni pair inside the piano near the hammers",
+        "instrument": "Steinway D, Taplin Auditorium, lid open",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Published loudness layer 8 of 16. Actual MIDI velocity, hammer speed, key release and pedal state are unknown.",
+        "Original setup used 18 channels. The edited files lack original take IDs, common-clock attack offsets and calibrated gain."
+      ]
+    },
+    {
+      "id": "bitklavier-grand-piano-bar-c4-v8",
+      "assetReference": "bitklavier-grand-piano-bar:c4-v8",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "Earthworks omni pair inside the piano near the hammers",
+        "instrument": "Steinway D, Taplin Auditorium, lid open",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Published loudness layer 8 of 16. Actual MIDI velocity, hammer speed, key release and pedal state are unknown.",
+        "Original setup used 18 channels. The edited files lack original take IDs, common-clock attack offsets and calibrated gain."
+      ]
+    },
+    {
+      "id": "bitklavier-grand-piano-bar-c7-v8",
+      "assetReference": "bitklavier-grand-piano-bar:c7-v8",
+      "conditions": {
+        "note": 96,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "Earthworks omni pair inside the piano near the hammers",
+        "instrument": "Steinway D, Taplin Auditorium, lid open",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Published loudness layer 8 of 16. Actual MIDI velocity, hammer speed, key release and pedal state are unknown.",
+        "Original setup used 18 channels. The edited files lack original take IDs, common-clock attack offsets and calibrated gain."
+      ]
+    },
+    {
+      "id": "bitklavier-grand-house-ortf-a0-v8",
+      "assetReference": "bitklavier-grand-house-ortf:a0-v8",
+      "conditions": {
+        "note": 21,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "Schoeps CMC64 ORTF at the stage edge, audience perspective",
+        "instrument": "Steinway D, Taplin Auditorium, lid open",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Published loudness layer 8 of 16. Actual MIDI velocity, hammer speed, key release and pedal state are unknown.",
+        "Original setup used 18 channels. The edited files lack original take IDs, common-clock attack offsets and calibrated gain."
+      ]
+    },
+    {
+      "id": "bitklavier-grand-house-ortf-c4-v8",
+      "assetReference": "bitklavier-grand-house-ortf:c4-v8",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "Schoeps CMC64 ORTF at the stage edge, audience perspective",
+        "instrument": "Steinway D, Taplin Auditorium, lid open",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Published loudness layer 8 of 16. Actual MIDI velocity, hammer speed, key release and pedal state are unknown.",
+        "Original setup used 18 channels. The edited files lack original take IDs, common-clock attack offsets and calibrated gain."
+      ]
+    },
+    {
+      "id": "bitklavier-grand-house-ortf-c7-v8",
+      "assetReference": "bitklavier-grand-house-ortf:c7-v8",
+      "conditions": {
+        "note": 96,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "Schoeps CMC64 ORTF at the stage edge, audience perspective",
+        "instrument": "Steinway D, Taplin Auditorium, lid open",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Published loudness layer 8 of 16. Actual MIDI velocity, hammer speed, key release and pedal state are unknown.",
+        "Original setup used 18 channels. The edited files lack original take IDs, common-clock attack offsets and calibrated gain."
+      ]
     }
   ]
 }

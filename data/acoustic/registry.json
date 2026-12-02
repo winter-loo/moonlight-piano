@@ -460,6 +460,180 @@
           "commitPolicy": "never-commit"
         }
       ]
+    },
+    {
+      "id": "bitklavier-grand-piano-bar",
+      "title": "bitKlavier Grand Steinway D, PianoBar",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Dan Trueman and the bitKlavier Grand recording team, Princeton University",
+        "instrument": "Steinway D, Taplin Auditorium, lid open",
+        "canonicalUrl": "https://doi.org/10.34770/r75s-9j74",
+        "distributionRepository": "Princeton Data Commons",
+        "distributionDoi": "10.34770/r75s-9j74"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license-readme",
+        "attribution": "bitKlavier Grand. Recorded by Andrés Villalta, played by Matt Wang, edited by Jeff Gordon, Katie Chou, Christien Ayers, Matt Wang and Dan Trueman, produced by Dan Trueman. Princeton University. DOI 10.34770/r75s-9j74, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Use the published 48 kHz stereo files for cross-piano validation. Preserve the source file names, mic positions and ordinal layer.",
+        "The publisher trimmed onsets, applied fades, denoised and adjusted gains. Measure changes within each edited file; raw inter-microphone delay and level are unknown."
+      ],
+      "assets": [
+        {
+          "id": "a0-v8",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "A0v8.wav",
+          "url": "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/r75s-9j74/36/bitKlavierGrand_PianoBar_48k24b/A0v8.wav",
+          "expectedBytes": 11225116,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "2fe954488652d5f806eb44a8bafd40ac24fd2231",
+            "sha256": "095d53769925e8255a0b33484a2700f8a7f9bd0b25eb62266e6cc6f4842136c8"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c4-v8",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "C4v8.wav",
+          "url": "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/r75s-9j74/36/bitKlavierGrand_PianoBar_48k24b/C4v8.wav",
+          "expectedBytes": 8947036,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4488d415fd7706ee1849fbf0dd0fe0dd6e81a2bf",
+            "sha256": "8ae4f52b989ba9760d3b360da571135baa03245f71e9cd6477c09e1cff65172f"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c7-v8",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "C7v8.wav",
+          "url": "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/r75s-9j74/36/bitKlavierGrand_PianoBar_48k24b/C7v8.wav",
+          "expectedBytes": 2211004,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e660e14ffd282b7bf493d941edf3416361a8b327",
+            "sha256": "6d637c8bc41f8644e3f72044dc89c88a8b2fdcfc4599ac69d1b503045fd483e3"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "license-readme",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "README.txt",
+          "url": "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/r75s-9j74/36/README.txt",
+          "expectedBytes": 10588,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "66ab090a84827ea8dc0ff9904fbe479fbbc87902",
+            "sha256": "5c4c403098f6a813c3243847f0ff6dc237c528fcaf88823845350f74a6cab875"
+          },
+          "commitPolicy": "never-commit"
+        }
+      ]
+    },
+    {
+      "id": "bitklavier-grand-house-ortf",
+      "title": "bitKlavier Grand Steinway D, HouseORTF",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Dan Trueman and the bitKlavier Grand recording team, Princeton University",
+        "instrument": "Steinway D, Taplin Auditorium, lid open",
+        "canonicalUrl": "https://doi.org/10.34770/5d16-w750",
+        "distributionRepository": "Princeton Data Commons",
+        "distributionDoi": "10.34770/5d16-w750"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license-readme",
+        "attribution": "bitKlavier Grand. Recorded by Andrés Villalta, played by Matt Wang, edited by Jeff Gordon, Katie Chou, Christien Ayers, Matt Wang and Dan Trueman, produced by Dan Trueman. Princeton University. DOI 10.34770/5d16-w750, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Use the published 48 kHz stereo files for cross-piano validation. Preserve the source file names, mic positions and ordinal layer.",
+        "The publisher trimmed onsets, applied fades, denoised and adjusted gains. Measure changes within each edited file; raw inter-microphone delay and level are unknown."
+      ],
+      "assets": [
+        {
+          "id": "a0-v8",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "A0v8.wav",
+          "url": "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/5d16-w750/389/bitKlavierGrand_HouseORTF_48k24b/A0v8.wav",
+          "expectedBytes": 11223964,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "5804a5243f7490a67fd777738e69586ee138fc6a",
+            "sha256": "3bdcefa817d9b0758dbd2c81d934f76909bb695394441becb870e0acb84f181e"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c4-v8",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "C4v8.wav",
+          "url": "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/5d16-w750/389/bitKlavierGrand_HouseORTF_48k24b/C4v8.wav",
+          "expectedBytes": 8944732,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f31af6d91c1709be1f246d1688870e6c4c61b2a5",
+            "sha256": "7ffb7970340fef0cec87b6eb2f17a5ff2dffdaf659bd1ef2c685af4539502ab5"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c7-v8",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "C7v8.wav",
+          "url": "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/5d16-w750/389/bitKlavierGrand_HouseORTF_48k24b/C7v8.wav",
+          "expectedBytes": 2209564,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a83ffe6fdfb61356e2894df33aafaac6d09cacd3",
+            "sha256": "f5ec4b13725f8eaf38fb8f9f2f9296cfd6c338ce6b13e46ac884fada94788dbb"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "license-readme",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "README_HouseORTF.txt",
+          "url": "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/5d16-w750/389/README_HouseORTF.txt",
+          "expectedBytes": 10779,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "ce4f5f5932133633940e0f81c1fd2798e1750fe6",
+            "sha256": "6e81c0c3e0f0cb910ecbea9a2ddbff2a6d17e26fb72af378f3e5222155d976fb"
+          },
+          "commitPolicy": "never-commit"
+        }
+      ]
     }
   ]
 }

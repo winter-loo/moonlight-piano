@@ -191,6 +191,7 @@ def markdown(report):
                   f"Attack: `{json.dumps(m['attack'], sort_keys=True)}`", '',
                   f"Early / late decay: `{json.dumps(m['decay'], sort_keys=True)}`", '',
                   f"Levels (not LUFS): `{json.dumps(m['levels'], sort_keys=True)}`", '',
+                  f"Channel-pooled early and late windows from file start: `{json.dumps(m['fileWindowLevels'], sort_keys=True)}`", '',
                   f"Spectral power centroid: {m['spectralCentroidHz']:.3f} Hz.", '',
                   f"Beating: `{json.dumps(m['beating'], sort_keys=True)}`", '',
                   f"Release: `{json.dumps(m['release'], sort_keys=True)}`", '',

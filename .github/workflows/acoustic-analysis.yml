@@ -64,6 +64,13 @@ jobs:
             node scripts/prepare-acoustic-analysis.mjs --case "$case_id" --output "work/acoustic-analysis/$case_id-job.json"
             python3 -m tools.acoustics.cli --manifest "work/acoustic-analysis/$case_id-job.json" --output "work/acoustic-analysis/reference-$case_id"
           done
+          for view in piano-bar house-ortf; do
+            for note in a0 c4 c7; do
+              case_id="bitklavier-grand-$view-$note-v8"
+              node scripts/prepare-acoustic-analysis.mjs --case "$case_id" --output "work/acoustic-analysis/$case_id-job.json"
+              python3 -m tools.acoustics.cli --manifest "work/acoustic-analysis/$case_id-job.json" --output "work/acoustic-analysis/reference-$case_id"
+            done
+          done
           node scripts/acoustic-data-registry.mjs ingest --source vienna-4x22-chopin-op38-p01
           python3 -m tools.acoustics.vienna
           test -z "$(git ls-files -- work/acoustic-data/raw work/acoustic-analysis/fixtures)"
