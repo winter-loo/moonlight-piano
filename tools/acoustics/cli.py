@@ -43,7 +43,12 @@ def read_case(case, job_directory):
             raise ValueError('recording duration exceeds analysis budget')
         if len(audio)*audio.channels > MAX_DECODED_SCALARS:
             raise ValueError('decoded recording exceeds scalar memory budget')
+        channel = recording.get('channel')
+        if channel is not None and (type(channel) is not int or not 0 <= channel < audio.channels):
+            raise ValueError('invalid recording channel')
         samples = audio.read(dtype='float64', always_2d=True)
+        if channel is not None:
+            samples = samples[:, channel:channel + 1]
         rate = int(audio.samplerate)
     return samples, rate
 
@@ -98,8 +103,11 @@ def create_report(job_path, *, rendered_rate=48000, config=None, command=None):
     for case in job['cases']:
         samples, rate = read_case(case, job_path.parent)
         measurement = analyze_note(samples, rate, case['conditions'], rendered_rate=rendered_rate, config=config)
-        results.append({'id': case['id'], 'role': case['role'], 'provenance': case['provenance'],
-                        'recordingSha256': case['recording']['sha256'], 'measurement': measurement})
+        result = {'id': case['id'], 'role': case['role'], 'provenance': case['provenance'],
+                  'recordingSha256': case['recording']['sha256'], 'measurement': measurement}
+        if 'channel' in case['recording']:
+            result['sourceChannel'] = case['recording']['channel']
+        results.append(result)
     measurements = {case['id']: case['measurement'] for case in results}
     comparisons = []
     for item in job.get('comparisons', []):
@@ -112,8 +120,18 @@ def create_report(job_path, *, rendered_rate=48000, config=None, command=None):
             b, other_rate = read_case(changed, job_path.parent)
             if rate != other_rate:
                 raise ValueError('paired observations require the same native sample rate')
+            reference_recording, changed_recording = reference['recording'], changed['recording']
+            same_capture = (
+                item['kind'] == 'microphones'
+                and reference_recording['sha256'] == changed_recording['sha256']
+                and reference_recording.get('channel') is not None
+                and changed_recording.get('channel') is not None
+                and reference_recording['channel'] != changed_recording['channel']
+            )
             for key in ('note', 'velocity', 'pedal', 'instrument'):
-                if reference['conditions'].get(key) is None or reference['conditions'][key] != changed['conditions'].get(key):
+                value = reference['conditions'].get(key)
+                shared_unknown = same_capture and key in ('velocity', 'pedal')
+                if value != changed['conditions'].get(key) or (value is None and not shared_unknown):
                     raise ValueError(f'paired observations need matched known {key}')
             reference_mic = reference['conditions'].get('microphone')
             changed_mic = changed['conditions'].get('microphone')
@@ -123,8 +141,10 @@ def create_report(job_path, *, rendered_rate=48000, config=None, command=None):
                 if not reference_mic_known or not changed_mic_known or reference_mic == changed_mic:
                     raise ValueError('microphone comparison requires known distinct microphone identities')
                 sync_group = reference.get('synchronizedTakeId')
-                synchronized = bool(sync_group) and sync_group == changed.get('synchronizedTakeId')
+                synchronized = same_capture or (bool(sync_group) and sync_group == changed.get('synchronizedTakeId'))
                 value = compare_microphones(a, b, rate, synchronized=synchronized)
+                if same_capture:
+                    value['synchronization'] = 'shared-recording-channels'
             else:
                 if not reference_mic_known or not changed_mic_known or reference_mic != changed_mic:
                     raise ValueError('sympathetic comparison requires one known matched microphone')
@@ -148,7 +168,7 @@ def create_report(job_path, *, rendered_rate=48000, config=None, command=None):
             'limitations': [
                 'Synthetic validation proves estimator behavior, not professional piano sound quality.',
                 'Unknown recording velocity, note-off, pedal, or microphone metadata are not inferred.',
-                'Levels are RMS/peak dBFS, not calibrated SPL or BS.1770 integrated LUFS.',
+                'Integrated LUFS measures the digital file at its supplied gain. Acoustic SPL needs calibration.',
                 'Source-native high-rate analysis is available; upsampling cannot recover absent partials.',
                 'Phase/delay requires same-take synchronization; measured transfer includes room and microphones.'],
             'cases': results, 'comparisons': comparisons}
@@ -162,6 +182,10 @@ def markdown(report):
              shlex.join(report['reproduceCommand']), '```', '', '## Measurements', '']
     for case in report['cases']:
         m = case['measurement']
+        levels = m['levels']
+        loudness = (f"{levels['integratedLufs']:.2f} LUFS ({levels['includedBlocks']} of "
+                    f"{levels['gatingBlocks']} blocks included)" if levels['integratedLufs'] is not None
+                    else f"unavailable ({levels['lufsReason']})")
         lines += [f"### {case['id']}", '',
                   f"Conditions: `{json.dumps(m['conditions'], sort_keys=True)}`", '',
                   f"Recording SHA-256: `{case['recordingSha256']}`", '',
@@ -170,7 +194,9 @@ def markdown(report):
                   f"Inharmonicity: `{json.dumps(m['inharmonicity'], sort_keys=True)}`", '',
                   f"Attack: `{json.dumps(m['attack'], sort_keys=True)}`", '',
                   f"Early / late decay: `{json.dumps(m['decay'], sort_keys=True)}`", '',
-                  f"Levels (not LUFS): `{json.dumps(m['levels'], sort_keys=True)}`", '',
+                  f"RMS {levels['rmsDbfs']:.2f} dBFS, sample peak {levels['peakDbfs']:.2f} dBFS.",
+                  f"Integrated loudness is {loudness}.", '',
+                  f"Channel-pooled early and late windows from file start: `{json.dumps(m['fileWindowLevels'], sort_keys=True)}`", '',
                   f"Spectral power centroid: {m['spectralCentroidHz']:.3f} Hz.", '',
                   f"Beating: `{json.dumps(m['beating'], sort_keys=True)}`", '',
                   f"Release: `{json.dumps(m['release'], sort_keys=True)}`", '',

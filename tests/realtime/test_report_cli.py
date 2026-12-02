@@ -92,6 +92,15 @@ class ReportContract(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('not release baselines', result.stderr)
 
+    def test_thread_cycle_trace_metadata_and_comparison(self):
+        old = fixture()
+        old['os'] = 'windows'
+        current = dict(old, threadCycleTrace=True, cycleTraceBufferBytes=800000)
+        self.assertEqual(self.run_check(current).returncode, 0)
+        self.assertIn('instrumentation changed', self.run_check(current, old).stderr)
+        current['cycleTraceBufferBytes'] = 0
+        self.assertIn('trace memory mismatch', self.run_check(current).stderr)
+
     def test_different_hardware_is_not_compared(self):
         old = fixture(); current = copy.deepcopy(old); current['cpu'] = 'different'
         result = self.run_check(current, old)

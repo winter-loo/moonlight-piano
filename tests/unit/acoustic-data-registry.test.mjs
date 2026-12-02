@@ -7,6 +7,7 @@ import test from "node:test";
 import {
   RegistryError,
   buildProvenanceReport,
+  fetchRegisteredAsset,
   gitBlobSha1,
   loadAndValidateRegistry,
   provenanceReportMarkdown,
@@ -35,6 +36,55 @@ test("the committed registry and sealed-access protocol validate", async () => {
   assert.equal(result.registry.sources[0].id, "salamander-tonejs-c4");
   assert.equal(result.holdout.repositoryContainsData, false);
   assert.equal(result.holdout.access.reveal, "one-shot-after-candidate-freeze");
+});
+
+test("Princeton DOI sources bind each recording to its own catalogued deposit", async () => {
+  const [registry, policy, splits, holdout] = await fixtureDocuments();
+  const source = registry.sources.find(item => item.id === "bitklavier-grand-piano-bar");
+  const url = source.assets[0].url;
+  for (const invalid of [url.replace("r75s-9j74/36", "5d16-w750/389"), url.replace("/36/", "/36/../"), url + "?revision=latest"]) {
+    source.assets[0].url = invalid;
+    assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /declared Princeton deposit/);
+  }
+  source.assets[0].url = url;
+  source.origin.distributionCommit = "0".repeat(40);
+  assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /one reviewed Princeton deposit/);
+});
+
+test("Teldex master ranges and license records stay bound to the reviewed archive item", async () => {
+  const [registry, policy, splits, holdout] = await fixtureDocuments();
+  const source = registry.sources.find(item => item.id === "ishizaka-teldex-microphones");
+  const asset = source.assets.find(item => item.id === "mic-10");
+  const origin = new URL(asset.url);
+  const mirror = "https://media.archive.org/0" + origin.pathname.replace("/download/", "/items/");
+  const range = `bytes 0-${asset.expectedBytes - 1}/${asset.byteRange.totalBytes}`;
+  const seen = [];
+  const response = await fetchRegisteredAsset(source.id, asset, async (url, options) => {
+    seen.push(url);
+    assert.equal(options.headers.Range, `bytes=0-${asset.expectedBytes - 1}`);
+    if (url === asset.url) return Response.redirect(mirror);
+    assert.equal(options.redirect, "error");
+    return new Response("prefix", { status: 206, headers: { "Content-Range": range } });
+  });
+  assert.deepEqual(seen, [asset.url, mirror]);
+  assert.equal(await response.text(), "prefix");
+  for (const changed of [mirror.replace("media.archive.org", "other.example"), mirror.replace("Mic%2010", "Mic%2011")]) {
+    await assert.rejects(fetchRegisteredAsset(source.id, asset, async () => Response.redirect(changed)),
+      /does not identify the registered file/);
+  }
+  source.origin.distributionItem += "-other";
+  assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /reviewed publisher and mirror/);
+});
+
+test("Zenodo ranges stay within the reviewed file for their own deposit", async () => {
+  const [registry, policy, splits, holdout] = await fixtureDocuments();
+  const source = registry.sources.find(item => item.id === "plath-concert-grand-c4");
+  const entry = source.assets.find(asset => asset.kind === "zip-entry");
+  const url = entry.url;
+  for (const invalid of [url.replace("3271370", "3242149"), url.replace("Data.zip", "IMG_0001.JPG")]) {
+    entry.url = invalid;
+    assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /declared Zenodo deposit/);
+  }
 });
 
 test("Git blob integrity detects byte changes", async () => {
@@ -331,4 +381,16 @@ test("the provenance report is attachable without exposing raw data", async () =
   assert.match(markdown, /CC-BY-3.0/);
   assert.match(markdown, /external-custodian/);
   assert.doesNotMatch(markdown, /private-manifest|outer.*\.wav/i);
+});
+
+test("university originals are confined to the registered Vienna dataset and exact asset URLs", async () => {
+  const [registry, policy, splits, holdout] = await fixtureDocuments();
+  const source = registry.sources.find((entry) => entry.id === "vienna-4x22-chopin-op38-p01");
+  const recording = source.assets.find((asset) => asset.id === "recording");
+  const original = recording.url;
+  recording.url += "?edition=other";
+  assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /URL must use HTTPS/);
+  recording.url = original;
+  source.origin.canonicalUrl = "https://doi.org/10.0000/other";
+  assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /URL must use HTTPS/);
 });
