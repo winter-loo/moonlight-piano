@@ -117,3 +117,9 @@ the existing basic piano's standalone practice-player integration. A preinstalle
 compatible Chromium can be selected with `PIANO_CHROMIUM_PATH`.
 
 In the 88-key lab, select a key and attack velocity to compare six equal strikes at 2 or 8 Hz. Each press lasts 80 ms, leaving 420 or 45 ms before the next strike. The two release gestures hold the same note for 400 ms and vary only the MIDI release velocity (16 or 112). Each button starts from reset so that damper and string history within a sequence are repeatable.
+
+### Sostenuto on the physical keyboard
+
+The middle pedal catches depressed keys on crossing MIDI controller position 0.5, including a silently depressed key with a damper. Notes played later remain independent until another pedal press. The held damper stays lifted while the key returns. Releasing the latch restores the ordinary continuous sustain and key-controlled damper trajectory. The full-keyboard lab and board lab expose the slider; **中踏板捕获 C5** releases the silent receiver before playing the driver so the catch can be heard and inspected. Offline CSV uses `sostenuto` with a position between 0 and 1. WebAssembly ABI 7 carries the same sample-timed event as kind 8 and reports the applied position.
+
+In the board-octave control, releasing C5 under sostenuto produced the same stereo PCM16 file as holding the key until the latch released, at 44.1 and 48 kHz. Both differed from the damped control by up to eight PCM16 steps. The native integration test also exercises later strikes, partial sustain, repeated controller messages and reset. [Control hashes and release-tail measurements](evidence/full-keyboard/sostenuto-receiver.json)

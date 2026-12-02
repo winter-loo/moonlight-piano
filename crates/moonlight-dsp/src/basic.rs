@@ -220,6 +220,7 @@ impl BasicPianoEngine {
             if matches!(
                 event.kind,
                 PianoEventKind::SilentKeyDown { .. }
+                    | PianoEventKind::Sostenuto { .. }
                     | PianoEventKind::UnisonWidth { .. }
                     | PianoEventKind::BoardCoupling { .. }
             ) {
@@ -322,6 +323,7 @@ impl BasicPianoEngine {
     fn apply(&mut self, event: PianoEventKind) {
         match event {
             PianoEventKind::SilentKeyDown { .. }
+            | PianoEventKind::Sostenuto { .. }
             | PianoEventKind::UnisonWidth { .. }
             | PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),

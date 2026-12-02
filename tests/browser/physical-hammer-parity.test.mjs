@@ -55,7 +55,7 @@ for (const rate of [44_100, 48_000]) {
 
       const { instance } = await WebAssembly.instantiate(wasm, {});
       const api = instance.exports;
-      assert.equal(api.moonlight_engine_abi_version(), 6);
+      assert.equal(api.moonlight_engine_abi_version(), 7);
       assert.equal(api.moonlight_engine_init(rate, 0x243f6a88, 0x85a308d3), 0);
       const eventPtr = api.moonlight_event_buffer_ptr();
       const outputPtr = api.moonlight_output_buffer_ptr();

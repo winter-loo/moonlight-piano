@@ -314,7 +314,7 @@ impl RenderInstrument for UnisonKeyboard<'_> {
             }
             PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),
-            PianoEventKind::Sustain { .. } => {
+            PianoEventKind::Sustain { .. } | PianoEventKind::Sostenuto { .. } => {
                 for key in self.keys.iter_mut() {
                     key.event(event);
                 }

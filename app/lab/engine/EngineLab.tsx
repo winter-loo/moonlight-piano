@@ -212,14 +212,16 @@ export function EngineLab() {
     const clock = engine.clock();
     const start = clock.currentSampleFrame + 2048;
     const at = (seconds: number) => atSampleFrame(start + Math.round(clock.sampleRate * seconds));
-    const { hold, pedal } = resonance.gestures[name];
+    const gesture = resonance.gestures[name];
+    const { hold, pedal } = gesture;
     engine.stopAll(at(0));
     engine.dispatch([
       ...(hold ? [{ type: "silent-key-down" as const, sourceId: "resonance-c5", note: resonance.receiverNote, time: at(resonance.silentDownSeconds) }] : []),
       { type: "note-on", sourceId: "resonance-c4", note: resonance.driverNote, velocity: resonance.velocity, time: at(resonance.strikeSeconds) },
       { type: "note-off", sourceId: "resonance-c4", note: resonance.driverNote, releaseVelocity: resonance.releaseVelocity, time: at(resonance.releaseSeconds) },
+      ...("latch" in gesture ? gesture.latch.map(([seconds, position]) => ({ type: "sostenuto" as const, position, time: at(seconds) })) : []),
       ...pedal.map(([seconds, position]) => ({ type: "sustain" as const, position, time: at(seconds) })),
-      ...(hold ? [{ type: "note-off" as const, sourceId: "resonance-c5", note: resonance.receiverNote, releaseVelocity: 0.5, time: at(resonance.silentUpSeconds) }] : []),
+      ...(hold ? [{ type: "note-off" as const, sourceId: "resonance-c5", note: resonance.receiverNote, releaseVelocity: 0.5, time: at("silentUpSeconds" in gesture ? gesture.silentUpSeconds : resonance.silentUpSeconds) }] : []),
     ]);
     setPedals({ sustain: 0, sostenuto: 0, unaCorda: 0 });
   }
@@ -592,6 +594,7 @@ export function EngineLab() {
             <div className="dialog-actions">
               <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance("damped")}>C5 制音对照</button>
               <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance("silentHold")}>静默按住 C5</button>
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance("sostenuto")}>中踏板捕获 C5</button>
               <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance("half")}>半踏板共鸣</button>
               <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance("capture")}>松键前踩踏板</button>
               <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance("repedal")}>复踏共鸣</button>
@@ -657,7 +660,7 @@ export function EngineLab() {
           </label>
           <label>
             Sostenuto {Math.round(pedals.sostenuto * 100)}%
-            <input type="range" min="0" max="1" step="0.01" disabled={selectedEngineId === "basic-piano" || selectedEngineId === "physical-c4" || isOctave || isPhysicalKeyboard} value={pedals.sostenuto} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("sostenuto", Number(event.target.value))} />
+            <input type="range" min="0" max="1" step="0.01" disabled={!engineSnapshot?.ready || selectedEngineId === "basic-piano"} value={pedals.sostenuto} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("sostenuto", Number(event.target.value))} />
           </label>
           <label>
             Una corda {Math.round(pedals.unaCorda * 100)}%
@@ -667,8 +670,8 @@ export function EngineLab() {
             <button type="button" disabled={!engineSnapshot?.ready} onClick={() => setPedal("sustain", pedals.sustain >= 0.5 ? 0 : 1)}>切换延音</button>
             <button type="button" disabled={!engineSnapshot?.ready} onClick={() => {
               setPedal("sustain", 0);
+              if (selectedEngineId !== "basic-piano") setPedal("sostenuto", 0);
               if (selectedEngineId !== "basic-piano" && selectedEngineId !== "physical-c4" && !isOctave && !isPhysicalKeyboard) {
-                setPedal("sostenuto", 0);
                 setPedal("una-corda", 0);
               }
             }}>释放全部</button>

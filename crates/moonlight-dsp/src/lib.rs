@@ -142,6 +142,8 @@ impl PianoEngine {
                 note: pack.note,
                 key_down: false,
                 pedal_lift: 0.0,
+                sostenuto_position: 0.0,
+                caught_by_sostenuto: false,
                 damper_lift: 0.0,
                 has_damper: true,
                 closing_speed: 40.0,
@@ -190,6 +192,10 @@ impl PianoEngine {
 
     pub fn sustain_position(&self) -> f64 {
         self.realtime.action.pedal_lift
+    }
+
+    pub fn sostenuto_position(&self) -> f32 {
+        self.realtime.action.sostenuto_position
     }
 
     pub fn damper_lift(&self) -> f64 {
@@ -555,6 +561,13 @@ impl<const P: usize> KeyboardEngine<P> {
                 - k.tuning_work_joules;
         }
         Some(d)
+    }
+
+    pub fn sostenuto_position(&self) -> f32 {
+        match &self.realtime {
+            OctaveState::Rigid(keyboard) => keyboard.keys[0].action.sostenuto_position,
+            OctaveState::Unison(keys) => keys[0].action.sostenuto_position,
+        }
     }
 
     pub fn sustain_position(&self) -> f64 {

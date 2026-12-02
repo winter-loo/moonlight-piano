@@ -65,7 +65,8 @@ def review_resonance(output, renderer, rate, preset):
                   (preset["releaseSeconds"], "note_off", driver, preset["releaseVelocity"])]
         if gesture["hold"]:
             events.extend([(preset["silentDownSeconds"], "silent_key_down", receiver, 0),
-                           (preset["silentUpSeconds"], "note_off", receiver, 0.5)])
+                           (gesture.get("silentUpSeconds", preset["silentUpSeconds"]), "note_off", receiver, 0.5)])
+        events.extend((t, "sostenuto", 0, position) for t, position in gesture.get("latch", []))
         events.extend((t, "sustain", 0, position) for t, position in gesture["pedal"])
         score = [f"{round(t*rate)},{kind},{note},{v}" for t, kind, note, v in sorted(events, key=lambda e: e[0])]
         return bounce(output/str(rate)/name, renderer, rate, preset["durationSeconds"], score)
@@ -93,7 +94,10 @@ def review_resonance(output, renderer, rate, preset):
         raise ValueError(f"Silent hold vanished in the PCM16 release tail at {rate} Hz")
     if not all(0 < obs["peak"] < 1 for obs in observations.values()):
         raise ValueError("silent or clipped pedal gesture")
-    if len({obs["sha256"] for obs in observations.values()}) != len(observations):
+    if observations["sostenuto"]["sha256"] != observations["silentHold"]["sha256"]:
+        raise ValueError("Sostenuto did not preserve the silently held receiver through release")
+    distinct = [obs["sha256"] for name, obs in observations.items() if name != "sostenuto"]
+    if len(set(distinct)) != len(distinct):
         raise ValueError("two pedal gestures have identical stereo output")
     return observations
 

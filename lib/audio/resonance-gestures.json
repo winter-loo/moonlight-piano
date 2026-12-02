@@ -17,6 +17,12 @@
       "hold": true,
       "pedal": []
     },
+    "sostenuto": {
+      "hold": true,
+      "silentUpSeconds": 0.08,
+      "latch": [[0.06, 1], [1.6, 0]],
+      "pedal": []
+    },
     "half": {
       "hold": false,
       "pedal": [

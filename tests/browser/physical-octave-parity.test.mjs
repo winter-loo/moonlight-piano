@@ -31,6 +31,12 @@ for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison
       const duration = full ? 0.56 : 5;
       const score = await readScore(folder);
       const events = score.map(([tick, type, note, value]) => [Math.round(Number(tick)*rate/48000), type, Number(note), Number(value)]);
+      if (full) {
+        // C4 is down at capture; G4 follows it. Sustain overlaps the latch.
+        events.push([Math.round(0.13 * rate), "sostenuto", 0, 1],
+          [Math.round(0.45 * rate), "sostenuto", 0, 0]);
+        events.sort((a, b) => a[0] - b[0]);
+      }
       if (!full && pack !== "middle-octave") {
         for (const [seconds, width] of [[0.20, 0], [0.32, 0.5], [1.05, 2], [1.053, 1.7], [3.0, 1]]) {
           events.push([Math.round(seconds * rate), "unison_width", 0, width]);
@@ -108,7 +114,7 @@ async function render(module, backend, events, rate, block, native, init, durati
       const [frame, type, note, value] = events[cursor++];
       const ptr = eventPtr + 16*count++;
       view.setUint32(ptr, frame-start, true);
-      view.setUint32(ptr+4, {note_on:1, note_off:2, sustain:4, unison_width:5, board_coupling:6, silent_key_down:7}[type], true);
+      view.setUint32(ptr+4, {note_on:1, note_off:2, sustain:4, unison_width:5, board_coupling:6, silent_key_down:7, sostenuto:8}[type], true);
       view.setUint32(ptr+8, note, true);
       view.setFloat32(ptr+12, value, true);
     }

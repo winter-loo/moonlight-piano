@@ -174,6 +174,7 @@ pub enum PianoEventKind {
     NoteOn { note: u8, velocity: f32 },
     NoteOff { note: u8, release_velocity: f32 },
     Sustain { position: f32 },
+    Sostenuto { position: f32 },
     UnisonWidth { width: f32 },
     BoardCoupling { amount: f32 },
     Reset,
@@ -242,6 +243,8 @@ pub struct KeyAction {
     pub note: u8,
     pub key_down: bool,
     pub pedal_lift: f64,
+    pub sostenuto_position: f32,
+    pub caught_by_sostenuto: bool,
     pub damper_lift: f64,
     pub has_damper: bool,
     pub closing_speed: f64,
@@ -358,7 +361,7 @@ impl KeyAction {
             PianoEventKind::UnisonWidth { .. } | PianoEventKind::BoardCoupling { .. } => {
                 return Err(RenderError::UnsupportedControl)
             }
-            PianoEventKind::Sustain { position } => {
+            PianoEventKind::Sustain { position } | PianoEventKind::Sostenuto { position } => {
                 return if (0.0..=1.0).contains(&position) {
                     Ok(())
                 } else {
@@ -392,11 +395,19 @@ impl KeyAction {
             PianoEventKind::UnisonWidth { .. } | PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),
             PianoEventKind::Sustain { position } => self.pedal_lift = f64::from(position),
+            PianoEventKind::Sostenuto { position } => {
+                if position < 0.5 {
+                    self.caught_by_sostenuto = false;
+                } else if self.sostenuto_position < 0.5 {
+                    self.caught_by_sostenuto = self.has_damper && self.key_down;
+                }
+                self.sostenuto_position = position;
+            }
         }
     }
 
     pub fn move_damper(&mut self) -> bool {
-        let target = if self.key_down || !self.has_damper {
+        let target = if self.key_down || self.caught_by_sostenuto || !self.has_damper {
             1.0
         } else {
             self.pedal_lift
@@ -580,6 +591,8 @@ impl KeyAction {
     pub fn reset(&mut self) {
         self.key_down = false;
         self.pedal_lift = 0.0;
+        self.sostenuto_position = 0.0;
+        self.caught_by_sostenuto = false;
         self.closing_speed = 40.0;
         self.damper_lift = if self.has_damper { 0.0 } else { 1.0 };
         self.hammer_active = false;
@@ -821,7 +834,7 @@ impl RenderInstrument for KeyboardState {
             }
             PianoEventKind::UnisonWidth { .. } | PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),
-            PianoEventKind::Sustain { .. } => {
+            PianoEventKind::Sustain { .. } | PianoEventKind::Sostenuto { .. } => {
                 for key in &mut self.keys {
                     key.apply_event(event);
                 }

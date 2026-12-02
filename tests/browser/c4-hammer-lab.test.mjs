@@ -137,6 +137,9 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
   await page.getByRole("button", { name: "半踏板共鸣" }).click();
   await waitValue("C5 制音器抬升", "50%");
   assert.ok(Number(await value("共鸣观测帧").innerText()) > 0);
+  await page.getByRole("button", { name: "中踏板捕获 C5" }).click();
+  await waitValue("C5 制音器抬升", "100%");
+  await waitValue("C5 制音器抬升", "0%");
   await engineSelector.selectOption("physical-keyboard");
   await waitValue("就绪", "是");
   const selector = page.getByLabel("试奏琴键");
