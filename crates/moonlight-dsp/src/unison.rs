@@ -3,7 +3,7 @@ use crate::realtime::{
     RenderInstrument, HAMMER_SUBSTEPS, MODE_CAPACITY,
 };
 use moonlight_physics::{
-    soundboard::{BoardState, BridgePort, Mode},
+    soundboard::{BoardState, BridgePort, BridgeSpring, Mode},
     unison::UnisonPartial,
 };
 
@@ -338,6 +338,7 @@ pub struct CouplingControl {
 pub struct BoardKeyboard<'a, const P: usize = 13> {
     pub strings: UnisonKeyboard<'a>,
     pub board: BoardState<P, &'a mut [Mode<P>]>,
+    pub springs: Option<&'a mut [BridgeSpring; P]>,
     pub gain: f64,
     pub dissipated: &'a mut f64,
     pub coupling: &'a mut CouplingControl,
@@ -353,10 +354,11 @@ impl<const P: usize> BoardKeyboard<'_, P> {
         }
         let mut dry = 0.0;
         for (port, key) in self.strings.keys.iter_mut().enumerate() {
+            let spring = self.springs.as_mut().map(|springs| &mut springs[port]);
             let exchange = match &mut key.group {
-                Courses::Single(g) => self.board.couple_scaled(port, g, control.amount),
-                Courses::Double(g) => self.board.couple_scaled(port, g, control.amount),
-                Courses::Triple(g) => self.board.couple_scaled(port, g, control.amount),
+                Courses::Single(g) => self.board.couple_joint(port, g, control.amount, spring),
+                Courses::Double(g) => self.board.couple_joint(port, g, control.amount, spring),
+                Courses::Triple(g) => self.board.couple_joint(port, g, control.amount, spring),
             };
             if let Some(work) = exchange {
                 key.sounded |= work.impulse_ns != 0.0;
@@ -433,6 +435,11 @@ impl<const P: usize> RenderInstrument for BoardKeyboard<'_, P> {
     fn reset(&mut self) {
         self.strings.reset();
         self.board.reset();
+        if let Some(springs) = &mut self.springs {
+            for spring in springs.iter_mut() {
+                spring.reset();
+            }
+        }
         self.coupling.amount = 1.0;
         self.coupling.target = 1.0;
         *self.dissipated = 0.0;

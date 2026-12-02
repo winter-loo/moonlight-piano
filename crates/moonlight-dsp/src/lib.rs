@@ -221,6 +221,7 @@ pub struct KeyboardEngine<const P: usize> {
 
 struct InstalledBoard<const P: usize> {
     model: moonlight_physics::soundboard::Soundboard<P>,
+    springs: Option<Box<[moonlight_physics::soundboard::BridgeSpring; P]>>,
     gain: f64,
     dissipated: f64,
     coupling: unison::CouplingControl,
@@ -234,6 +235,7 @@ impl<const P: usize> InstalledBoard<P> {
         unison::BoardKeyboard {
             strings: unison::UnisonKeyboard { keys },
             board: self.model.borrow_mut(),
+            springs: self.springs.as_deref_mut(),
             gain: self.gain,
             dissipated: &mut self.dissipated,
             coupling: &mut self.coupling,
@@ -243,6 +245,8 @@ impl<const P: usize> InstalledBoard<P> {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct BoardDiagnostics {
+    /// Elastic attachments store energy separately from the board modes.
+    pub spring_energy_j: f64,
     pub energy_j: f64,
     pub active_modes: usize,
     pub dissipated_j: f64,
@@ -397,6 +401,17 @@ impl<const P: usize> KeyboardEngine<P> {
                 .board
                 .as_ref()
                 .map(|spec| {
+                    let springs = spec
+                        .port_stiffness_n_per_m
+                        .map(|k| {
+                            moonlight_physics::soundboard::BridgeSpring::new(k)
+                                .map(|s| Box::new([s; P]))
+                                .ok_or(ProcessError::InvalidModel(ModelError::InvalidMode {
+                                    index: 0,
+                                    reason: "invalid bridge spring",
+                                }))
+                        })
+                        .transpose()?;
                     moonlight_physics::soundboard::Soundboard::new(
                         &spec.modes,
                         1.0 / f64::from(rate),
@@ -405,6 +420,7 @@ impl<const P: usize> KeyboardEngine<P> {
                     .map(|model| {
                         Box::new(InstalledBoard {
                             model,
+                            springs,
                             gain: spec.output_gain,
                             coupling: unison::CouplingControl {
                                 amount: 1.0,
@@ -525,7 +541,10 @@ impl<const P: usize> KeyboardEngine<P> {
             d.energy_j += energy;
             d.active_modes += usize::from(energy > 0.0);
         }
-        d.system_balance_error_j = d.energy_j + d.dissipated_j;
+        if let Some(springs) = &board.springs {
+            d.spring_energy_j = springs.iter().map(|s| s.energy_j()).sum();
+        }
+        d.system_balance_error_j = d.energy_j + d.dissipated_j + d.spring_energy_j;
         for key in keys {
             let k = &key.action.diagnostics;
             d.string_work_j += k.bridge_work_joules;
@@ -554,6 +573,9 @@ impl<const P: usize> KeyboardEngine<P> {
             counts.active_modes += board.model.mode_energies_j().filter(|v| *v > 0.0).count();
             counts.state_bytes +=
                 std::mem::size_of_val(board.as_ref()) + board.model.mode_storage_bytes();
+            if let Some(springs) = &board.springs {
+                counts.state_bytes += std::mem::size_of_val(springs.as_ref());
+            }
         }
         let keyboard = match &self.realtime {
             OctaveState::Rigid(keyboard) => {

@@ -1,4 +1,4 @@
-use moonlight_physics::soundboard::{BoardError, BoardMode, Soundboard};
+use moonlight_physics::soundboard::{BoardError, BoardMode, BridgeSpring, Soundboard};
 use moonlight_physics::unison::{Polarization, UnisonPartial};
 
 const H: f64 = 1.0 / 48000.0;
@@ -82,6 +82,49 @@ fn run(struck: usize, resistance: f64) -> Probe {
     assert_eq!(board.mode_energies_j().sum::<f64>(), 0.0);
     assert_eq!(board.stereo_velocity_mps(), [0.0; 2]);
     probe
+}
+
+#[test]
+fn elastic_bridge_accounts_for_stored_work_as_a_charged_port_disconnects_and_reconnects() {
+    for resistance in [0.0, 1.7] {
+        let mut board = Soundboard::new(&modes(), H, [resistance; 2]).unwrap();
+        let mut string = strings();
+        let mut spring = BridgeSpring::new(800.0).unwrap();
+        let input = string.free_motion().advance(11.0);
+        let mut loss = input.string_loss_joules + input.bridge_loss_joules;
+        let mut peak_spring = 0.0_f64;
+        for frame in 0..4096 {
+            let amount = match frame {
+                0..512 => 1.0,
+                512..1024 => (1024 - frame) as f64 / 512.0,
+                1024..2048 => 0.0,
+                2048..2560 => (frame - 2048) as f64 / 512.0,
+                _ => 1.0,
+            };
+            let before = spring.energy_j();
+            let work = board
+                .couple_joint(0, &mut string, amount, Some(&mut spring))
+                .unwrap();
+            let after = spring.energy_j();
+            peak_spring = peak_spring.max(after);
+            assert!(work.loss_j >= 0.0);
+            assert!(
+                (work.string_work_j + work.board_work_j + work.loss_j + (after - before)).abs()
+                    < 1e-16
+            );
+            if amount == 0.0 {
+                assert_eq!(work.impulse_ns, 0.0);
+                assert_eq!(before, after);
+            }
+            let (energy, dissipation) = string.free_step();
+            loss += work.loss_j + dissipation + board.step();
+            let total = energy + after + board.mode_energies_j().sum::<f64>() + loss;
+            assert!((total - input.applied_joules).abs() < 1e-15);
+        }
+        assert!(peak_spring > 0.0);
+        spring.reset();
+        assert_eq!(spring.energy_j(), 0.0);
+    }
 }
 
 #[test]

@@ -379,3 +379,21 @@ The b4e448e development keyboard rendered every registered input from [the paire
 In the window from 0.1 to 1.1 s after releasing the exciter, the RMS difference between holding the receiver and striking alone was −152.91 dBFS for C3/C4, −139.37 dBFS for C4/C5 and −180.61 dBFS for G3/D5. These differences were respectively 90.89, 72.03 and 114.82 dB below the dry comparison in the same windows. This gives a measurable weak-transfer failure mode for the shared board. These are engineering replays of the development pack. The professional listening decisions remain open.
 
 [Per-file input, float and PCM hashes, event tables, measured differences and reproduction scripts](paired-midi-replay.zip). Unpack the manifest and CSVs into work/listening-v1. Use a release build of the b4e448e offline renderer and run `python replay-nine.py PATH_TO_RENDERER`, then `python verify-nine.py work/listening-v1` from the repository root, with NumPy and SoundFile installed.
+
+### Elastic bridge coupling and loaded tuning
+
+The optional pack field `board_port_stiffness_n_per_m` adds a spring at each string-group connection to the shared board. The spring stores energy from displacement across the connection. Diagnostics track that energy separately from the board's modal energy. The following experiment used the same stiffness at every connection and varied no pickup gains. The values are engineering controls. The playable pack still uses its original resistive connections.
+
+| Stiffness (N/m) | C3/C4 | C4/C5 | G3/D5 |
+| ---: | ---: | ---: | ---: |
+| 0 | −90.89 | −72.03 | −114.82 |
+| 50 | −51.74 | −42.09 | −84.29 |
+| 500 | −17.80 | −10.67 | −44.56 |
+| 5,000 | −13.69 | −17.22 | −29.57 |
+| 50 with unloaded strings retuned | −52.82 | −43.00 | −85.22 |
+
+Entries are the RMS difference in dB relative to the dry tail at 48 kHz, 0.1–1.1 s after exciter release. Each column gives the struck key followed by the silently held key. The receiver hammer supplied zero joules throughout. Raising stiffness also shifted pitch. At 50 N/m the uncompensated velocity-96 scan had 85 of 88 keys unresolved or outside one cent at 48 kHz, with a maximum resolved error of 24.24 cents. Adjusting each unloaded string against the original fixed acoustic target reduced the count to one in the next fit iteration. These are calibration observations. Empirical sympathetic-reference levels and professional playing judgments remain outstanding.
+
+Across the 24 scalar/SIMD WebAssembly comparisons at 500 N/m, the largest difference from native float output was 9.10e−13 or less. For the pack with no stiffness field, 12 captures spanning 552,600 stereo frames matched the previously archived float bytes and mechanics reports exactly.
+
+[Probe sources, pack settings, PCM hashes and measurements](elastic-bridge-study.zip). Extract to `work/bridge-elastic-study`. From the repository root, build its Cargo manifest and the workspace's `full_keyboard_probe` release example. Run `python STUDY/study.py fixtures/physical-keyboard/full-keyboard.mlpiano JOINT_REVIEW STUDY/48000 48000` and repeat at 44100. Run `python STUDY/strikes.py STUDY FULL_KEYBOARD_PROBE` and `python STUDY/loaded_tuning.py STUDY FULL_KEYBOARD_PROBE`. To reproduce the retuned transfer row, pass the generated `loaded-tuning/iteration-2.mlpiano` to `study.py` as the pack and append the final argument `50`. For the web comparison set an absolute `CARGO_TARGET_DIR`, build the native workspace once to create its lockfile, install the wasm32-unknown-unknown Rust target, then run `python STUDY/build_wasm.py STUDY` and `node STUDY/web.mjs STUDY`.

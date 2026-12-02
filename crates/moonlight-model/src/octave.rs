@@ -2,7 +2,10 @@ use super::{
     parse_f64, set_once, ModeSpec, ModelError, ModelPack, MAX_MODES, MODEL_SCHEMA_VERSION,
     NYQUIST_GUARD_RATIO,
 };
-use moonlight_physics::{rigid_string_frequency, soundboard::BoardMode};
+use moonlight_physics::{
+    rigid_string_frequency,
+    soundboard::{BoardMode, BridgeSpring},
+};
 
 pub const OCTAVE_MAGIC: &str = "MOONLIGHT_RIGID_OCTAVE_V1";
 pub const OCTAVE_FIRST: u8 = 60;
@@ -62,6 +65,7 @@ pub const OCTAVE_PORTS: usize = (OCTAVE_LAST - OCTAVE_FIRST + 1) as usize;
 pub struct KeyboardBoard<const P: usize> {
     pub modes: Vec<BoardMode<P>>,
     pub port_resistance: [f64; P],
+    pub port_stiffness_n_per_m: Option<f64>,
     pub output_gain: f64,
 }
 
@@ -145,6 +149,7 @@ fn parse_keyboard<const P: usize>(
     let mut damper_clearance_lift = None;
     let mut board_modes = Vec::new();
     let mut board_resistance = None;
+    let mut board_stiffness = None;
     let mut board_gain = None;
     let last = first + (P - 1) as u8;
     let mut damper_strength = [None; P];
@@ -154,6 +159,15 @@ fn parse_keyboard<const P: usize>(
             .split_once('=')
             .ok_or_else(|| ModelError::UnknownField(line.to_owned()))?;
         match name.trim() {
+            "board_port_stiffness_n_per_m" => set_once(
+                &mut board_stiffness,
+                bounded(
+                    value.trim(),
+                    BridgeSpring::MIN_STIFFNESS,
+                    BridgeSpring::MAX_STIFFNESS,
+                )?,
+                "board_port_stiffness_n_per_m",
+            )?,
             "instrument_id" => set_once(&mut id, value.trim().to_owned(), "instrument_id")?,
             "output_gain" => set_once(&mut gain, parse_f64(value.trim())?, "output_gain")?,
             "partial" => {
@@ -383,10 +397,11 @@ fn parse_keyboard<const P: usize>(
         });
     }
     let board = match (board_modes.is_empty(), board_resistance, board_gain) {
-        (true, None, None) => None,
+        (true, None, None) if board_stiffness.is_none() => None,
         (false, Some(port_resistance), Some(output_gain)) if coupled => Some(KeyboardBoard {
             modes: board_modes,
             port_resistance,
+            port_stiffness_n_per_m: board_stiffness,
             output_gain,
         }),
         _ => {
@@ -535,6 +550,28 @@ mod tests {
         let text = include_str!("../../../fixtures/physical-octave/board-octave.mlpiano");
         let parsed = parse_rigid_octave(text, 48_000).unwrap();
         let board = parsed.board.unwrap();
+        assert!(board.port_stiffness_n_per_m.is_none());
+        let elastic = format!("{text}\nboard_port_stiffness_n_per_m=500\n");
+        assert_eq!(
+            parse_rigid_octave(&elastic, 48_000)
+                .unwrap()
+                .board
+                .unwrap()
+                .port_stiffness_n_per_m,
+            Some(500.0)
+        );
+        for invalid in ["0", "-1", "NaN", "10000001"] {
+            assert!(parse_rigid_octave(
+                &format!("{text}\nboard_port_stiffness_n_per_m={invalid}"),
+                48_000
+            )
+            .is_err());
+        }
+        assert!(parse_rigid_octave(
+            &format!("{elastic}\nboard_port_stiffness_n_per_m=500"),
+            48_000
+        )
+        .is_err());
         assert_eq!(board.modes.len(), 10);
         assert_eq!(board.port_resistance.len(), 13);
         for field in [
