@@ -50,6 +50,7 @@ type HammerTelemetry = {
   damperLift: number;
   sustainPosition: number;
   sostenutoPosition: number;
+  unaCordaPosition: number;
   endFrame: number;
 };
 
@@ -170,7 +171,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
         if ((this.mode !== "unison" && !this.hasBoard) || event.value < 0 || event.value > 2) throw new RangeError("Unison width requires the unison model and a value from 0 to 2.");
       } else if (event.type === "parameter" && event.parameterId === "board-coupling") {
         if (!this.hasBoard || event.value < 0 || event.value > 1) throw new RangeError("Board coupling requires the shared board and a value from 0 to 1.");
-      } else if ((event.type === "sostenuto" && this.mode === "basic") || event.type === "una-corda") {
+      } else if ((event.type === "sostenuto" && this.mode === "basic") || (event.type === "una-corda" && this.mode !== "unison" && !this.hasBoard)) {
         throw new Error(`${event.type} is not yet supported by ${this.label}.`);
       }
     }
@@ -184,8 +185,8 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
         node.port.postMessage({ type: "event", frame, kind: event.parameterId === "board-coupling" ? 6 : 5, note: 0, value: event.value });
         continue;
       }
-      if (event.type === "sostenuto") {
-        node.port.postMessage({ type: "event", frame, kind: 8, note: 0, value: event.position });
+      if (event.type === "sostenuto" || event.type === "una-corda") {
+        node.port.postMessage({ type: "event", frame, kind: event.type === "sostenuto" ? 8 : 9, note: 0, value: event.position });
         continue;
       }
       if (event.type === "sustain") {
@@ -275,7 +276,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       profile: WORKLET_MODELS[this.mode].profile,
       activeVoices: this.activeVoices,
       board: this.board,
-      pedals: { sustain: this.sustain, sostenuto: this.hammer?.sostenutoPosition ?? 0, unaCorda: 0 },
+      pedals: { sustain: this.sustain, sostenuto: this.hammer?.sostenutoPosition ?? 0, unaCorda: this.hammer?.unaCordaPosition ?? 0 },
       parameters: {
         blockSize: this.telemetry.blockSize,
         renderDeadlineRatio: this.telemetry.deadlineRatio,

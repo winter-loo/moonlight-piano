@@ -175,6 +175,7 @@ pub enum PianoEventKind {
     NoteOff { note: u8, release_velocity: f32 },
     Sustain { position: f32 },
     Sostenuto { position: f32 },
+    UnaCorda { position: f32 },
     UnisonWidth { width: f32 },
     BoardCoupling { amount: f32 },
     Reset,
@@ -358,9 +359,9 @@ impl KeyAction {
                 release_velocity,
             } => (note, release_velocity),
             PianoEventKind::Reset => return Ok(()),
-            PianoEventKind::UnisonWidth { .. } | PianoEventKind::BoardCoupling { .. } => {
-                return Err(RenderError::UnsupportedControl)
-            }
+            PianoEventKind::UnaCorda { .. }
+            | PianoEventKind::UnisonWidth { .. }
+            | PianoEventKind::BoardCoupling { .. } => return Err(RenderError::UnsupportedControl),
             PianoEventKind::Sustain { position } | PianoEventKind::Sostenuto { position } => {
                 return if (0.0..=1.0).contains(&position) {
                     Ok(())
@@ -392,7 +393,9 @@ impl KeyAction {
                 self.key_down = false;
                 self.closing_speed = 20.0 + 60.0 * f64::from(release_velocity).clamp(0.0, 1.0);
             }
-            PianoEventKind::UnisonWidth { .. } | PianoEventKind::BoardCoupling { .. } => {}
+            PianoEventKind::UnaCorda { .. }
+            | PianoEventKind::UnisonWidth { .. }
+            | PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),
             PianoEventKind::Sustain { position } => self.pedal_lift = f64::from(position),
             PianoEventKind::Sostenuto { position } => {
@@ -478,7 +481,7 @@ impl KeyAction {
         }
     }
 
-    fn catch_hammer(&mut self, string_position: f64) {
+    pub(crate) fn catch_hammer(&mut self, string_position: f64) {
         if self.hammer_active {
             self.diagnostics.dissipated_energy_joules +=
                 0.5 * self.hammer_parameters.mass_kg * self.hammer_velocity * self.hammer_velocity
@@ -832,7 +835,9 @@ impl RenderInstrument for KeyboardState {
                     self.sounded[index] |= self.keys[index].action.hammer_active;
                 }
             }
-            PianoEventKind::UnisonWidth { .. } | PianoEventKind::BoardCoupling { .. } => {}
+            PianoEventKind::UnaCorda { .. }
+            | PianoEventKind::UnisonWidth { .. }
+            | PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),
             PianoEventKind::Sustain { .. } | PianoEventKind::Sostenuto { .. } => {
                 for key in &mut self.keys {

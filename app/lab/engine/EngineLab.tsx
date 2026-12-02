@@ -50,6 +50,7 @@ export function EngineLab() {
   const packWorkerRef = useRef<Worker | null>(null);
   const [checkingPack, setCheckingPack] = useState(false);
   const isPhysicalKeyboard = selectedEngineId === "physical-keyboard";
+  const supportsUnaCorda = selectedEngineId !== "basic-piano" && selectedEngineId !== "physical-c4" && selectedEngineId !== "physical-octave";
   const isOctave = selectedEngineId === "physical-board" || selectedEngineId === "physical-octave" || selectedEngineId === "physical-unison";
   const [snapshot, setSnapshot] = useState(EMPTY_SNAPSHOT);
   const [engineSnapshot, setEngineSnapshot] = useState<SoundEngineSnapshot | null>(null);
@@ -643,6 +644,7 @@ export function EngineLab() {
               <div><dt>C5 琴弦储能</dt><dd>{(engineSnapshot?.board?.receiverEnergy ?? 0).toExponential(3)} J</dd></div>
               <div><dt>C5 琴槌输入</dt><dd>{(engineSnapshot?.board?.receiverHammerInput ?? 0).toExponential(3)} J</dd></div>
               <div><dt>C5 制音器抬升</dt><dd>{Math.round(100 * (engineSnapshot?.board?.receiverLift ?? 0))}%</dd></div>
+              <div><dt>琴槌横移位置</dt><dd>{Math.round(100 * (engineSnapshot?.pedals.unaCorda ?? 0))}%</dd></div>
               <div><dt>共鸣观测帧</dt><dd>{engineSnapshot?.board?.frame ?? 0}</dd></div>
             </dl>
             <p>各模态占当前音板储能的比例</p>
@@ -703,14 +705,14 @@ export function EngineLab() {
           </label>
           <label>
             Una corda {Math.round(pedals.unaCorda * 100)}%
-            <input type="range" min="0" max="1" step="0.01" disabled={selectedEngineId === "basic-piano" || selectedEngineId === "physical-c4" || isOctave || isPhysicalKeyboard} value={pedals.unaCorda} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("una-corda", Number(event.target.value))} />
+            <input type="range" min="0" max="1" step="0.01" disabled={!engineSnapshot?.ready || !supportsUnaCorda} value={pedals.unaCorda} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("una-corda", Number(event.target.value))} />
           </label>
           <div className="dialog-actions">
             <button type="button" disabled={!engineSnapshot?.ready} onClick={() => setPedal("sustain", pedals.sustain >= 0.5 ? 0 : 1)}>切换延音</button>
             <button type="button" disabled={!engineSnapshot?.ready} onClick={() => {
               setPedal("sustain", 0);
               if (selectedEngineId !== "basic-piano") setPedal("sostenuto", 0);
-              if (selectedEngineId !== "basic-piano" && selectedEngineId !== "physical-c4" && !isOctave && !isPhysicalKeyboard) {
+              if (supportsUnaCorda) {
                 setPedal("una-corda", 0);
               }
             }}>释放全部</button>

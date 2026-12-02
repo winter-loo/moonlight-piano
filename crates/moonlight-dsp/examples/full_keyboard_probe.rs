@@ -10,6 +10,13 @@ const MODEL: &str = include_str!("../../../fixtures/physical-keyboard/full-keybo
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1).peekable();
     let strike_trace = args.next_if(|arg| arg == "--strike-trace").is_some();
+    let shift: f32 = if args.next_if(|arg| arg == "--grand-shift").is_some() {
+        args.next()
+            .ok_or("expected grand shift position")?
+            .parse()?
+    } else {
+        0.0
+    };
     let alternate_model = if args.peek().is_some_and(|arg| arg == "--model") {
         args.next();
         Some(fs::read_to_string(
@@ -55,6 +62,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let events = [
         PianoEvent {
             frame: 0,
+            kind: PianoEventKind::UnaCorda { position: shift },
+        },
+        PianoEvent {
+            frame: 0,
             kind: PianoEventKind::NoteOn {
                 note,
                 velocity: f32::from(velocity) / 127.0,
@@ -74,7 +85,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         for frame in 0..u64::from(rate) / 50 {
             let mut left = [0.0];
             let mut right = [0.0];
-            let strike = if frame == 0 { &events[..1] } else { &[] };
+            let strike = if frame == 0 { &events[..2] } else { &[] };
             engine.process_stereo_block(frame, strike, &mut left, &mut right)?;
             let d = engine.key_diagnostics(note).unwrap().1;
             writeln!(

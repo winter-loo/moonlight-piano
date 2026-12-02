@@ -24,9 +24,9 @@ pub struct WasmEvent {
 struct WasmEngine {
     engine: Core,
     active_voices: u32,
-    // ABI 7 adds sostenuto after damper lift and sustain position.
+    // ABI 8 appends the current grand hammer shift position.
     // All fields describe the last rendered block. Basic mode leaves them zeroed.
-    hammer_diagnostics: [f64; 18],
+    hammer_diagnostics: [f64; 19],
     board_snapshot: Vec<f64>,
     key_snapshot: [f64; 3],
     events: [WasmEvent; MAX_EVENTS_PER_BLOCK],
@@ -47,7 +47,7 @@ thread_local! {
 
 #[no_mangle]
 pub extern "C" fn moonlight_engine_abi_version() -> u32 {
-    7
+    8
 }
 
 #[no_mangle]
@@ -76,7 +76,7 @@ fn install(engine: Core) -> i32 {
             key_snapshot: [0.0; 3],
             board_snapshot: vec![0.0; snapshot_len],
             active_voices: 0,
-            hammer_diagnostics: [0.0; 18],
+            hammer_diagnostics: [0.0; 19],
             events: [WasmEvent::default(); MAX_EVENTS_PER_BLOCK],
             output: [0.0; MAX_BLOCK_FRAMES * 2],
         });
@@ -335,6 +335,9 @@ pub extern "C" fn moonlight_process_block(
                 6 => PianoEventKind::BoardCoupling {
                     amount: source.value,
                 },
+                9 => PianoEventKind::UnaCorda {
+                    position: source.value,
+                },
                 8 => PianoEventKind::Sostenuto {
                     position: source.value,
                 },
@@ -387,10 +390,12 @@ pub extern "C" fn moonlight_process_block(
             Core::Octave(engine) => {
                 state.hammer_diagnostics[16] = engine.sustain_position();
                 state.hammer_diagnostics[17] = f64::from(engine.sostenuto_position());
+                state.hammer_diagnostics[18] = f64::from(engine.grand_shift_position());
             }
             Core::Full(engine) => {
                 state.hammer_diagnostics[16] = engine.sustain_position();
                 state.hammer_diagnostics[17] = f64::from(engine.sostenuto_position());
+                state.hammer_diagnostics[18] = f64::from(engine.grand_shift_position());
             }
             _ => {}
         }
@@ -415,6 +420,7 @@ pub extern "C" fn moonlight_process_block(
                 engine.damper_lift(),
                 engine.sustain_position(),
                 f64::from(engine.sostenuto_position()),
+                0.0,
             ];
         }
         if okay {
@@ -456,7 +462,7 @@ mod tests {
             moonlight_engine_init(sample_rate, 0x243f6a88, 0x85a308d3),
             0
         );
-        assert_eq!(moonlight_engine_abi_version(), 7);
+        assert_eq!(moonlight_engine_abi_version(), 8);
         assert!(!moonlight_hammer_diagnostics_ptr().is_null());
         ENGINE.with(|slot| {
             slot.borrow_mut().as_mut().unwrap().events[0] = WasmEvent {

@@ -160,6 +160,18 @@ impl<const N: usize> StringGroup<N> {
         output
     }
 
+    fn strike_position(&mut self, action: &mut KeyAction, shift: Option<f32>) -> f64 {
+        if let Some(shift) = shift {
+            if action.hammer_active {
+                action.catch_hammer(self.position());
+            }
+            for partial in self.partials.iter_mut() {
+                partial.model.set_grand_shift(f64::from(shift));
+            }
+        }
+        self.position()
+    }
+
     fn reset(&mut self, width: f64) {
         self.bridge_velocity = 0.0;
         for p in self.partials.iter_mut() {
@@ -177,6 +189,8 @@ pub struct UnisonKey {
     pub width: f64,
     pub target_width: f64,
     pub default_width: f64,
+    pub shift_position: f32,
+    pub applied_shift: f32,
 }
 
 impl UnisonKey {
@@ -189,6 +203,7 @@ impl UnisonKey {
     }
     pub fn reset(&mut self) {
         self.action.reset();
+        self.shift_position = 0.0;
         self.sounded = false;
         self.width = self.default_width;
         self.target_width = self.default_width;
@@ -200,10 +215,12 @@ impl UnisonKey {
     }
     fn event(&mut self, event: PianoEvent) {
         let position = if matches!(event.kind, PianoEventKind::NoteOn { .. }) {
-            match &self.group {
+            let shift = (self.shift_position != self.applied_shift).then_some(self.shift_position);
+            self.applied_shift = self.shift_position;
+            match &mut self.group {
                 Courses::Single(group) => group.position(),
-                Courses::Double(group) => group.position(),
-                Courses::Triple(group) => group.position(),
+                Courses::Double(group) => group.strike_position(&mut self.action, shift),
+                Courses::Triple(group) => group.strike_position(&mut self.action, shift),
             }
         } else {
             0.0
@@ -256,6 +273,13 @@ impl UnisonKeyboard<'_> {
 }
 impl RenderInstrument for UnisonKeyboard<'_> {
     fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError> {
+        if let PianoEventKind::UnaCorda { position } = event.kind {
+            return if (0.0..=1.0).contains(&position) {
+                Ok(())
+            } else {
+                Err(RenderError::InvalidPedalPosition)
+            };
+        }
         if let PianoEventKind::UnisonWidth { width } = event.kind {
             return if (0.0..=2.0).contains(&width) {
                 Ok(())
@@ -286,6 +310,11 @@ impl RenderInstrument for UnisonKeyboard<'_> {
             PianoEventKind::UnisonWidth { width } => {
                 for key in self.keys.iter_mut() {
                     key.target_width = f64::from(width);
+                }
+            }
+            PianoEventKind::UnaCorda { position } => {
+                for key in self.keys.iter_mut() {
+                    key.shift_position = position;
                 }
             }
             PianoEventKind::BoardCoupling { .. } => {}

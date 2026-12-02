@@ -21,7 +21,7 @@ if actual != expected:
 # StringGroup owns a fixed boxed slice prepared in compile_group. Its storage
 # module contains type declarations only. Render methods borrow the elements.
 audited_setup = {
-    'lib.rs': 'abb52bc5c8130f9c90f65b38f4a44e707941825127269115a7a98bc849ab58c2',
+    'lib.rs': '3c035c57aa3833acd7c032c1600ded71a86253d353304060bdba4bad180b0484',
     'unison/storage.rs': 'bfd3a765fe8458e16d01826b1282a8f0551ebdd7334a658757a388a33d087a9e',
 }
 for filename, expected_hash in audited_setup.items():

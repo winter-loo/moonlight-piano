@@ -5,7 +5,7 @@ self.onmessage = async ({ data: { file, sampleRate } }) => {
     if (!response.ok) throw new Error(`无法加载物理引擎（HTTP ${response.status}）。`);
     const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), {});
     const api = instance.exports;
-    if (api.moonlight_engine_abi_version() !== 7) throw new Error("模型校验器与引擎版本不一致，请重新构建并刷新。");
+    if (api.moonlight_engine_abi_version() !== 8) throw new Error("模型校验器与引擎版本不一致，请重新构建并刷新。");
     const pointer = api.moonlight_keyboard_pack_buffer(file.size) >>> 0;
     if (!pointer) throw new Error("内存不足，无法校验全键盘模型。");
     const bytes = await file.arrayBuffer();

@@ -144,6 +144,14 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
   await waitValue("就绪", "是");
   const selector = page.getByLabel("试奏琴键");
   assert.equal(await selector.locator("option").count(), 88);
+  const shift = page.getByRole("slider", { name: /Una corda/ });
+  await shift.focus();
+  await shift.press("End");
+  await waitValue("琴槌横移位置", "100%");
+  await selector.selectOption("60");
+  await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
+  await page.getByRole("button", { name: "释放全部" }).click();
+  await waitValue("琴槌横移位置", "0%");
   await selector.selectOption("21");
   await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
   await page.waitForFunction(() => {

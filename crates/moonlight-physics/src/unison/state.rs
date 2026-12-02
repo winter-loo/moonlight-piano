@@ -9,6 +9,7 @@ pub(super) struct Axis {
     pub(super) stiffness: f64,
     pub(super) resistance: f64,
     pub(super) hammer: f64,
+    pub(super) normal_hammer: f64,
     pub(super) impulse_velocity_scale: f64,
 }
 
@@ -27,6 +28,7 @@ pub struct UnisonPartial<const N: usize> {
     pub(super) bridge_resistance: f64,
     pub(super) bridge_factor: f64,
     pub(super) contact_compliance: f64,
+    pub(super) damper_rate: f64,
 }
 
 /// Affine endpoint relation for a single external hammer acting on this group.
@@ -48,6 +50,20 @@ pub struct StepWork {
 }
 
 impl<const N: usize> UnisonPartial<N> {
+    /// Shift the contact patch laterally, conserving its total weight across the remaining strings.
+    pub fn set_grand_shift(&mut self, position: f64) {
+        if N == 2 || !(0.0..=1.0).contains(&position) {
+            return;
+        }
+        let edge = position * position * (3.0 - 2.0 * position);
+        let strings = (N / 2) as f64;
+        for (i, axis) in self.axes.iter_mut().enumerate() {
+            let overlap = if i < 2 { 1.0 - edge } else { 1.0 };
+            axis.hammer = axis.normal_hammer * (strings * overlap / (strings - edge));
+        }
+        self.set_damper_rate(self.damper_rate);
+    }
+
     pub fn set_width_and_damper(&mut self, width: f64, damper_rate: f64) -> f64 {
         if !(0.0..=2.0).contains(&width) || !damper_rate.is_finite() {
             return 0.0;
@@ -71,6 +87,7 @@ impl<const N: usize> UnisonPartial<N> {
         if !rate.is_finite() {
             return;
         }
+        self.damper_rate = rate;
         let h = self.h;
         let mut bridge_admittance = 0.0;
         let mut hammer_response = 0.0;

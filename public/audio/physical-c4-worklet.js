@@ -42,7 +42,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       peakCompressionMeters: 0, initialVelocityMps: 0, velocityMps: 0,
       contactSeconds: 0, hammerEnergyJoules: 0, stringEnergyJoules: 0,
       totalEnergyJoules: 0, dissipatedEnergyJoules: 0, inputEnergyJoules: 0,
-      maxEnergyErrorJoules: 0, contactCount: 0, inContact: 0, damperLift: 0, sustainPosition: 0, sostenutoPosition: 0, endFrame: 0,
+      maxEnergyErrorJoules: 0, contactCount: 0, inContact: 0, damperLift: 0, sustainPosition: 0, sostenutoPosition: 0, unaCordaPosition: 0, endFrame: 0,
     };
     // Reuse the message and its diagnostic object; process() creates no arrays,
     // objects or views. MessagePort performs its own structured clone.
@@ -86,7 +86,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       this.instance = instance;
       this.exports = instance.exports;
       this.memory = instance.exports.memory;
-      if (this.exports.moonlight_engine_abi_version() !== 7) {
+      if (this.exports.moonlight_engine_abi_version() !== 8) {
         this.fail("Incompatible Rust audio ABI. Rebuild with npm run audio:wasm and reload.");
         return;
       }
@@ -296,6 +296,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       hammer.damperLift = this.eventView.getFloat64(this.hammerPtr + 120, true);
       hammer.sustainPosition = this.eventView.getFloat64(this.hammerPtr + 128, true);
       hammer.sostenutoPosition = this.eventView.getFloat64(this.hammerPtr + 136, true);
+      hammer.unaCordaPosition = this.eventView.getFloat64(this.hammerPtr + 144, true);
       hammer.endFrame = blockEnd;
       this.port.postMessage(message);
     }

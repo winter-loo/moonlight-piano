@@ -400,6 +400,8 @@ impl<const P: usize> KeyboardEngine<P> {
                     width: octave.unison_width,
                     target_width: octave.unison_width,
                     default_width: octave.unison_width,
+                    shift_position: 0.0,
+                    applied_shift: 0.0,
                 };
                 voice.action.has_damper = key.damper_strength > 0.0;
                 voice.reset();
@@ -534,6 +536,13 @@ impl<const P: usize> KeyboardEngine<P> {
     pub fn board_port_velocity_mps(&self, note: u8) -> Option<f64> {
         let port = usize::from(note.checked_sub(self.first_note)?);
         self.board.as_ref()?.model.port_velocity_mps(port)
+    }
+
+    pub fn grand_shift_position(&self) -> f32 {
+        match &self.realtime {
+            OctaveState::Rigid(_) => 0.0,
+            OctaveState::Unison(keys) => keys[0].shift_position,
+        }
     }
 
     pub fn board_mode_energies(&self) -> Option<impl ExactSizeIterator<Item = f64> + '_> {
