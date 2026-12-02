@@ -85,8 +85,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     output.flush()?;
     let d = engine.key_diagnostics(note).unwrap().1;
-    let report = format!("{{\"targetHz\":{target},\"nominalPartials\":{partials},\"contactOnlyPartials\":{contact_only},\"modelBandRateHz\":{band_rate},\"instrumentCoordinates\":{coordinates},\"inputJ\":{},\"peakStringJ\":{peak_string_j},\"finalStringJ\":{},\"maxSystemBalanceErrorJ\":{max_error},\"contacts\":{}}}\n",
-                          d.input_energy_joules, d.string_energy_joules, d.contact_count);
+    let report = format!("{{\"targetHz\":{target},\"nominalPartials\":{partials},\"contactOnlyPartials\":{contact_only},\"modelBandRateHz\":{band_rate},\"instrumentCoordinates\":{coordinates},\"inputJ\":{},\"peakStringJ\":{peak_string_j},\"finalStringJ\":{},\"maxSystemBalanceErrorJ\":{max_error},\"contacts\":{},\"hammerContactSeconds\":{},\"hammerPeakForceN\":{},\"hammerPeakCompressionM\":{}}}\n",
+                          d.input_energy_joules, d.string_energy_joules, d.contact_count, d.contact_seconds,
+                          d.peak_force_newtons, d.peak_compression_meters);
     fs::write(dir.join("mechanics.json"), report)?;
     Ok(())
 }
