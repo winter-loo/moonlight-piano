@@ -484,3 +484,19 @@ Three separate strikes from the QMUL isolated-note recording share the same ster
 | 80 → 96 | +2.91 dB | 1.056 | +2.60 dB | 1.038 |
 
 Reproduce with `node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling` and `python -m tools.acoustics.disklavier_dynamics`. The JSON records all six combinations of window and onset offset per take, original signal/MIDI/license hashes and tool versions. Each velocity has one isolated performance on this instrument. The same-piano repeated-note recording supplies a separate comparison. Both belong to calibration. [Beici Liang, QMUL piano pedalling dataset, CC BY 4.0](https://doi.org/10.5281/zenodo.3242149).
+
+## Held notes and the first repeated-note release
+
+The isolated and repeated-note takes on the same QMUL Disklavier use the same note, strike velocity, release velocity (85), pedal command and fixed stereo setup. In the repeated sequence the key is released after 0.402 s and the next strike arrives at 0.804 s. The isolated key is held for two seconds dry and one second with pedal. Both recordings therefore contain the first strike in the early window (0.10–0.25 s), while only the isolated key remains down in the late window (0.54–0.72 s). Window times are relative to each take's detected acoustic rise.
+
+| Dry condition | Held key, late minus early RMS | Released key, late minus early RMS | Released minus held change |
+| --- | ---: | ---: | ---: |
+| C2/96 | −5.03 dB | −16.48 dB | −11.45 dB |
+| C4/49 | −7.38 dB | −27.76 dB | −20.37 dB |
+| C4/80 | −7.92 dB | −29.31 dB | −21.39 dB |
+| C4/96 | −8.23 dB | −28.04 dB | −19.82 dB |
+| C7/96 | −26.02 dB | −24.07 dB | +1.95 dB |
+
+At C7 the dry held note already loses 26.02 dB over these windows. The large decline after release on that recording alone therefore gives insufficient grounds to add a treble damper. At C2 and C4, CC64=127 narrows the released-minus-held difference to +0.07 and +0.17 dB at velocity 96. Each entry compares separate performances. The spread across the ±25 ms window shifts quantifies timing sensitivity. Between-take variability remains unmeasured.
+
+Reproduce each row with `python -m tools.acoustics.disklavier_repetitions --case CASE --isolated-raw work/acoustic-data/raw/qmul-disklavier-pedalling` after ingesting both QMUL sources. The resulting JSON includes paired and independent shift ranges, both source-hash sets and the exact note and pedal events. C4/49 and C4/80 have a registered dry comparison. The three velocity-96 registers also have CC64=64/96/127 comparisons. [Original MIDI and recordings, Beici Liang, CC BY 4.0](https://doi.org/10.5281/zenodo.3242149).
