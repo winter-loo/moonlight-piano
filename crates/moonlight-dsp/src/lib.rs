@@ -259,6 +259,8 @@ fn compile_group<const N: usize>(
     key: &moonlight_model::OctaveKey,
     rate: u32,
     bridge: f64,
+    contact_rate: u32,
+    radiating_count: usize,
 ) -> Result<unison::StringGroup<N>, ProcessError> {
     use moonlight_physics::unison::{Polarization, UnisonPartial};
     let mut partials = std::array::from_fn(|_| None);
@@ -292,7 +294,7 @@ fn compile_group<const N: usize>(
             a.frequency_hz
                 .max(a.frequency_hz * a.frequency_hz / mode.frequency_hz)
                 .max(mode.frequency_hz)
-                >= f64::from(rate) * 0.5 * moonlight_model::NYQUIST_GUARD_RATIO
+                >= f64::from(contact_rate) * 0.5 * moonlight_model::NYQUIST_GUARD_RATIO
         }) {
             break;
         }
@@ -305,9 +307,19 @@ fn compile_group<const N: usize>(
             })?;
         partials[i] = Some(unison::Partial {
             model,
-            radiation: mode.amplitude,
+            radiation: if i < radiating_count {
+                mode.amplitude
+            } else {
+                0.0
+            },
             // Normalized end slopes have alternating signs in a sine modal basis.
-            bridge_shape: if i % 2 == 0 { 1.0 } else { -1.0 },
+            bridge_shape: if i >= radiating_count {
+                0.0
+            } else if i % 2 == 0 {
+                1.0
+            } else {
+                -1.0
+            },
             damper_rate: key.damper_strength * 48.0 * (mode.frequency_hz / fundamental).sqrt(),
         });
         count += 1;
@@ -329,6 +341,30 @@ fn compile_group<const N: usize>(
 
 impl<const P: usize> KeyboardEngine<P> {
     pub fn new(octave: &PhysicalKeyboard<P>, rate: u32, seed: u64) -> Result<Self, ProcessError> {
+        Self::build(octave, rate, seed, None)
+    }
+
+    /// Offline control: keep extra partials in hammer contact and within-unison exchange.
+    /// The original pack determines which partials have dry and soundboard output.
+    pub fn with_contact_pack(
+        octave: &PhysicalKeyboard<P>,
+        rate: u32,
+        seed: u64,
+        contact: &PhysicalKeyboard<P>,
+        contact_rate: u32,
+    ) -> Result<Self, ProcessError> {
+        if contact_rate > rate.saturating_mul(HAMMER_SUBSTEPS as u32) {
+            return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount));
+        }
+        Self::build(octave, rate, seed, Some((contact, contact_rate)))
+    }
+
+    fn build(
+        octave: &PhysicalKeyboard<P>,
+        rate: u32,
+        seed: u64,
+        contact: Option<(&PhysicalKeyboard<P>, u32)>,
+    ) -> Result<Self, ProcessError> {
         let mut coupled = Vec::new();
         let mut keys = Vec::new();
         let first_note = octave
@@ -355,10 +391,19 @@ impl<const P: usize> KeyboardEngine<P> {
                 .map(|ports| ports[index])
                 .or(octave.bridge_resistance);
             if let Some(bridge) = resistance {
+                let (mechanical, band) =
+                    contact.map_or((key, rate), |(p, r)| (&p.keys()[index], r));
+                let radiating = key.model.mode_count;
                 let group = match key.courses.len() {
-                    1 => unison::Courses::Single(compile_group(key, rate, bridge)?),
-                    2 => unison::Courses::Double(compile_group(key, rate, bridge)?),
-                    3 => unison::Courses::Triple(compile_group(key, rate, bridge)?),
+                    1 => unison::Courses::Single(compile_group(
+                        mechanical, rate, bridge, band, radiating,
+                    )?),
+                    2 => unison::Courses::Double(compile_group(
+                        mechanical, rate, bridge, band, radiating,
+                    )?),
+                    3 => unison::Courses::Triple(compile_group(
+                        mechanical, rate, bridge, band, radiating,
+                    )?),
                     _ => return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount)),
                 };
                 let mut voice = unison::UnisonKey {

@@ -14,6 +14,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let velocity: u8 = args.next().ok_or("expected MIDI velocity")?.parse()?;
     let dir = PathBuf::from(args.next().ok_or("expected output directory")?);
     let band_rate: u32 = args.next().map(|s| s.parse()).transpose()?.unwrap_or(rate);
+    let contact_rate: Option<u32> = args.next().map(|s| s.parse()).transpose()?;
     if !(band_rate == rate || ([44100, 48000].contains(&band_rate) && rate == 4 * band_rate))
         || ![44100, 48000, 176400, 192000].contains(&rate)
         || !(21..=108).contains(&note)
@@ -27,9 +28,18 @@ fn main() -> Result<(), Box<dyn Error>> {
     let key = &pack.keys()[usize::from(note - 21)];
     let target = key.model.modes[0].frequency_hz;
     let partials = key.model.mode_count;
-    let mut engine = FullKeyboardEngine::new(&pack, rate, 17)?;
+    let mut engine = if let Some(contact_rate) = contact_rate {
+        if contact_rate < band_rate || ![176400, 192000].contains(&contact_rate) {
+            return Err("invalid mechanical bandwidth".into());
+        }
+        let high = parse_physical_keyboard(MODEL, contact_rate)?;
+        FullKeyboardEngine::with_contact_pack(&pack, rate, 17, &high, contact_rate)?
+    } else {
+        FullKeyboardEngine::new(&pack, rate, 17)?
+    };
     let coordinates = engine.state_counts().configured_modes;
-    if rate != band_rate
+    if contact_rate.is_none()
+        && rate != band_rate
         && FullKeyboardEngine::new(&pack, band_rate, 17)?
             .state_counts()
             .configured_modes
