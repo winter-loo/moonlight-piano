@@ -572,6 +572,11 @@ impl<const P: usize> KeyboardEngine<P> {
         Some(self.board.as_ref()?.model.mode_energies_j())
     }
 
+    /// Signed end-of-frame normal velocities in model-pack mode order, in metres per second.
+    pub fn board_mode_velocities(&self) -> Option<impl ExactSizeIterator<Item = f64> + '_> {
+        Some(self.board.as_ref()?.model.mode_velocities_mps())
+    }
+
     /// Earliest propagation delay (frames) and bytes owned by the microphone filter.
     pub fn capture_info(&self) -> Option<(usize, usize)> {
         let capture = self.board.as_ref()?.capture.as_ref()?;

@@ -10,7 +10,8 @@ const MODEL: &str = include_str!("../../../fixtures/physical-keyboard/full-keybo
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1).peekable();
     let strike_trace = args.next_if(|arg| arg == "--strike-trace").is_some();
-    let bridge_line = args.next_if(|arg| arg == "--bridge-line").is_some();
+    let board_field = args.next_if(|arg| arg == "--board-field").is_some();
+    let bridge_line = board_field || args.next_if(|arg| arg == "--bridge-line").is_some();
     if strike_trace && bridge_line {
         return Err("select one trace at a time".into());
     }
@@ -115,6 +116,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let mut left = [0.0; 256];
     let mut right = [0.0; 256];
+    let mut mode_trace = if board_field {
+        Some(BufWriter::new(File::create(dir.join("board-modes.f64le"))?))
+    } else {
+        None
+    };
     let mut max_error = 0.0_f64;
     let mut peak_string_j = 0.0_f64;
     let block_size = if bridge_line { 1 } else { left.len() };
@@ -123,6 +129,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         let batch = &events[events.partition_point(|e| e.frame < start as u64)
             ..events.partition_point(|e| e.frame < (start + n) as u64)];
         engine.process_stereo_block(start as u64, batch, &mut left[..n], &mut right[..n])?;
+        if let Some(trace) = &mut mode_trace {
+            for velocity in engine
+                .board_mode_velocities()
+                .ok_or("missing board modes")?
+            {
+                trace.write_all(&velocity.to_le_bytes())?;
+            }
+        }
         if let Some(trace) = &mut bridge {
             for port_note in 21..=108 {
                 let velocity = engine
@@ -149,6 +163,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     output.flush()?;
     if let Some(mut trace) = bridge {
+        trace.flush()?;
+    }
+    if let Some(mut trace) = mode_trace {
         trace.flush()?;
     }
     let d = engine.key_diagnostics(note).unwrap().1;

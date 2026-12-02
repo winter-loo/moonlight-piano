@@ -748,3 +748,26 @@ The [licensed C2/C6 acquisition in PR #80](https://github.com/winter-loo/moonlig
 For C2, 46 of 64 central ear/rate/layout/harmonic comparisons met the joint bridge-power and coherence thresholds. All 46 gains fell outside the corresponding three-take ranges by 2.75–28.68 dB. For C6, 16 of 64 qualified (the fundamental and second harmonic) and all 16 fell outside by 1.68–19.36 dB. The C2 fundamental itself did not qualify. Together with C4 this gives 86 eligible comparisons across the three notes and no modeled gain inside its respective measured range. The low/high error patterns and all exclusions remain available for source-field and receiver work. These are development measurements from one instrument and one local bridge sensor per strike.
 
 Run the C4 reproduction command above with `--note c2` and `--note c6` after `node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-registers`. The complete reports retain each take, both modeled rates, three window offsets, phase and interaural differences. [Register reports and hosted cross-check](register-bridge-ear.zip)
+
+### Coupled soundboard field at C2
+
+The optional native probe flag `--board-field` writes one signed 64-bit little-endian modal velocity per mode per sample in pack order, alongside the 88 original bridge-port velocities. Projecting the modes onto the original attachments reconstructed all six C2/C4/C6 traces at 44.1 and 48 kHz. All port hashes matched the previous probe. The largest relative RMS difference was 2.54 × 10⁻⁸ and the largest sample error was 5.83 × 10⁻¹¹ m/s.
+
+A simply supported orthotropic rectangle supplies the structural modes and spatial shapes for two experimental packs. A C2 strike at velocity 80 drives the same action and string scale in all arms. The new pickups integrate signed surface acceleration across the board with path-dependent delay, area and microphone directivity. The geometry, boundary, damping and bridge position are assumptions. The three licensed C2 takes provide a local bridge sensor and two ear pressures. [Registered experiment](https://github.com/winter-loo/moonlight-piano/issues/23#issuecomment-7360725808) · [Material and measurement sources](../../soundboard-field-sources.md)
+
+For the 46 ear/rate/layout/harmonic observations supported in all four arms, the table gives mean absolute distance in dB beyond the observed three-take range. Zero indicates a gain inside the range. Both experimental orders supported 56 of the 64 observations individually. None of the common 46 fell inside the measured range for any arm.
+
+| Board modes | Original board and bridge strip | New board and bridge strip | New board and 32 × 40 surface | New board and 64 × 80 surface |
+| --- | ---: | ---: | ---: | ---: |
+| 32 | 15.61 | 13.98 | 12.33 | 12.33 |
+| 128 | 15.61 | 17.30 | 13.99 | 14.13 |
+
+All 56 jointly supported mesh comparisons at order 32 stayed within the registered 0.25 dB refinement threshold (maximum 0.100 dB). At order 128, 10 of 56 exceeded it (maximum 0.519 dB). The largest system-energy residual across the native strikes was below 4.69 × 10⁻¹⁴ J. The low-order surface reduces mean gain error for this bass key, but the remaining discrepancy, sensitivity to modal order and high-order integration failures keep the packs experimental.
+
+Build `cargo build --release -p moonlight-dsp --example full_keyboard_probe`. From the repository root, make its Python packages importable with `PYTHONPATH=.`. Extract the drivers from the archive. Run `python check_board_field.py PROBE PACK report.json board-field.json` with the report from the bridge-line archive. Run `python check_supported.py PROBE PACK bridge-ear-c2.json supported.json` with the baseline from the register archive. For the latter use the Git blob of `fixtures/physical-keyboard/full-keyboard.mlpiano` with LF line endings to reproduce the registered input hash. The archive includes both development packs, all window offsets and exclusions. [Candidate packs, replay scripts and measurements](supported-board-c2.zip)
+
+### Full velocity range of the three centered treble keys
+
+Every MIDI velocity from 1 to 127 on keys 106–108 produced a measurable held pitch at both device rates on the frozen parallel-felt development pack. All 762 measurements met the one-cent pitch criterion. The largest absolute deviation was 0.7474 cents. All 756 adjacent held-level steps increased, with a minimum of +0.2255 dB. The largest energy residual was below 2.76 × 10⁻¹³ J. This result covers these three keys and the device-rate renders. Four-times-rate convergence, the remaining keys, reference timbre and listening each have separate evidence requirements.
+
+Extract the archive and run `python felt-centered/score.py felt-centered/velocity-grid.json score.json` to check coverage and recompute the six pitch ranges, every negative or flat step and mechanical extrema. To recreate the captures, pass the centered pack, the original authored-felt probe, the included rendered calibration, the included analyzer and a fresh JSON output path to `full_felt_velocity.py`. It verifies the pinned pack and probe identities before reuse. [Complete sweep, model, per-strike hashes and replay](centered-felt-all-velocities.zip)
