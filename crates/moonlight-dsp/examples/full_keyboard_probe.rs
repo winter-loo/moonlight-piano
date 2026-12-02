@@ -8,7 +8,15 @@ use std::path::PathBuf;
 const MODEL: &str = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let mut args = std::env::args().skip(1);
+    let mut args = std::env::args().skip(1).peekable();
+    let alternate_model = if args.peek().is_some_and(|arg| arg == "--model") {
+        args.next();
+        Some(fs::read_to_string(
+            args.next().ok_or("expected model path")?,
+        )?)
+    } else {
+        None
+    };
     let rate: u32 = args.next().ok_or("expected sample rate")?.parse()?;
     let note: u8 = args.next().ok_or("expected MIDI note")?.parse()?;
     let velocity: u8 = args.next().ok_or("expected MIDI velocity")?.parse()?;
@@ -23,7 +31,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Err("unsupported probe arguments".into());
     }
     fs::create_dir_all(&dir)?;
-    let pack = parse_physical_keyboard(MODEL, band_rate)?;
+    let pack = parse_physical_keyboard(alternate_model.as_deref().unwrap_or(MODEL), band_rate)?;
     let key = &pack.keys()[usize::from(note - 21)];
     let target = key.model.modes[0].frequency_hz;
     let partials = key.model.mode_count;
