@@ -11,10 +11,12 @@ from the same Salamander library: A0, C4 and C7 at the lowest and highest
 published velocity layers. The real files establish register and layer coverage.
 The Salamander files provide one stereo microphone view and leave exact
 recorded velocity, release timing and pedal conditions unspecified. Two CC0
-Steinway B C4 files add observations of recorded pedal-up and pedal-down states. Issue #20 still requires
-controlled pedal and sympathetic-resonance pairs and synchronized recordings
-from separate microphone placements, as well as verified numerical strike
-conditions. Synthetic fixtures verify the estimators.
+Steinway B C4 files add observations of recorded pedal-up and pedal-down states.
+The QMUL Disklavier measurements below add three registers at known MIDI strike
+and release velocities with three matched pedal depths. The dry recording has
+a different release time. Outstanding comparisons include a dry release with
+matched timing, silent-key sympathetic resonance, and synchronized recordings
+from separate microphone positions. Synthetic fixtures verify the estimators.
 
 ## Reproduce the estimator validation
 
@@ -173,8 +175,8 @@ done
 
 | Comparison | Required capture and metadata |
 | --- | --- |
-| Known strike conditions | Reproduce isolated low, middle and high notes at recorded MIDI velocities or measured hammer speeds. Retain the original event log and mark release timing from the synchronized take. |
-| Pedal contrast | Repeat the same note or chord on the same piano at matched strike and release conditions, with pedal up, half and full. Record the continuous pedal trajectory and publish the time alignment. |
+| Known strike conditions | The Disklavier cases establish MIDI velocity 96 and release velocity 85 across three registers. They leave independent physical hammer-speed calibration open. |
+| Pedal contrast | The half, three-quarter and full commands share strike and release conditions. The dry arm needs a matched release. Independent pedal displacement and repeat-strike variation remain unmeasured. |
 | Sympathetic resonance | Record matched trials with the same excitation and pedal state, with the target key either silently held or left at rest. Record the target note, confirm it was unstruck, and identify the observation interval after the excitation note is damped. |
 | Microphone contrast | Capture the same take at independently documented close and distant positions on common-clock channels. Preserve microphone identities, positions, channel mapping, polarity and any gain differences. |
 
@@ -347,3 +349,27 @@ ffmpeg -v error -i INPUT.wav -af "ebur128=metadata=1,ametadata=mode=print:key=la
 ~~~
 
 Publisher gain edits limit comparisons of absolute level across views. For §18.3, measure an agreed calibration passage and keep each side's chosen gain fixed across the entire dynamic and decay comparison. Matching each note separately would erase part of the dynamic response under test.
+
+## Matched pedal depths on a Yamaha Disklavier
+
+In March 2017 Beici Liang recorded specified MIDI strikes on a Yamaha Disklavier grand in Milton Keynes. Two Earthworks QTC40 omnidirectional microphones stayed about 50 cm above the strings. The Zenodo deposit includes the original MIDI and stereo PCM24 AIFF recordings under CC BY 4.0. This is a different experiment from the ten performed Chopin passages. [Source, attribution and recording method](https://doi.org/10.5281/zenodo.3242149)
+
+The registered selection covers C2, C4 and C7 at MIDI velocity 96, release velocity 85 and commanded CC64 values 0, 64, 96 and 127. In the three anticipatory-pedal conditions the controller changes 0.5 s before key-on, the key releases after 1 s and the pedal releases after 2 s. The dry MIDI holds the key for 2 s. The three pedalled strikes per pitch therefore support a matched post-key-off comparison. The dry take supports comparison during the common held-key interval. The MIDI files identify 63 dry and 567 pedalled notes across the complete source.
+
+The report aligns each excerpt to the strongest rise in stereo RMS in 5 ms blocks around its nominal attack. The twelve measured audio attacks occurred 0.498–0.508 s after the MIDI times. For each individual strike, late level is the stereo RMS at 1.65–1.90 s relative to its 0.10–0.35 s RMS. The table subtracts the full-pedal result. The last column repeats the half-minus-full calculation with both windows shifted by ±25 ms. All values are dB.
+
+| Note | Half minus full | Three-quarter minus full | Half minus full at −25 / +25 ms |
+| --- | ---: | ---: | ---: |
+| C2 | −3.76 | +0.05 | −3.57 / −3.89 |
+| C4 | −14.14 | −0.62 | −14.66 / −13.26 |
+| C7 | +6.97 | +1.01 | +6.44 / +7.86 |
+
+Each cell uses one strike per condition. These observations describe individual recordings. They include contributions from coupled strings, the room and strike variation. The C7 result has the opposite sign to C4. The input log identifies the commanded pedal and key states. Actual hammer speed and physical damper travel were not sensed.
+
+The registry stores byte ranges for the original headers and twelve six-second interleaved PCM excerpts. Together they require about 19 MB. The original AIFF SHA-256 values are `2248f9035c042d93df2a466f119531cc8570b445eb861bddd348f89cc34c5c1d` (dry) and `379348e5681db0c5bab95264cdef85b724200afa7dd634109565cf8454d81695` (pedalled). Both complete files matched the publisher's MD5 checksums. The twelve decoded excerpts matched their original frames, and all 144 stereo window levels matched an independent decode of the full files. Source bytes remain outside Git; the CI evidence artifact contains the inputs' hashes, MIDI conditions, onset frames, absolute readings and paired differences.
+
+```sh
+node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling
+python -m pip install -r tools/acoustics/requirements.txt
+python -m tools.acoustics.disklavier
+```

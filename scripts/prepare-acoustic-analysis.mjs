@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadAndValidateRegistry, verifyAssetBuffer } from "./acoustic-data-registry.mjs";
+import { fetchRegisteredAsset, loadAndValidateRegistry, verifyAssetBuffer } from "./acoustic-data-registry.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const hash = (data) => createHash("sha256").update(data).digest("hex");
@@ -62,8 +62,7 @@ export async function prepareAnalysisJob({ caseId, outputPath, fetchImpl = fetch
       bytes = await readFile(destination);
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
-      const response = await fetchImpl(registered.url, { redirect: "error", signal: AbortSignal.timeout(60000) });
-      if (!response.ok) throw new Error(`download failed: HTTP ${response.status}`);
+      const response = await fetchRegisteredAsset(source.id, registered, fetchImpl);
       // The registry limits the expected object; reject mismatches before analysis.
       const chunks = [];
       let totalBytes = 0;
