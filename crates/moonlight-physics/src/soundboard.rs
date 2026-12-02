@@ -16,11 +16,12 @@ pub enum BoardError {
     EmptyBoard,
     InvalidMode,
     InvalidResistance,
+    InvalidStiffness,
 }
 
 mod state;
-pub use state::{BoardState, BridgePort, Exchange, Mode};
-pub type Soundboard<const P: usize> = BoardState<P, Box<[Mode<P>]>>;
+pub use state::{BoardState, BridgePort, Exchange, Mode, Port};
+pub type Soundboard<const P: usize> = BoardState<P, Box<[Mode<P>]>, [Port; P]>;
 
 impl<const P: usize> Soundboard<P> {
     pub fn new(
@@ -28,6 +29,18 @@ impl<const P: usize> Soundboard<P> {
         step_seconds: f64,
         resistance_ns_per_m: [f64; P],
     ) -> Result<Self, BoardError> {
+        Self::with_elastic_ports(modes, step_seconds, resistance_ns_per_m, [0.0; P])
+    }
+
+    pub fn with_elastic_ports(
+        modes: &[BoardMode<P>],
+        step_seconds: f64,
+        resistance_ns_per_m: [f64; P],
+        stiffness_n_per_m: [f64; P],
+    ) -> Result<Self, BoardError> {
+        if !stiffness_n_per_m.iter().all(|k| (0.0..=1e8).contains(k)) {
+            return Err(BoardError::InvalidStiffness);
+        }
         if !(1e-7..=0.001).contains(&step_seconds) {
             return Err(BoardError::InvalidStep);
         }
@@ -78,8 +91,12 @@ impl<const P: usize> Soundboard<P> {
         }
         Ok(Self {
             modes: compiled.into_boxed_slice(),
-            inverse_masses,
-            resistance_step: resistance_ns_per_m.map(|r| r * h),
+            ports: core::array::from_fn(|p| Port {
+                inverse_mass: inverse_masses[p],
+                resistance_step: resistance_ns_per_m[p] * h,
+                stiffness: stiffness_n_per_m[p],
+                extension: 0.0,
+            }),
             step_seconds: h,
         })
     }

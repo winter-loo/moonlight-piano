@@ -1,4 +1,5 @@
 use crate::unison::UnisonPartial;
+use core::borrow::BorrowMut;
 
 /// The same projection maps string velocities to a bridge port and an impulse
 /// back to the strings. Mobility is the change in projected velocity per N·s.
@@ -42,19 +43,26 @@ pub struct Mode<const P: usize> {
     pub(super) velocity: f64,
 }
 
-pub struct BoardState<const P: usize, M> {
+pub struct Port {
+    pub(super) inverse_mass: f64,
+    pub(super) resistance_step: f64,
+    pub(super) stiffness: f64,
+    pub(super) extension: f64,
+}
+
+pub struct BoardState<const P: usize, M, S> {
     pub(super) modes: M,
-    pub(super) inverse_masses: [f64; P],
-    pub(super) resistance_step: [f64; P],
+    pub(super) ports: S,
     pub(super) step_seconds: f64,
 }
 
-impl<const P: usize, M: AsRef<[Mode<P>]> + AsMut<[Mode<P>]>> BoardState<P, M> {
-    pub fn borrow_mut(&mut self) -> BoardState<P, &mut [Mode<P>]> {
+impl<const P: usize, M: AsRef<[Mode<P>]> + AsMut<[Mode<P>]>, S: BorrowMut<[Port; P]>>
+    BoardState<P, M, S>
+{
+    pub fn borrow_mut(&mut self) -> BoardState<P, &mut [Mode<P>], &mut [Port; P]> {
         BoardState {
             modes: self.modes.as_mut(),
-            inverse_masses: self.inverse_masses,
-            resistance_step: self.resistance_step,
+            ports: self.ports.borrow_mut(),
             step_seconds: self.step_seconds,
         }
     }
@@ -78,8 +86,9 @@ impl<const P: usize, M: AsRef<[Mode<P>]> + AsMut<[Mode<P>]>> BoardState<P, M> {
         if !(0.0..=1.0).contains(&amount) {
             return None;
         }
-        let rh = self.resistance_step.get(port)? * amount;
-        if rh == 0.0 {
+        let state = self.ports.borrow_mut().get_mut(port)?;
+        let rh = state.resistance_step * amount;
+        if amount == 0.0 || (rh == 0.0 && state.stiffness == 0.0) {
             return Some(Exchange::default());
         }
         let board_velocity: f64 = self
@@ -88,12 +97,26 @@ impl<const P: usize, M: AsRef<[Mode<P>]> + AsMut<[Mode<P>]>> BoardState<P, M> {
             .iter()
             .map(|m| m.shape[port] * m.velocity)
             .sum();
-        let board_inverse_mass = self.inverse_masses[port];
+        let board_inverse_mass = state.inverse_mass;
         let string_velocity = strings.velocity_mps();
         let string_inverse_mass = strings.inverse_mass_per_kg();
-        let slip = (string_velocity - board_velocity)
-            / (1.0 + 0.5 * rh * (board_inverse_mass + string_inverse_mass));
-        let impulse = rh * slip;
+        let mobility = board_inverse_mass + string_inverse_mass;
+        let relative_velocity = string_velocity - board_velocity;
+        let (impulse, loss) = if state.stiffness == 0.0 {
+            let slip = relative_velocity / (1.0 + 0.5 * rh * mobility);
+            let impulse = rh * slip;
+            (impulse, impulse * slip)
+        } else {
+            // The control scales both extension rate and spring force. At zero
+            // coupling the spring retains its energy through disconnect/reconnect.
+            let h = self.step_seconds * amount;
+            let preload = h * state.stiffness * state.extension;
+            let impedance = rh + 0.5 * h * h * state.stiffness;
+            let slip =
+                (relative_velocity - 0.5 * mobility * preload) / (1.0 + 0.5 * mobility * impedance);
+            state.extension += h * slip;
+            (preload + impedance * slip, rh * slip * slip)
+        };
         strings.apply_impulse(-impulse);
         for mode in self.modes.as_mut() {
             mode.velocity += mode.acceleration_shape[port] * impulse;
@@ -102,7 +125,7 @@ impl<const P: usize, M: AsRef<[Mode<P>]> + AsMut<[Mode<P>]>> BoardState<P, M> {
             impulse_ns: impulse,
             string_work_j: -impulse * (string_velocity - 0.5 * impulse * string_inverse_mass),
             board_work_j: impulse * (board_velocity + 0.5 * impulse * board_inverse_mass),
-            loss_j: impulse * slip,
+            loss_j: loss,
         })
     }
 
@@ -134,7 +157,18 @@ impl<const P: usize, M: AsRef<[Mode<P>]> + AsMut<[Mode<P>]>> BoardState<P, M> {
         })
     }
 
+    pub fn port_energy_j(&self) -> f64 {
+        self.ports
+            .borrow()
+            .iter()
+            .map(|p| 0.5 * p.stiffness * p.extension * p.extension)
+            .sum()
+    }
+
     pub fn reset(&mut self) {
+        for port in self.ports.borrow_mut() {
+            port.extension = 0.0;
+        }
         for mode in self.modes.as_mut() {
             mode.position = 0.0;
             mode.velocity = 0.0;

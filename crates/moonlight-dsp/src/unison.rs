@@ -3,7 +3,7 @@ use crate::realtime::{
     RenderInstrument, HAMMER_SUBSTEPS, MODE_CAPACITY,
 };
 use moonlight_physics::{
-    soundboard::{BoardState, BridgePort, Mode},
+    soundboard::{BoardState, BridgePort, Mode, Port},
     unison::UnisonPartial,
 };
 
@@ -329,7 +329,7 @@ pub struct CouplingControl {
 
 pub struct BoardKeyboard<'a> {
     pub strings: UnisonKeyboard<'a>,
-    pub board: BoardState<13, &'a mut [Mode<13>]>,
+    pub board: BoardState<13, &'a mut [Mode<13>], &'a mut [Port; 13]>,
     pub gain: f64,
     pub dissipated: &'a mut f64,
     pub coupling: &'a mut CouplingControl,

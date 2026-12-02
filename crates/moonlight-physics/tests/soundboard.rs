@@ -18,7 +18,7 @@ fn modes() -> [BoardMode<2>; 3] {
     })
 }
 
-fn strings() -> UnisonPartial<2> {
+fn strings_at(step: f64) -> UnisonPartial<2> {
     UnisonPartial::new(
         [0.22, 0.9].map(|weight| Polarization {
             frequency_hz: 261.625,
@@ -27,7 +27,7 @@ fn strings() -> UnisonPartial<2> {
             hammer_weight: weight,
             bridge_weight: weight,
         }),
-        H,
+        step,
         0.0,
     )
     .unwrap()
@@ -42,7 +42,7 @@ struct Probe {
 
 fn run(struck: usize, resistance: f64) -> Probe {
     let mut board = Soundboard::new(&modes(), H, [resistance; 2]).unwrap();
-    let mut strings = [strings(), strings()];
+    let mut strings = [strings_at(H), strings_at(H)];
     let initial = strings[struck].free_motion().advance(11.0);
     let mut loss = initial.string_loss_joules + initial.bridge_loss_joules;
     let mut probe = Probe {
@@ -110,7 +110,7 @@ fn board_validates_mode_data_supports_variable_order_and_rejects_unknown_ports()
     for count in 1..=m.len() {
         let mut board = Soundboard::new(&m[..count], H, [0.5; 2]).unwrap();
         assert_eq!(board.mode_energies_j().len(), count);
-        assert!(board.couple(2, &mut strings()).is_none());
+        assert!(board.couple(2, &mut strings_at(H)).is_none());
     }
     assert!(matches!(
         Soundboard::<2>::new(&[], H, [0.0; 2]),
@@ -141,6 +141,63 @@ fn board_validates_mode_data_supports_variable_order_and_rejects_unknown_ports()
         assert!(matches!(
             Soundboard::new(&[invalid], H, [1.0; 2]),
             Err(BoardError::InvalidMode)
+        ));
+    }
+}
+
+#[test]
+fn spring_and_damper_account_for_work_through_disconnect_and_reconnect() {
+    for rate in [44_100.0, 48_000.0] {
+        let step = 1.0 / rate;
+        for resistance in [0.0, 0.75] {
+            let mut board =
+                Soundboard::with_elastic_ports(&modes(), step, [resistance; 2], [3_000.0, 1_000.0])
+                    .unwrap();
+            let mut driver = strings_at(step);
+            driver.free_motion().advance(11.0);
+            let mut returned_work = 0.0;
+            let mut max_energy: f64 = 0.0;
+            for frame in 0..8192 {
+                let amount = match frame {
+                    0..1024 => 1.0,
+                    1024..2048 => (2048 - frame) as f64 / 1024.0,
+                    2048..4096 => 0.0,
+                    4096..5120 => (frame - 4096) as f64 / 1024.0,
+                    _ => 1.0,
+                };
+                let old = board.port_energy_j();
+                let impulse = board
+                    .borrow_mut()
+                    .couple_scaled(0, &mut driver, amount)
+                    .unwrap();
+                let energy = board.port_energy_j();
+                max_energy = max_energy.max(energy);
+                assert!(
+                    (impulse.string_work_j + impulse.board_work_j + impulse.loss_j + energy - old)
+                        .abs()
+                        < 1e-16
+                );
+                assert!(impulse.loss_j >= 0.0);
+                if resistance == 0.0 {
+                    assert_eq!(impulse.loss_j, 0.0);
+                }
+                if amount == 0.0 {
+                    assert_eq!(impulse.impulse_ns, 0.0);
+                    assert_eq!(energy, old);
+                }
+                returned_work += impulse.string_work_j.max(0.0);
+                driver.free_step();
+                board.step();
+            }
+            assert!(max_energy > 0.0 && returned_work > 0.0);
+            board.borrow_mut().reset();
+            assert_eq!(board.port_energy_j(), 0.0);
+        }
+    }
+    for bad in [-1.0, f64::NAN, f64::INFINITY] {
+        assert!(matches!(
+            Soundboard::with_elastic_ports(&modes(), H, [0.0; 2], [bad; 2]),
+            Err(BoardError::InvalidStiffness)
         ));
     }
 }

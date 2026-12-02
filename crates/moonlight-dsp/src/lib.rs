@@ -369,10 +369,11 @@ impl OctaveEngine {
                 .board
                 .as_ref()
                 .map(|spec| {
-                    moonlight_physics::soundboard::Soundboard::new(
+                    moonlight_physics::soundboard::Soundboard::with_elastic_ports(
                         &spec.modes,
                         1.0 / f64::from(rate),
                         spec.port_resistance,
+                        spec.port_stiffness,
                     )
                     .map(|model| {
                         Box::new(InstalledBoard {
@@ -490,7 +491,7 @@ impl OctaveEngine {
             d.energy_j += energy;
             d.active_modes += usize::from(energy > 0.0);
         }
-        d.system_balance_error_j = d.energy_j + d.dissipated_j;
+        d.system_balance_error_j = d.energy_j + board.model.port_energy_j() + d.dissipated_j;
         for key in keys {
             let k = &key.action.diagnostics;
             d.string_work_j += k.bridge_work_joules;

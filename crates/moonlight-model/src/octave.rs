@@ -36,6 +36,7 @@ pub const OCTAVE_PORTS: usize = (OCTAVE_LAST - OCTAVE_FIRST + 1) as usize;
 #[derive(Clone, Debug)]
 pub struct OctaveBoard {
     pub modes: Vec<BoardMode<OCTAVE_PORTS>>,
+    pub port_stiffness: [f64; OCTAVE_PORTS],
     pub port_resistance: [f64; OCTAVE_PORTS],
     pub output_gain: f64,
 }
@@ -97,6 +98,7 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
     let mut width = None;
     let mut board_modes = Vec::new();
     let mut board_resistance = None;
+    let mut board_stiffness = None;
     let mut board_gain = None;
     let mut felt = [None; (OCTAVE_LAST - OCTAVE_FIRST + 1) as usize];
     for line in lines {
@@ -142,6 +144,14 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
                     *dst = bounded(src, 0.0, 1e5)?;
                 }
                 set_once(&mut board_resistance, ports, "board_ports")?;
+            }
+            "board_port_stiffness" => {
+                let row = fields::<OCTAVE_PORTS>(value)?;
+                let mut ports = [0.0; OCTAVE_PORTS];
+                for (dst, src) in ports.iter_mut().zip(row) {
+                    *dst = bounded(src, 0.0, 1e8)?;
+                }
+                set_once(&mut board_stiffness, ports, "board_port_stiffness")?;
             }
             "board_output_gain" => set_once(
                 &mut board_gain,
@@ -269,11 +279,12 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
         });
     }
     let board = match (board_modes.is_empty(), board_resistance, board_gain) {
-        (true, None, None) => None,
+        (true, None, None) if board_stiffness.is_none() => None,
         (false, Some(port_resistance), Some(output_gain)) if bridge_resistance.is_some() => {
             Some(OctaveBoard {
                 modes: board_modes,
                 port_resistance,
+                port_stiffness: board_stiffness.unwrap_or([0.0; OCTAVE_PORTS]),
                 output_gain,
             })
         }
