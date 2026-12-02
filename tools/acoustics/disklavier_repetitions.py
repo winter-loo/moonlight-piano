@@ -14,7 +14,8 @@ from .disklavier import RATE, ROOT, SHIFTS, attack_time, payload_offset, verifie
 
 SOURCE = "qmul-disklavier-repetitions"
 DEPTHS = (0, 64, 96, 127)
-CASES = {"c4-v96": (60, 96), "c2-v96": (36, 96), "c7-v96": (96, 96), "c4-v49": (60, 49)}
+CASES = {"c4-v96": (60, 96), "c2-v96": (36, 96), "c7-v96": (96, 96), "c4-v49": (60, 49),
+         "c4-v80": (60, 80)}
 
 
 def read_gestures(path, selected_note=60, selected_velocity=96):
