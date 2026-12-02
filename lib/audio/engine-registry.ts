@@ -44,6 +44,14 @@ export const BROWSER_SOUND_ENGINES = [
     labLevel: 1.0,
   },
   {
+    id: "physical-keyboard",
+    label: "Rust 物理全键盘",
+    description: "A0 至 C8 的 88 键共用物理音板，支持同音弦、连续踏板和交感共鸣。实时性能仍在验证。",
+    kind: "physical" as const,
+    profile: "physical-keyboard",
+    labLevel: 1.0,
+  },
+  {
     id: "legacy-lesson-tone",
     label: "当前课程音色",
     description: "课程示范的三角波与二次泛音基线，用于响度匹配 A/B。",
@@ -82,7 +90,7 @@ export function createBrowserSoundEngine(
 ): SoundEngine {
   const descriptor = getBrowserSoundEngineDescriptor(id);
   if (descriptor.kind === "physical") {
-    return new PhysicalC4WorkletEngine({ ...options, mode: id === "physical-board" ? "board" : id === "basic-piano" ? "basic" : id === "physical-octave" ? "octave" : id === "physical-unison" ? "unison" : "c4" });
+    return new PhysicalC4WorkletEngine({ ...options, mode: id === "physical-keyboard" ? "keyboard" : id === "physical-board" ? "board" : id === "basic-piano" ? "basic" : id === "physical-octave" ? "octave" : id === "physical-unison" ? "unison" : "c4" });
   }
   return new LegacyWebAudioEngine({
     id: descriptor.id,

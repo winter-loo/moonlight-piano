@@ -1,0 +1,64 @@
+"""Generate the independent A0–C8 development scale. SI units throughout."""
+import math
+from pathlib import Path
+
+
+def interpolate(note, anchors):
+    for (left, a), (right, b) in zip(anchors, anchors[1:]):
+        if note <= right:
+            fraction = (note-left) / (right-left)
+            return a * (b/a)**fraction
+    return anchors[-1][1]
+
+
+def row(name, *values):
+    return name + "=" + ",".join(f"{v:.12g}" if isinstance(v, float) else str(v) for v in values)
+
+
+def model():
+    lines = ["MOONLIGHT_PHYSICAL_KEYBOARD_V1", "instrument_id=development-88-v1",
+             "output_gain=0.022", "unison_bridge=0.8", "unison_width=1"]
+    for n in range(1, 17):
+        lines.append(row("partial", 6.0 / n**0.52, 1.0 / n**1.2))
+    lengths = [(21, 1.95), (33, 1.80), (45, 1.50), (57, 1.05),
+               (69, 0.65), (81, 0.35), (93, 0.18), (108, 0.065)]
+    for note in range(21, 109):
+        x = (note-21)/87
+        length = interpolate(note, lengths)
+        core_diameter = 0.00120 * (0.00077/0.00120)**x
+        winding = max(0.0, (50-note)/29)**1.8
+        steel_density = 7850.0
+        core_area = math.pi * core_diameter**2 / 4
+        linear_mass = steel_density * core_area * (1 + 5.7*winding)
+        bending_rigidity = 2e11 * math.pi * core_diameter**4 / 64
+        stretch_cents = 2.0 * ((note-69)/48)**3
+        pitch = 440 * 2**((note-69+stretch_cents/100)/12)
+        tension = (2*pitch*length)**2 * linear_mass - math.pi**2*bending_rigidity/length**2
+        dispersion = math.pi**2 * bending_rigidity / (tension * length**2)
+        if tension <= 0 or not 0 < dispersion < 0.1:
+            raise ValueError(f"Invalid scale at {note}")
+        modal_mass = linear_mass * length / 2
+        hammer_mass = 0.011 * (0.0038/0.011)**x
+        lines.append(row("string", note, stretch_cents, dispersion, 1.60*0.28**x,
+                         0.145-0.045*x, hammer_mass, 4.2-0.6*x))
+        lines.append(row("felt", note, 5e10*(pitch/261.6256)**1.25, 1.2e7*(pitch/261.6256)**0.65))
+        lines.append(row("damper", note, min(1.0, max(0.0, (90-note)/4))))
+        count = 1 if note <= 32 else 2 if note <= 51 else 3
+        for string in range(count):
+            unison = (string - (count-1)/2) * (0.85 + 0.65*x)
+            lines.append(row("course", note, unison, 1.0+0.018*string, modal_mass,
+                             0.18+0.05*string, 1.3, 5.0+string, 16.0+1.5*string))
+
+    coordinates = [(n-21)/87 for n in range(21, 109)]
+    lines.append(row("board_ports", *(0.24+0.62*(1-x) for x in coordinates)))
+    lines.append("board_output_gain=1.2")
+    for k, freq in enumerate([52, 89, 148, 205, 259, 327, 392, 489, 523, 657, 812, 1081, 1377, 1910]):
+        shape = [math.sin(math.pi*((k+1)*0.26+0.8)*(0.08+0.84*x)) for x in coordinates]
+        left = math.cos((k+1)*0.61)*0.8
+        right = math.cos((k+1)*0.84)*0.77
+        lines.append(row("board_mode", freq, 1.7/(1+0.12*k), 0.5/(1+0.13*k), left, right, *shape))
+    return "\n".join(lines)+"\n"
+
+
+if __name__ == "__main__":
+    Path(__file__).with_name("full-keyboard.mlpiano").write_bytes(model().encode("ascii"))

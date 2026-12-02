@@ -13,7 +13,7 @@ import {
 type Options = {
   context?: AudioContext;
   ownsContext?: boolean;
-  mode?: "c4" | "basic" | "octave" | "unison" | "board";
+  mode?: "c4" | "basic" | "octave" | "unison" | "board" | "keyboard";
   wasmUrl?: string;
   workletUrl?: string;
   outputGain?: number;
@@ -52,7 +52,8 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
 
   private contextValue: AudioContext | null;
   private readonly ownsContext: boolean;
-  private readonly mode: "c4" | "basic" | "octave" | "unison" | "board";
+  private readonly hasBoard: boolean;
+  private readonly mode: "c4" | "basic" | "octave" | "unison" | "board" | "keyboard";
   private readonly outputGain: number;
   private readonly wasmUrl: string;
   private readonly workletUrl: string;
@@ -75,12 +76,13 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
 
   constructor(options: Options = {}) {
     this.mode = options.mode ?? "c4";
+    this.hasBoard = this.mode === "board" || this.mode === "keyboard";
     this.outputGain = options.outputGain ?? 1;
     if (!Number.isFinite(this.outputGain) || this.outputGain < 0) throw new RangeError("Invalid output gain.");
     this.wasmUrl = options.wasmUrl ?? "/audio/moonlight_wasm.wasm";
     this.workletUrl = options.workletUrl ?? "/audio/physical-c4-worklet.js";
-    this.id = this.mode === "board" ? "physical-board" : this.mode === "basic" ? "basic-piano" : this.mode === "unison" ? "physical-unison" : this.mode === "octave" ? "physical-octave" : "physical-c4";
-    this.label = this.mode === "board" ? "Rust 共享音板八度" : this.mode === "basic" ? "Rust 基础全键盘" : this.mode === "unison" ? "Rust 同音弦八度" : this.mode === "octave" ? "Rust 物理八度" : "Rust 物理 C4";
+    this.id = this.mode === "keyboard" ? "physical-keyboard" : this.mode === "board" ? "physical-board" : this.mode === "basic" ? "basic-piano" : this.mode === "unison" ? "physical-unison" : this.mode === "octave" ? "physical-octave" : "physical-c4";
+    this.label = this.mode === "keyboard" ? "Rust 物理全键盘" : this.mode === "board" ? "Rust 共享音板八度" : this.mode === "basic" ? "Rust 基础全键盘" : this.mode === "unison" ? "Rust 同音弦八度" : this.mode === "octave" ? "Rust 物理八度" : "Rust 物理 C4";
     this.contextValue = options.context ?? null;
     this.ownsContext = options.ownsContext ?? options.context === undefined;
   }
@@ -145,14 +147,14 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
     for (const event of batch) {
       validateSoundEngineEvent(event);
       if (event.type === "note-on" || event.type === "note-off" || event.type === "silent-key-down") {
-        if (event.type === "silent-key-down" && this.mode !== "board") throw new Error("Silent key depression requires the shared-board octave.");
+        if (event.type === "silent-key-down" && !this.hasBoard) throw new Error("Silent key depression requires the shared-board octave.");
         if (this.mode === "c4" && event.note !== 60) throw new RangeError("The physical tracer currently supports C4 (MIDI 60) only.");
         if ((this.mode === "board" || this.mode === "octave" || this.mode === "unison") && (event.note < 60 || event.note > 72)) throw new RangeError("The physical octave supports MIDI 60–72.");
-        if (this.mode === "basic" && (event.note < 21 || event.note > 108)) throw new RangeError("The basic piano supports MIDI 21–108.");
+        if ((this.mode === "basic" || this.mode === "keyboard") && (event.note < 21 || event.note > 108)) throw new RangeError("The full keyboard supports MIDI 21–108.");
       } else if (event.type === "parameter" && event.parameterId === "unison-width") {
-        if ((this.mode !== "unison" && this.mode !== "board") || event.value < 0 || event.value > 2) throw new RangeError("Unison width requires the unison model and a value from 0 to 2.");
+        if ((this.mode !== "unison" && !this.hasBoard) || event.value < 0 || event.value > 2) throw new RangeError("Unison width requires the unison model and a value from 0 to 2.");
       } else if (event.type === "parameter" && event.parameterId === "board-coupling") {
-        if (this.mode !== "board" || event.value < 0 || event.value > 1) throw new RangeError("Board coupling requires the shared board and a value from 0 to 1.");
+        if (!this.hasBoard || event.value < 0 || event.value > 1) throw new RangeError("Board coupling requires the shared board and a value from 0 to 1.");
       } else if (event.type === "sostenuto" || event.type === "una-corda") {
         throw new Error(`${event.type} is not yet supported by ${this.label}.`);
       }
@@ -251,7 +253,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       label: this.label,
       state: this.stateValue,
       ready: this.ready,
-      profile: this.mode === "board" ? "physical-board-worklet" : this.mode === "basic" ? "analytic-basic-piano-worklet" : this.mode === "unison" ? "physical-unison-worklet" : this.mode === "octave" ? "physical-octave-worklet" : "physical-c4-worklet",
+      profile: this.mode === "keyboard" ? "physical-keyboard-worklet" : this.mode === "board" ? "physical-board-worklet" : this.mode === "basic" ? "analytic-basic-piano-worklet" : this.mode === "unison" ? "physical-unison-worklet" : this.mode === "octave" ? "physical-octave-worklet" : "physical-c4-worklet",
       activeVoices: this.activeVoices,
       board: this.board,
       pedals: { sustain: this.sustain, sostenuto: 0, unaCorda: 0 },
@@ -356,7 +358,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       const createdNode = new AudioWorkletNode(context, this.mode === "basic" ? "moonlight-basic-piano" : "moonlight-physical-c4", {
         numberOfInputs: 0,
         numberOfOutputs: 1,
-        outputChannelCount: [this.mode === "basic" || this.mode === "board" ? 2 : 1],
+        outputChannelCount: [this.mode === "basic" || this.hasBoard ? 2 : 1],
         processorOptions: { wasmBytes, mode: this.mode },
       });
       const createdMaster = context.createGain();
@@ -427,7 +429,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
           }
           if (message.type === "telemetry") {
             if (!isCurrentInitialization()) return;
-            if (this.mode === "board" && performance.now() >= this.nextBoardRead) {
+            if (this.hasBoard && performance.now() >= this.nextBoardRead) {
               this.nextBoardRead = performance.now() + 200;
               createdNode.port.postMessage({ type: "read-board" });
             }

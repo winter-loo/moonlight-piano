@@ -45,6 +45,7 @@ export function EngineLab() {
   const releaseTimersRef = useRef<number[]>([]);
   const frameWindowRef = useRef({ startedAt: 0, lastAt: 0, frames: 0, largestGap: 0 });
   const [selectedEngineId, setSelectedEngineId] = useState<BrowserSoundEngineId>("basic-piano");
+  const isPhysicalKeyboard = selectedEngineId === "physical-keyboard";
   const isOctave = selectedEngineId === "physical-board" || selectedEngineId === "physical-octave" || selectedEngineId === "physical-unison";
   const [snapshot, setSnapshot] = useState(EMPTY_SNAPSHOT);
   const [engineSnapshot, setEngineSnapshot] = useState<SoundEngineSnapshot | null>(null);
@@ -53,7 +54,9 @@ export function EngineLab() {
   const [frameHealth, setFrameHealth] = useState({ fps: 0, largestGap: 0 });
   const [pedals, setPedals] = useState({ sustain: 0, sostenuto: 0, unaCorda: 0 });
   const [unisonWidth, setUnisonWidth] = useState(1);
-  const [octaveNote, setOctaveNote] = useState(60);
+  const [chosenNote, setChosenNote] = useState(60);
+  const canChooseKey = isOctave || isPhysicalKeyboard;
+  const octaveNote = isOctave ? Math.max(60, Math.min(72, chosenNote)) : chosenNote;
   const [velocity, setVelocity] = useState(0.6);
   const [velocitySweep, setVelocitySweep] = useState<ReturnType<typeof createC4VelocitySweep> | null>(null);
 
@@ -268,7 +271,7 @@ export function EngineLab() {
     setUnisonWidth(width);
   }
 
-  const record = useCallback((source: string, eventTimeStamp = performance.now(), notes: number[] = [isOctave ? octaveNote : 60], holdMs = 800) => {
+  const record = useCallback((source: string, eventTimeStamp = performance.now(), notes: number[] = [canChooseKey ? octaveNote : 60], holdMs = 800) => {
     const transport = transportRef.current;
     cancelComparison();
     const engine = engineRef.current;
@@ -307,18 +310,18 @@ export function EngineLab() {
       audioTime: at,
       dispatchDelay: Math.max(0, performance.now() - eventTimeStamp),
     }, ...current].slice(0, 12));
-  }, [cancelComparison, isOctave, selectedEngineId, octaveNote, velocity, velocitySweep]);
+  }, [cancelComparison, canChooseKey, selectedEngineId, octaveNote, velocity, velocitySweep]);
 
   const playVelocitySweep = useCallback((kind: C4SweepKind) => {
     const engine = engineRef.current;
-    if (!engine?.snapshot().ready || (selectedEngineId !== "physical-c4" && !isOctave)) return;
+    if (!engine?.snapshot().ready || (selectedEngineId !== "physical-c4" && !canChooseKey)) return;
     releaseTimersRef.current.forEach((timer) => window.clearTimeout(timer));
     releaseTimersRef.current = [];
     engine.stopAll();
-    const sweep = createC4VelocitySweep(engine.clock(), kind, isOctave ? octaveNote : 60);
+    const sweep = createC4VelocitySweep(engine.clock(), kind, canChooseKey ? octaveNote : 60);
     engine.dispatch(sweep.events);
     setVelocitySweep(sweep);
-  }, [isOctave, selectedEngineId, octaveNote]);
+  }, [canChooseKey, selectedEngineId, octaveNote]);
 
   const playDamperGesture = (gesture: DamperGesture) => {
     const engine = engineRef.current;
@@ -482,17 +485,21 @@ export function EngineLab() {
             <input aria-label="触键力度" type="range" min="0.001" max="1" step="0.001" value={velocity}
               onChange={(event: React.ChangeEvent<HTMLInputElement>) => setVelocity(Number(event.target.value))} />
           </label>
-          <button type="button" className="lab-tap" disabled={!engineSnapshot?.ready} onPointerDown={(event: React.PointerEvent<HTMLButtonElement>) => record("pointer-c4", event.timeStamp)}>{isOctave ? "当前音 · 点击或空格" : "C4 · 点击或空格"}</button>
+          <button type="button" className="lab-tap" disabled={!engineSnapshot?.ready} onPointerDown={(event: React.PointerEvent<HTMLButtonElement>) => record("pointer-c4", event.timeStamp)}>{canChooseKey ? "当前音 · 点击或空格" : "C4 · 点击或空格"}</button>
           <div className="dialog-actions">
           <button type="button" disabled={selectedEngineId === "physical-c4"} onClick={(event: React.MouseEvent<HTMLButtonElement>) => record("c-major", event.timeStamp, [60, 64, 67])}>C 大三和弦</button>
             <button type="button" disabled={selectedEngineId === "physical-c4"} onClick={(event: React.MouseEvent<HTMLButtonElement>) => record("wide-chord", event.timeStamp, isOctave ? [60, 67, 72] : [48, 60, 67, 72])}>宽音域和弦</button>
             <button type="button" disabled={selectedEngineId === "physical-c4" || !engineSnapshot?.ready} onClick={playScale}>{isOctave ? "C4–C5 半音阶" : "A0–C8 音阶"}</button>
           </div>
-          {isOctave && (
+          {canChooseKey && (
             <>
               <label>试奏琴键
-                <select value={octaveNote} onChange={(event) => setOctaveNote(Number(event.target.value))}>
-                  {["C4", "C♯4", "D4", "D♯4", "E4", "F4", "F♯4", "G4", "G♯4", "A4", "A♯4", "B4", "C5"].map((name, i) => <option key={name} value={60+i}>{name}</option>)}
+                <select value={octaveNote} onChange={(event) => setChosenNote(Number(event.target.value))}>
+                  {Array.from({length: isOctave ? 13 : 88}, (_, i) => {
+                    const midi = (isOctave ? 60 : 21) + i;
+                    const name = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"][midi % 12];
+                    return <option key={midi} value={midi}>{name}{Math.floor(midi / 12) - 1}</option>;
+                  })}
                 </select>
               </label>
               <div className="dialog-actions">
@@ -526,7 +533,7 @@ export function EngineLab() {
           </ol>
         </article>
 
-        {selectedEngineId === "physical-board" && (
+        {(selectedEngineId === "physical-board" || isPhysicalKeyboard) && (
           <article className="lab-card lab-clock">
             <h2>共享音板</h2>
             <div className="dialog-actions">
@@ -607,17 +614,17 @@ export function EngineLab() {
           </label>
           <label>
             Sostenuto {Math.round(pedals.sostenuto * 100)}%
-            <input type="range" min="0" max="1" step="0.01" disabled={selectedEngineId === "basic-piano" || selectedEngineId === "physical-c4" || isOctave} value={pedals.sostenuto} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("sostenuto", Number(event.target.value))} />
+            <input type="range" min="0" max="1" step="0.01" disabled={selectedEngineId === "basic-piano" || selectedEngineId === "physical-c4" || isOctave || isPhysicalKeyboard} value={pedals.sostenuto} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("sostenuto", Number(event.target.value))} />
           </label>
           <label>
             Una corda {Math.round(pedals.unaCorda * 100)}%
-            <input type="range" min="0" max="1" step="0.01" disabled={selectedEngineId === "basic-piano" || selectedEngineId === "physical-c4" || isOctave} value={pedals.unaCorda} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("una-corda", Number(event.target.value))} />
+            <input type="range" min="0" max="1" step="0.01" disabled={selectedEngineId === "basic-piano" || selectedEngineId === "physical-c4" || isOctave || isPhysicalKeyboard} value={pedals.unaCorda} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("una-corda", Number(event.target.value))} />
           </label>
           <div className="dialog-actions">
             <button type="button" disabled={!engineSnapshot?.ready} onClick={() => setPedal("sustain", pedals.sustain >= 0.5 ? 0 : 1)}>切换延音</button>
             <button type="button" disabled={!engineSnapshot?.ready} onClick={() => {
               setPedal("sustain", 0);
-              if (selectedEngineId !== "basic-piano" && selectedEngineId !== "physical-c4" && !isOctave) {
+              if (selectedEngineId !== "basic-piano" && selectedEngineId !== "physical-c4" && !isOctave && !isPhysicalKeyboard) {
                 setPedal("sostenuto", 0);
                 setPedal("una-corda", 0);
               }

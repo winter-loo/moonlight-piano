@@ -5,10 +5,10 @@
 use std::cell::RefCell;
 
 use moonlight_dsp::{
-    BasicPianoEngine, OctaveEngine, PianoEngine, PianoEvent, PianoEventKind, MAX_BLOCK_FRAMES,
-    MAX_EVENTS_PER_BLOCK,
+    BasicPianoEngine, FullKeyboardEngine, KeyboardEngine, OctaveEngine, PianoEngine, PianoEvent,
+    PianoEventKind, MAX_BLOCK_FRAMES, MAX_EVENTS_PER_BLOCK,
 };
-use moonlight_model::{parse_model_pack, parse_rigid_octave};
+use moonlight_model::{parse_model_pack, parse_physical_keyboard, parse_rigid_octave};
 
 const C4_MODEL: &str = include_str!("../../../fixtures/physical-c4/minimal-c4.mlpiano");
 
@@ -37,6 +37,7 @@ enum Core {
     C4(Box<PianoEngine>),
     Basic(Box<BasicPianoEngine>),
     Octave(Box<OctaveEngine>),
+    Full(Box<FullKeyboardEngine>),
 }
 
 thread_local! {
@@ -65,6 +66,7 @@ pub extern "C" fn moonlight_engine_init(sample_rate_hz: u32, seed_lo: u32, seed_
 fn install(engine: Core) -> i32 {
     let snapshot_len = match &engine {
         Core::Octave(engine) => engine.board_mode_energies().map_or(0, |m| 4 + m.len()),
+        Core::Full(engine) => engine.board_mode_energies().map_or(0, |m| 4 + m.len()),
         _ => 0,
     };
     ENGINE.with(|slot| {
@@ -109,6 +111,19 @@ pub extern "C" fn moonlight_board_init(rate: u32, seed_lo: u32, seed_hi: u32) ->
         seed_lo,
         seed_hi,
     )
+}
+
+#[no_mangle]
+pub extern "C" fn moonlight_keyboard_init(rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {
+    let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+    let seed = (u64::from(seed_hi) << 32) | u64::from(seed_lo);
+    let Ok(pack) = parse_physical_keyboard(text, rate) else {
+        return 1;
+    };
+    let Ok(engine) = FullKeyboardEngine::new(&pack, rate, seed) else {
+        return 2;
+    };
+    install(Core::Full(Box::new(engine)))
 }
 
 fn init_octave(text: &str, rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {
@@ -177,13 +192,14 @@ pub extern "C" fn moonlight_key_snapshot_ptr(note: u32) -> *const f64 {
         let Some(state) = slot.as_mut() else {
             return std::ptr::null();
         };
-        let Core::Octave(engine) = &state.engine else {
-            return std::ptr::null();
-        };
-        let Some((lift, key)) = u8::try_from(note)
+        let diagnostics = u8::try_from(note)
             .ok()
-            .and_then(|n| engine.key_diagnostics(n))
-        else {
+            .and_then(|note| match &state.engine {
+                Core::Octave(e) => e.key_diagnostics(note),
+                Core::Full(e) => e.key_diagnostics(note),
+                _ => None,
+            });
+        let Some((lift, key)) = diagnostics else {
             return std::ptr::null();
         };
         state.key_snapshot = [key.string_energy_joules, lift, key.input_energy_joules];
@@ -198,25 +214,32 @@ pub extern "C" fn moonlight_board_snapshot_ptr() -> *const f64 {
         let Some(state) = slot.as_mut() else {
             return std::ptr::null();
         };
-        let Core::Octave(engine) = &state.engine else {
-            return std::ptr::null();
-        };
-        let (Some(d), Some(modes)) = (engine.board_diagnostics(), engine.board_mode_energies())
-        else {
-            return std::ptr::null();
-        };
-        let (header, energies) = state.board_snapshot.split_at_mut(4);
-        header.copy_from_slice(&[
-            modes.len() as f64,
-            d.energy_j,
-            d.active_modes as f64,
-            d.system_balance_error_j,
-        ]);
-        for (out, energy) in energies.iter_mut().zip(modes) {
-            *out = energy;
+        match &state.engine {
+            Core::Octave(e) => write_board_snapshot(e, &mut state.board_snapshot),
+            Core::Full(e) => write_board_snapshot(e, &mut state.board_snapshot),
+            _ => std::ptr::null(),
         }
-        state.board_snapshot.as_ptr()
     })
+}
+
+fn write_board_snapshot<const P: usize>(
+    engine: &KeyboardEngine<P>,
+    snapshot: &mut [f64],
+) -> *const f64 {
+    let (Some(d), Some(modes)) = (engine.board_diagnostics(), engine.board_mode_energies()) else {
+        return std::ptr::null();
+    };
+    let (header, energies) = snapshot.split_at_mut(4);
+    header.copy_from_slice(&[
+        modes.len() as f64,
+        d.energy_j,
+        d.active_modes as f64,
+        d.system_balance_error_j,
+    ]);
+    for (out, energy) in energies.iter_mut().zip(modes) {
+        *out = energy;
+    }
+    snapshot.as_ptr()
 }
 
 #[no_mangle]
@@ -302,6 +325,14 @@ pub extern "C" fn moonlight_process_block(
                     &mut remaining[..frame_count as usize],
                 )
                 .is_ok(),
+            Core::Full(engine) => engine
+                .process_stereo_block(
+                    block_start,
+                    &events[..event_count as usize],
+                    output,
+                    &mut remaining[..frame_count as usize],
+                )
+                .is_ok(),
             Core::Basic(engine) => engine
                 .process_stereo_block(
                     block_start,
@@ -313,11 +344,14 @@ pub extern "C" fn moonlight_process_block(
         };
         state.active_voices = match &state.engine {
             Core::Octave(engine) => engine.state_counts().active_strings as u32,
+            Core::Full(engine) => engine.state_counts().active_strings as u32,
             Core::C4(engine) => engine.state_counts().active_strings as u32,
             Core::Basic(engine) => engine.active_voices() as u32,
         };
-        if let Core::Octave(engine) = &state.engine {
-            state.hammer_diagnostics[16] = engine.sustain_position();
+        match &state.engine {
+            Core::Octave(engine) => state.hammer_diagnostics[16] = engine.sustain_position(),
+            Core::Full(engine) => state.hammer_diagnostics[16] = engine.sustain_position(),
+            _ => {}
         }
         if let Core::C4(engine) = &state.engine {
             let hammer = engine.hammer_diagnostics();

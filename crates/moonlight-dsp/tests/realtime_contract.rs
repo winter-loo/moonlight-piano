@@ -266,3 +266,69 @@ fn octave_polyphony_controls_and_rejected_batches_are_allocation_free() {
         assert_eq!(counts, (0, 0));
     }
 }
+
+#[test]
+fn eighty_eight_key_pedal_burst_retains_every_string_without_callback_allocations() {
+    let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+    for rate in [44_100, 48_000] {
+        let pack = moonlight_model::parse_physical_keyboard(text, rate).unwrap();
+        let expected_strings: usize = pack.keys().iter().map(|k| k.courses.len()).sum();
+        let mut engine = moonlight_dsp::FullKeyboardEngine::new(&pack, rate, 17).unwrap();
+        let mut chord = vec![PianoEvent {
+            frame: 0,
+            kind: PianoEventKind::Sustain { position: 1.0 },
+        }];
+        for note in 21..=108 {
+            chord.push(PianoEvent {
+                frame: u64::from((note - 21) / 11),
+                kind: PianoEventKind::NoteOn {
+                    note,
+                    velocity: 0.65,
+                },
+            });
+        }
+        let release = (21..=108)
+            .map(|note| PianoEvent {
+                frame: 128,
+                kind: PianoEventKind::NoteOff {
+                    note,
+                    release_velocity: 0.6,
+                },
+            })
+            .collect::<Vec<_>>();
+        let mut left = [0.0; 128];
+        let mut right = [0.0; 128];
+        let watch = Watch::start();
+        let strike = engine.process_stereo_block(0, &chord, &mut left, &mut right);
+        let active = engine.state_counts();
+        let off = engine.process_stereo_block(128, &release, &mut left, &mut right);
+        let rang = left.iter().zip(right).any(|(l, r)| *l != r);
+        let before = engine.board_diagnostics().unwrap();
+        let reset = PianoEvent {
+            frame: 256,
+            kind: PianoEventKind::Reset,
+        };
+        let invalid = PianoEvent {
+            frame: 257,
+            kind: PianoEventKind::SilentKeyDown { note: 109 },
+        };
+        let rejected = engine.process_stereo_block(256, &[reset, invalid], &mut left, &mut right);
+        let after = engine.board_diagnostics().unwrap();
+        let cleared = engine.process_stereo_block(256, &[reset], &mut left, &mut right);
+        let cleared_count = engine.state_counts();
+        let counters = watch.finish();
+        assert!(strike.is_ok() && off.is_ok() && rejected.is_err() && cleared.is_ok());
+        assert_eq!(active.active_strings, expected_strings);
+        assert_eq!(counters, (0, 0));
+        assert_eq!(cleared_count.active_strings, 0);
+        assert_eq!(before.energy_j, after.energy_j);
+        assert!(before.energy_j > 0.0 && before.system_balance_error_j.abs() < 1e-10 && rang);
+        assert!(left.into_iter().chain(right).all(|s| s == 0.0));
+        assert_eq!(engine.key_diagnostics(108).unwrap().0, 1.0);
+        assert_eq!(engine.key_diagnostics(21).unwrap().0, 0.0);
+        println!(
+            "rate={rate} strings={expected_strings} coordinates={} bytes={} balance_j={:.3e}",
+            active.configured_modes, active.state_bytes, before.system_balance_error_j
+        );
+    }
+}

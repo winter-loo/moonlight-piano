@@ -2,7 +2,8 @@
 
 mod octave;
 pub use octave::{
-    parse_rigid_octave, OctaveBoard, OctaveKey, RigidOctave, StringCourse, OCTAVE_FIRST,
+    parse_physical_keyboard, parse_rigid_octave, OctaveBoard, OctaveKey, PhysicalKeyboard,
+    RigidOctave, StringCourse, KEYBOARD_FIRST, KEYBOARD_MAGIC, KEYBOARD_PORTS, OCTAVE_FIRST,
     OCTAVE_LAST, OCTAVE_MAGIC, OCTAVE_PORTS,
 };
 

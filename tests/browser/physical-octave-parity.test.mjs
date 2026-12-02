@@ -6,7 +6,11 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 
 const root = path.resolve(import.meta.dirname, "../..");
-let temporary, wasm, simdWasm, score;
+let temporary, wasm, simdWasm;
+async function readScore(folder) {
+  return (await readFile(path.join(root, "fixtures", folder, "gestures.events.csv"), "utf8"))
+    .trim().split(/\r?\n/).filter(line => !line.startsWith("#")).map(line => line.split(","));
+}
 const target = path.resolve(root, process.env.CARGO_TARGET_DIR || "target");
 before(async () => {
   temporary = await mkdtemp(path.join(tmpdir(), "moonlight-octave-"));
@@ -14,16 +18,19 @@ before(async () => {
   assert.equal(build.status, 0, build.stderr);
   wasm = await readFile(path.join(root, "public/audio/moonlight_wasm.wasm"));
   if (process.env.MOONLIGHT_SIMD_WASM) simdWasm = await readFile(process.env.MOONLIGHT_SIMD_WASM);
-  score = (await readFile(path.join(root, "fixtures/physical-octave/gestures.events.csv"), "utf8"))
-    .trim().split(/\r?\n/).filter(line => !line.startsWith("#")).map(line => line.split(","));
+
 });
 after(async () => { if (temporary) await rm(temporary, { recursive: true, force: true }); });
 
-for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison-octave", "moonlight_unison_init"], ["board-octave", "moonlight_board_init"]]) {
+for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison-octave", "moonlight_unison_init"], ["board-octave", "moonlight_board_init"], ["full-keyboard", "moonlight_keyboard_init"]]) {
   for (const rate of [44_100, 48_000]) {
     test(`polyphonic ${pack} matches native offline bounce at ${rate} Hz`, async () => {
+      const full = pack === "full-keyboard";
+      const folder = full ? "physical-keyboard" : "physical-octave";
+      const duration = full ? 0.56 : 5;
+      const score = await readScore(folder);
       const events = score.map(([tick, type, note, value]) => [Math.round(Number(tick)*rate/48000), type, Number(note), Number(value)]);
-      if (pack !== "middle-octave") {
+      if (!full && pack !== "middle-octave") {
         for (const [seconds, width] of [[0.20, 0], [0.32, 0.5], [1.05, 2], [1.053, 1.7], [3.0, 1]]) {
           events.push([Math.round(seconds * rate), "unison_width", 0, width]);
         }
@@ -40,15 +47,15 @@ for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison
       await writeFile(csv, events.map(row => row.join(",")).join("\n"));
       const out = path.join(temporary, pack, String(rate));
       const renderer = path.join(target, "release", process.platform === "win32" ? "moonlight-render.exe" : "moonlight-render");
-      const bounce = spawnSync(renderer, ["--model", `fixtures/physical-octave/${pack}.mlpiano`, "--events", csv,
-        "--sample-rate", String(rate), "--seed", "17", "--block-size", "128", "--duration", "5", "--output-dir", out],
+      const bounce = spawnSync(renderer, ["--model", `fixtures/${folder}/${pack}.mlpiano`, "--events", csv,
+        "--sample-rate", String(rate), "--seed", "17", "--block-size", "128", "--duration", String(duration), "--output-dir", out],
         { cwd: root, encoding: "utf8" });
       assert.equal(bounce.status, 0, bounce.stderr);
-      const native = await readFile(path.join(out, "octave-reference.wav"));
+      const native = await readFile(path.join(out, full ? "keyboard-reference.wav" : "octave-reference.wav"));
       for (const block of [64, 512]) {
-        const scalar = await render(wasm, "scalar", events, rate, block, native, init);
+        const scalar = await render(wasm, "scalar", events, rate, block, native, init, duration);
         if (simdWasm) {
-          const packed = await render(simdWasm, "simd128", events, rate, block, native, init);
+          const packed = await render(simdWasm, "simd128", events, rate, block, native, init, duration);
           let maximum = 0, errorPower = 0, signalPower = 0;
           for (let i = 0; i < scalar.length; i++) {
             const delta = packed[i] - scalar[i];
@@ -65,7 +72,7 @@ for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison
   }
 }
 
-async function render(module, backend, events, rate, block, native, init) {
+async function render(module, backend, events, rate, block, native, init, duration) {
   const { instance } = await WebAssembly.instantiate(module, {});
   const api = instance.exports;
   assert.equal(api[init](rate, 17, 0), 0);
@@ -73,12 +80,13 @@ async function render(module, backend, events, rate, block, native, init) {
   const output = api.moonlight_output_buffer_ptr();
   const eventPtr = api.moonlight_event_buffer_ptr();
   const channels = native.readUInt16LE(22);
-  assert.equal(channels, init === "moonlight_board_init" ? 2 : 1);
-  assert.equal(native.length, 44 + 2 * channels * rate * 5);
-  const pcm = new Float32Array(rate * 5 * channels);
+  assert.equal(channels, ["moonlight_board_init", "moonlight_keyboard_init"].includes(init) ? 2 : 1);
+  const totalFrames = Math.round(rate * duration);
+  assert.equal(native.length, 44 + 2 * channels * totalFrames);
+  const pcm = new Float32Array(totalFrames * channels);
   let cursor = 0, peak = 0, maxDifference = 0, activePeak = 0;
-  for (let start = 0; start < rate*5; start += block) {
-    const frames = Math.min(block, rate*5-start);
+  for (let start = 0; start < totalFrames; start += block) {
+    const frames = Math.min(block, totalFrames-start);
     let count = 0;
     while (cursor < events.length && events[cursor][0] < start+frames) {
       const [frame, type, note, value] = events[cursor++];

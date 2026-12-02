@@ -222,6 +222,7 @@ pub struct KeyAction {
     pub key_down: bool,
     pub pedal_lift: f64,
     pub damper_lift: f64,
+    pub has_damper: bool,
     pub closing_speed: f64,
     pub hammer_parameters: HammerParameters,
     pub velocity_log_ratio: f64,
@@ -373,7 +374,11 @@ impl KeyAction {
     }
 
     pub fn move_damper(&mut self) -> bool {
-        let target = if self.key_down { 1.0 } else { self.pedal_lift };
+        let target = if self.key_down || !self.has_damper {
+            1.0
+        } else {
+            self.pedal_lift
+        };
         if self.damper_lift == target {
             return false;
         }
@@ -543,7 +548,7 @@ impl KeyAction {
         self.key_down = false;
         self.pedal_lift = 0.0;
         self.closing_speed = 40.0;
-        self.damper_lift = 0.0;
+        self.damper_lift = if self.has_damper { 0.0 } else { 1.0 };
         self.hammer_active = false;
         self.contacted = false;
         self.hammer_position = 0.0;

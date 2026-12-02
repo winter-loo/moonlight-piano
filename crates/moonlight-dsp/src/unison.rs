@@ -327,15 +327,15 @@ pub struct CouplingControl {
     pub increment: f64,
 }
 
-pub struct BoardKeyboard<'a> {
+pub struct BoardKeyboard<'a, const P: usize = 13> {
     pub strings: UnisonKeyboard<'a>,
-    pub board: BoardState<13, &'a mut [Mode<13>]>,
+    pub board: BoardState<P, &'a mut [Mode<P>]>,
     pub gain: f64,
     pub dissipated: &'a mut f64,
     pub coupling: &'a mut CouplingControl,
 }
 
-impl BoardKeyboard<'_> {
+impl<const P: usize> BoardKeyboard<'_, P> {
     fn stereo_frame(&mut self) -> [f64; 2] {
         let control = &mut self.coupling;
         if control.amount < control.target {
@@ -395,7 +395,7 @@ impl BoardKeyboard<'_> {
     }
 }
 
-impl RenderInstrument for BoardKeyboard<'_> {
+impl<const P: usize> RenderInstrument for BoardKeyboard<'_, P> {
     fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError> {
         if let PianoEventKind::BoardCoupling { amount } = event.kind {
             return if (0.0..=1.0).contains(&amount) {

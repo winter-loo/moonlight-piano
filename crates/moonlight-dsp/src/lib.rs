@@ -2,7 +2,7 @@
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
-use moonlight_model::{ModelError, ModelPack, RigidOctave, OCTAVE_FIRST, OCTAVE_LAST};
+use moonlight_model::{ModelError, ModelPack, PhysicalKeyboard, KEYBOARD_PORTS, OCTAVE_PORTS};
 
 mod basic;
 mod realtime;
@@ -143,6 +143,7 @@ impl PianoEngine {
                 key_down: false,
                 pedal_lift: 0.0,
                 damper_lift: 0.0,
+                has_damper: true,
                 closing_speed: 40.0,
                 hammer_parameters: hammer,
                 velocity_log_ratio: (hammer.loudest_velocity_mps
@@ -209,21 +210,27 @@ impl PianoEngine {
     }
 }
 
-const OCTAVE_KEYS: usize = (OCTAVE_LAST - OCTAVE_FIRST + 1) as usize;
-pub struct OctaveEngine {
+pub type OctaveEngine = KeyboardEngine<OCTAVE_PORTS>;
+pub type FullKeyboardEngine = KeyboardEngine<KEYBOARD_PORTS>;
+
+pub struct KeyboardEngine<const P: usize> {
+    first_note: u8,
     realtime: OctaveState,
-    board: Option<Box<InstalledBoard>>,
+    board: Option<Box<InstalledBoard<P>>>,
 }
 
-struct InstalledBoard {
-    model: moonlight_physics::soundboard::Soundboard<OCTAVE_KEYS>,
+struct InstalledBoard<const P: usize> {
+    model: moonlight_physics::soundboard::Soundboard<P>,
     gain: f64,
     dissipated: f64,
     coupling: unison::CouplingControl,
 }
 
-impl InstalledBoard {
-    fn keyboard<'a>(&'a mut self, keys: &'a mut [unison::UnisonKey]) -> unison::BoardKeyboard<'a> {
+impl<const P: usize> InstalledBoard<P> {
+    fn keyboard<'a>(
+        &'a mut self,
+        keys: &'a mut [unison::UnisonKey],
+    ) -> unison::BoardKeyboard<'a, P> {
         unison::BoardKeyboard {
             strings: unison::UnisonKeyboard { keys },
             board: self.model.borrow_mut(),
@@ -307,7 +314,7 @@ fn compile_group<const N: usize>(
             radiation: mode.amplitude,
             // Normalized end slopes have alternating signs in a sine modal basis.
             bridge_shape: if i % 2 == 0 { 1.0 } else { -1.0 },
-            damper_rate: 48.0 * (mode.frequency_hz / fundamental).sqrt(),
+            damper_rate: key.damper_strength * 48.0 * (mode.frequency_hz / fundamental).sqrt(),
         });
         count += 1;
     }
@@ -326,10 +333,16 @@ fn compile_group<const N: usize>(
     })
 }
 
-impl OctaveEngine {
-    pub fn new(octave: &RigidOctave, rate: u32, seed: u64) -> Result<Self, ProcessError> {
+impl<const P: usize> KeyboardEngine<P> {
+    pub fn new(octave: &PhysicalKeyboard<P>, rate: u32, seed: u64) -> Result<Self, ProcessError> {
         let mut coupled = Vec::new();
-        let mut keys = Vec::with_capacity(OCTAVE_KEYS);
+        let mut keys = Vec::new();
+        let first_note = octave
+            .keys()
+            .first()
+            .ok_or(ProcessError::InvalidModel(ModelError::InvalidNote))?
+            .model
+            .note;
         for key in octave.keys() {
             let mut hammer = HammerParameters {
                 mass_kg: key.hammer_mass_kg,
@@ -358,6 +371,7 @@ impl OctaveEngine {
                     target_width: octave.unison_width,
                     default_width: octave.unison_width,
                 };
+                voice.action.has_damper = key.damper_strength > 0.0;
                 voice.reset();
                 coupled.push(voice);
             } else {
@@ -396,6 +410,7 @@ impl OctaveEngine {
                 .transpose()?;
             return Ok(Self {
                 board,
+                first_note,
                 realtime: OctaveState::Unison(coupled.into_boxed_slice()),
             });
         }
@@ -404,9 +419,10 @@ impl OctaveEngine {
             .map_err(|_| ProcessError::InvalidModel(ModelError::InvalidNote))?;
         Ok(Self {
             board: None,
+            first_note,
             realtime: OctaveState::Rigid(Box::new(realtime::KeyboardState {
                 keys,
-                sounded: [false; OCTAVE_KEYS],
+                sounded: [false; OCTAVE_PORTS],
             })),
         })
     }
@@ -465,7 +481,7 @@ impl OctaveEngine {
 
     /// Observe one physical key at the current block boundary without advancing it.
     pub fn key_diagnostics(&self, note: u8) -> Option<(f64, HammerDiagnostics)> {
-        let i = usize::from(note.checked_sub(OCTAVE_FIRST)?);
+        let i = usize::from(note.checked_sub(self.first_note)?);
         let action = match &self.realtime {
             OctaveState::Rigid(keyboard) => &keyboard.keys.get(i)?.action,
             OctaveState::Unison(keys) => &keys.get(i)?.action,

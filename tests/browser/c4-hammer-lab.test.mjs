@@ -137,6 +137,19 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
   await page.getByRole("button", { name: "半踏板共鸣" }).click();
   await waitValue("C5 制音器抬升", "50%");
   assert.ok(Number(await value("共鸣观测帧").innerText()) > 0);
+  await engineSelector.selectOption("physical-keyboard");
+  await waitValue("就绪", "是");
+  const selector = page.getByLabel("试奏琴键");
+  assert.equal(await selector.locator("option").count(), 88);
+  await selector.selectOption("21");
+  await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
+  await page.waitForFunction(() => {
+    const voices = Array.from(document.querySelectorAll("dt")).find(node => node.textContent === "活动 voice");
+    return Number(voices?.nextElementSibling?.textContent) > 0;
+  });
+  await selector.selectOption("108");
+  await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
+  await waitValue("queue overflow", "0");
   // Switching back preserves the accepted default engine's controls.
   await engineSelector.selectOption("basic-piano");
   await waitValue("就绪", "是");

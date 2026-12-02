@@ -8,9 +8,12 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use moonlight_dsp::{
-    BlockReport, OctaveEngine, PianoEngine, PianoEvent, PianoEventKind, ProcessError,
+    BlockReport, KeyboardEngine, PianoEngine, PianoEvent, PianoEventKind, ProcessError,
 };
-use moonlight_model::{parse_model_pack, parse_rigid_octave, ModelError, OCTAVE_MAGIC};
+use moonlight_model::{
+    parse_model_pack, parse_physical_keyboard, parse_rigid_octave, ModelError, PhysicalKeyboard,
+    KEYBOARD_MAGIC, OCTAVE_MAGIC,
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenderConfig {
@@ -170,39 +173,12 @@ pub fn render_to_files(config: &RenderConfig) -> Result<RenderMetrics, OfflineEr
     let mut channels = 1;
     let (id, prefix, elapsed) = if header == Some(OCTAVE_MAGIC) {
         let pack = parse_rigid_octave(&model_text, config.sample_rate_hz)?;
-        let mut engine = OctaveEngine::new(&pack, config.sample_rate_hz, config.seed)?;
-        let started = Instant::now();
-        if pack.board.is_some() {
-            channels = 2;
-            let mut right = vec![0.0; total_frames];
-            render_blocks(
-                config.block_size,
-                &events,
-                &mut samples,
-                |start, events, left| {
-                    let first = start as usize;
-                    engine.process_stereo_block(
-                        start,
-                        events,
-                        left,
-                        &mut right[first..first + left.len()],
-                    )
-                },
-            )?;
-            samples = samples
-                .into_iter()
-                .zip(right)
-                .flat_map(|(l, r)| [l, r])
-                .collect();
-        } else {
-            render_blocks(
-                config.block_size,
-                &events,
-                &mut samples,
-                |start, events, output| engine.process_block(start, events, output),
-            )?;
-        }
-        (pack.instrument_id().to_owned(), "octave", started.elapsed())
+        let elapsed = render_keyboard(&pack, config, &events, &mut samples, &mut channels)?;
+        (pack.instrument_id().to_owned(), "octave", elapsed)
+    } else if header == Some(KEYBOARD_MAGIC) {
+        let pack = parse_physical_keyboard(&model_text, config.sample_rate_hz)?;
+        let elapsed = render_keyboard(&pack, config, &events, &mut samples, &mut channels)?;
+        (pack.instrument_id().to_owned(), "keyboard", elapsed)
     } else {
         let pack = parse_model_pack(&model_text, config.sample_rate_hz)?;
         let mut engine = PianoEngine::new(&pack, config.sample_rate_hz, config.seed)?;
@@ -238,6 +214,38 @@ pub fn render_to_files(config: &RenderConfig) -> Result<RenderMetrics, OfflineEr
         elapsed.as_secs_f64(),
     )?;
     Ok(metrics)
+}
+
+fn render_keyboard<const P: usize>(
+    pack: &PhysicalKeyboard<P>,
+    config: &RenderConfig,
+    events: &[PianoEvent],
+    samples: &mut Vec<f32>,
+    channels: &mut u16,
+) -> Result<std::time::Duration, OfflineError> {
+    let mut engine = KeyboardEngine::new(pack, config.sample_rate_hz, config.seed)?;
+    let started = Instant::now();
+    if pack.board.is_some() {
+        *channels = 2;
+        let mut right = vec![0.0; samples.len()];
+        render_blocks(config.block_size, events, samples, |start, events, left| {
+            let first = start as usize;
+            engine.process_stereo_block(start, events, left, &mut right[first..first + left.len()])
+        })?;
+        *samples = std::mem::take(samples)
+            .into_iter()
+            .zip(right)
+            .flat_map(|(l, r)| [l, r])
+            .collect();
+    } else {
+        render_blocks(
+            config.block_size,
+            events,
+            samples,
+            |start, events, output| engine.process_block(start, events, output),
+        )?;
+    }
+    Ok(started.elapsed())
 }
 
 fn render_blocks(

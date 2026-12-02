@@ -8,11 +8,13 @@ use std::process::Command;
 use std::time::Instant;
 
 use moonlight_dsp::{
-    BlockReport, OctaveEngine, PianoEngine, PianoEvent, PianoEventKind, ProcessError, StateCounts,
+    BlockReport, FullKeyboardEngine, OctaveEngine, PianoEngine, PianoEvent, PianoEventKind,
+    ProcessError, StateCounts,
 };
-use moonlight_model::{parse_model_pack, parse_rigid_octave};
+use moonlight_model::{parse_model_pack, parse_physical_keyboard, parse_rigid_octave};
 
 const MODEL: &str = include_str!("../../../fixtures/physical-c4/minimal-c4.mlpiano");
+const FULL: &str = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
 const BOARD: &str = include_str!("../../../fixtures/physical-octave/board-octave.mlpiano");
 const UNISON: &str = include_str!("../../../fixtures/physical-octave/unison-octave.mlpiano");
 const OCTAVE: &str = include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano");
@@ -20,6 +22,7 @@ const OCTAVE: &str = include_str!("../../../fixtures/physical-octave/middle-octa
 enum BenchEngine {
     C4(Box<PianoEngine>),
     Octave(Box<OctaveEngine>),
+    Full(Box<FullKeyboardEngine>),
 }
 impl BenchEngine {
     fn process_block(
@@ -31,6 +34,7 @@ impl BenchEngine {
     ) -> Result<BlockReport, ProcessError> {
         match self {
             Self::C4(engine) => engine.process_block(start, events, output),
+            Self::Full(engine) => engine.process_stereo_block(start, events, output, right),
             Self::Octave(engine) if !right.is_empty() => {
                 engine.process_stereo_block(start, events, output, right)
             }
@@ -41,6 +45,7 @@ impl BenchEngine {
         match self {
             Self::C4(engine) => engine.state_counts(),
             Self::Octave(engine) => engine.state_counts(),
+            Self::Full(engine) => engine.state_counts(),
         }
     }
 }
@@ -90,6 +95,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         | "unison-octave-chords-v1"
                         | "board-octave-chords-v1"
                         | "octave-resonance-pedals-v1"
+                        | "full-keyboard-pedals-v1"
                 ) =>
             {
                 scene = value
@@ -122,13 +128,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let compiler = String::from_utf8(compiler.stdout)?;
     let binary_bytes = fs::metadata(env::current_exe()?)?.len();
     let resonance = scene == "octave-resonance-pedals-v1";
-    let stereo = resonance || scene == "board-octave-chords-v1";
+    let full = scene == "full-keyboard-pedals-v1";
+    let stereo = full || resonance || scene == "board-octave-chords-v1";
     let octave = resonance
         || matches!(
             scene.as_str(),
             "rigid-octave-chords-v1" | "unison-octave-chords-v1" | "board-octave-chords-v1"
         );
     let model = match scene.as_str() {
+        "full-keyboard-pedals-v1" => FULL,
         "board-octave-chords-v1" | "octave-resonance-pedals-v1" => BOARD,
         "unison-octave-chords-v1" => UNISON,
         "rigid-octave-chords-v1" => OCTAVE,
@@ -147,7 +155,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut cases = Vec::new();
     for sample_rate in [44_100_u32, 48_000] {
         for block_size in [64_usize, 128, 256, 512] {
-            let mut engine = if octave {
+            let mut engine = if full {
+                BenchEngine::Full(Box::new(FullKeyboardEngine::new(
+                    &parse_physical_keyboard(model, sample_rate)?,
+                    sample_rate,
+                    17,
+                )?))
+            } else if octave {
                 BenchEngine::Octave(Box::new(OctaveEngine::new(
                     &parse_rigid_octave(model, sample_rate)?,
                     sample_rate,
@@ -190,7 +204,45 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     kind: PianoEventKind::Sustain { position },
                 };
                 let chord: [PianoEvent; 13];
-                let events: &[PianoEvent] = if octave {
+                let burst: [PianoEvent; 89];
+                let events: &[PianoEvent] = if full {
+                    match block % 64 {
+                        0 | 30 => {
+                            burst = std::array::from_fn(|i| {
+                                if i == 0 {
+                                    pedal(1.0)
+                                } else {
+                                    PianoEvent {
+                                        frame: start + ((i - 1) / 11) as u64,
+                                        kind: PianoEventKind::NoteOn {
+                                            note: 20 + i as u8,
+                                            velocity: 0.65,
+                                        },
+                                    }
+                                }
+                            });
+                            &burst
+                        }
+                        16 | 44 => {
+                            burst = std::array::from_fn(|i| {
+                                if i == 0 {
+                                    pedal(0.5)
+                                } else {
+                                    PianoEvent {
+                                        frame: start,
+                                        kind: PianoEventKind::NoteOff {
+                                            note: 20 + i as u8,
+                                            release_velocity: 0.6,
+                                        },
+                                    }
+                                }
+                            });
+                            &burst
+                        }
+                        24 | 48 => &[pedal(0.0)],
+                        _ => &[],
+                    }
+                } else if octave {
                     match block % 64 {
                         0 | 30 => {
                             chord = std::array::from_fn(|i| PianoEvent {

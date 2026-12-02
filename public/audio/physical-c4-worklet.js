@@ -32,7 +32,8 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
     this.lastBlockSize = 0;
     this.lastDeadlineRatio = 0;
     this.basic = options.processorOptions?.mode === "basic";
-    this.board = options.processorOptions?.mode === "board";
+    this.keyboard = options.processorOptions?.mode === "keyboard";
+    this.board = this.keyboard || options.processorOptions?.mode === "board";
     this.unison = options.processorOptions?.mode === "unison";
     this.octave = this.board || this.unison || options.processorOptions?.mode === "octave";
     this.overflowEvents = 0;
@@ -91,6 +92,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       }
       const status = this.basic
         ? this.exports.moonlight_basic_init(sampleRate)
+        : this.keyboard ? this.exports.moonlight_keyboard_init(sampleRate, 0x243f6a88, 0x85a308d3)
         : this.board ? this.exports.moonlight_board_init(sampleRate, 0x243f6a88, 0x85a308d3)
         : this.unison ? this.exports.moonlight_unison_init(sampleRate, 0x243f6a88, 0x85a308d3)
         : this.octave ? this.exports.moonlight_octave_init(sampleRate, 0x243f6a88, 0x85a308d3)
