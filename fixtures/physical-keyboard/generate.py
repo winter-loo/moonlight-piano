@@ -25,9 +25,11 @@ def model():
     board_ports = []
     unison_ports = []
     for note in range(21, 109):
+        count = 1 if note <= 32 else 2 if note <= 51 else 3
         x = (note-21)/87
         length = interpolate(note, lengths)
-        core_diameter = 0.00120 * (0.00077/0.00120)**x
+        # Total core area varies smoothly across a change of string count.
+        core_diameter = 0.00120 * (0.00077/0.00120)**x * math.sqrt((1+2*x)/count)
         winding = max(0.0, (50-note)/29)**1.8
         steel_density = 7850.0
         core_area = math.pi * core_diameter**2 / 4
@@ -45,7 +47,6 @@ def model():
                          0.145-0.045*x, hammer_mass, 4.2-0.6*x))
         lines.append(row("felt", note, 5e10*(pitch/261.6256)**1.25, 1.2e7*(pitch/261.6256)**0.65))
         lines.append(row("damper", note, min(1.0, max(0.0, (90-note)/4))))
-        count = 1 if note <= 32 else 2 if note <= 51 else 3
         # Share the fundamental damping budget across the reciprocal ports.
         # Projection scales by 1/count on each course at its common bridge.
         modal_drag = 2 * math.log(1000) * modal_mass / (6.0 * 1.60 * 0.28**x)

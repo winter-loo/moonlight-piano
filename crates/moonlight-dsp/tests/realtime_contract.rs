@@ -274,6 +274,12 @@ fn eighty_eight_key_pedal_burst_retains_every_string_without_callback_allocation
         let pack = moonlight_model::parse_physical_keyboard(text, rate).unwrap();
         let expected_strings: usize = pack.keys().iter().map(|k| k.courses.len()).sum();
         let mut engine = moonlight_dsp::FullKeyboardEngine::new(&pack, rate, 17).unwrap();
+        let high = moonlight_dsp::FullKeyboardEngine::new(&pack, 4 * rate, 17).unwrap();
+        assert_eq!(
+            high.state_counts().configured_modes,
+            engine.state_counts().configured_modes
+        );
+        drop(high);
         let mut chord = vec![PianoEvent {
             frame: 0,
             kind: PianoEventKind::Sustain { position: 1.0 },

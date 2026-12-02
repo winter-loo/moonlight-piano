@@ -13,7 +13,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let note: u8 = args.next().ok_or("expected MIDI note")?.parse()?;
     let velocity: u8 = args.next().ok_or("expected MIDI velocity")?.parse()?;
     let dir = PathBuf::from(args.next().ok_or("expected output directory")?);
-    if ![44100, 48000, 176400, 192000].contains(&rate)
+    let band_rate: u32 = args.next().map(|s| s.parse()).transpose()?.unwrap_or(rate);
+    if !(band_rate == rate || ([44100, 48000].contains(&band_rate) && rate == 4 * band_rate))
+        || ![44100, 48000, 176400, 192000].contains(&rate)
         || !(21..=108).contains(&note)
         || !(1..=127).contains(&velocity)
         || args.next().is_some()
@@ -21,10 +23,20 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Err("unsupported probe arguments".into());
     }
     fs::create_dir_all(&dir)?;
-    let pack = parse_physical_keyboard(MODEL, rate)?;
+    let pack = parse_physical_keyboard(MODEL, band_rate)?;
     let key = &pack.keys()[usize::from(note - 21)];
     let target = key.model.modes[0].frequency_hz;
+    let partials = key.model.mode_count;
     let mut engine = FullKeyboardEngine::new(&pack, rate, 17)?;
+    let coordinates = engine.state_counts().configured_modes;
+    if rate != band_rate
+        && FullKeyboardEngine::new(&pack, band_rate, 17)?
+            .state_counts()
+            .configured_modes
+            != coordinates
+    {
+        return Err("matched reference retained a different number of coordinates".into());
+    }
     let len = if rate > 48000 {
         rate as usize / 5
     } else {
@@ -72,7 +84,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     output.flush()?;
     let d = engine.key_diagnostics(note).unwrap().1;
-    let report = format!("{{\"targetHz\":{target},\"inputJ\":{},\"peakStringJ\":{peak_string_j},\"finalStringJ\":{},\"maxSystemBalanceErrorJ\":{max_error},\"contacts\":{}}}\n",
+    let report = format!("{{\"targetHz\":{target},\"nominalPartials\":{partials},\"modelBandRateHz\":{band_rate},\"instrumentCoordinates\":{coordinates},\"inputJ\":{},\"peakStringJ\":{peak_string_j},\"finalStringJ\":{},\"maxSystemBalanceErrorJ\":{max_error},\"contacts\":{}}}\n",
                           d.input_energy_joules, d.string_energy_joules, d.contact_count);
     fs::write(dir.join("mechanics.json"), report)?;
     Ok(())

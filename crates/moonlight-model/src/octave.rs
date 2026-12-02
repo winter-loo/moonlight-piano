@@ -22,6 +22,25 @@ pub struct StringCourse {
     pub bridge_angle_degrees: f64,
 }
 
+impl StringCourse {
+    pub fn frequency_hz(&self, partial_hz: f64, secondary: bool) -> f64 {
+        let cents = self.detune_cents
+            + if secondary {
+                self.polarization_cents
+            } else {
+                0.0
+            };
+        partial_hz * 2.0_f64.powf(cents / 1200.0)
+    }
+
+    fn exceeds_guard(&self, partial_hz: f64, ceiling: f64) -> bool {
+        [false, true].into_iter().any(|secondary| {
+            let hz = self.frequency_hz(partial_hz, secondary);
+            hz.max(hz * hz / partial_hz) >= ceiling
+        })
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct OctaveKey {
     pub model: ModelPack,
@@ -301,7 +320,13 @@ fn parse_keyboard<const P: usize>(
                     index: i,
                     reason: "invalid rigid-string partial",
                 })?;
-            if frequency_hz >= f64::from(rate) * 0.5 * NYQUIST_GUARD_RATIO {
+            let guard = f64::from(rate) * 0.5 * NYQUIST_GUARD_RATIO;
+            if frequency_hz >= guard
+                || (magic == KEYBOARD_MAGIC
+                    && courses[usize::from(note - first)]
+                        .iter()
+                        .any(|course| course.exceeds_guard(frequency_hz, guard)))
+            {
                 break;
             }
             model.modes[i] = ModeSpec {

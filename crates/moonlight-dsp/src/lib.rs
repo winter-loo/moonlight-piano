@@ -272,14 +272,8 @@ fn compile_group<const N: usize>(
             let secondary = j % 2 == 1;
             let phi = course.hammer_angle_degrees.to_radians();
             let theta = course.bridge_angle_degrees.to_radians();
-            let cents = course.detune_cents
-                + if secondary {
-                    course.polarization_cents
-                } else {
-                    0.0
-                };
             Polarization {
-                frequency_hz: mode.frequency_hz * 2.0_f64.powf(cents / 1200.0),
+                frequency_hz: course.frequency_hz(mode.frequency_hz, secondary),
                 t60_seconds: mode.t60_seconds
                     * course.decay_ratio
                     * if secondary {
