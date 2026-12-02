@@ -85,6 +85,28 @@ test("failed or oversized downloads cannot yield a source receipt", async (t) =>
   }
 });
 
+test("a timed out body and temporary HTTP failure restart the same registered download", async t => {
+  const fixture = await setup(t);
+  const asset = fixture.registry.sources[0].assets[0];
+  let attempts = 0;
+  const fetchImpl = async url => {
+    if (url === asset.url) {
+      attempts++;
+      if (attempts === 1) {
+        return new Response(new ReadableStream({
+          start(controller) { controller.enqueue(new Uint8Array([9])); },
+          pull(controller) { controller.error(new DOMException("test timeout", "TimeoutError")); },
+        }));
+      }
+      if (attempts === 2) return new Response(null, { status: 500 });
+    }
+    return new Response(fixture.bytes);
+  };
+  const result = await ingestAllSources({ ...fixture, fetchImpl });
+  assert.equal(attempts, 3);
+  assert.equal(result[0].receipt.assets[0].sha256, sha256(fixture.bytes));
+});
+
 test("blocked sources are not fetched and cannot be explicitly ingested", async (t) => {
   const setupData = await setup(t);
   const source = setupData.registry.sources[0];

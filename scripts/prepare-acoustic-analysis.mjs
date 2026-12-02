@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { fetchRegisteredAsset, loadAndValidateRegistry, verifyAssetBuffer } from "./acoustic-data-registry.mjs";
+import { downloadRegisteredBytes, loadAndValidateRegistry, verifyAssetBuffer } from "./acoustic-data-registry.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const hash = (data) => createHash("sha256").update(data).digest("hex");
@@ -62,16 +62,7 @@ export async function prepareAnalysisJob({ caseId, outputPath, fetchImpl = fetch
       bytes = await readFile(destination);
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
-      const response = await fetchRegisteredAsset(source.id, registered, fetchImpl);
-      // The registry limits the expected object; reject mismatches before analysis.
-      const chunks = [];
-      let totalBytes = 0;
-      for await (const chunk of response.body) {
-        totalBytes += chunk.length;
-        if (totalBytes > registered.expectedBytes) throw new Error("download exceeds registered byte count");
-        chunks.push(chunk);
-      }
-      bytes = Buffer.concat(chunks, totalBytes);
+      bytes = await downloadRegisteredBytes(source.id, registered, fetchImpl);
       verifyAssetBuffer(source.id, registered, bytes);
       await writeFile(destination, bytes, { flag: "wx" });
     }

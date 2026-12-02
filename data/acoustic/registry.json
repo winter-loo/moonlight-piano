@@ -1158,7 +1158,7 @@
         "researchEvaluation": true
       },
       "processing": [
-        "Register the original MIDI, AIFF headers, and eight-second stereo windows around repeated strikes at C2/C4/C7 (velocity 96) and C4 (velocity 49) under all four pedal conditions.",
+        "Register the original MIDI, AIFF headers, and eight-second stereo windows around repeated strikes at C2/C4/C7 (velocity 96) and C4 (velocities 49 and 80) under all four pedal conditions.",
         "Check note-on, release velocities, inter-onset times and key durations against the MIDI before contrasting the dry and three pedalled arms.",
         "Assign all recordings from this piano to calibration, including the isolated-note selection."
       ],
@@ -1526,6 +1526,78 @@
           "commitPolicy": "never-commit",
           "byteRange": {
             "start": 357138572,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c4-v80-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v80-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_no-pedal.aif?bytes=62007866-64124665",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e370af863219d4eef58b3e800b6d1e54ff59b892",
+            "sha256": "0d5540e0159ac2b7e41ab88b0be31b483c268f8db597c3684ad790611f663f41"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 62007866,
+            "totalBytes": 128498684
+          }
+        },
+        {
+          "id": "repeat-c4-v80-cc127",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v80-cc127.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=62007866-64124665",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4b0380fcadc6d00d167dccd47f39ff78dd29a9f5",
+            "sha256": "b84300cf1e3b64ac1b735b83c5d717293d915129204ccd8f9593c01169690459"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 62007866,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c4-v80-cc96",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v80-cc96.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=188492456-190609255",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "fd1e262b1c0f1e91f165c28e373371215b501ce8",
+            "sha256": "0dd58dc92fc13b2342fbf0dd2cded535db03e4c9cb9794852d7e1074ae09a1d0"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 188492456,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c4-v80-cc64",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v80-cc64.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=314977046-317093845",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f52d2fefc9502f9799b4b71a0c41c47f76cf4a0e",
+            "sha256": "731810081ef38ca691aa8e9809612a0b964e9857ff7ba54372e8a058ed524310"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 314977046,
             "totalBytes": 383507796
           }
         }
