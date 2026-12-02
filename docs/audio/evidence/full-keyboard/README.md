@@ -585,3 +585,18 @@ The before/after stereo hashes matched for the dense chord scene and the silent 
 | Dense 88-key pedal stress | 6.102 / 6.032 | 5.266 / 4.821 |
 
 In the separate-process crossover, all eight silent pairs also improved. The four-pair dense medians rose from 4.617 to 5.149 s scalar and from 3.789 to 4.180 s SIMD128. The dense timing is variable and remains far over the callback budget. [Run order, build and stereo hashes, timings and reproduction code](damper-clear-motion.zip). Name the two WASM artifacts in each revision directory `scalar.wasm` and `simd.wasm`. Place the scripts in the changed directory and run `python match.py PREVIOUS CHANGED`. For the single-process checks run `node interleave.mjs BEFORE_WASM AFTER_WASM SCENE` with `silent` and `dense`.
+
+### Development keyboard against the 63 recorded dry strikes
+
+All 63 MIDI note/velocity pairs from #79 were replayed at 44.1 kHz using the playable pack, with sustain up, two-second holds and the recorded release velocity. One constant +13.1083 dB matches the modeled C4/80 early hold to the recording. The same gain is used across the grid. An identity replay and a +6 dB control verified the scoring calculation on all 2,268 alignments. Each onset/offset comparison uses the same estimator and bandwidth in both arms.
+
+| Window after acoustic onset | Mean absolute level error | Median model / recorded centroid | Mean absolute change-from-early-hold error |
+| --- | ---: | ---: | ---: |
+| 0.020–0.100 s | 6.63 dB | 0.545 | 1.78 dB |
+| 0.100–0.250 s | 6.43 dB | 0.564 | Anchor window |
+| 0.540–0.720 s | 6.65 dB | 0.581 | 5.88 dB |
+| 1.250–1.400 s | 6.47 dB | 0.517 | 6.20 dB |
+
+The table uses the central acoustic landmark and time offset on each of 63 strikes. All three landmarks and all three offsets are retained. Early-hold levels increased on all 42 adjacent tested velocity pairs in each arm, but the mean absolute discrepancy in the size of those steps was 2.70 dB. On MIDI 104 at velocity 49 the model's early hold was 23.1 dB quieter than the recorded take after the single C4 gain match. The models' pickup and recorded microphones differ. Absolute SPL and source repeatability remain unknown. [Recorded source](https://doi.org/10.5281/zenodo.3242149) · [Native scores, hashes, fixed-gain comparison and replay scripts](dry-scale-model-comparison.zip)
+
+Use the #79 analysis modules in the Python path. Run `compare_scale_model.py REFERENCE_SCALE_JSON PLAYABLE_PACK RENDERER OUTPUT_DIR`, then `score_scale_model.py REFERENCE_SCALE_JSON OUTPUT_DIR/model.json scores.json`. The replay can resume completed strikes if its original inputs and measurement script still match.
