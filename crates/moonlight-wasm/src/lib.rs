@@ -28,6 +28,7 @@ struct WasmEngine {
     // All fields describe the last rendered block. Basic mode leaves them zeroed.
     hammer_diagnostics: [f64; 17],
     board_snapshot: Vec<f64>,
+    key_snapshot: [f64; 3],
     events: [WasmEvent; MAX_EVENTS_PER_BLOCK],
     output: [f32; MAX_BLOCK_FRAMES * 2],
 }
@@ -69,6 +70,7 @@ fn install(engine: Core) -> i32 {
     ENGINE.with(|slot| {
         *slot.borrow_mut() = Some(WasmEngine {
             engine,
+            key_snapshot: [0.0; 3],
             board_snapshot: vec![0.0; snapshot_len],
             active_voices: 0,
             hammer_diagnostics: [0.0; 17],
@@ -169,6 +171,27 @@ pub extern "C" fn moonlight_hammer_diagnostics_ptr() -> *const f64 {
 
 /// Called on demand from the worklet message handler between render quanta.
 #[no_mangle]
+pub extern "C" fn moonlight_key_snapshot_ptr(note: u32) -> *const f64 {
+    ENGINE.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let Some(state) = slot.as_mut() else {
+            return std::ptr::null();
+        };
+        let Core::Octave(engine) = &state.engine else {
+            return std::ptr::null();
+        };
+        let Some((lift, key)) = u8::try_from(note)
+            .ok()
+            .and_then(|n| engine.key_diagnostics(n))
+        else {
+            return std::ptr::null();
+        };
+        state.key_snapshot = [key.string_energy_joules, lift, key.input_energy_joules];
+        state.key_snapshot.as_ptr()
+    })
+}
+
+#[no_mangle]
 pub extern "C" fn moonlight_board_snapshot_ptr() -> *const f64 {
     ENGINE.with(|slot| {
         let mut slot = slot.borrow_mut();
@@ -232,7 +255,7 @@ pub extern "C" fn moonlight_process_block(
             if source.frame_offset >= frame_count {
                 return 6;
             }
-            if matches!(source.kind, 1 | 2) && source.note > 127 {
+            if matches!(source.kind, 1 | 2 | 7) && source.note > 127 {
                 return 6;
             }
             let Some(frame) = block_start.checked_add(u64::from(source.frame_offset)) else {
@@ -256,6 +279,9 @@ pub extern "C" fn moonlight_process_block(
                 },
                 6 => PianoEventKind::BoardCoupling {
                     amount: source.value,
+                },
+                7 if source.value == 0.0 => PianoEventKind::SilentKeyDown {
+                    note: source.note as u8,
                 },
                 _ => return 7,
             };

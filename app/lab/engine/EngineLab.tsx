@@ -196,6 +196,23 @@ export function EngineLab() {
     }
   }, [activateEngine, runAnimation, stopLab]);
 
+  function playResonance(hold: boolean, pedal: readonly (readonly [number, number])[]) {
+    const engine = engineRef.current;
+    if (!engine?.snapshot().ready) return;
+    const clock = engine.clock();
+    const start = clock.currentSampleFrame + 2048;
+    const at = (seconds: number) => atSampleFrame(start + Math.round(clock.sampleRate * seconds));
+    engine.stopAll(at(0));
+    engine.dispatch([
+      ...(hold ? [{ type: "silent-key-down" as const, sourceId: "resonance-c5", note: 72, time: at(0.02) }] : []),
+      { type: "note-on", sourceId: "resonance-c4", note: 60, velocity: 0.78, time: at(0.10) },
+      { type: "note-off", sourceId: "resonance-c4", note: 60, releaseVelocity: 0.7, time: at(0.35) },
+      ...pedal.map(([seconds, position]) => ({ type: "sustain" as const, position, time: at(seconds) })),
+      ...(hold ? [{ type: "note-off" as const, sourceId: "resonance-c5", note: 72, releaseVelocity: 0.5, time: at(1.6) }] : []),
+    ]);
+    setPedals({ sustain: 0, sostenuto: 0, unaCorda: 0 });
+  }
+
   function compareBoard(connected: boolean) {
     const engine = engineRef.current;
     if (!engine?.snapshot().ready) return;
@@ -518,6 +535,21 @@ export function EngineLab() {
               <div><dt>音板储能</dt><dd>{(engineSnapshot?.board?.energy ?? 0).toExponential(3)} J</dd></div>
               <div><dt>振动模态</dt><dd>{engineSnapshot?.board?.active ?? 0} / {engineSnapshot?.board?.modes.length ?? 0}</dd></div>
               <div><dt>整琴能量收支误差</dt><dd>{(engineSnapshot?.board?.balance ?? 0).toExponential(2)} J</dd></div>
+            </dl>
+            <h3>击 C4，观察未击打的 C5</h3>
+            <div className="dialog-actions">
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance(false, [])}>C5 制音对照</button>
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance(true, [])}>静默按住 C5</button>
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance(false, [[0.02, 0.5], [1.6, 0]])}>半踏板共鸣</button>
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance(false, [[0.30, 1], [1.6, 0]])}>松键前踩踏板</button>
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance(false, [[0.02, 1], [0.55, 0], [0.58, 1], [1.6, 0]])}>复踏共鸣</button>
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance(false, [[0.02, 1], [0.45, 0], [0.49, 1], [0.56, 0], [0.60, 1], [0.67, 0], [0.71, 1], [1.6, 0]])}>颤踏共鸣</button>
+            </div>
+            <dl>
+              <div><dt>C5 琴弦储能</dt><dd>{(engineSnapshot?.board?.receiverEnergy ?? 0).toExponential(3)} J</dd></div>
+              <div><dt>C5 琴槌输入</dt><dd>{(engineSnapshot?.board?.receiverHammerInput ?? 0).toExponential(3)} J</dd></div>
+              <div><dt>C5 制音器抬升</dt><dd>{Math.round(100 * (engineSnapshot?.board?.receiverLift ?? 0))}%</dd></div>
+              <div><dt>共鸣观测帧</dt><dd>{engineSnapshot?.board?.frame ?? 0}</dd></div>
             </dl>
             <p>各模态占当前音板储能的比例</p>
             <ol>

@@ -275,7 +275,9 @@ impl RenderInstrument for UnisonKeyboard<'_> {
             };
         }
         let key = match event.kind {
-            PianoEventKind::NoteOn { note, .. } | PianoEventKind::NoteOff { note, .. } => self
+            PianoEventKind::SilentKeyDown { note }
+            | PianoEventKind::NoteOn { note, .. }
+            | PianoEventKind::NoteOff { note, .. } => self
                 .index(note)
                 .and_then(|i| self.keys.get(i))
                 .ok_or(RenderError::UnsupportedNote(note))?,
@@ -285,7 +287,9 @@ impl RenderInstrument for UnisonKeyboard<'_> {
     }
     fn apply_event(&mut self, event: PianoEvent) {
         match event.kind {
-            PianoEventKind::NoteOn { note, .. } | PianoEventKind::NoteOff { note, .. } => {
+            PianoEventKind::SilentKeyDown { note }
+            | PianoEventKind::NoteOn { note, .. }
+            | PianoEventKind::NoteOff { note, .. } => {
                 if let Some(key) = self.index(note).and_then(|i| self.keys.get_mut(i)) {
                     key.event(event);
                 }
