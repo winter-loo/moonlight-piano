@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadAndValidateRegistry, verifyAssetBuffer } from "./acoustic-data-registry.mjs";
+import { downloadRegisteredBytes, loadAndValidateRegistry, verifyAssetBuffer } from "./acoustic-data-registry.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const hash = (data) => createHash("sha256").update(data).digest("hex");
@@ -41,6 +41,11 @@ export async function prepareAnalysisJob({ caseId, outputPath, fetchImpl = fetch
   for (const key of ["velocity", "pedal", "microphone", "instrument", "noteOffSeconds"]) {
     if (!(key in item.conditions)) throw new Error(`missing condition ${key}; use null for genuinely unknown metadata`);
   }
+  const micPair = item.microphonePair;
+  if (micPair !== undefined && (!Array.isArray(micPair) || micPair.length !== 2 ||
+      micPair.some((mic) => typeof mic !== "string" || !mic.trim()) || micPair[0] === micPair[1])) {
+    throw new Error("microphonePair requires two distinct channel identities in source order");
+  }
   const rawRoot = path.join(ROOT, "work/acoustic-data/raw");
   const rawDirectory = path.join(rawRoot, source.id);
   await mkdir(rawDirectory, { recursive: true });
@@ -57,17 +62,7 @@ export async function prepareAnalysisJob({ caseId, outputPath, fetchImpl = fetch
       bytes = await readFile(destination);
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
-      const response = await fetchImpl(registered.url, { redirect: "error", signal: AbortSignal.timeout(60000) });
-      if (!response.ok) throw new Error(`download failed: HTTP ${response.status}`);
-      // The registry limits the expected object; reject mismatches before analysis.
-      const chunks = [];
-      let totalBytes = 0;
-      for await (const chunk of response.body) {
-        totalBytes += chunk.length;
-        if (totalBytes > registered.expectedBytes) throw new Error("download exceeds registered byte count");
-        chunks.push(chunk);
-      }
-      bytes = Buffer.concat(chunks, totalBytes);
+      bytes = await downloadRegisteredBytes(source.id, registered, fetchImpl);
       verifyAssetBuffer(source.id, registered, bytes);
       await writeFile(destination, bytes, { flag: "wx" });
     }
@@ -77,19 +72,27 @@ export async function prepareAnalysisJob({ caseId, outputPath, fetchImpl = fetch
   const registryBytes = await readFile(path.join(ROOT, "data/acoustic/registry.json"));
   const policyBytes = await readFile(path.join(ROOT, "data/acoustic/license-policy.json"));
   const absoluteOutput = path.resolve(outputPath);
-  const job = {
-    schemaVersion: 1, evidenceKind: "registered-reference", cases: [{
-      id: item.id, role: asset.role, conditions: item.conditions,
-      recording: { path: path.relative(path.dirname(absoluteOutput), path.join(rawDirectory, asset.fileName)),
-        bytes: asset.expectedBytes, sha256: asset.integrity.sha256 },
-      provenance: { sourceId: source.id, assetId: asset.id, origin: source.origin,
-        license: source.license.spdx, attribution: source.license.attribution,
-        retrievedAt: source.retrievedAt, permittedUse: source.permittedUse,
-        processing: source.processing, registrySha256: hash(registryBytes),
-        licensePolicySha256: hash(policyBytes), caseCatalogueSha256: hash(catalogueBytes),
-        metadataLimitations: item.limitations, verifiedAssets: evidence },
-    }], comparisons: [],
+  const analysisCase = {
+    id: item.id, role: asset.role, conditions: item.conditions,
+    recording: { path: path.relative(path.dirname(absoluteOutput), path.join(rawDirectory, asset.fileName)),
+      bytes: asset.expectedBytes, sha256: asset.integrity.sha256 },
+    provenance: { sourceId: source.id, assetId: asset.id, origin: source.origin,
+      license: source.license.spdx, attribution: source.license.attribution,
+      retrievedAt: source.retrievedAt, permittedUse: source.permittedUse,
+      processing: source.processing, registrySha256: hash(registryBytes),
+      licensePolicySha256: hash(policyBytes), caseCatalogueSha256: hash(catalogueBytes),
+      metadataLimitations: item.limitations, verifiedAssets: evidence },
   };
+  const cases = micPair ? micPair.map((microphone, channel) => ({
+    ...analysisCase,
+    id: `${item.id}-ch${channel + 1}`,
+    conditions: { ...item.conditions, microphone },
+    recording: { ...analysisCase.recording, channel },
+  })) : [analysisCase];
+  const comparisons = micPair ? [{
+    kind: "microphones", reference: cases[0].id, changed: cases[1].id,
+  }] : [];
+  const job = { schemaVersion: 1, evidenceKind: "registered-reference", cases, comparisons };
   await mkdir(path.dirname(absoluteOutput), { recursive: true });
   await writeFile(absoluteOutput, `${JSON.stringify(job, null, 2)}\n`);
   return job;

@@ -45,6 +45,51 @@ jobs:
         run: |
           node scripts/prepare-acoustic-analysis.mjs --case salamander-c4-reference --output work/acoustic-analysis/reference-job.json
           python3 -m tools.acoustics.cli --manifest work/acoustic-analysis/reference-job.json --output work/acoustic-analysis/reference-c4
+          for note in a0 c4 c7; do
+            for layer in v1 v16; do
+              case_id="salamander-v3-flac-$note-$layer"
+              node scripts/prepare-acoustic-analysis.mjs --case "$case_id" --output "work/acoustic-analysis/$case_id-job.json"
+              python3 -m tools.acoustics.cli --manifest "work/acoustic-analysis/$case_id-job.json" --output "work/acoustic-analysis/reference-$note-$layer"
+            done
+          done
+          for state in up down; do
+            case_id="vcsl-steinway-b-pedal-$state"
+            node scripts/prepare-acoustic-analysis.mjs --case "$case_id" --output "work/acoustic-analysis/$case_id-job.json"
+            python3 -m tools.acoustics.cli --manifest "work/acoustic-analysis/$case_id-job.json" --output "work/acoustic-analysis/reference-$case_id"
+          done
+          node scripts/prepare-acoustic-analysis.mjs --case salamander-v3-flac-c4-v16-ab --output work/acoustic-analysis/salamander-ab-job.json
+          python3 -m tools.acoustics.cli --manifest work/acoustic-analysis/salamander-ab-job.json --output work/acoustic-analysis/reference-salamander-ab
+          for position in close decca; do
+            case_id="headroom-yamaha-c3-c4-$position"
+            node scripts/prepare-acoustic-analysis.mjs --case "$case_id" --output "work/acoustic-analysis/$case_id-job.json"
+            python3 -m tools.acoustics.cli --manifest "work/acoustic-analysis/$case_id-job.json" --output "work/acoustic-analysis/reference-$case_id"
+          done
+          for note in a0 a4 a7; do
+            for layer in v1 v2; do
+              case_id="vcsl-knight-upright-$note-$layer"
+              node scripts/prepare-acoustic-analysis.mjs --case "$case_id" --output "work/acoustic-analysis/$case_id-job.json"
+              python3 -m tools.acoustics.cli --manifest "work/acoustic-analysis/$case_id-job.json" --output "work/acoustic-analysis/reference-$case_id"
+            done
+          done
+          for view in piano-bar house-ortf; do
+            for note in a0 c4 c7; do
+              case_id="bitklavier-grand-$view-$note-v8"
+              node scripts/prepare-acoustic-analysis.mjs --case "$case_id" --output "work/acoustic-analysis/$case_id-job.json"
+              python3 -m tools.acoustics.cli --manifest "work/acoustic-analysis/$case_id-job.json" --output "work/acoustic-analysis/reference-$case_id"
+            done
+          done
+          node scripts/acoustic-data-registry.mjs ingest --source vienna-4x22-chopin-op38-p01
+          python3 -m tools.acoustics.vienna
+          node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling
+          python3 -m tools.acoustics.disklavier
+          node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-repetitions
+          for repetition in c4-v96 c2-v96 c7-v96 c4-v49 c4-v80; do
+            python3 -m tools.acoustics.disklavier_repetitions --case "$repetition"
+          done
+          node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-c4
+          python3 -m tools.acoustics.plath
+          node scripts/acoustic-data-registry.mjs ingest --source qmul-chopin-continuous-pedal
+          python3 -m tools.acoustics.qmul_gesture
           test -z "$(git ls-files -- work/acoustic-data/raw work/acoustic-analysis/fixtures)"
       - name: Record checkout identity without rewriting source
         run: |
@@ -60,6 +105,6 @@ jobs:
             work/acoustic-analysis/synthetic.md
             work/acoustic-analysis/synthetic-native-96k.json
             work/acoustic-analysis/synthetic-native-96k.md
-            work/acoustic-analysis/reference-c4.json
-            work/acoustic-analysis/reference-c4.md
+            work/acoustic-analysis/reference-*.json
+            work/acoustic-analysis/reference-*.md
           if-no-files-found: error

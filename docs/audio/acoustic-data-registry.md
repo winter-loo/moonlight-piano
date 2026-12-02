@@ -9,7 +9,7 @@ must never be committed or embedded in a model pack.
 
 `data/acoustic/registry.json` records, for every source:
 
-- origin and immutable distribution commit;
+- origin and distribution identity (Git commit or reviewed deposit DOI);
 - retrieval date;
 - SPDX license and checksummed license evidence;
 - explicit commercial, fitting, runtime, redistribution, and research use;
@@ -35,6 +35,10 @@ npm run acoustic:validate
 npm run acoustic:ingest:all
 npm run acoustic:report
 ```
+
+The bitKlavier Piano Bar and House ORTF releases have distinct Princeton Data Commons DOIs. Each registry entry binds its DOI to the corresponding published Globus directory and pins the bytes of three recordings and the bundled license notice. The SHA-1 field is computed in Git blob format and the SHA-256 field covers the raw bytes.
+
+For Vienna 4x22, the match edition and attribution README are pinned to a CPJKU commit. The original DAT transfer and first-onset table are served separately by mdw. The importer accepts their two exact HTTPS URLs for that corpus DOI and verifies the registered length, blob digest and SHA-256 before use.
 
 Downloads go under ignored `work/acoustic-data/raw/`. Before a byte is accepted,
 the tool checks the expected size and Git blob SHA-1. The local receipt also
@@ -83,3 +87,5 @@ node scripts/acoustic-data-registry.mjs seal-holdout \
 ```
 
 The command refuses a private manifest or manifest nonce located inside the repository. The custodian supplies at least 32 bytes of private nonce entropy and the published manifest commitment hashes the nonce together with the private manifest, so a predictable manifest cannot be recovered by offline dictionary matching. The metric plan must be valid JSON that freezes metrics, numeric thresholds, a statistical method, and failure criteria before sealing. The public receipt contains only commitments for the salted manifest, frozen candidate artifact, and validated metric plan plus release identifiers—never sample names, URLs, labels, the nonce, or per-sample results. Rebuilding the candidate or changing the decision plan requires a new sealed evaluation.
+
+The QMUL Disklavier deposit uses the version-specific Zenodo DOI 10.5281/zenodo.3242149. Its DataCite XML supplies the license and attribution. For registered fragments the importer checks HTTP 206, the exact source byte range and parent size, then verifies the fragment's Git blob checksum and SHA-256 before recording it. The two source MIDI files and all selected notes from this piano are assigned to calibration. The physical pedal measurements and limits are described in the [acoustic report](objective-acoustic-reports.md#matched-pedal-depths-on-a-yamaha-disklavier).

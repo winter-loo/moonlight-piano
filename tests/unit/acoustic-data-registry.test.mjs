@@ -37,6 +37,30 @@ test("the committed registry and sealed-access protocol validate", async () => {
   assert.equal(result.holdout.access.reveal, "one-shot-after-candidate-freeze");
 });
 
+test("Princeton DOI sources bind each recording to its own catalogued deposit", async () => {
+  const [registry, policy, splits, holdout] = await fixtureDocuments();
+  const source = registry.sources.find(item => item.id === "bitklavier-grand-piano-bar");
+  const url = source.assets[0].url;
+  for (const invalid of [url.replace("r75s-9j74/36", "5d16-w750/389"), url.replace("/36/", "/36/../"), url + "?revision=latest"]) {
+    source.assets[0].url = invalid;
+    assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /declared Princeton deposit/);
+  }
+  source.assets[0].url = url;
+  source.origin.distributionCommit = "0".repeat(40);
+  assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /one reviewed Princeton deposit/);
+});
+
+test("Zenodo ranges stay within the reviewed file for their own deposit", async () => {
+  const [registry, policy, splits, holdout] = await fixtureDocuments();
+  const source = registry.sources.find(item => item.id === "plath-concert-grand-c4");
+  const entry = source.assets.find(asset => asset.kind === "zip-entry");
+  const url = entry.url;
+  for (const invalid of [url.replace("3271370", "3242149"), url.replace("Data.zip", "IMG_0001.JPG")]) {
+    entry.url = invalid;
+    assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /declared Zenodo deposit/);
+  }
+});
+
 test("Git blob integrity detects byte changes", async () => {
   const [registry] = await fixtureDocuments();
   const asset = registry.sources[0].assets[0];
@@ -331,4 +355,16 @@ test("the provenance report is attachable without exposing raw data", async () =
   assert.match(markdown, /CC-BY-3.0/);
   assert.match(markdown, /external-custodian/);
   assert.doesNotMatch(markdown, /private-manifest|outer.*\.wav/i);
+});
+
+test("university originals are confined to the registered Vienna dataset and exact asset URLs", async () => {
+  const [registry, policy, splits, holdout] = await fixtureDocuments();
+  const source = registry.sources.find((entry) => entry.id === "vienna-4x22-chopin-op38-p01");
+  const recording = source.assets.find((asset) => asset.id === "recording");
+  const original = recording.url;
+  recording.url += "?edition=other";
+  assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /URL must use HTTPS/);
+  recording.url = original;
+  source.origin.canonicalUrl = "https://doi.org/10.0000/other";
+  assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /URL must use HTTPS/);
 });
