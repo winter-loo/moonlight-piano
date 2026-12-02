@@ -150,6 +150,19 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
   await selector.selectOption("108");
   await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
   await waitValue("queue overflow", "0");
+  const file = page.getByLabel("全键盘模型文件（可选）");
+  await file.setInputFiles({ name: "invalid.mlpiano", mimeType: "text/plain", buffer: Buffer.from("invalid") });
+  await waitValue("就绪", "否");
+  await page.getByRole("button", { name: "启动", exact: true }).click();
+  await page.waitForFunction(() => document.body.textContent.includes("请检查 .mlpiano 文件"));
+  await file.setInputFiles(path.join(root, "fixtures/physical-keyboard/full-keyboard.mlpiano"));
+  await page.getByRole("button", { name: "启动", exact: true }).click();
+  await waitValue("就绪", "是");
+  await page.getByRole("button", { name: "恢复内置模型" }).click();
+  await waitValue("就绪", "否");
+  assert.equal(await file.inputValue(), "");
+  await page.getByRole("button", { name: "启动", exact: true }).click();
+  await waitValue("就绪", "是");
   // Switching back preserves the accepted default engine's controls.
   await engineSelector.selectOption("basic-piano");
   await waitValue("就绪", "是");

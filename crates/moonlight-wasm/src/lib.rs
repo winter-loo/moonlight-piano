@@ -42,6 +42,7 @@ enum Core {
 
 thread_local! {
     static ENGINE: RefCell<Option<WasmEngine>> = const { RefCell::new(None) };
+    static KEYBOARD_PACK: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
 
 #[no_mangle]
@@ -116,6 +117,34 @@ pub extern "C" fn moonlight_board_init(rate: u32, seed_lo: u32, seed_hi: u32) ->
 #[no_mangle]
 pub extern "C" fn moonlight_keyboard_init(rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {
     let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+    init_keyboard(text, rate, seed_lo, seed_hi)
+}
+
+/// Obtain a writable region for one UTF-8 pack before starting the worklet.
+#[no_mangle]
+pub extern "C" fn moonlight_keyboard_pack_buffer(len: u32) -> *mut u8 {
+    KEYBOARD_PACK.with(|slot| {
+        let mut bytes = slot.borrow_mut();
+        bytes.clear();
+        let len = len as usize;
+        if len == 0 || bytes.try_reserve_exact(len).is_err() {
+            return std::ptr::null_mut();
+        }
+        bytes.resize(len, 0);
+        bytes.as_mut_ptr()
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn moonlight_keyboard_init_pack(rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {
+    let bytes = KEYBOARD_PACK.take();
+    match std::str::from_utf8(&bytes) {
+        Ok(text) => init_keyboard(text, rate, seed_lo, seed_hi),
+        Err(_) => 1,
+    }
+}
+
+fn init_keyboard(text: &str, rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {
     let seed = (u64::from(seed_hi) << 32) | u64::from(seed_lo);
     let Ok(pack) = parse_physical_keyboard(text, rate) else {
         return 1;

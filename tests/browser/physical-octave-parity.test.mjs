@@ -22,10 +22,11 @@ before(async () => {
 });
 after(async () => { if (temporary) await rm(temporary, { recursive: true, force: true }); });
 
-for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison-octave", "moonlight_unison_init"], ["board-octave", "moonlight_board_init"], ["full-keyboard", "moonlight_keyboard_init"]]) {
+for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison-octave", "moonlight_unison_init"], ["board-octave", "moonlight_board_init"], ["full-keyboard", "moonlight_keyboard_init"], ["external-keyboard", "moonlight_keyboard_init_pack"]]) {
   for (const rate of [44_100, 48_000]) {
     test(`polyphonic ${pack} matches native offline bounce at ${rate} Hz`, async () => {
-      const full = pack === "full-keyboard";
+      const external = pack === "external-keyboard";
+      const full = external || pack === "full-keyboard";
       const folder = full ? "physical-keyboard" : "physical-octave";
       const duration = full ? 0.56 : 5;
       const score = await readScore(folder);
@@ -47,15 +48,25 @@ for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison
       await writeFile(csv, events.map(row => row.join(",")).join("\n"));
       const out = path.join(temporary, pack, String(rate));
       const renderer = path.join(target, "release", process.platform === "win32" ? "moonlight-render.exe" : "moonlight-render");
-      const bounce = spawnSync(renderer, ["--model", `fixtures/${folder}/${pack}.mlpiano`, "--events", csv,
+      let modelPath = path.join(root, "fixtures", folder, `${full ? "full-keyboard" : pack}.mlpiano`);
+      let packBytes;
+      if (external) {
+        const original = await readFile(modelPath, "utf8");
+        const candidate = original.replace(/^output_gain=.+$/m, "output_gain=0.044");
+        assert.notEqual(candidate, original);
+        packBytes = Buffer.from(candidate);
+        modelPath = path.join(temporary, "candidate.mlpiano");
+        await writeFile(modelPath, packBytes);
+      }
+      const bounce = spawnSync(renderer, ["--model", modelPath, "--events", csv,
         "--sample-rate", String(rate), "--seed", "17", "--block-size", "128", "--duration", String(duration), "--output-dir", out],
         { cwd: root, encoding: "utf8" });
       assert.equal(bounce.status, 0, bounce.stderr);
       const native = await readFile(path.join(out, full ? "keyboard-reference.wav" : "octave-reference.wav"));
       for (const block of [64, 512]) {
-        const scalar = await render(wasm, "scalar", events, rate, block, native, init, duration);
+        const scalar = await render(wasm, "scalar", events, rate, block, native, init, duration, packBytes);
         if (simdWasm) {
-          const packed = await render(simdWasm, "simd128", events, rate, block, native, init, duration);
+          const packed = await render(simdWasm, "simd128", events, rate, block, native, init, duration, packBytes);
           let maximum = 0, errorPower = 0, signalPower = 0;
           for (let i = 0; i < scalar.length; i++) {
             const delta = packed[i] - scalar[i];
@@ -72,15 +83,20 @@ for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison
   }
 }
 
-async function render(module, backend, events, rate, block, native, init, duration) {
+async function render(module, backend, events, rate, block, native, init, duration, packBytes) {
   const { instance } = await WebAssembly.instantiate(module, {});
   const api = instance.exports;
+  if (packBytes) {
+    const pointer = api.moonlight_keyboard_pack_buffer(packBytes.length) >>> 0;
+    assert.notEqual(pointer, 0);
+    new Uint8Array(api.memory.buffer, pointer, packBytes.length).set(packBytes);
+  }
   assert.equal(api[init](rate, 17, 0), 0);
   const view = new DataView(api.memory.buffer);
   const output = api.moonlight_output_buffer_ptr();
   const eventPtr = api.moonlight_event_buffer_ptr();
   const channels = native.readUInt16LE(22);
-  assert.equal(channels, ["moonlight_board_init", "moonlight_keyboard_init"].includes(init) ? 2 : 1);
+  assert.equal(channels, ["moonlight_board_init", "moonlight_keyboard_init", "moonlight_keyboard_init_pack"].includes(init) ? 2 : 1);
   const totalFrames = Math.round(rate * duration);
   assert.equal(native.length, 44 + 2 * channels * totalFrames);
   const pcm = new Float32Array(totalFrames * channels);

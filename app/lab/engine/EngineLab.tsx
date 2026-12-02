@@ -45,6 +45,8 @@ export function EngineLab() {
   const releaseTimersRef = useRef<number[]>([]);
   const frameWindowRef = useRef({ startedAt: 0, lastAt: 0, frames: 0, largestGap: 0 });
   const [selectedEngineId, setSelectedEngineId] = useState<BrowserSoundEngineId>("basic-piano");
+  const [keyboardPack, setKeyboardPack] = useState<File>();
+  const packInputRef = useRef<HTMLInputElement>(null);
   const isPhysicalKeyboard = selectedEngineId === "physical-keyboard";
   const isOctave = selectedEngineId === "physical-board" || selectedEngineId === "physical-octave" || selectedEngineId === "physical-unison";
   const [snapshot, setSnapshot] = useState(EMPTY_SNAPSHOT);
@@ -85,14 +87,16 @@ export function EngineLab() {
 
   const activateEngine = useCallback(async (id: BrowserSoundEngineId, context: AudioContext) => {
     await disposeEngine();
-    const engine = createBrowserSoundEngine(id, { context, ownsContext: false });
+    const engine = createBrowserSoundEngine(id, {
+      context, ownsContext: false, keyboardPack: id === "physical-keyboard" ? keyboardPack : undefined,
+    });
     engineRef.current = engine;
     unsubscribeEngineRef.current = engine.subscribe(setEngineSnapshot);
     await engine.start();
     if (engineRef.current === engine) setUnisonWidth(1);
     setEngineSnapshot(engine.snapshot());
     return engine;
-  }, [disposeEngine]);
+  }, [disposeEngine, keyboardPack]);
 
   const runAnimation = useCallback((transport: PracticeTransport, engine: SoundEngine) => {
     const tick = () => {
@@ -177,6 +181,7 @@ export function EngineLab() {
     const attempt = labAttemptRef.current + 1;
     labAttemptRef.current = attempt;
     setSelectedEngineId(id);
+    if (id !== "physical-keyboard") setKeyboardPack(undefined);
     setStartupError(null);
     const transport = transportRef.current;
     const context = transport?.context;
@@ -404,6 +409,13 @@ export function EngineLab() {
     await stopLab();
   }, [stopLab]);
 
+  function selectKeyboardPack(file?: File) {
+    void stopCurrentLab();
+    setStartupError(null);
+    setKeyboardPack(file);
+    if (!file && packInputRef.current) packInputRef.current.value = "";
+  }
+
   useEffect(() => () => {
     labAttemptRef.current += 1;
     void stopLab();
@@ -441,6 +453,13 @@ export function EngineLab() {
             </select>
           </label>
           <p>{BROWSER_SOUND_ENGINES.find((engine) => engine.id === selectedEngineId)?.description}</p>
+          {isPhysicalKeyboard && <>
+            <label>全键盘模型文件（可选）
+              <input type="file" accept=".mlpiano" ref={packInputRef}
+                onChange={(event) => selectKeyboardPack(event.currentTarget.files?.[0])} />
+            </label>
+            {keyboardPack && <button type="button" onClick={() => selectKeyboardPack()}>恢复内置模型</button>}
+          </>}
           <dl>
             <div><dt>状态</dt><dd>{engineSnapshot?.state ?? "未启动"}</dd></div>
             <div><dt>就绪</dt><dd>{engineSnapshot?.ready ? "是" : "否"}</dd></div>

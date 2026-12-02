@@ -88,6 +88,17 @@ continuous release and repedal behavior remain issue #8.
 
 ## Validate the web path
 
+To audition a full-keyboard calibration, open `/lab/engine`, select the
+88-key physical keyboard, choose the same `.mlpiano` file used with
+`moonlight-render --model`, and start the engine. The browser reads the file
+locally. Selecting another file stops playback. Select **恢复内置模型** and
+start the engine again to return to the bundled instrument.
+
+The external-pack parity test doubles the pack's output gain and compares
+the rendered samples with native PCM16 at 44.1 and 48 kHz, using 64- and
+512-frame blocks. Scalar and SIMD128 WASM produced identical samples in
+these runs. Both stayed within half a PCM16 step of the native render.
+
 ```sh
 npm run build
 npx playwright install chromium

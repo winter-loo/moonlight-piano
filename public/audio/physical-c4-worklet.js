@@ -92,7 +92,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       }
       const status = this.basic
         ? this.exports.moonlight_basic_init(sampleRate)
-        : this.keyboard ? this.exports.moonlight_keyboard_init(sampleRate, 0x243f6a88, 0x85a308d3)
+        : this.keyboard ? this.initializeKeyboard(options.processorOptions.keyboardPack)
         : this.board ? this.exports.moonlight_board_init(sampleRate, 0x243f6a88, 0x85a308d3)
         : this.unison ? this.exports.moonlight_unison_init(sampleRate, 0x243f6a88, 0x85a308d3)
         : this.octave ? this.exports.moonlight_octave_init(sampleRate, 0x243f6a88, 0x85a308d3)
@@ -110,6 +110,21 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       this.ready = true;
       this.port.postMessage({ type: "ready", memoryBytes: this.memory.buffer.byteLength });
     }).catch((error) => this.fail(error instanceof Error ? error.message : String(error)));
+  }
+
+  initializeKeyboard(pack) {
+    const api = this.exports;
+    if (pack === undefined) return api.moonlight_keyboard_init(sampleRate, 0x243f6a88, 0x85a308d3);
+    if (!api.moonlight_keyboard_pack_buffer || !api.moonlight_keyboard_init_pack) {
+      throw new Error("Rebuild the audio WASM to load a keyboard model file.");
+    }
+    if (!pack.byteLength || pack.byteLength > 0xffffffff) throw new Error("Invalid keyboard model size.");
+    const pointer = api.moonlight_keyboard_pack_buffer(pack.byteLength) >>> 0;
+    if (!pointer) throw new Error("Could not allocate memory for the keyboard model.");
+    new Uint8Array(api.memory.buffer, pointer, pack.byteLength).set(new Uint8Array(pack));
+    const status = api.moonlight_keyboard_init_pack(sampleRate, 0x243f6a88, 0x85a308d3);
+    if (status === 1) throw new Error("无法读取全键盘模型包，请检查 .mlpiano 文件的格式和参数。");
+    return status;
   }
 
   enqueue(frame, kind, note, value, immediate = false, sourceId = null) {

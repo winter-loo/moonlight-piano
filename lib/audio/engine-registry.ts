@@ -80,6 +80,7 @@ export type BrowserSoundEngineId = (typeof BROWSER_SOUND_ENGINES)[number]["id"];
 export type BrowserSoundEngineOptions = {
   context?: AudioContext;
   ownsContext?: boolean;
+  keyboardPack?: Blob;
 };
 
 const lessonEngineByContext = new WeakMap<AudioContext, SoundEngine>();

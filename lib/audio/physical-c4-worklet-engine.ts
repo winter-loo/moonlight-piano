@@ -25,6 +25,7 @@ type Options = {
   context?: AudioContext;
   ownsContext?: boolean;
   mode?: WorkletMode;
+  keyboardPack?: Blob;
   wasmUrl?: string;
   workletUrl?: string;
   outputGain?: number;
@@ -65,6 +66,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
   private readonly ownsContext: boolean;
   private readonly hasBoard: boolean;
   private readonly mode: WorkletMode;
+  private readonly keyboardPack?: Blob;
   private readonly outputGain: number;
   private readonly wasmUrl: string;
   private readonly workletUrl: string;
@@ -87,6 +89,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
 
   constructor(options: Options = {}) {
     this.mode = options.mode ?? "c4";
+    this.keyboardPack = options.keyboardPack;
     this.hasBoard = this.mode === "board" || this.mode === "keyboard";
     this.outputGain = options.outputGain ?? 1;
     if (!Number.isFinite(this.outputGain) || this.outputGain < 0) throw new RangeError("Invalid output gain.");
@@ -362,6 +365,9 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
 
       const wasmBytes = await waitFor(response.arrayBuffer());
       assertCurrent();
+      const keyboardPack = this.mode === "keyboard" && this.keyboardPack
+        ? await waitFor(this.keyboardPack.arrayBuffer()) : undefined;
+      assertCurrent();
 
       await waitFor(context.audioWorklet.addModule(this.workletUrl));
       assertCurrent();
@@ -370,7 +376,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
         numberOfInputs: 0,
         numberOfOutputs: 1,
         outputChannelCount: [this.mode === "basic" || this.hasBoard ? 2 : 1],
-        processorOptions: { wasmBytes, mode: this.mode },
+        processorOptions: { wasmBytes, mode: this.mode, keyboardPack },
       });
       const createdMaster = context.createGain();
       node = createdNode;
