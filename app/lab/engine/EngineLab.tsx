@@ -11,6 +11,8 @@ import {
 } from "@/lib/audio/engine-registry";
 import { scheduleMetronome } from "@/lib/audio/scheduler";
 import { createC4VelocitySweep, type C4SweepKind } from "@/lib/audio/c4-velocity-sweep";
+import { PhysicalC4WorkletEngine } from "@/lib/audio/physical-c4-worklet-engine";
+import comparison from "@/lib/audio/unison-comparison.json";
 import { NOW, atSampleFrame, type SoundEngine, type SoundEngineSnapshot } from "@/lib/audio/sound-engine";
 import { PracticeTransport, type TransportSnapshot } from "@/lib/engine/transport";
 import { mariageAmourContent } from "@/lib/music/content/mariage-amour";
@@ -29,8 +31,11 @@ type LogEntry = {
 
 const EMPTY_SNAPSHOT: TransportSnapshot = { state: "idle", beat: -1, audioTime: 0, performanceTime: 0 };
 
+const comparisonGains: Readonly<Record<string, Readonly<Record<string, number>>>> = comparison.gains;
+
 export function EngineLab() {
   const transportRef = useRef<PracticeTransport | null>(null);
+  const comparisonRef = useRef<PhysicalC4WorkletEngine | null>(null);
   const engineRef = useRef<SoundEngine | null>(null);
   const unsubscribeEngineRef = useRef<(() => void) | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -46,11 +51,19 @@ export function EngineLab() {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [frameHealth, setFrameHealth] = useState({ fps: 0, largestGap: 0 });
   const [pedals, setPedals] = useState({ sustain: 0, sostenuto: 0, unaCorda: 0 });
+  const [unisonWidth, setUnisonWidth] = useState(1);
   const [octaveNote, setOctaveNote] = useState(60);
   const [velocity, setVelocity] = useState(0.6);
   const [velocitySweep, setVelocitySweep] = useState<ReturnType<typeof createC4VelocitySweep> | null>(null);
 
+  const cancelComparison = useCallback(() => {
+    const previous = comparisonRef.current;
+    comparisonRef.current = null;
+    if (previous) void previous.dispose();
+  }, []);
+
   const disposeEngine = useCallback(async () => {
+    cancelComparison();
     releaseTimersRef.current.forEach((timer) => window.clearTimeout(timer));
     releaseTimersRef.current = [];
     setVelocitySweep(null);
@@ -64,7 +77,7 @@ export function EngineLab() {
     setEngineSnapshot(null);
 
     if (engine) await engine.dispose();
-  }, []);
+  }, [cancelComparison]);
 
   const activateEngine = useCallback(async (id: BrowserSoundEngineId, context: AudioContext) => {
     await disposeEngine();
@@ -139,6 +152,7 @@ export function EngineLab() {
       setLogs([]);
       setFrameHealth({ fps: 0, largestGap: 0 });
       setPedals({ sustain: 0, sostenuto: 0, unaCorda: 0 });
+      setUnisonWidth(1);
       frameWindowRef.current = { startedAt: 0, lastAt: 0, frames: 0, largestGap: 0 };
       for (let beat = -1; beat < 8; beat += 1) {
         scheduleMetronome(engine, transport.startTime + beat * beatsToSeconds(1, 60), beat % 3 === 0);
@@ -182,8 +196,47 @@ export function EngineLab() {
     }
   }, [activateEngine, runAnimation, stopLab]);
 
+  async function playMatchedUnison() {
+    const context = transportRef.current?.context;
+    if (!context || !engineRef.current?.snapshot().ready) return;
+    const gain = comparisonGains[context.sampleRate]?.[unisonWidth];
+    if (gain === undefined) return;
+    engineRef.current.stopAll();
+    changeUnisonWidth(unisonWidth);
+    const trial = new PhysicalC4WorkletEngine({ context, mode: "unison", outputGain: gain });
+    comparisonRef.current = trial;
+    try {
+      await trial.start();
+      if (comparisonRef.current !== trial) return;
+      const start = trial.clock().currentSampleFrame + 1024;
+      const at = (seconds: number) => atSampleFrame(start + Math.round(seconds * context.sampleRate));
+      trial.dispatch([
+        { type: "parameter", parameterId: "unison-width", value: unisonWidth, time: at(0) },
+        { type: "note-on", note: comparison.note, velocity: comparison.velocity, sourceId: "matched-a4", time: at(comparison.attackSeconds) },
+        { type: "note-off", note: comparison.note, releaseVelocity: 0.5, sourceId: "matched-a4", time: at(comparison.releaseSeconds) },
+      ]);
+      const finish = () => {
+        if (comparisonRef.current !== trial) return;
+        const remaining = start + comparison.durationSeconds * context.sampleRate - trial.clock().currentSampleFrame;
+        if (remaining <= 0) { cancelComparison(); return; }
+        releaseTimersRef.current.push(window.setTimeout(finish, Math.max(100, remaining / context.sampleRate * 1000)));
+      };
+      finish();
+    } catch (error) {
+      if (comparisonRef.current === trial) { cancelComparison(); setStartupError(errorMessage(error)); }
+    }
+  }
+
+  function changeUnisonWidth(width: number) {
+    cancelComparison();
+    if (!engineRef.current?.snapshot().ready) return;
+    engineRef.current.dispatch({ type: "parameter", parameterId: "unison-width", value: width });
+    setUnisonWidth(width);
+  }
+
   const record = useCallback((source: string, eventTimeStamp = performance.now(), notes: number[] = [isOctave ? octaveNote : 60], holdMs = 800) => {
     const transport = transportRef.current;
+    cancelComparison();
     const engine = engineRef.current;
     if (!transport || !engine || !engine.snapshot().ready) return;
     if (velocitySweep) {
@@ -220,7 +273,7 @@ export function EngineLab() {
       audioTime: at,
       dispatchDelay: Math.max(0, performance.now() - eventTimeStamp),
     }, ...current].slice(0, 12));
-  }, [isOctave, selectedEngineId, octaveNote, velocity, velocitySweep]);
+  }, [cancelComparison, isOctave, selectedEngineId, octaveNote, velocity, velocitySweep]);
 
   const playVelocitySweep = useCallback((kind: C4SweepKind) => {
     const engine = engineRef.current;
@@ -414,6 +467,23 @@ export function EngineLab() {
                 <button type="button" disabled={!engineSnapshot?.ready || sweepRunning} onClick={() => playVelocitySweep("listening")}>当前音 ppp–fff</button>
               </div>
             </>
+          )}
+          {selectedEngineId === "physical-unison" && (
+            <fieldset disabled={!engineSnapshot?.ready}>
+              <legend>同音弦宽度</legend>
+              <label>调谐倍率 {unisonWidth.toFixed(2)}
+                <input type="range" min="0" max="2" step="0.01" value={unisonWidth}
+                  onChange={(event) => changeUnisonWidth(Number(event.target.value))} />
+              </label>
+              <div className="lab-actions">
+                {([["零", 0], ["窄", 0.5], ["标准", 1], ["宽", 2]] as const).map(([label, width]) => (
+                  <button type="button" key={width} aria-pressed={unisonWidth === width} onClick={() => changeUnisonWidth(width)}>{label}</button>
+                ))}
+                <button type="button"
+                  disabled={comparisonGains[engineSnapshot?.clock.sampleRate ?? 0]?.[unisonWidth] === undefined}
+                  onClick={() => void playMatchedUnison()}>等响度试听 A4（9 秒）</button>
+              </div>
+            </fieldset>
           )}
           <ol>
             {logs.length === 0 ? <li className="empty">启动时钟后记录事件</li> : logs.map((entry) => (

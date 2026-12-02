@@ -45,7 +45,8 @@ felt=72,1440000000000.00,21600000.00000
 # Independent prototype register boundaries exercise 1/2/3-string topologies.
 # course = note, detuning (cent), T60 ratio, modal mass (kg), polarization split (cent),
 # secondary T60 ratio, hammer angle (degrees), bridge angle (degrees).
-unison_bridge=0.12
+unison_bridge=0.008
+unison_width=1.0
 course=60,0.00,1.000,0.0200,0.15,1.25,4.0,16.0
 course=61,-1.10,1.000,0.0200,0.15,1.25,4.0,16.0
 course=61,1.10,1.035,0.0207,0.21,1.30,5.0,18.0

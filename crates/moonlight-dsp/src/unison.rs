@@ -42,19 +42,53 @@ impl<const N: usize> StringGroup<N> {
             .sum()
     }
 
-    fn set_damper(&mut self, lift: f64) {
+    fn retune(&mut self, width: f64, lift: f64) -> f64 {
         let depth = 1.0 - lift;
+        self.partials
+            .iter_mut()
+            .flatten()
+            .map(|p| {
+                p.model
+                    .set_width_and_damper(width, p.damper_rate * depth * depth)
+            })
+            .sum()
+    }
+    fn free_frame(&mut self, action: &mut KeyAction) -> f64 {
+        let mut energies = [0.0; HAMMER_SUBSTEPS];
+        let mut losses = [0.0; HAMMER_SUBSTEPS];
+        let mut position = 0.0;
+        let mut output = 0.0;
         for p in self.partials.iter_mut().flatten() {
-            p.model.set_damper_rate(p.damper_rate * depth * depth);
+            for step in 0..HAMMER_SUBSTEPS {
+                let (energy, loss) = p.model.free_step();
+                energies[step] += energy;
+                losses[step] += loss;
+            }
+            position += p.model.contact_position_m();
+            output += p.radiation * p.model.bridge_velocity_mps();
         }
+        for (energy, loss) in energies.into_iter().zip(losses) {
+            action.diagnostics.dissipated_energy_joules += loss;
+            action.finish_contact(0.0, position, energy, 0.0);
+        }
+        output
     }
 
-    fn frame(&mut self, action: &mut KeyAction, sounded: bool) -> f64 {
-        if action.move_damper() {
-            self.set_damper(action.damper_lift);
+    fn frame(
+        &mut self,
+        action: &mut KeyAction,
+        sounded: bool,
+        width: f64,
+        tuning_changed: bool,
+    ) -> f64 {
+        if action.move_damper() || tuning_changed {
+            action.diagnostics.tuning_work_joules += self.retune(width, action.damper_lift);
         }
         if !sounded {
             return 0.0;
+        }
+        if !action.hammer_active {
+            return self.free_frame(action);
         }
         let h = action.step_seconds;
         for _ in 0..HAMMER_SUBSTEPS {
@@ -90,11 +124,11 @@ impl<const N: usize> StringGroup<N> {
             .sum()
     }
 
-    fn reset(&mut self) {
+    fn reset(&mut self, width: f64) {
         for p in self.partials.iter_mut().flatten() {
             p.model.reset();
         }
-        self.set_damper(0.0);
+        self.retune(width, 0.0);
     }
 }
 
@@ -111,6 +145,9 @@ pub struct UnisonKey {
     pub group: Courses,
     pub gain: f64,
     pub sounded: bool,
+    pub width: f64,
+    pub target_width: f64,
+    pub default_width: f64,
 }
 
 impl UnisonKey {
@@ -124,10 +161,12 @@ impl UnisonKey {
     pub fn reset(&mut self) {
         self.action.reset();
         self.sounded = false;
+        self.width = self.default_width;
+        self.target_width = self.default_width;
         match &mut self.group {
-            Courses::Single(group) => group.reset(),
-            Courses::Double(group) => group.reset(),
-            Courses::Triple(group) => group.reset(),
+            Courses::Single(group) => group.reset(self.width),
+            Courses::Double(group) => group.reset(self.width),
+            Courses::Triple(group) => group.reset(self.width),
         }
     }
     fn event(&mut self, event: PianoEvent) {
@@ -144,10 +183,21 @@ impl UnisonKey {
         self.sounded |= self.action.hammer_active;
     }
     fn frame(&mut self) -> f64 {
+        let changing = self.width != self.target_width;
+        if changing {
+            let increment = 50.0 * self.action.step_seconds * HAMMER_SUBSTEPS as f64;
+            self.width += (self.target_width - self.width).clamp(-increment, increment);
+        }
         let value = match &mut self.group {
-            Courses::Single(group) => group.frame(&mut self.action, self.sounded),
-            Courses::Double(group) => group.frame(&mut self.action, self.sounded),
-            Courses::Triple(group) => group.frame(&mut self.action, self.sounded),
+            Courses::Single(group) => {
+                group.frame(&mut self.action, self.sounded, self.width, changing)
+            }
+            Courses::Double(group) => {
+                group.frame(&mut self.action, self.sounded, self.width, changing)
+            }
+            Courses::Triple(group) => {
+                group.frame(&mut self.action, self.sounded, self.width, changing)
+            }
         };
         self.gain * value
     }
@@ -173,6 +223,13 @@ impl UnisonKeyboard<'_> {
 }
 impl RenderInstrument for UnisonKeyboard<'_> {
     fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError> {
+        if let PianoEventKind::UnisonWidth { width } = event.kind {
+            return if (0.0..=2.0).contains(&width) {
+                Ok(())
+            } else {
+                Err(RenderError::UnsupportedControl)
+            };
+        }
         let key = match event.kind {
             PianoEventKind::NoteOn { note, .. } | PianoEventKind::NoteOff { note, .. } => self
                 .index(note)
@@ -187,6 +244,11 @@ impl RenderInstrument for UnisonKeyboard<'_> {
             PianoEventKind::NoteOn { note, .. } | PianoEventKind::NoteOff { note, .. } => {
                 if let Some(key) = self.index(note).and_then(|i| self.keys.get_mut(i)) {
                     key.event(event);
+                }
+            }
+            PianoEventKind::UnisonWidth { width } => {
+                for key in self.keys.iter_mut() {
+                    key.target_width = f64::from(width);
                 }
             }
             PianoEventKind::Reset => self.reset(),

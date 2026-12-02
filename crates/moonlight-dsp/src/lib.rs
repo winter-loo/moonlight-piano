@@ -46,6 +46,7 @@ impl From<RenderError> for ProcessError {
                 Self::EventOutsideBlock { frame, start, end }
             }
             RenderError::EventsOutOfOrder => Self::EventsOutOfOrder,
+            RenderError::UnsupportedControl => Self::UnsupportedControl,
             RenderError::UnsupportedNote(note) => Self::UnsupportedNote(note),
             RenderError::InvalidVelocity => Self::InvalidVelocity,
             RenderError::InvalidPedalPosition => Self::InvalidPedalPosition,
@@ -253,18 +254,21 @@ fn compile_group<const N: usize>(
                 bridge_weight: if secondary { theta.sin() } else { theta.cos() },
             }
         });
-        if axes
-            .iter()
-            .any(|a| a.frequency_hz >= f64::from(rate) * 0.5 * moonlight_model::NYQUIST_GUARD_RATIO)
-        {
+        if axes.iter().any(|a| {
+            a.frequency_hz
+                .max(a.frequency_hz * a.frequency_hz / mode.frequency_hz)
+                .max(mode.frequency_hz)
+                >= f64::from(rate) * 0.5 * moonlight_model::NYQUIST_GUARD_RATIO
+        }) {
             break;
         }
-        let model = UnisonPartial::new(axes, h, bridge).map_err(|_| {
-            ProcessError::InvalidModel(ModelError::InvalidMode {
-                index: i,
-                reason: "invalid coupled partial",
-            })
-        })?;
+        let model =
+            UnisonPartial::with_width_range(axes, mode.frequency_hz, h, bridge).map_err(|_| {
+                ProcessError::InvalidModel(ModelError::InvalidMode {
+                    index: i,
+                    reason: "invalid coupled partial",
+                })
+            })?;
         partials[i] = Some(unison::Partial {
             model,
             radiation: mode.amplitude,
@@ -306,6 +310,9 @@ impl OctaveEngine {
                     group,
                     gain: key.model.output_gain,
                     sounded: false,
+                    width: octave.unison_width,
+                    target_width: octave.unison_width,
+                    default_width: octave.unison_width,
                 };
                 voice.reset();
                 coupled.push(voice);

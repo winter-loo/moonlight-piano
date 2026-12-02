@@ -140,6 +140,7 @@ pub struct HammerDiagnostics {
     pub total_energy_joules: f64,
     pub dissipated_energy_joules: f64,
     pub input_energy_joules: f64,
+    pub tuning_work_joules: f64,
     pub max_energy_error_joules: f64,
     pub contact_count: u32,
     pub in_contact: bool,
@@ -150,6 +151,7 @@ pub enum PianoEventKind {
     NoteOn { note: u8, velocity: f32 },
     NoteOff { note: u8, release_velocity: f32 },
     Sustain { position: f32 },
+    UnisonWidth { width: f32 },
     Reset,
 }
 
@@ -175,6 +177,7 @@ pub enum RenderError {
     EventOutsideBlock { frame: u64, start: u64, end: u64 },
     EventsOutOfOrder,
     UnsupportedNote(u8),
+    UnsupportedControl,
     InvalidVelocity,
     InvalidPedalPosition,
     NonFiniteOutput,
@@ -307,6 +310,7 @@ impl KeyAction {
                 release_velocity,
             } => (note, release_velocity),
             PianoEventKind::Reset => return Ok(()),
+            PianoEventKind::UnisonWidth { .. } => return Err(RenderError::UnsupportedControl),
             PianoEventKind::Sustain { position } => {
                 return if (0.0..=1.0).contains(&position) {
                     Ok(())
@@ -335,6 +339,7 @@ impl KeyAction {
                 self.key_down = false;
                 self.closing_speed = 20.0 + 60.0 * f64::from(release_velocity).clamp(0.0, 1.0);
             }
+            PianoEventKind::UnisonWidth { .. } => {}
             PianoEventKind::Reset => self.reset(),
             PianoEventKind::Sustain { position } => self.pedal_lift = f64::from(position),
         }
@@ -500,7 +505,8 @@ impl KeyAction {
             + self.felt_energy(self.diagnostics.compression_meters);
         let error = self.diagnostics.total_energy_joules
             + self.diagnostics.dissipated_energy_joules
-            - self.diagnostics.input_energy_joules;
+            - self.diagnostics.input_energy_joules
+            - self.diagnostics.tuning_work_joules;
         let absolute_error = if error < 0.0 { -error } else { error };
         self.diagnostics.max_energy_error_joules =
             self.diagnostics.max_energy_error_joules.max(absolute_error);
@@ -743,6 +749,7 @@ impl RenderInstrument for KeyboardState {
                     self.sounded[index] |= self.keys[index].action.hammer_active;
                 }
             }
+            PianoEventKind::UnisonWidth { .. } => {}
             PianoEventKind::Reset => self.reset(),
             PianoEventKind::Sustain { .. } => {
                 for key in &mut self.keys {

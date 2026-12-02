@@ -107,6 +107,9 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
   await page.getByLabel("试奏琴键").selectOption("72");
   await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
   await waitValue("活动 voice", "3");
+  await page.getByRole("button", { name: "宽", exact: true }).click();
+  assert.equal(await page.getByRole("slider", { name: /调谐倍率/ }).inputValue(), "2");
+  await page.getByRole("button", { name: /等响度试听 A4/ }).click();
   assert.equal(await value("queue overflow").innerText(), "0");
 
   // Switching back preserves the accepted default engine's controls.

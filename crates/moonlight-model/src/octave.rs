@@ -35,6 +35,7 @@ pub struct OctaveKey {
 pub struct RigidOctave {
     keys: Vec<OctaveKey>,
     pub bridge_resistance: Option<f64>,
+    pub unison_width: f64,
 }
 impl RigidOctave {
     pub fn instrument_id(&self) -> &str {
@@ -83,6 +84,7 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
     let mut strings = Vec::new();
     let mut courses: [Vec<StringCourse>; 13] = std::array::from_fn(|_| Vec::new());
     let mut bridge_resistance = None;
+    let mut width = None;
     let mut felt = [None; (OCTAVE_LAST - OCTAVE_FIRST + 1) as usize];
     for line in lines {
         let (name, value) = line
@@ -97,6 +99,9 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
                 }
                 let [decay, weight] = fields(value)?;
                 partials.push((bounded(decay, 0.001, 120.0)?, bounded(weight, 0.0, 4.0)?));
+            }
+            "unison_width" => {
+                set_once(&mut width, bounded(value.trim(), 0.0, 2.0)?, "unison_width")?
             }
             "unison_bridge" => set_once(
                 &mut bridge_resistance,
@@ -160,6 +165,9 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
             "complete course topology and unison_bridge",
         ));
     }
+    if width.is_some() && bridge_resistance.is_none() {
+        return Err(ModelError::MissingField("unison_bridge"));
+    }
     let mut keys = Vec::with_capacity(strings.len());
     for (expected_note, [note, cents, stiffness, decay, strike, mass, speed]) in
         (OCTAVE_FIRST..=OCTAVE_LAST).zip(strings)
@@ -215,6 +223,7 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
     Ok(RigidOctave {
         keys,
         bridge_resistance,
+        unison_width: width.unwrap_or(1.0),
     })
 }
 
@@ -234,7 +243,7 @@ mod tests {
             [1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3]
         );
         for damaged in [
-            text.replace("unison_bridge=0.12", ""),
+            text.replace("unison_bridge=0.008", ""),
             text.lines()
                 .filter(|l| !l.starts_with("course=60,"))
                 .collect::<Vec<_>>()

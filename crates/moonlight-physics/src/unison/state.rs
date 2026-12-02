@@ -1,5 +1,6 @@
 #[derive(Clone, Copy, Default)]
 pub(super) struct Axis {
+    pub(super) stiffness_anchors: [f64; 3],
     pub(super) free_resistance: f64,
     pub(super) mass: f64,
     pub(super) stiffness: f64,
@@ -40,8 +41,29 @@ pub struct StepWork {
 }
 
 impl<const N: usize> UnisonPartial<N> {
-    /// Added viscous damping in inverse seconds, applied to each modal mass.
+    pub fn set_width_and_damper(&mut self, width: f64, damper_rate: f64) -> f64 {
+        if !(0.0..=2.0).contains(&width) || !damper_rate.is_finite() {
+            return 0.0;
+        }
+        let mut tuning_work = 0.0;
+        for (axis, position) in self.axes.iter_mut().zip(self.position) {
+            let [zero, normal, wide] = axis.stiffness_anchors;
+            let stiffness = if width < 1.0 {
+                zero + width * (normal - zero)
+            } else {
+                normal + (width - 1.0) * (wide - normal)
+            };
+            tuning_work += 0.5 * (stiffness - axis.stiffness) * position * position;
+            axis.stiffness = stiffness;
+        }
+        self.set_damper_rate(damper_rate);
+        tuning_work
+    }
+
     pub fn set_damper_rate(&mut self, rate: f64) {
+        if !rate.is_finite() {
+            return;
+        }
         let h = self.h;
         let mut bridge_admittance = 0.0;
         let mut hammer_response = 0.0;
@@ -62,6 +84,37 @@ impl<const N: usize> UnisonPartial<N> {
             a.force_scale -= a.bridge_scale * self.bridge_factor * hammer_response;
             self.contact_compliance += h * a.hammer * a.force_scale;
         }
+    }
+
+    /// The released hammer applies zero force. Partials can advance independently
+    /// across the frame while each substep retains its own loss and energy.
+    pub fn free_step(&mut self) -> (f64, f64) {
+        let mut midpoint = [0.0; N];
+        let mut projected = 0.0;
+        for (i, v) in midpoint.iter_mut().enumerate() {
+            let a = &self.axes[i];
+            *v = a.inverse * self.velocity[i] + a.position_scale * self.position[i];
+            projected += a.bridge * *v;
+        }
+        let force = self.bridge_factor * projected;
+        let mut bridge_velocity = 0.0;
+        let mut energy = 0.0;
+        let mut loss = 0.0;
+        for (i, free) in midpoint.into_iter().enumerate() {
+            let a = &self.axes[i];
+            let v = free - a.bridge_scale * force;
+            self.position[i] += self.h * v;
+            self.velocity[i] = 2.0 * v - self.velocity[i];
+            energy += 0.5
+                * (a.mass * self.velocity[i] * self.velocity[i]
+                    + a.stiffness * self.position[i] * self.position[i]);
+            loss += self.h * a.resistance * v * v;
+            bridge_velocity += a.bridge * v;
+        }
+        (
+            energy,
+            loss + self.h * self.bridge_resistance * bridge_velocity * bridge_velocity,
+        )
     }
 
     pub fn reset(&mut self) {

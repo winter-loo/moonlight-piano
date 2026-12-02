@@ -23,6 +23,12 @@ for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison
   for (const rate of [44_100, 48_000]) {
     test(`polyphonic ${pack} matches native offline bounce at ${rate} Hz`, async () => {
       const events = score.map(([tick, type, note, value]) => [Math.round(Number(tick)*rate/48000), type, Number(note), Number(value)]);
+      if (pack === "unison-octave") {
+        for (const [seconds, width] of [[0.20, 0], [0.32, 0.5], [1.05, 2], [1.053, 1.7], [3.0, 1]]) {
+          events.push([Math.round(seconds * rate), "unison_width", 0, width]);
+        }
+        events.sort((a, b) => a[0] - b[0]);
+      }
       const csv = path.join(temporary, `events-${rate}.csv`);
       await writeFile(csv, events.map(row => row.join(",")).join("\n"));
       const out = path.join(temporary, pack, String(rate));
@@ -68,7 +74,7 @@ async function render(module, backend, events, rate, block, native, init) {
       const [frame, type, note, value] = events[cursor++];
       const ptr = eventPtr + 16*count++;
       view.setUint32(ptr, frame-start, true);
-      view.setUint32(ptr+4, {note_on:1, note_off:2, sustain:4}[type], true);
+      view.setUint32(ptr+4, {note_on:1, note_off:2, sustain:4, unison_width:5}[type], true);
       view.setUint32(ptr+8, note, true);
       view.setFloat32(ptr+12, value, true);
     }

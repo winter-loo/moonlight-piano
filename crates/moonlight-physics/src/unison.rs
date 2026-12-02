@@ -21,6 +21,35 @@ use state::Axis;
 pub use state::{FreeMotion, StepWork, UnisonPartial};
 
 impl<const N: usize> UnisonPartial<N> {
+    pub fn with_width_range(
+        normal: [Polarization; N],
+        center_hz: f64,
+        h: f64,
+        resistance: f64,
+    ) -> Result<Self, UnisonError> {
+        let mut group = Self::new(normal, h, resistance)?;
+        let zero = Self::new(
+            normal.map(|axis| Polarization {
+                frequency_hz: center_hz,
+                ..axis
+            }),
+            h,
+            resistance,
+        )?;
+        let wide = Self::new(
+            normal.map(|axis| Polarization {
+                frequency_hz: axis.frequency_hz * axis.frequency_hz / center_hz,
+                ..axis
+            }),
+            h,
+            resistance,
+        )?;
+        for ((axis, low), high) in group.axes.iter_mut().zip(zero.axes).zip(wide.axes) {
+            axis.stiffness_anchors = [low.stiffness, axis.stiffness, high.stiffness];
+        }
+        Ok(group)
+    }
+
     pub fn new(
         strings: [Polarization; N],
         step_seconds: f64,
@@ -63,6 +92,7 @@ impl<const N: usize> UnisonPartial<N> {
                 resistance,
                 hammer: spec.hammer_weight,
                 bridge: spec.bridge_weight,
+                stiffness_anchors: [stiffness; 3],
                 free_resistance: resistance,
                 ..Axis::default()
             };
@@ -93,6 +123,30 @@ mod tests {
             hammer_weight: if i == 0 { 1.0 } else { 0.0 },
             bridge_weight: [1.0, 0.14, -0.92, 0.18][i],
         })
+    }
+
+    #[test]
+    fn passive_frame_matches_the_loaded_solve_through_damping_and_retuning() {
+        let mut fast = UnisonPartial::with_width_range(string_pair(), 440.0, H, 0.8).unwrap();
+        let mut reference = UnisonPartial::with_width_range(string_pair(), 440.0, H, 0.8).unwrap();
+        for state in [&mut fast, &mut reference] {
+            state.free_motion().advance(2.0);
+        }
+        let mut applied = 0.0;
+        for step in 0..4000 {
+            let width = 2.0 * f64::from(step) / 4000.0;
+            let damper = if step < 850 { 0.0 } else { 40.0 };
+            let before = fast.coordinate_energies_j().iter().sum::<f64>();
+            let work = fast.set_width_and_damper(width, damper);
+            applied += work.abs();
+            reference.set_width_and_damper(width, damper);
+            let (energy, loss) = fast.free_step();
+            let exact = reference.free_motion().advance(0.0);
+            assert_eq!(fast.velocities_mps(), reference.velocities_mps());
+            assert!((before + work - energy - loss).abs() < 1e-17);
+            assert!((loss - exact.string_loss_joules - exact.bridge_loss_joules).abs() < 1e-17);
+        }
+        assert!(applied > 0.0);
     }
 
     #[test]
