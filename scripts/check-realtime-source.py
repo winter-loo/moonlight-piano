@@ -23,7 +23,7 @@ if actual != expected:
 # capture.rs allocates fixed column histories at startup. Control points use fixed-size stack geometry.
 audited_setup = {
     'capture.rs': 'd3a4cd6f0fe2cab34906660f456794148fef0db170d4b0d646d4ec46fe127680',
-    'lib.rs': '50ee3a06633fe0873206b76a2042ec3c1d988c07e218abf6a023b0ed5c20a2b3',
+    'lib.rs': 'ec8e66629d0fd25c0e25d2140efa9355562c8c9a720b8a7b3ab8b25e9655634b',
     'unison/storage.rs': '1a8318fcd25878e86ee43bfe87d48a0da8d2ecaacdf5fd5d8aa085c251698386',
 }
 for filename, expected_hash in audited_setup.items():

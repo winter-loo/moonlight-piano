@@ -275,6 +275,7 @@ fn compile_group<const N: usize>(
     rate: u32,
     bridge: f64,
     damper_clearance_lift: Option<f64>,
+    contact_static_compliance: bool,
 ) -> Result<unison::StringGroup<N>, ProcessError> {
     use moonlight_physics::unison::{Polarization, UnisonPartial};
     let count = key
@@ -324,13 +325,17 @@ fn compile_group<const N: usize>(
         }) {
             break;
         }
-        let model =
-            UnisonPartial::with_width_range(axes, mode.frequency_hz, h, bridge).map_err(|_| {
-                ProcessError::InvalidModel(ModelError::InvalidMode {
-                    index: i,
-                    reason: "invalid coupled partial",
-                })
-            })?;
+        let model = if !radiates && contact_static_compliance {
+            UnisonPartial::with_contact_static_compliance(axes, mode.frequency_hz, h, bridge)
+        } else {
+            UnisonPartial::with_width_range(axes, mode.frequency_hz, h, bridge)
+        }
+        .map_err(|_| {
+            ProcessError::InvalidModel(ModelError::InvalidMode {
+                index: i,
+                reason: "invalid coupled partial",
+            })
+        })?;
         partials.push(unison::Partial {
             model,
             radiation: if radiates { mode.amplitude } else { 0.0 },
@@ -408,10 +413,17 @@ impl<const P: usize> KeyboardEngine<P> {
                 .or(octave.bridge_resistance);
             if let Some(bridge) = resistance {
                 let clearance = octave.damper_clearance_lift;
+                let compliance = octave.contact_static_compliance;
                 let group = match key.courses.len() {
-                    1 => unison::Courses::Single(compile_group(key, rate, bridge, clearance)?),
-                    2 => unison::Courses::Double(compile_group(key, rate, bridge, clearance)?),
-                    3 => unison::Courses::Triple(compile_group(key, rate, bridge, clearance)?),
+                    1 => unison::Courses::Single(compile_group(
+                        key, rate, bridge, clearance, compliance,
+                    )?),
+                    2 => unison::Courses::Double(compile_group(
+                        key, rate, bridge, clearance, compliance,
+                    )?),
+                    3 => unison::Courses::Triple(compile_group(
+                        key, rate, bridge, clearance, compliance,
+                    )?),
                     _ => return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount)),
                 };
                 let mut voice = unison::UnisonKey {
@@ -800,6 +812,7 @@ mod unison_contact_tests {
                 rate,
                 *pack.unison_ports.as_ref().unwrap().last().unwrap(),
                 pack.damper_clearance_lift,
+                pack.contact_static_compliance,
             )
             .unwrap();
             group.apply_impulse(0.001);

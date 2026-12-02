@@ -84,6 +84,7 @@ pub struct KeyboardBoard<const P: usize> {
 #[derive(Clone, Debug)]
 pub struct PhysicalKeyboard<const P: usize> {
     keys: Vec<OctaveKey>,
+    pub contact_static_compliance: bool,
     pub bridge_resistance: Option<f64>,
     pub unison_ports: Option<[f64; P]>,
     pub unison_width: f64,
@@ -157,6 +158,7 @@ fn parse_keyboard<const P: usize>(
     let mut gain = None;
     let mut partials = Vec::new();
     let mut partial_counts = None;
+    let mut contact_static_compliance = None;
     let mut strings = Vec::new();
     let mut courses: [Vec<StringCourse>; P] = std::array::from_fn(|_| Vec::new());
     let mut bridge_resistance = None;
@@ -193,6 +195,20 @@ fn parse_keyboard<const P: usize>(
                 )?,
                 "board_port_stiffness_n_per_m",
             )?,
+            "contact_only_discretization" if magic == KEYBOARD_MAGIC => {
+                let enabled = match value.trim() {
+                    "fixed-mass-v1" => false,
+                    "static-compliance-v1" => true,
+                    other => {
+                        return Err(ModelError::InvalidContactDiscretization(other.to_owned()))
+                    }
+                };
+                set_once(
+                    &mut contact_static_compliance,
+                    enabled,
+                    "contact_only_discretization",
+                )?;
+            }
             "instrument_id" => set_once(&mut id, value.trim().to_owned(), "instrument_id")?,
             "output_gain" => set_once(&mut gain, parse_f64(value.trim())?, "output_gain")?,
             "partial_counts" if magic == KEYBOARD_MAGIC => {
@@ -483,6 +499,7 @@ fn parse_keyboard<const P: usize>(
     Ok(PhysicalKeyboard {
         board,
         keys,
+        contact_static_compliance: contact_static_compliance.unwrap_or(false),
         bridge_resistance,
         unison_ports,
         unison_width: width.unwrap_or(1.0),
@@ -494,6 +511,37 @@ fn parse_keyboard<const P: usize>(
 mod tests {
     use super::*;
     const MODEL: &str = include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano");
+
+    #[test]
+    fn full_keyboard_contact_discretization_is_explicit_and_optional() {
+        let base = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        assert!(
+            !parse_physical_keyboard(base, 48_000)
+                .unwrap()
+                .contact_static_compliance
+        );
+        for (name, enabled) in [("fixed-mass-v1", false), ("static-compliance-v1", true)] {
+            let field = format!("\ncontact_only_discretization={name}\n");
+            let text = format!("{base}{field}");
+            assert_eq!(
+                parse_physical_keyboard(&text, 48_000)
+                    .unwrap()
+                    .contact_static_compliance,
+                enabled
+            );
+            assert!(matches!(
+                parse_physical_keyboard(&(text + &field), 48_000),
+                Err(ModelError::DuplicateField(_))
+            ));
+        }
+        assert!(matches!(
+            parse_physical_keyboard(
+                &format!("{base}\ncontact_only_discretization=unknown\n"),
+                48_000
+            ),
+            Err(ModelError::InvalidContactDiscretization(_))
+        ));
+    }
     #[test]
     fn full_keyboard_requires_explicit_bounded_counts_for_extended_orders() {
         let base = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");

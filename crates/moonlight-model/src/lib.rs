@@ -55,6 +55,7 @@ pub enum ModelError {
     MissingField(&'static str),
     UnknownField(String),
     InvalidInteger(String),
+    InvalidContactDiscretization(String),
     InvalidFloat(String),
     InvalidSchemaVersion(u32),
     InvalidInstrumentId,
