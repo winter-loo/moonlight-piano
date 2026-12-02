@@ -535,3 +535,14 @@ Twelve float renders on the balanced experimental B7 pack vary unison width, vel
 On the playable elastic pack, 381 separate force traces cover every velocity on MIDI 106, 107 and 108 at 48 kHz. Each trace covers the first 20 ms with one force observation per output frame. Total impulse rose at every velocity step on all three keys. Its projection at the target fundamental fell over parts of the range. Between velocities 12 and 120, the largest peak-to-subsequent-trough reductions were 22.45 dB on MIDI 106 (41→56), 23.14 dB on MIDI 107 (43→60) and 27.76 dB on MIDI 108 (45→63). This is a strike-force diagnostic; the audible change also depends on the strings and pickup. [Registered mechanical check](https://github.com/winter-loo/moonlight-piano/pull/58#issuecomment-7353918043) · [All 381 mechanics records and 12 spectral observations, hashes and reproduction scripts](treble-velocity-contact.zip)
 
 Use `b7_width.py BALANCED_PACK RENDERER BALANCED_REPORT OUTPUT_DIR` with the pack and tuning report from the preceding treble tuning archive. Run `scan_contact_velocity.py PROBE PLAYABLE_PACK OUTPUT_DIR` with the 6e8baf8 full keyboard probe to reproduce the force traces.
+
+### Full sweep of the playable elastic-bridge pack
+
+The 6e8baf8 playable model with fitted damper strength completed 704 native renders (88 keys × four velocities × two rates) and 352 separate 4× references at velocity 120. Every device-rate fundamental estimate resolved within 0.3900 cents of its assembled target. All 528 comparisons between consecutive tested velocities (24, 80, 96 and 120) increased in held RMS. Intermediate velocities require separate coverage; the B7 force measurements above locate a dip between the tested commands.
+
+| Device rate | Largest adjacent-key held step | Largest full-band 4× residual | Largest matched-band 4× residual | Max sampled energy-balance error |
+| --- | --- | ---: | ---: | ---: |
+| 44.1 kHz | −6.609 dB, MIDI 83→84, velocity 24 | 0.19430, C8 | 0.15829, C8 | 6.64 × 10⁻¹³ J |
+| 48 kHz | −6.618 dB, MIDI 83→84, velocity 24 | 0.17109, C8 | 0.14927, C8 | 5.42 × 10⁻¹³ J |
+
+The residual compares the device waveform with the low-pass decimation of the oversampled waveform. All 176 matched-band comparisons retained the same coordinate count as their device-rate render. C8 remains a convergence outlier even at matched bandwidth. [All 1,056 capture hashes, mechanics, acoustics, high-rate comparisons and sweep audit](elastic-playable-full-scan.zip). From the full-keyboard checkout run `scan_fitted.py STUDY PROBE PLAYABLE_PACK`, then `audit_complete_scan.py STUDY/fitted-scan/report.json PLAYABLE_PACK PROBE AUDIT_JSON`.
