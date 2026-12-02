@@ -83,8 +83,12 @@ impl<const N: usize> StringGroup<N> {
         let mut output = 0.0;
         self.bridge_velocity = 0.0;
         for p in self.partials.iter_mut().flatten() {
-            for step in 0..HAMMER_SUBSTEPS {
-                let (energy, loss) = p.model.free_step();
+            for (step, (energy, loss)) in p
+                .model
+                .free_steps::<HAMMER_SUBSTEPS>()
+                .into_iter()
+                .enumerate()
+            {
                 energies[step] += energy;
                 losses[step] += loss;
             }
