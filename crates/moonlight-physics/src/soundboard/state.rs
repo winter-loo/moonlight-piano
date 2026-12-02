@@ -143,9 +143,11 @@ impl<const P: usize, M: AsRef<[Mode<P>]> + AsMut<[Mode<P>]>> BoardState<P, M> {
             let impulse = rh * slip;
             (impulse, impulse * slip)
         };
-        strings.apply_impulse(-impulse);
-        for mode in self.modes.as_mut() {
-            mode.velocity += mode.acceleration_shape[port] * impulse;
+        if impulse != 0.0 {
+            strings.apply_impulse(-impulse);
+            for mode in self.modes.as_mut() {
+                mode.velocity += mode.acceleration_shape[port] * impulse;
+            }
         }
         Some(Exchange {
             impulse_ns: impulse,

@@ -1,4 +1,4 @@
-use moonlight_physics::soundboard::{BoardError, BoardMode, BridgeSpring, Soundboard};
+use moonlight_physics::soundboard::{BoardError, BoardMode, BridgePort, BridgeSpring, Soundboard};
 use moonlight_physics::unison::{Polarization, UnisonPartial};
 
 const H: f64 = 1.0 / 48000.0;
@@ -82,6 +82,44 @@ fn run(struck: usize, resistance: f64) -> Probe {
     assert_eq!(board.mode_energies_j().sum::<f64>(), 0.0);
     assert_eq!(board.stereo_velocity_mps(), [0.0; 2]);
     probe
+}
+
+#[test]
+fn resting_attachment_leaves_the_string_bank_asleep_until_it_exchanges_an_impulse() {
+    struct Port {
+        speed: f64,
+        impulses: usize,
+    }
+    impl BridgePort for Port {
+        fn velocity_mps(&self) -> f64 {
+            self.speed
+        }
+        fn inverse_mass_per_kg(&self) -> f64 {
+            1.0
+        }
+        fn apply_impulse(&mut self, impulse_ns: f64) {
+            self.impulses += 1;
+            self.speed += impulse_ns;
+        }
+    }
+    let mut board = Soundboard::new(&modes(), H, [0.0; 2]).unwrap();
+    let mut string = Port {
+        speed: 0.0,
+        impulses: 0,
+    };
+    let mut spring = BridgeSpring::new(50.0).unwrap();
+    let at_rest = board
+        .couple_joint(0, &mut string, 1.0, Some(&mut spring))
+        .unwrap();
+    assert_eq!(at_rest.impulse_ns, 0.0);
+    assert_eq!(string.impulses, 0);
+    string.speed = 1e-15;
+    let moving = board
+        .couple_joint(0, &mut string, 1.0, Some(&mut spring))
+        .unwrap();
+    assert_ne!(moving.impulse_ns, 0.0);
+    assert_eq!(string.impulses, 1);
+    assert!(spring.energy_j() > 0.0);
 }
 
 #[test]

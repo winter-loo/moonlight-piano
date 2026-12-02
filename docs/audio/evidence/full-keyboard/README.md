@@ -475,3 +475,16 @@ Eleven of the twelve check-key mean errors across both windows, both bands and a
 ### Coordinate layout timing trial
 
 A second layout experiment gathered masses, stiffnesses, resistances, hammer weights and bridge impulse scales by coordinate. The 16 interleaved scalar/SIMD128 runs produced the same stereo SHA-256 as the playable build. The four-pair CPU medians on the shared Windows laptop changed from 25.837 to 25.766 seconds for scalar and 20.422 to 20.195 seconds for SIMD128. Two of the four scalar pairs and three of the four SIMD pairs improved. Durations varied with concurrent work. Both layouts remained well above the 0.683 seconds of measured audio. The playable implementation keeps the existing coordinate representation. [Experimental patch, paired run order, raw timing, hashes and harness](axis-layout-timing.zip)
+
+### Zero impulse at a resting bridge
+
+When the midpoint solve returns an impulse of exactly zero, the bridge now skips the writes to string and board velocities. The spring displacement and dissipated-work calculation still run. A regression test exercises a completely resting port and confirms that relative motion as small as 10⁻¹⁵ m/s still transfers an impulse. The silent-key scene moves all 88 keys and the pedal with no hammer strikes. Its 12 WebAssembly renders produced the SHA-256 of literal stereo silence. The 12 near-simultaneous full-pedal chord renders retained the previous stereo hash. The table gives per-thread CPU seconds for the 512 measured 64-frame callbacks at 48 kHz, after 256 warmup callbacks, on shared Windows.
+
+| Scene | WebAssembly build | Previous median, s | Revised median, s | Faster pairs |
+| --- | --- | ---: | ---: | ---: |
+| silent | scalar | 5.110 | 3.249 | 3/3 |
+| silent | simd | 5.265 | 3.453 | 3/3 |
+| dense | scalar | 45.781 | 45.938 | 1/3 |
+| dense | simd | 39.188 | 39.671 | 2/3 |
+
+All six silent-key timing pairs improved. The dense-scene medians rose slightly during a variable shared-machine run. Both scenes remain over the 0.683-second audio budget. [Measured CPU and wall times, binary and stereo hashes, and paired reproduction harness](zero-bridge-impulse.zip). Place the original scalar and SIMD builds and `profile.mjs` in a baseline directory, the revised builds and `silent-keys.mjs` in a second directory, then run `python compare.py BASELINE REVISED`.
