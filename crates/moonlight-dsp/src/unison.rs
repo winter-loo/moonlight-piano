@@ -354,7 +354,10 @@ impl<const P: usize> BoardKeyboard<'_, P> {
         }
         let mut dry = 0.0;
         for (port, key) in self.strings.keys.iter_mut().enumerate() {
-            let spring = self.springs.as_mut().map(|springs| &mut springs[port]);
+            let spring = self
+                .springs
+                .as_mut()
+                .and_then(|springs| springs.get_mut(port));
             let exchange = match &mut key.group {
                 Courses::Single(g) => self.board.couple_joint(port, g, control.amount, spring),
                 Courses::Double(g) => self.board.couple_joint(port, g, control.amount, spring),
