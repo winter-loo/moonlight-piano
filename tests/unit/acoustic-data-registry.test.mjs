@@ -7,6 +7,7 @@ import test from "node:test";
 import {
   RegistryError,
   buildProvenanceReport,
+  fetchRegisteredAsset,
   gitBlobSha1,
   loadAndValidateRegistry,
   provenanceReportMarkdown,
@@ -48,6 +49,31 @@ test("Princeton DOI sources bind each recording to its own catalogued deposit", 
   source.assets[0].url = url;
   source.origin.distributionCommit = "0".repeat(40);
   assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /one reviewed Princeton deposit/);
+});
+
+test("Teldex master ranges and license records stay bound to the reviewed archive item", async () => {
+  const [registry, policy, splits, holdout] = await fixtureDocuments();
+  const source = registry.sources.find(item => item.id === "ishizaka-teldex-microphones");
+  const asset = source.assets.find(item => item.id === "mic-10");
+  const origin = new URL(asset.url);
+  const mirror = "https://media.archive.org/0" + origin.pathname.replace("/download/", "/items/");
+  const range = `bytes 0-${asset.expectedBytes - 1}/${asset.byteRange.totalBytes}`;
+  const seen = [];
+  const response = await fetchRegisteredAsset(source.id, asset, async (url, options) => {
+    seen.push(url);
+    assert.equal(options.headers.Range, `bytes=0-${asset.expectedBytes - 1}`);
+    if (url === asset.url) return Response.redirect(mirror);
+    assert.equal(options.redirect, "error");
+    return new Response("prefix", { status: 206, headers: { "Content-Range": range } });
+  });
+  assert.deepEqual(seen, [asset.url, mirror]);
+  assert.equal(await response.text(), "prefix");
+  for (const changed of [mirror.replace("media.archive.org", "other.example"), mirror.replace("Mic%2010", "Mic%2011")]) {
+    await assert.rejects(fetchRegisteredAsset(source.id, asset, async () => Response.redirect(changed)),
+      /does not identify the registered file/);
+  }
+  source.origin.distributionItem += "-other";
+  assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /reviewed publisher and mirror/);
 });
 
 test("Zenodo ranges stay within the reviewed file for their own deposit", async () => {

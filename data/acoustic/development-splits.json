@@ -70,7 +70,12 @@
       "qmul-disklavier-repetitions:repeat-c4-v80-cc0",
       "qmul-disklavier-repetitions:repeat-c4-v80-cc127",
       "qmul-disklavier-repetitions:repeat-c4-v80-cc96",
-      "qmul-disklavier-repetitions:repeat-c4-v80-cc64"
+      "qmul-disklavier-repetitions:repeat-c4-v80-cc64",
+      "ishizaka-teldex-microphones:placement",
+      "ishizaka-teldex-microphones:mic-05",
+      "ishizaka-teldex-microphones:mic-06",
+      "ishizaka-teldex-microphones:mic-10",
+      "ishizaka-teldex-microphones:mic-11"
     ],
     "developmentValidation": [],
     "crossPianoValidation": [
