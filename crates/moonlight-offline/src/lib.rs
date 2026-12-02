@@ -3,7 +3,7 @@
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 use std::fs;
-use std::io::Write;
+use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -155,6 +155,19 @@ pub fn parse_events(input: &str, total_frames: u64) -> Result<Vec<PianoEvent>, O
 }
 
 pub fn render_to_files(config: &RenderConfig) -> Result<RenderMetrics, OfflineError> {
+    render_reference_files(config, ReferenceOutput::Pcm16)
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum ReferenceOutput {
+    Pcm16,
+    Pcm16AndFloat32,
+}
+
+pub fn render_reference_files(
+    config: &RenderConfig,
+    output: ReferenceOutput,
+) -> Result<RenderMetrics, OfflineError> {
     validate_config(config)?;
     let model_text = fs::read_to_string(&config.model_path)?;
     let total_frames = (config.duration_seconds * config.sample_rate_hz as f64).round() as usize;
@@ -195,12 +208,19 @@ pub fn render_to_files(config: &RenderConfig) -> Result<RenderMetrics, OfflineEr
     fs::create_dir_all(&config.output_dir)?;
     let wav_path = config.output_dir.join(format!("{prefix}-reference.wav"));
     let quantized = write_pcm16_wav(&wav_path, config.sample_rate_hz, channels, &samples)?;
+    if output == ReferenceOutput::Pcm16AndFloat32 {
+        let path = config.output_dir.join(format!("{prefix}-float.wav"));
+        let mut file = BufWriter::new(fs::File::create(path)?);
+        write_float_wav(&mut file, config.sample_rate_hz, channels, &samples)?;
+        file.flush()?;
+    }
     let metrics = calculate_metrics(config.sample_rate_hz, channels, &samples, &quantized);
     write_report(
         &config.output_dir.join(format!("{prefix}-report.json")),
         config,
         &id,
         &metrics,
+        output,
     )?;
     write_energy_csv(
         &config.output_dir.join(format!("{prefix}-energy.csv")),
@@ -294,6 +314,59 @@ fn validate_config(config: &RenderConfig) -> Result<(), OfflineError> {
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+enum WaveEncoding {
+    Pcm16,
+    Float32,
+}
+
+fn write_wav_header(
+    file: &mut impl Write,
+    rate: u32,
+    channels: u16,
+    frames: u32,
+    encoding: WaveEncoding,
+) -> std::io::Result<()> {
+    let (format, sample_bytes, format_size, extra) = match encoding {
+        WaveEncoding::Pcm16 => (1u16, 2u16, 16u32, 0u32),
+        WaveEncoding::Float32 => (3, 4, 18, 14),
+    };
+    let stride = sample_bytes * channels;
+    let data_bytes = frames * u32::from(stride);
+    file.write_all(b"RIFF")?;
+    file.write_all(&(36 + extra + data_bytes).to_le_bytes())?;
+    file.write_all(b"WAVEfmt ")?;
+    file.write_all(&format_size.to_le_bytes())?;
+    file.write_all(&format.to_le_bytes())?;
+    file.write_all(&channels.to_le_bytes())?;
+    file.write_all(&rate.to_le_bytes())?;
+    file.write_all(&(rate * u32::from(stride)).to_le_bytes())?;
+    file.write_all(&stride.to_le_bytes())?;
+    file.write_all(&(8 * sample_bytes).to_le_bytes())?;
+    if matches!(encoding, WaveEncoding::Float32) {
+        file.write_all(&0u16.to_le_bytes())?;
+        file.write_all(b"fact")?;
+        file.write_all(&4u32.to_le_bytes())?;
+        file.write_all(&frames.to_le_bytes())?;
+    }
+    file.write_all(b"data")?;
+    file.write_all(&data_bytes.to_le_bytes())
+}
+
+fn write_float_wav(
+    file: &mut impl Write,
+    rate: u32,
+    channels: u16,
+    samples: &[f32],
+) -> std::io::Result<()> {
+    let frames = samples.len() as u32 / u32::from(channels);
+    write_wav_header(file, rate, channels, frames, WaveEncoding::Float32)?;
+    for sample in samples {
+        file.write_all(&sample.to_le_bytes())?;
+    }
+    Ok(())
+}
+
 fn write_pcm16_wav(
     path: &Path,
     sample_rate_hz: u32,
@@ -304,23 +377,19 @@ fn write_pcm16_wav(
         .iter()
         .map(|sample| (sample.clamp(-1.0, 1.0) * i16::MAX as f32).round() as i16)
         .collect();
-    let data_bytes = (quantized.len() * 2) as u32;
-    let mut file = fs::File::create(path)?;
-    file.write_all(b"RIFF")?;
-    file.write_all(&(36 + data_bytes).to_le_bytes())?;
-    file.write_all(b"WAVEfmt ")?;
-    file.write_all(&16_u32.to_le_bytes())?;
-    file.write_all(&1_u16.to_le_bytes())?;
-    file.write_all(&channels.to_le_bytes())?;
-    file.write_all(&sample_rate_hz.to_le_bytes())?;
-    file.write_all(&(sample_rate_hz * 2 * u32::from(channels)).to_le_bytes())?;
-    file.write_all(&(2 * channels).to_le_bytes())?;
-    file.write_all(&16_u16.to_le_bytes())?;
-    file.write_all(b"data")?;
-    file.write_all(&data_bytes.to_le_bytes())?;
+    let frames = samples.len() as u32 / u32::from(channels);
+    let mut file = BufWriter::new(fs::File::create(path)?);
+    write_wav_header(
+        &mut file,
+        sample_rate_hz,
+        channels,
+        frames,
+        WaveEncoding::Pcm16,
+    )?;
     for sample in &quantized {
         file.write_all(&sample.to_le_bytes())?;
     }
+    file.flush()?;
     Ok(quantized)
 }
 
@@ -363,6 +432,7 @@ fn write_report(
     config: &RenderConfig,
     instrument_id: &str,
     metrics: &RenderMetrics,
+    output: ReferenceOutput,
 ) -> Result<(), OfflineError> {
     let json = format!(
         concat!(
@@ -377,6 +447,7 @@ fn write_report(
             "  \"frames\": {},\n",
             "  \"peak\": {:.12},\n",
             "  \"rms\": {:.12},\n",
+            "  \"floatReferenceWritten\": {},\n",
             "  \"pcmFnv1a64\": \"{:016x}\"\n",
             "}}\n"
         ),
@@ -389,6 +460,7 @@ fn write_report(
         metrics.frames,
         metrics.peak,
         metrics.rms,
+        output == ReferenceOutput::Pcm16AndFloat32,
         metrics.pcm_fnv1a64,
     );
     fs::write(path, json)?;
@@ -465,6 +537,28 @@ fn escape_json(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn float_reference_preserves_sub_pcm16_stereo_and_headroom() {
+        let samples = [1e-8f32, -1e-8, 1.25, -1.25];
+        let mut wav = Vec::new();
+        write_float_wav(&mut wav, 48_000, 2, &samples).unwrap();
+        assert_eq!(&wav[..4], b"RIFF");
+        assert_eq!(
+            u32::from_le_bytes(wav[4..8].try_into().unwrap()) as usize,
+            wav.len() - 8
+        );
+        assert_eq!(&wav[38..42], b"fact");
+        assert_eq!(u32::from_le_bytes(wav[46..50].try_into().unwrap()), 2);
+        assert_eq!(&wav[50..54], b"data");
+        assert_eq!(
+            &wav[58..],
+            samples
+                .into_iter()
+                .flat_map(f32::to_le_bytes)
+                .collect::<Vec<_>>()
+        );
+    }
 
     #[test]
     fn parses_timestamped_events() {

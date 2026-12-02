@@ -2,11 +2,11 @@ use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use moonlight_offline::{render_to_files, RenderConfig};
+use moonlight_offline::{render_reference_files, ReferenceOutput, RenderConfig};
 
 fn main() -> ExitCode {
-    match parse_args(env::args().skip(1).collect()).and_then(|config| {
-        let metrics = render_to_files(&config)?;
+    match parse_args(env::args().skip(1).collect()).and_then(|(config, output)| {
+        let metrics = render_reference_files(&config, output)?;
         println!(
             "rendered {} frames at {} Hz; peak={:.6}, rms={:.6}, pcm-fnv1a64={:016x}",
             metrics.frames, metrics.sample_rate_hz, metrics.peak, metrics.rms, metrics.pcm_fnv1a64
@@ -21,7 +21,9 @@ fn main() -> ExitCode {
     }
 }
 
-fn parse_args(arguments: Vec<String>) -> Result<RenderConfig, moonlight_offline::OfflineError> {
+fn parse_args(
+    arguments: Vec<String>,
+) -> Result<(RenderConfig, ReferenceOutput), moonlight_offline::OfflineError> {
     let mut sample_rate_hz = 48_000_u32;
     let mut block_size = 128_usize;
     let mut duration_seconds = 6.0_f64;
@@ -29,10 +31,15 @@ fn parse_args(arguments: Vec<String>) -> Result<RenderConfig, moonlight_offline:
     let mut model_path = None;
     let mut events_path = None;
     let mut output_dir = None;
+    let mut output = ReferenceOutput::Pcm16;
     let mut index = 0;
     while index < arguments.len() {
         let key = &arguments[index];
         index += 1;
+        if key == "--float-reference" {
+            output = ReferenceOutput::Pcm16AndFloat32;
+            continue;
+        }
         let value = arguments.get(index).ok_or_else(|| {
             moonlight_offline::OfflineError::InvalidArgument(format!("missing value for {key}"))
         })?;
@@ -74,19 +81,24 @@ fn parse_args(arguments: Vec<String>) -> Result<RenderConfig, moonlight_offline:
             }
         }
     }
-    Ok(RenderConfig {
-        sample_rate_hz,
-        block_size,
-        duration_seconds,
-        seed,
-        model_path: model_path.ok_or_else(|| {
-            moonlight_offline::OfflineError::InvalidArgument("--model is required".to_owned())
-        })?,
-        events_path: events_path.ok_or_else(|| {
-            moonlight_offline::OfflineError::InvalidArgument("--events is required".to_owned())
-        })?,
-        output_dir: output_dir.ok_or_else(|| {
-            moonlight_offline::OfflineError::InvalidArgument("--output-dir is required".to_owned())
-        })?,
-    })
+    Ok((
+        RenderConfig {
+            sample_rate_hz,
+            block_size,
+            duration_seconds,
+            seed,
+            model_path: model_path.ok_or_else(|| {
+                moonlight_offline::OfflineError::InvalidArgument("--model is required".to_owned())
+            })?,
+            events_path: events_path.ok_or_else(|| {
+                moonlight_offline::OfflineError::InvalidArgument("--events is required".to_owned())
+            })?,
+            output_dir: output_dir.ok_or_else(|| {
+                moonlight_offline::OfflineError::InvalidArgument(
+                    "--output-dir is required".to_owned(),
+                )
+            })?,
+        },
+        output,
+    ))
 }
