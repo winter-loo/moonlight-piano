@@ -83,7 +83,9 @@ jobs:
           node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling
           python3 -m tools.acoustics.disklavier
           node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-repetitions
-          python3 -m tools.acoustics.disklavier_repetitions
+          for repetition in c4-v96 c2-v96 c7-v96 c4-v49; do
+            python3 -m tools.acoustics.disklavier_repetitions --case "$repetition"
+          done
           node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-c4
           python3 -m tools.acoustics.plath
           node scripts/acoustic-data-registry.mjs ingest --source qmul-chopin-continuous-pedal

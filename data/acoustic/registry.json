@@ -1121,7 +1121,7 @@
     },
     {
       "id": "qmul-disklavier-repetitions",
-      "title": "QMUL repeated C4 strikes on the same Yamaha Disklavier grand",
+      "title": "QMUL repeated strikes at C2, C4 and C7 on the same Yamaha Disklavier grand",
       "status": "product-eligible",
       "origin": {
         "creator": "Beici Liang",
@@ -1144,7 +1144,7 @@
         "researchEvaluation": true
       },
       "processing": [
-        "Register both repetition MIDI files, the original stereo AIFF headers, and four eight-second PCM24 windows.",
+        "Register the original MIDI, AIFF headers, and eight-second stereo windows around repeated strikes at C2/C4/C7 (velocity 96) and C4 (velocity 49) under all four pedal conditions.",
         "Check note-on, release velocities, inter-onset times and key durations against the MIDI before contrasting the dry and three pedalled arms.",
         "Assign all recordings from this piano to calibration, including the isolated-note selection."
       ],
@@ -1296,6 +1296,222 @@
           "commitPolicy": "never-commit",
           "byteRange": {
             "start": 272815514,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c2-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c2-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_no-pedal.aif?bytes=7497788-9614587",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "31a7f80dda0fc134e30ac92b52da9ab1ecfc09f4",
+            "sha256": "30984e51194fb0282be87f80419ca38414b3a28c90a39825b36dc30270e4d445"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 7497788,
+            "totalBytes": 128498684
+          }
+        },
+        {
+          "id": "repeat-c2-v96-cc127",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c2-v96-cc127.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=7497788-9614587",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "adbaeb20b8e5f53eec27f7558125e3309284323c",
+            "sha256": "7f45a516c448c4ab73ed4f3860b8c207fe8f9d7b29abd313e721bc0258dad5ed"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 7497788,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c2-v96-cc96",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c2-v96-cc96.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=133982378-136099177",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "b2925559e823615447713d454589ad6923256bc3",
+            "sha256": "b07698bceae31c93602dbfbef19203c4716dbbbbbc237f50c4c89dc733ff7daf"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 133982378,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c2-v96-cc64",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c2-v96-cc64.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=260466962-262583761",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "3c3de136bed47769d4ab04c6489d7f7aa2966e56",
+            "sha256": "f3277a5eb60bc982acc1c21bf81de1e635b8a91174c217aaaae9916f448aefe4"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 260466962,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c7-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c7-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_no-pedal.aif?bytes=36781568-38898367",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0b665887bc4eae6916ed6cf94b08998d7e3a3567",
+            "sha256": "52cd440308ae811236ac9772d1326f3da4b857d2f04fcda290d5bfbac8605b03"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 36781568,
+            "totalBytes": 128498684
+          }
+        },
+        {
+          "id": "repeat-c7-v96-cc127",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c7-v96-cc127.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=36781568-38898367",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "efcc35670dcc35bbab1f2709b02f5277284402d3",
+            "sha256": "df26d4fe2abfd3a64455da3fd1d5b6dab57ec3e579234f737a8172b29f665bb4"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 36781568,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c7-v96-cc96",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c7-v96-cc96.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=163266152-165382951",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "c528a732e6a0a0bd82f4046db8c8e6dc71aa300b",
+            "sha256": "fe4a8078a6b7d63117234b838b3a44c2ff439a157a4800cdd0161c23d4245a18"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 163266152,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c7-v96-cc64",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c7-v96-cc64.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=289750742-291867541",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d1ca32f4f26303678705fc7b02395934646197c1",
+            "sha256": "0d808c8053a08a7b2eb341c801e78860d90068ee542b4c2a64f8fa1387dfca27"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 289750742,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c4-v49-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v49-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_no-pedal.aif?bytes=104169398-106286197",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "caa299f43dc118d270cb52cd6469aae8e09df3c6",
+            "sha256": "d42fc0011dc6bc89ec2f87f4ec0ad1869dc84770aa237a6baacf5e7fff571d13"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 104169398,
+            "totalBytes": 128498684
+          }
+        },
+        {
+          "id": "repeat-c4-v49-cc127",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v49-cc127.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=104169398-106286197",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "09f5ba34e3ef9803e784288a8559d50511b50327",
+            "sha256": "24cd31707e58038671380eafaa03f333f9643f759daf6674d53c54cd970ae096"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 104169398,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c4-v49-cc96",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v49-cc96.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=230653988-232770787",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "1a92f00cb3fcabed82c28e34b122172bccb17725",
+            "sha256": "f0e2298ff2921a2196dc5a7a731da062b703bd0deeeb1db14ae6f97ec76109a9"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 230653988,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c4-v49-cc64",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v49-cc64.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=357138572-359255371",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "2b3cd981153e5cdd37ba0b79dcd3d6123022dd82",
+            "sha256": "5175023cddd61aafda0d7df950d6e9267e2a9512d510ccc3927812507d26d555"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 357138572,
             "totalBytes": 383507796
           }
         }

@@ -47,7 +47,19 @@
       "plath-concert-grand-c4:c4-0002-txt",
       "qmul-chopin-continuous-pedal:sensor",
       "qmul-chopin-continuous-pedal:audio",
-      "qmul-chopin-continuous-pedal:labels"
+      "qmul-chopin-continuous-pedal:labels",
+      "qmul-disklavier-repetitions:repeat-c2-v96-cc0",
+      "qmul-disklavier-repetitions:repeat-c2-v96-cc127",
+      "qmul-disklavier-repetitions:repeat-c2-v96-cc96",
+      "qmul-disklavier-repetitions:repeat-c2-v96-cc64",
+      "qmul-disklavier-repetitions:repeat-c7-v96-cc0",
+      "qmul-disklavier-repetitions:repeat-c7-v96-cc127",
+      "qmul-disklavier-repetitions:repeat-c7-v96-cc96",
+      "qmul-disklavier-repetitions:repeat-c7-v96-cc64",
+      "qmul-disklavier-repetitions:repeat-c4-v49-cc0",
+      "qmul-disklavier-repetitions:repeat-c4-v49-cc127",
+      "qmul-disklavier-repetitions:repeat-c4-v49-cc96",
+      "qmul-disklavier-repetitions:repeat-c4-v49-cc64"
     ],
     "developmentValidation": [],
     "crossPianoValidation": [

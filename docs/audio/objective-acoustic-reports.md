@@ -423,3 +423,18 @@ Beici Liang recorded the sustain pedal sensor and stereo performance of Chopin�
 The measured values decrease as the pedal moves down. Adjacent label distributions overlap, especially quarter and half pedal. The last 255 sensor samples (11.6 ms) have a publisher label and are excluded from complete-window statistics. The report retains the sensor trajectory and left/right audio RMS at 20 ms resolution, plus the sensor readings around all 32 annotated label changes. The sensor's published units do not establish millimetres of pedal or damper travel. Notes and dynamics change during the passage, which limits attribution of stereo-level differences to the pedal.
 
 Run `node scripts/acoustic-data-registry.mjs ingest --source qmul-chopin-continuous-pedal`, then `python -m tools.acoustics.qmul_gesture`. CI publishes `reference-qmul-gesture.json` with timing, hashes, tool versions and per-window measurements.
+
+## Matched repeated-note releases across register and strike velocity
+
+The same Yamaha Disklavier study also provides matched first releases at C2 and C7, and a softer C4. For each row, the first 14 MIDI note-on/off times, strike velocities and release velocities match the dry timeline across all four pedal settings. The first release is at tick 386 (0.402 s), and the next strike is at tick 772 (0.804 s). Each value below is the stereo RMS at 0.54–0.72 s minus the RMS at 0.10–0.25 s, measured after the observed acoustic onset, in dB. The registered source includes an eight-second stereo excerpt per condition. [Source recording and MIDI](https://doi.org/10.5281/zenodo.3242149)
+
+| Note | MIDI velocity | Dry | Half (64) | Three-quarter (96) | Full (127) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| C2 | 96 | −16.48 | −7.66 | −6.19 | −6.41 |
+| C4 | 49 | −27.76 | −17.25 | −2.05 | −1.93 |
+| C4 | 96 | −28.04 | −15.23 | −2.13 | −2.27 |
+| C7 | 96 | −24.07 | −14.33 | −14.14 | −20.05 |
+
+Full pedal raised the first-gap level relative to dry by 10.07 dB at C2 and by 25.77/25.83 dB at the two C4 velocities. At C7 the observed full-pedal increment was 4.03 dB, smaller than either partial-pedal increment. These are single performances of each gesture; there is no per-string damper measurement. The reports retain readings at −25, 0 and +25 ms and all 15 MIDI events, excluding the unequal last release from the matched observations.
+
+After ingesting `qmul-disklavier-repetitions`, run `python -m tools.acoustics.disklavier_repetitions --case CASE` with `c2-v96`, `c4-v49`, `c4-v96` or `c7-v96`. The original C4/96 command and output filename remain supported.

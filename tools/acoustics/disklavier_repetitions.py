@@ -1,4 +1,4 @@
-"""Compare dry and pedalled releases in a recorded sequence of repeated C4s."""
+"""Compare dry and pedalled releases in recorded repeated-note sequences."""
 import argparse
 import hashlib
 import json
@@ -14,9 +14,10 @@ from .disklavier import RATE, ROOT, SHIFTS, attack_time, payload_offset, verifie
 
 SOURCE = "qmul-disklavier-repetitions"
 DEPTHS = (0, 64, 96, 127)
+CASES = {"c4-v96": (60, 96), "c2-v96": (36, 96), "c7-v96": (96, 96), "c4-v49": (60, 49)}
 
 
-def read_gestures(path):
+def read_gestures(path, selected_note=60, selected_velocity=96):
     song = mido.MidiFile(path)
     if len(song.tracks) != 1 or song.ticks_per_beat != 480:
         raise ValueError("unexpected repetition MIDI timing")
@@ -41,7 +42,7 @@ def read_gestures(path):
             if active is None or msg.note != active[1]:
                 raise ValueError("unmatched repeated note")
             on, note, velocity, depth = active
-            if (note, velocity) == (60, 96):
+            if (note, velocity) == (selected_note, selected_velocity):
                 groups.setdefault(depth, []).append((on, ticks, velocity, msg.velocity))
             active = None
     if active is not None:
@@ -57,10 +58,13 @@ def signature(events):
     return [(on-origin, off-origin, strike, release) for on, off, strike, release in events]
 
 
-def measure(raw):
-    source, assets, paths = verified_source(raw, SOURCE)
-    baseline = read_gestures(paths["repeat-dry-events"])[0]
-    played = {0: baseline, **read_gestures(paths["repeat-wet-events"])}
+def measure(raw, case="c4-v96"):
+    note, velocity = CASES[case]
+    asset_ids = {"license", "repeat-dry-header", "repeat-wet-header", "repeat-dry-events", "repeat-wet-events"}
+    asset_ids.update(f"repeat-{case}-cc{depth}" for depth in DEPTHS)
+    source, assets, paths = verified_source(raw, SOURCE, asset_ids)
+    baseline = read_gestures(paths["repeat-dry-events"], note, velocity)[0]
+    played = {0: baseline, **read_gestures(paths["repeat-wet-events"], note, velocity)}
     if set(played) != set(DEPTHS):
         raise ValueError("expected all four pedal conditions")
     baseline_pattern = signature(baseline)
@@ -82,7 +86,7 @@ def measure(raw):
         arm = "wet" if depth else "dry"
         head = assets[f"repeat-{arm}-header"]
         base = payload_offset(paths[head["id"]].read_bytes(), head["byteRange"]["totalBytes"])
-        key = f"repeat-c4-v96-cc{depth}"
+        key = f"repeat-{case}-cc{depth}"
         extent = assets[key]["byteRange"]
         offset = extent["start"]-base
         if extent["totalBytes"] != head["byteRange"]["totalBytes"] or offset % 6:
@@ -107,7 +111,7 @@ def measure(raw):
     for row in rows:
         row["relativeToDryDb"] = (row["releasedMinusHeldDb"]-dry).tolist()
     return dict(source=SOURCE, attribution=source["license"]["attribution"],deposit=source["origin"]["canonicalUrl"],
-                role="calibration", rateHz=RATE, midiSecondsPerTick=tick_seconds,
+                role="calibration", midiNote=note, strikeVelocity=velocity, rateHz=RATE, midiSecondsPerTick=tick_seconds,
                 python=platform.python_version(), tools={k:version(k) for k in ("mido", "numpy", "soundfile")},
                 rmsWindowsAfterObservedAttackSeconds=windows, shiftsSeconds=SHIFTS,
                 matchedNoteCount=14, finalReleaseExcluded=True, eventFields=["onTick","offTick","velocity","releaseVelocity"],
@@ -121,11 +125,15 @@ def measure(raw):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--raw", type=Path, default=ROOT/"work/acoustic-data/raw"/SOURCE)
-    parser.add_argument("--output", type=Path, default=ROOT/"work/acoustic-analysis/reference-disklavier-repetitions.json")
+    parser.add_argument("--case", choices=CASES, default="c4-v96")
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    report = measure(args.raw)
-    report["command"] = ["python", "-m", "tools.acoustics.disklavier_repetitions", "--raw", str(args.raw),
-                         "--output", str(args.output)]
+    suffix = "" if args.case == "c4-v96" else "-"+args.case
+    if args.output is None:
+        args.output = ROOT/f"work/acoustic-analysis/reference-disklavier-repetitions{suffix}.json"
+    report = measure(args.raw, args.case)
+    report["command"] = ["python", "-m", "tools.acoustics.disklavier_repetitions", "--case", args.case,
+                         "--raw", str(args.raw), "--output", str(args.output)]
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report,indent=2, allow_nan=False)+"\n",encoding="utf8")
 
