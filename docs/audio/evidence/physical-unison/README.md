@@ -25,7 +25,7 @@ The first register sweep found a 16.4% rise in pitch-normalized attack centroid 
 
 ## Callback measurements
 
-Run `moonlight-bench --mode smoke --scene unison-octave-chords-v1 --blocks 2048 --device-id DEVICE --output RUN.json --trace RUN.csv`. All four retained runs used a shared Windows laptop and the pre-grading topology. The [archive](windows-polyphony.zip) contains the original ordered CSVs and JSONs with their source revisions, state size, model fingerprint and checksums.
+Run `moonlight-bench --mode smoke --scene unison-octave-chords-v1 --blocks 2048 --device-id DEVICE --output RUN.json --trace RUN.csv`. All five retained runs used the same shared Windows laptop. The last run used the graded model. The [archive](windows-polyphony.zip) contains the original ordered CSVs and JSONs with their source revisions, state size, model fingerprint and checksums.
 
 | Build | Callbacks across 8 cases | Deadline misses | Worst deadline ratio |
 | --- | ---: | ---: | ---: |
@@ -33,5 +33,6 @@ Run `moonlight-bench --mode smoke --scene unison-octave-chords-v1 --blocks 2048 
 | 407b467, free tails processed per partial | 2,048 | 58 | 2.068 |
 | 1759d60, combined contact and energy calculations | 2,048 | 8 | 1.202 |
 | 1759d60, longer run | 16,384 | 689 | 2.131 |
+| 09a6a53, graded model | 16,384 | 527 | 2.236 |
 
 At 1759d60 the engine reported 165,168 bytes of state. All 33 strings and 528 coordinates sounded in the dense scene. The long run had 250 misses at 48 kHz/64 frames. Host scheduling and load varied; every run exceeded the absolute deadline. The neighboring-key and A4 evidence supplies neither reserved-device performance certification nor Pianoteq perceptual-equivalence judgments.
