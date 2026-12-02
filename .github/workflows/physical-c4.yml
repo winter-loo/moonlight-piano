@@ -85,6 +85,7 @@ jobs:
           mkdir -p work/keyboard-calibrations
           python3 fixtures/physical-keyboard/generate.py --dispersion-calibration fixtures/physical-keyboard/disklavier-dispersion.json --output work/keyboard-calibrations/measured-dispersion.mlpiano
           python3 fixtures/physical-keyboard/generate.py --treble-felt --output work/keyboard-calibrations/treble-felt.mlpiano
+          python3 fixtures/physical-keyboard/generate.py --treble-felt --unloaded-tuning-correction fixtures/physical-keyboard/treble-felt-tuning.json --output work/keyboard-calibrations/treble-felt-centered.mlpiano
           for pack in work/keyboard-calibrations/*.mlpiano; do
             cargo run --quiet --release -p moonlight-offline --bin moonlight-render -- --model "$pack" --events fixtures/physical-keyboard/gestures.events.csv --sample-rate 48000 --seed 17 --block-size 128 --duration 0.56 --output-dir "${pack%.mlpiano}"
           done

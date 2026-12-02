@@ -1,0 +1,9 @@
+{
+  "basePackSha256": "808104cc2f828a784bb8a6666f1e08d31875e6ef86e0bc4e2bb13dcca70faac8",
+  "trainingInputSha256": "23ae3ef530e07edaa384819d0a0bd6f81aebfdb010e2a2391d5a62a7210e1ef7",
+  "offsetCentsByMidiNote": {
+    "106": 0.6895092153727006,
+    "107": 0.7314398706339905,
+    "108": 0.7472299443507597
+  }
+}

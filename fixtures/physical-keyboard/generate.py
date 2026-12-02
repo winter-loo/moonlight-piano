@@ -1,5 +1,6 @@
 """Generate the independent A0–C8 development scale. SI units throughout."""
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -77,7 +78,7 @@ def calibrated_dispersions(scale, anchors):
     return fitted
 
 
-def model(dispersion_anchors=None, treble_felt=False):
+def model(dispersion_anchors=None, treble_felt=False, tuning_correction=None):
     calibration = json.loads(Path(__file__).with_name("elastic-calibration.json").read_bytes())
     unloaded_tuning = calibration["unloadedTuningCents"]
     if len(unloaded_tuning) != 88 or not all(math.isfinite(value) for value in unloaded_tuning):
@@ -149,6 +150,20 @@ def model(dispersion_anchors=None, treble_felt=False):
         lines.append(row("board_mode", freq, 1.7/(1+0.12*k), 0.5/(1+0.13*k), left, right, *shape))
     lines.append(row("board_port_stiffness_n_per_m", calibration["boardPortStiffnessNPerM"]))
     lines.append(row("unloaded_tuning_cents", *unloaded_tuning))
+    if tuning_correction is not None:
+        base = ("\n".join(lines)+"\n").encode("ascii")
+        if hashlib.sha256(base).hexdigest() != tuning_correction["basePackSha256"]:
+            raise ValueError("unloaded tuning correction belongs to a different instrument pack")
+        corrected = unloaded_tuning.copy()
+        for key, delta in tuning_correction["offsetCentsByMidiNote"].items():
+            note = int(key)
+            if str(note) != key or not 21 <= note <= 108 or not math.isfinite(delta):
+                raise ValueError(f"invalid unloaded tuning correction for MIDI {key}")
+            cents = float(f"{corrected[note-21]:.12g}") + delta
+            if not -100 <= cents <= 100:
+                raise ValueError(f"unloaded tuning out of range at MIDI {note}")
+            corrected[note-21] = cents
+        lines[-1] = row("unloaded_tuning_cents", *corrected)
     return "\n".join(lines)+"\n"
 
 
@@ -157,12 +172,14 @@ if __name__ == "__main__":
     parser.add_argument("--dispersion-calibration", type=Path, help="JSON with equivalent string B anchors by MIDI note")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--treble-felt", action="store_true", help="use the measured-response trial with parallel linear felt above MIDI 96")
+    parser.add_argument("--unloaded-tuning-correction", type=Path, help="apply measured bare-string pitch offsets for this exact base pack")
     args = parser.parse_args()
     anchors = None
-    if (args.treble_felt or args.dispersion_calibration) and args.output is None:
+    if (args.treble_felt or args.dispersion_calibration or args.unloaded_tuning_correction) and args.output is None:
         parser.error("select an --output pack path for an alternate calibration")
     if args.dispersion_calibration:
         values = json.loads(args.dispersion_calibration.read_bytes())["anchors"]
         anchors = {int(note): b for note, b in values.items()}
     output = args.output or Path(__file__).with_name("full-keyboard.mlpiano")
-    output.write_bytes(model(anchors, args.treble_felt).encode("ascii"))
+    correction = json.loads(args.unloaded_tuning_correction.read_bytes()) if args.unloaded_tuning_correction else None
+    output.write_bytes(model(anchors, args.treble_felt, correction).encode("ascii"))
