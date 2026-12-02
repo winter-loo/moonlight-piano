@@ -84,15 +84,18 @@ impl<const N: usize> UnisonPartial<N> {
                 stiffness,
                 resistance,
                 hammer: spec.hammer_weight,
-                bridge: spec.bridge_weight,
                 impulse_velocity_scale: spec.bridge_weight / mass,
                 stiffness_anchors: [stiffness; 3],
                 free_resistance: resistance,
-                ..Axis::default()
             };
         }
         let mut result = Self {
             axes,
+            bridge: strings.map(|axis| axis.bridge_weight),
+            inverse: [0.0; N],
+            position_scale: [0.0; N],
+            bridge_scale: [0.0; N],
+            force_scale: [0.0; N],
             h,
             bridge_factor: 0.0,
             contact_compliance: 0.0,
