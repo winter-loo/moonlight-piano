@@ -112,9 +112,9 @@ def levels(samples, onset_frame):
     return values
 
 
-def measure(raw):
+def verified_source(raw, source_id):
     registry = json.loads((ROOT/"data/acoustic/registry.json").read_bytes())
-    source = next(s for s in registry["sources"] if s["id"] == SOURCE)
+    source = next(s for s in registry["sources"] if s["id"] == source_id)
     assets = {a["id"]: a for a in source["assets"]}
     paths = {}
     for key, asset in assets.items():
@@ -122,7 +122,11 @@ def measure(raw):
         if path.stat().st_size != asset["expectedBytes"] or hashlib.sha256(path.read_bytes()).hexdigest() != asset["integrity"]["sha256"]:
             raise ValueError(f"source integrity mismatch for {key}")
         paths[key] = path
+    return source, assets, paths
 
+
+def measure(raw):
+    source, assets, paths = verified_source(raw, SOURCE)
     rows = []
     for arm in ("dry", "wet"):
         strikes = selected_strikes(paths[arm+"-events"], arm == "wet")

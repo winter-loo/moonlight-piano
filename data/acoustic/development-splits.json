@@ -30,7 +30,15 @@
       "qmul-disklavier-pedalling:n96-v96-cc96",
       "qmul-disklavier-pedalling:n36-v96-cc64",
       "qmul-disklavier-pedalling:n60-v96-cc64",
-      "qmul-disklavier-pedalling:n96-v96-cc64"
+      "qmul-disklavier-pedalling:n96-v96-cc64",
+      "qmul-disklavier-repetitions:repeat-dry-events",
+      "qmul-disklavier-repetitions:repeat-dry-header",
+      "qmul-disklavier-repetitions:repeat-c4-v96-cc0",
+      "qmul-disklavier-repetitions:repeat-wet-events",
+      "qmul-disklavier-repetitions:repeat-wet-header",
+      "qmul-disklavier-repetitions:repeat-c4-v96-cc127",
+      "qmul-disklavier-repetitions:repeat-c4-v96-cc96",
+      "qmul-disklavier-repetitions:repeat-c4-v96-cc64"
     ],
     "developmentValidation": [],
     "crossPianoValidation": [

@@ -82,6 +82,8 @@ jobs:
           python3 -m tools.acoustics.vienna
           node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling
           python3 -m tools.acoustics.disklavier
+          node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-repetitions
+          python3 -m tools.acoustics.disklavier_repetitions
           test -z "$(git ls-files -- work/acoustic-data/raw work/acoustic-analysis/fixtures)"
       - name: Record checkout identity without rewriting source
         run: |
