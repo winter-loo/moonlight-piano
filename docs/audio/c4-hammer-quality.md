@@ -213,3 +213,23 @@ existing MVP, not an isolated causal measurement of the hammer alone. Listening
 acceptance should evaluate dynamics and attack, while recognizing that continuous
 damper trajectories, calibrated full-keyboard models, shared bridge/soundboard
 coupling and professional instrument calibration are later issues.
+
+## Matched Yamaha Disklavier dynamics
+
+The [registered real C4 sequences](https://github.com/winter-loo/moonlight-piano/pull/68) use MIDI velocities 49 and 96. The first note has identical duration and release velocity across the four pedal conditions. The dry strike is the primary comparison for the single-C4 hammer. The other three recordings describe the variation with pedal setting. This is one take per velocity and condition. Each comparison uses its own observed onset and a common gain within the recording. We measured stereo mean square, power centroid in 100 Hz–10 kHz, and the fraction of first-six-partial energy in partials 3–6. The model and recording keep their native pickup geometries.
+
+| MIDI 49 to 96 | Recorded dry | Current single-C4 model | Fixed development control |
+| --- | ---: | ---: | ---: |
+| Level increase, 20–100 ms | 10.95 dB | 12.72 dB | 11.02 dB |
+| Level increase, 100–250 ms | 10.36 dB | 12.72 dB | 10.98 dB |
+| Centroid ratio, 20–100 ms | 1.270 | 1.161 | 1.226 |
+| Centroid ratio, 100–250 ms | 1.158 | 1.151 | 1.212 |
+| Upper partial share increase, 20–100 ms | 0.090 | 0.035 | 0.077 |
+
+The selected control keeps the existing felt stiffness and damping. It sets minimum and maximum hammer velocities to 0.18 and 4 m/s, and multiplies each existing mode's radiation weight by the square root of its partial number. This changes the observation weight without adding a gain stage to the callback. The control improves both level comparisons and the attack centroid ratio. The later centroid ratio moves farther from the measured value. The modeled soft attack centroid remains about 324 Hz compared with about 670 Hz recorded. Four pickup slopes and 18 hammer settings per slope were evaluated at velocities 49 and 96. The original production-path sweep was regenerated at a75afd8. All 127 float exports matched the retained originals byte for byte.
+
+### Intermediate-velocity development check
+
+Before measuring the additional velocity-80 recording, the selected control and existing default are fixed as above. On the dry take, compare 49→80 and 80→96 for both windows. Compute the mean absolute error of the four level increases in dB and the mean absolute error of the four log centroid ratios. Report every value, the ±5 ms offsets and the wet conditions separately. Advancing the control requires both mean errors to improve on the dry recording and the existing full-sweep, stability, conformance and performance thresholds to pass. The entire Disklavier source remains calibration data. This additional velocity is excluded from parameter selection for this check.
+
+[Raw-window results, hashes, control packs and reproducible sources](evidence/c4-hammer-performance/matched-velocity-controls.zip). To build the offline control, unpack the archive four directories below the repository root, next to the archive's original location. Run `cargo run --release -- MODEL_PATH OUTPUT` from that directory. Use `python velocity_pair.py SOURCE_REPORTS RAW_AUDIO SWEEP_DIRECTORY levels.json` for the original sweep, then `python evaluate.py OUTPUT` for each control grid. The engine receives no recorded samples.
