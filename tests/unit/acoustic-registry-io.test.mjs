@@ -26,6 +26,8 @@ async function setup(t, sourceCount = 1) {
     }
     return source;
   });
+  splits.roles.developmentValidation = [];
+  splits.roles.crossPianoValidation = [];
   splits.roles.calibration = registry.sources.map((source) => `${source.id}:c4-mp3`);
   const registryOptions = {};
   for (const [key, document] of [
@@ -51,6 +53,51 @@ test("ingestion is repeatable but does not silently repair tampered cached bytes
   assert.deepEqual(await readFile(raw), changed);
 });
 
+test("an expanded source preserves its prior receipt and reports the complete new asset set", async t => {
+  const f = await setup(t);
+  const options = { ...f, fetchImpl: async () => new Response(f.bytes) };
+  const [initial] = await ingestAllSources(options);
+  const original = await readFile(initial.receiptPath);
+  const source = f.registry.sources[0];
+  const newAsset = { ...source.assets[0], id: "additional-note", fileName: "E4.mp3",
+    url: source.assets[0].url.replace("C4.mp3", "E4.mp3") };
+  source.assets.unshift(newAsset);
+  f.splits.roles.calibration.push(`${source.id}:${newAsset.id}`);
+  await writeFile(f.registryOptions.registryPath, JSON.stringify(f.registry));
+  await writeFile(f.registryOptions.splitsPath, JSON.stringify(f.splits));
+  const receiptsDirectory = path.dirname(initial.receiptPath);
+  await assert.rejects(buildProvenanceReport({ ...f, receiptsDirectory }), /incomplete/);
+  const [expanded] = await ingestAllSources(options);
+  assert.notEqual(expanded.receiptPath, initial.receiptPath);
+  assert.deepEqual(await readFile(initial.receiptPath), original);
+  assert.deepEqual(await ingestAllSources(options), [expanded]);
+  const report = await buildProvenanceReport({ ...f, receiptsDirectory, requireAllReceipts: true });
+  assert.equal(report.sources[0].receiptAssets.length, 3);
+  const corrupted = structuredClone(expanded.receipt);
+  corrupted.assets[0].sha256 = "0".repeat(64);
+  await writeFile(expanded.receiptPath, JSON.stringify(corrupted));
+  await assert.rejects(buildProvenanceReport({ ...f, receiptsDirectory }), /does not prove/);
+  await assert.rejects(ingestAllSources(options), /existing ingestion/);
+});
+
+test("a registered excerpt requires the exact byte range and parent size", async t => {
+  const fixture = await setup(t);
+  const asset = fixture.registry.sources[0].assets[0];
+  asset.byteRange = { start: 5, totalBytes: 100 };
+  await writeFile(fixture.registryOptions.registryPath, JSON.stringify(fixture.registry));
+  const end = 5 + fixture.bytes.length - 1;
+  for (const range of [null, `bytes 4-${end-1}/100`, `bytes 5-${end}/101`, `bytes 5-${end}/100`]) {
+    const fetchImpl = async (url, options) => {
+      if (url !== asset.url) return new Response(fixture.bytes);
+      assert.equal(options.headers.Range, `bytes=5-${end}`);
+      return new Response(fixture.bytes, range ? { status: 206, headers: { "Content-Range": range } } : {});
+    };
+    const run = ingestAllSources({ ...fixture, fetchImpl });
+    if (range === `bytes 5-${end}/100`) await run;
+    else await assert.rejects(run, /registered source byte range/);
+  }
+});
+
 test("failed or oversized downloads cannot yield a source receipt", async (t) => {
   const setupData = await setup(t);
   for (const response of [
@@ -63,6 +110,28 @@ test("failed or oversized downloads cannot yield a source receipt", async (t) =>
     await assert.rejects(() => readFile(path.join(setupData.outputRoot, "receipts/fixture-0.json")),
       (error) => error.code === "ENOENT");
   }
+});
+
+test("a timed out body and temporary HTTP failure restart the same registered download", async t => {
+  const fixture = await setup(t);
+  const asset = fixture.registry.sources[0].assets[0];
+  let attempts = 0;
+  const fetchImpl = async url => {
+    if (url === asset.url) {
+      attempts++;
+      if (attempts === 1) {
+        return new Response(new ReadableStream({
+          start(controller) { controller.enqueue(new Uint8Array([9])); },
+          pull(controller) { controller.error(new DOMException("test timeout", "TimeoutError")); },
+        }));
+      }
+      if (attempts === 2) return new Response(null, { status: 500 });
+    }
+    return new Response(fixture.bytes);
+  };
+  const result = await ingestAllSources({ ...fixture, fetchImpl });
+  assert.equal(attempts, 3);
+  assert.equal(result[0].receipt.assets[0].sha256, sha256(fixture.bytes));
 });
 
 test("blocked sources are not fetched and cannot be explicitly ingested", async (t) => {

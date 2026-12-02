@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "registryId": "moonlight-acoustic-evidence-v1",
-  "updatedAt": "2026-09-07",
+  "updatedAt": "2026-12-03",
   "sources": [
     {
       "id": "salamander-tonejs-c4",
@@ -60,6 +60,2071 @@
             "algorithm": "git-sha1",
             "value": "e4e2029ff09dde8fc34f143dc035f1714b98cfdb",
             "sha256": "04ddba91bcafcb4c53dee7b004479f79af47bb92574f06bbe741b00c3ca64e0e"
+          },
+          "commitPolicy": "never-commit"
+        }
+      ]
+    },
+    {
+      "id": "salamander-v3-flac",
+      "title": "Salamander Grand Piano V3 FLAC register and layer probes",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Alexander Holm",
+        "instrument": "Yamaha C5 grand piano",
+        "canonicalUrl": "https://archive.org/details/SalamanderGrandPianoV3",
+        "distributionRepository": "sfzinstruments/SalamanderGrandPiano",
+        "distributionCommit": "3382bf9496bba2486f5ab0de55a264d1dfc38404"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC-BY-3.0",
+        "evidenceAssetId": "license-readme",
+        "attribution": "Salamander Grand Piano by Alexander Holm, licensed under CC BY 3.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "analyze the published FLAC remap without applying any SFZ gain, pitch or envelope mapping",
+        "download byte-identical assets pinned to an immutable Git commit",
+        "verify expected byte length and Git blob SHA-1 before use",
+        "record SHA-256 in the local ingestion receipt",
+        "decode and analyze only inside ignored work/acoustic-data storage",
+        "never embed or redistribute the downloaded note recording in a runtime model pack"
+      ],
+      "assets": [
+        {
+          "id": "a0-v1",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "A0v1.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A0v1.flac",
+          "expectedBytes": 2164885,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "9423ba514607a30a69f999260da96dd265d79685",
+            "sha256": "cf54142b888af252af90d7da0394a5dfb52f2bdfd21ed2add0b3292c17bc97b1"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "a0-v16",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "A0v16.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A0v16.flac",
+          "expectedBytes": 2864588,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "7c29a8970608feac6e1a907ae560af4b9d802145",
+            "sha256": "aa6b97204fec347ba3776ae3659fc8ac5b02d20f11d0383c22158b3c9c6eabc5"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c4-v1",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "C4v1.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v1.flac",
+          "expectedBytes": 1265676,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "acf46f2ea8b395cf5609f1411199410f7e93a975",
+            "sha256": "ca44d2e906110ebc2f67ae4c233e84cbbf0e657fe53e1c6724e4f31409478f11"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c4-v16",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "C4v16.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v16.flac",
+          "expectedBytes": 1772214,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0ab0b0700532f483468a0b299fd2902eaaa59599",
+            "sha256": "e2944a0d1b31ea0ff8eb82b20ae2108027f111d96fb680c6e36d01f40582c252"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c7-v1",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "C7v1.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C7v1.flac",
+          "expectedBytes": 405957,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "809fe48dc39c3fffb39d7a612d5f38e2b17f0b5f",
+            "sha256": "c5444165462f3b8da599394c634def16cc59a4f2b427ffd58b1517d3cda1297f"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c7-v16",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "C7v16.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C7v16.flac",
+          "expectedBytes": 462505,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "bcff7eba0f3530f510e348b95920015a0ea92cb6",
+            "sha256": "50f029c5bb2fc7fce3fc778c87b7f044f9020e4d695d8b2fc5f8dd026c8d2fa4"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "license-readme",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "README.md",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/README.md",
+          "expectedBytes": 4980,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "98a08b1e883461eee1090e460acecc1e517d33d4",
+            "sha256": "be275b843d10a22e614e5f52bd414fe2cbdcbfd6165894b1dcca738e8cbf391a"
+          },
+          "commitPolicy": "never-commit"
+        }
+      ]
+    },
+    {
+      "id": "vcsl-steinway-b-pedal",
+      "title": "VCSL Steinway B C4 pedal-state recordings",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Versilian Studios and VCSL contributors",
+        "instrument": "Steinway B grand piano",
+        "canonicalUrl": "https://versilian-studios.com/vcsl/",
+        "distributionRepository": "sgossner/VCSL",
+        "distributionCommit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC0-1.0",
+        "evidenceAssetId": "license",
+        "attribution": "Versilian Community Sample Library by Versilian Studios and contributors, CC0 1.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "upstream normalized sustain and non-sustain articulations as documented in NORMALIZED.txt",
+        "download pinned audio and documentary bytes; verify size, Git blob SHA-1 and SHA-256",
+        "measure each pedal-state recording with its published gain setting; do not use peak normalization for physical dynamic-range inference"
+      ],
+      "assets": [
+        {
+          "id": "c4-pedal-up",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "JHPiano_NoSus_Close_C4_vl2_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Grand%20Piano%2C%20Steinway%20B/NoSus/JHPiano_NoSus_Close_C4_vl2_rr1.wav",
+          "expectedBytes": 2260822,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "5f80e0d82e670ab294d58ac9373b4156f2b6d611",
+            "sha256": "9c2020587943a86dec7a8b7178cdac1c254c4f3dfc016bb27acdef1af292827f"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c4-pedal-down",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "JHPiano_Sus_Close_C4_vl2_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Grand%20Piano%2C%20Steinway%20B/Sus/JHPiano_Sus_Close_C4_vl2_rr1.wav",
+          "expectedBytes": 5857738,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "b9398746124d1a95e73ad1b6711e93657be2e884",
+            "sha256": "63a1eabb40bc288d310e68b399ffcd3558c41e628fe45733c120248efdff1e9d"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "normalization-note",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "NORMALIZED.txt",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Grand%20Piano%2C%20Steinway%20B/NORMALIZED.txt",
+          "expectedBytes": 190,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "b6790a98134a31d538eaa943797698e320c976b5",
+            "sha256": "7ae47ef3ae3496c79d32a6814de23c1ed051cf8f8996c67c88cde9a4a0943289"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "license",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "LICENSE",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE",
+          "expectedBytes": 7048,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0e259d42c996742e9e3cba14c677129b2c1b6311",
+            "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+          },
+          "commitPolicy": "never-commit"
+        }
+      ]
+    },
+    {
+      "id": "headroom-yamaha-c3",
+      "title": "Bengt Nilsson Headroom Piano C4 microphone views",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Bengt Nilsson; SFZ/FLAC remap by kinwie",
+        "instrument": "Yamaha C3 grand piano",
+        "canonicalUrl": "https://www.bengtnilsson.com/samplelibraries.html",
+        "distributionRepository": "sfzinstruments/BengtNilsson.HeadroomPiano",
+        "distributionCommit": "2a7df3f7252227a3484202c1d61bc1bfe352a971"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license-readme",
+        "attribution": "Headroom Piano by Bengt Nilsson, remapped by kinwie, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "use the pinned published FLAC files, without SFZ mapping, gain, pan, width or EQ",
+        "verify length, Git blob SHA-1 and SHA-256 for the source and associated documents",
+        "keep the independent Yamaha C3 source in cross-piano development validation"
+      ],
+      "assets": [
+        {
+          "id": "c4-close",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "c4-close.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/BengtNilsson.HeadroomPiano/2a7df3f7252227a3484202c1d61bc1bfe352a971/Samples/HEADROOM%20PIANO%20LEVEL3%20CLOSE%2060.flac",
+          "expectedBytes": 572165,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "56a3a551767f4caff138d48e9f49bd4c3bbc07e7",
+            "sha256": "2ac13b4b386ae4533474f2a9885cf089c090b2bac4842d9efc6eb29ab2b8846d"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c4-decca",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "c4-decca.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/BengtNilsson.HeadroomPiano/2a7df3f7252227a3484202c1d61bc1bfe352a971/Samples/HEADROOM%20PIANO%20LEVEL3%20DECCA%2060.flac",
+          "expectedBytes": 692998,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a339f2405e19437e88c8b95181e0030c54b165ec",
+            "sha256": "a677f4f8d42655c2e824655a0c1ded48f2a522e101412fe0293f5e2a698a6a1f"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "license-readme",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "README.md",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/BengtNilsson.HeadroomPiano/2a7df3f7252227a3484202c1d61bc1bfe352a971/README.md",
+          "expectedBytes": 5493,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "103effdb6869dca8431ccfdb35938259dfded002",
+            "sha256": "3a4a2fdf83b73094adb7ee0b598d70c1b94f2195c8be03e43c804161265f3734"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "sample-map",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "sample-map.txt",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/BengtNilsson.HeadroomPiano/2a7df3f7252227a3484202c1d61bc1bfe352a971/Data/sample.txt",
+          "expectedBytes": 80,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d3fedc873e7efb3e8feb769e1a84fa53e71d9dc3",
+            "sha256": "93415b7a5a2682935dabe8fd54d71d54a2cd9da213b63e9a2bfa54ee5188f447"
+          },
+          "commitPolicy": "never-commit"
+        }
+      ]
+    },
+    {
+      "id": "vienna-4x22-chopin-op38-p01",
+      "title": "Vienna 4x22 Chopin Op. 38, pianist 01",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Werner Goebl; match format update by CPJKU",
+        "instrument": "Bösendorfer Imperial SE290 computer-monitored grand",
+        "canonicalUrl": "https://doi.org/10.21939/4X22",
+        "distributionRepository": "CPJKU/vienna4x22",
+        "distributionCommit": "1033ade0899bfd03a89f370c9ad5d8443ddccd3e"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license-readme",
+        "attribution": "Werner Goebl, The Vienna 4x22 Piano Corpus, DOI 10.21939/4X22, CC BY 4.0. Updated match file by CPJKU, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Check the original university WAV and first-onset table against their pinned byte digests. The Git revision identifies the separately published match file and license evidence.",
+        "Inspect this performance as cross-piano development validation. Preserve the distinct DAT and performance-event clocks."
+      ],
+      "assets": [
+        {
+          "id": "recording",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "p01.wav",
+          "url": "https://repo.mdw.ac.at/projects/IWK/the_vienna_4x22_piano_corpus/data/audio/Chopin_Ballade/Chopin_op38_p01.wav",
+          "expectedBytes": 22614396,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "bb8871b3bf89556e9c3dfb7104c20f8929bd8415",
+            "sha256": "808a6a3e66a468e89f010a6d6e43c86b50ac6b73fad7307c3e0ffa7da9816ff5"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "original-midi",
+          "role": "cross-piano-validation",
+          "kind": "midi",
+          "fileName": "p01.mid",
+          "url": "https://repo.mdw.ac.at/projects/IWK/the_vienna_4x22_piano_corpus/data/midi/Chopin_op38_p01.mid",
+          "expectedBytes": 30540,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "15137901bc25c3504e5acadc7d07d85bb19d959f",
+            "sha256": "6d146b9d1865aa84ce9f605e3fca9c7bb7bf64850055b9b8202365a8ea334f08"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "events",
+          "role": "cross-piano-validation",
+          "kind": "text",
+          "fileName": "p01.match",
+          "url": "https://raw.githubusercontent.com/CPJKU/vienna4x22/1033ade0899bfd03a89f370c9ad5d8443ddccd3e/match/Chopin_op38_p01.match",
+          "expectedBytes": 177832,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "2d8c11d0662ab7167b89d4e1d8b6c81c83d66fcf",
+            "sha256": "af5710b83ea5ce7b1ebae4110e951943b4313c748493094b7116e787a8811c3f"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "onset-anchors",
+          "role": "cross-piano-validation",
+          "kind": "text",
+          "fileName": "first-onsets.txt",
+          "url": "https://repo.mdw.ac.at/projects/IWK/the_vienna_4x22_piano_corpus/data/audio/Chopin_Ballade/Chopin_op38_FirstOnsets.txt",
+          "expectedBytes": 350,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e40c6ab689bb61602aaebee77825a15f205d9f3b",
+            "sha256": "76f0dec017625ac7c17d4a202b1226adf9e0aaa9eb3f0e0d6edf0c6a2380e955"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "license-readme",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "README.md",
+          "url": "https://raw.githubusercontent.com/CPJKU/vienna4x22/1033ade0899bfd03a89f370c9ad5d8443ddccd3e/README.md",
+          "expectedBytes": 2221,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "2092dc88e780a79df8d69df4e7ee7f462b42bbb9",
+            "sha256": "5ffd2c732b6636b4203e38d2d8a2625842f2cdca4e6f4505b79e5ddda8ab52b5"
+          },
+          "commitPolicy": "never-commit"
+        }
+      ]
+    },
+    {
+      "id": "bitklavier-grand-piano-bar",
+      "title": "bitKlavier Grand Steinway D, PianoBar",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Dan Trueman and the bitKlavier Grand recording team, Princeton University",
+        "instrument": "Steinway D, Taplin Auditorium, lid open",
+        "canonicalUrl": "https://doi.org/10.34770/r75s-9j74",
+        "distributionRepository": "Princeton Data Commons",
+        "distributionDoi": "10.34770/r75s-9j74"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license-readme",
+        "attribution": "bitKlavier Grand. Recorded by Andrés Villalta, played by Matt Wang, edited by Jeff Gordon, Katie Chou, Christien Ayers, Matt Wang and Dan Trueman, produced by Dan Trueman. Princeton University. DOI 10.34770/r75s-9j74, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Use the published 48 kHz stereo files for cross-piano validation. Preserve the source file names, mic positions and ordinal layer.",
+        "The publisher trimmed onsets, applied fades, denoised and adjusted gains. Measure changes within each edited file; raw inter-microphone delay and level are unknown."
+      ],
+      "assets": [
+        {
+          "id": "a0-v8",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "A0v8.wav",
+          "url": "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/r75s-9j74/36/bitKlavierGrand_PianoBar_48k24b/A0v8.wav",
+          "expectedBytes": 11225116,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "2fe954488652d5f806eb44a8bafd40ac24fd2231",
+            "sha256": "095d53769925e8255a0b33484a2700f8a7f9bd0b25eb62266e6cc6f4842136c8"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c4-v8",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "C4v8.wav",
+          "url": "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/r75s-9j74/36/bitKlavierGrand_PianoBar_48k24b/C4v8.wav",
+          "expectedBytes": 8947036,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4488d415fd7706ee1849fbf0dd0fe0dd6e81a2bf",
+            "sha256": "8ae4f52b989ba9760d3b360da571135baa03245f71e9cd6477c09e1cff65172f"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c7-v8",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "C7v8.wav",
+          "url": "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/r75s-9j74/36/bitKlavierGrand_PianoBar_48k24b/C7v8.wav",
+          "expectedBytes": 2211004,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e660e14ffd282b7bf493d941edf3416361a8b327",
+            "sha256": "6d637c8bc41f8644e3f72044dc89c88a8b2fdcfc4599ac69d1b503045fd483e3"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "license-readme",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "README.txt",
+          "url": "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/r75s-9j74/36/README.txt",
+          "expectedBytes": 10588,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "66ab090a84827ea8dc0ff9904fbe479fbbc87902",
+            "sha256": "5c4c403098f6a813c3243847f0ff6dc237c528fcaf88823845350f74a6cab875"
+          },
+          "commitPolicy": "never-commit"
+        }
+      ]
+    },
+    {
+      "id": "bitklavier-grand-house-ortf",
+      "title": "bitKlavier Grand Steinway D, HouseORTF",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Dan Trueman and the bitKlavier Grand recording team, Princeton University",
+        "instrument": "Steinway D, Taplin Auditorium, lid open",
+        "canonicalUrl": "https://doi.org/10.34770/5d16-w750",
+        "distributionRepository": "Princeton Data Commons",
+        "distributionDoi": "10.34770/5d16-w750"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license-readme",
+        "attribution": "bitKlavier Grand. Recorded by Andrés Villalta, played by Matt Wang, edited by Jeff Gordon, Katie Chou, Christien Ayers, Matt Wang and Dan Trueman, produced by Dan Trueman. Princeton University. DOI 10.34770/5d16-w750, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Use the published 48 kHz stereo files for cross-piano validation. Preserve the source file names, mic positions and ordinal layer.",
+        "The publisher trimmed onsets, applied fades, denoised and adjusted gains. Measure changes within each edited file; raw inter-microphone delay and level are unknown."
+      ],
+      "assets": [
+        {
+          "id": "a0-v8",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "A0v8.wav",
+          "url": "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/5d16-w750/389/bitKlavierGrand_HouseORTF_48k24b/A0v8.wav",
+          "expectedBytes": 11223964,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "5804a5243f7490a67fd777738e69586ee138fc6a",
+            "sha256": "3bdcefa817d9b0758dbd2c81d934f76909bb695394441becb870e0acb84f181e"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c4-v8",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "C4v8.wav",
+          "url": "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/5d16-w750/389/bitKlavierGrand_HouseORTF_48k24b/C4v8.wav",
+          "expectedBytes": 8944732,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f31af6d91c1709be1f246d1688870e6c4c61b2a5",
+            "sha256": "7ffb7970340fef0cec87b6eb2f17a5ff2dffdaf659bd1ef2c685af4539502ab5"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c7-v8",
+          "role": "cross-piano-validation",
+          "kind": "audio",
+          "fileName": "C7v8.wav",
+          "url": "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/5d16-w750/389/bitKlavierGrand_HouseORTF_48k24b/C7v8.wav",
+          "expectedBytes": 2209564,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a83ffe6fdfb61356e2894df33aafaac6d09cacd3",
+            "sha256": "f5ec4b13725f8eaf38fb8f9f2f9296cfd6c338ce6b13e46ac884fada94788dbb"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "license-readme",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "README_HouseORTF.txt",
+          "url": "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/5d16-w750/389/README_HouseORTF.txt",
+          "expectedBytes": 10779,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "ce4f5f5932133633940e0f81c1fd2798e1750fe6",
+            "sha256": "6e81c0c3e0f0cb910ecbea9a2ddbff2a6d17e26fb72af378f3e5222155d976fb"
+          },
+          "commitPolicy": "never-commit"
+        }
+      ]
+    },
+    {
+      "id": "vcsl-knight-upright",
+      "title": "Knight upright piano, two published sustain layers",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Simon Dalzell of Ivy Audio for Versilian Studios",
+        "instrument": "Knight upright piano",
+        "canonicalUrl": "https://versilian-studios.com/vcsl/",
+        "distributionRepository": "sgossner/VCSL",
+        "distributionCommit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC0-1.0",
+        "evidenceAssetId": "license",
+        "attribution": "Knight upright piano recorded by Simon Dalzell of Ivy Audio for Versilian Studios. VCSL distribution, CC0 1.0 Universal."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Use the pinned VCSL recordings at distributed gain and compare published layer ranks on the same piano.",
+        "The publisher describes a whole-tone sequence from the low A and supplies a MIDI key chart. Scientific pitch names here use A4 = MIDI 69.",
+        "Both layers and all selected keys from this instrument belong to upright development calibration."
+      ],
+      "assets": [
+        {
+          "id": "a0-v1",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "Player_vl1_rr1_A-1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Upright%20Piano%2C%20Knight/Sustains/Player_vl1_rr1_A-1.wav",
+          "expectedBytes": 4500238,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "6506b03a6d64c8c9b6d0050d6217bf0e65f6e364",
+            "sha256": "32f3cda282b64a65c6b2b071c91d98019514e8ffe80154a915431fa03443ee93"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "a0-v2",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "Player_vl2_rr1_A-1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Upright%20Piano%2C%20Knight/Sustains/Player_vl2_rr1_A-1.wav",
+          "expectedBytes": 6918652,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "27d53546a018acfdfd0c178bf44f0d6656d029a8",
+            "sha256": "529ef60490fcb922cf3d469c420608a2205042b9b329db04abc0147aa5f4ea63"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "a4-v1",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "Player_vl1_rr1_A3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Upright%20Piano%2C%20Knight/Sustains/Player_vl1_rr1_A3.wav",
+          "expectedBytes": 3204940,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "77f7bc50e751c377f8e3db7c88c14861395d1288",
+            "sha256": "a00ae1a2b2a78c154b067a9709afc1ce2d3be9f08d9f4ad3c9c869a7db80eb75"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "a4-v2",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "Player_vl2_rr1_A3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Upright%20Piano%2C%20Knight/Sustains/Player_vl2_rr1_A3.wav",
+          "expectedBytes": 4721116,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f223d77b03f9ea0874ccdf9fd5d75349e0d76391",
+            "sha256": "cc8b22d1779248f6edc88fa5d072b8ce8b51b06fbe62be3d3d19a324d1da9030"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "a7-v1",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "Player_vl1_rr1_A6.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Upright%20Piano%2C%20Knight/Sustains/Player_vl1_rr1_A6.wav",
+          "expectedBytes": 633034,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e4a96a87b47956e4d7db505b756f1f148394c30c",
+            "sha256": "11dce969f3f159c10fbcdf4a743e4f18937b59e5e259fc24d197965fc241514d"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "a7-v2",
+          "role": "calibration",
+          "kind": "audio",
+          "fileName": "Player_vl2_rr1_A6.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Upright%20Piano%2C%20Knight/Sustains/Player_vl2_rr1_A6.wav",
+          "expectedBytes": 472108,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "c0a670664148ec327664f9525b32c7b445bc029e",
+            "sha256": "9690e7ef1935f22787898a3766fc9cd96f83e18dcee9dae1e8338674386dc190"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "recording-note",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "Info.txt",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Upright%20Piano%2C%20Knight/Info.txt",
+          "expectedBytes": 222,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "8c61848cb6122d89af54a9d558db6fd1e5c0ea20",
+            "sha256": "f82dcfd2fa0b842851b67d3eed6c92b234cbd1685573834efc447b30b351b5b1"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "pitch-chart",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "PitchValueConversionChart.txt",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Upright%20Piano%2C%20Knight/PitchValueConversionChart.txt",
+          "expectedBytes": 338,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e59ab607be6408ba065ba80f34f315c62548f879",
+            "sha256": "9ccfbdee3d58873e9632ba188ed5837979948eb7868e824ec24e0d3eb4e3fda8"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "license",
+          "role": "license-evidence",
+          "kind": "text",
+          "fileName": "LICENSE",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE",
+          "expectedBytes": 7048,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0e259d42c996742e9e3cba14c677129b2c1b6311",
+            "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+          },
+          "commitPolicy": "never-commit"
+        }
+      ]
+    },
+    {
+      "id": "qmul-disklavier-pedalling",
+      "title": "QMUL isolated-note pedal measurements on a Yamaha Disklavier grand",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Beici Liang",
+        "instrument": "Yamaha Disklavier grand piano, Yamaha recording studio, Milton Keynes",
+        "canonicalUrl": "https://doi.org/10.5281/zenodo.3242149",
+        "distributionRepository": "Zenodo",
+        "distributionDoi": "10.5281/zenodo.3242149"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license",
+        "attribution": "Beici Liang, Dataset for Analysing Effects of Piano Pedalling Techniques, Zenodo (2019), DOI 10.5281/zenodo.3242149, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Register both original MIDI files, AIFF headers and six-second PCM ranges around selected isolated strikes. Retain byte offsets and fixed parent object sizes.",
+        "Use the same calibration assignment for the recordings and their MIDI on this piano. Controller values describe commanded strike and pedal inputs.",
+        "Decode stereo PCM24 at 44100 Hz and estimate each acoustic onset before measuring post-strike and post-release windows.",
+        "Use the complete dry AIFF to measure the 63 isolated strikes in the original dry MIDI. Zenodo lists MD5 47b1c174251d12e72a5ab3a205ee0477. Check all previously registered dry ranges against the same parent. The complete recording remains development calibration."
+      ],
+      "assets": [
+        {
+          "id": "license",
+          "kind": "text",
+          "role": "license-evidence",
+          "fileName": "deposit.xml",
+          "url": "https://zenodo.org/records/3242149/export/datacite-xml",
+          "expectedBytes": 4639,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0b2f11e8031ee08026e77114ff34180dcddfb3be",
+            "sha256": "92229ee512af5bbdde89b2a82f41f5d8105c1fef490be514f48ba240be19576a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "dry-events",
+          "kind": "midi",
+          "role": "calibration",
+          "fileName": "isolated-note_no-pedal.mid",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.mid",
+          "expectedBytes": 671,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d5c5e30798b05e02029037206590632a04bfb621",
+            "sha256": "baf72a94b629fbe259bf8db93b02290d46dc2962aae0bc9a42f58e06a7e20d61"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "dry-header",
+          "kind": "aiff-header",
+          "role": "calibration",
+          "fileName": "dry-header.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=0-511",
+          "byteRange": {
+            "start": 0,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 512,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "987079ba308ad1a24aa9c002178b86be7c0e4dd7",
+            "sha256": "c4658e399e01e4eb97775edb22e98ca2b80866fdd2a722633f88fb639d632bb3"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n36-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n36-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=4763312-6350911",
+          "byteRange": {
+            "start": 4763312,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "08bb697d8696e3502378431d17b4d622f388b172",
+            "sha256": "992c6830e5d51eaa9dfc12fe75d58bbfa185b5ebdf61dc8a87600a2763449533"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n60-v49-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n60-v49-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=61916912-63504511",
+          "byteRange": {
+            "start": 61916912,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "7e158d18ac174171cdb192716cd598bb182f8e4a",
+            "sha256": "bd95ebf19a60179973f55062091fa789aadb3575020cddf3f1cba64b251d3a76"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n60-v80-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n60-v80-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=37044512-38632111",
+          "byteRange": {
+            "start": 37044512,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "7dd2a457b4fc36f2e1b11971392148790f451866",
+            "sha256": "8ab604d74d6b64972bb7a1e110800af1dcec391e7f20607ba0e3b55aab0be0b7"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n60-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n60-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=12172112-13759711",
+          "byteRange": {
+            "start": 12172112,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "25941ac9145155cc3dd9046eba905d53dc3de952",
+            "sha256": "cb889422b02ac1a21f7dca94fb2f3c80302920485c189d1c38e87a3dbe4f2474"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n84-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n84-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=18522512-20110111",
+          "byteRange": {
+            "start": 18522512,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "c056b72f04f71d14b4105f591f542c2b455a57cc",
+            "sha256": "378365a00485e65d980e938914edcc0ad1b113e36c220ffbe185c3c945e2525b"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n88-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n88-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=19580912-21168511",
+          "byteRange": {
+            "start": 19580912,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0f17b27bbfaabfbdcf69fea1cc8e9e0dfb2af5c1",
+            "sha256": "3908caad2756ea7fbd030d6fdbdef5af063c9f5ec340fdd9eec99ca90d6c542f"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n92-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n92-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=20639312-22226911",
+          "byteRange": {
+            "start": 20639312,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "1a4023593f3178087d193b2531140fd85ff38e21",
+            "sha256": "995b24e274552c4b60932509334864eab7ed77e31cc0ce9d02a9cb8260f405a6"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n96-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n96-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=21697712-23285311",
+          "byteRange": {
+            "start": 21697712,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e874817423511100b03fc1145da6236f877ebc5c",
+            "sha256": "1512f121acdb3a3940362b750e2811936aaa8058a868d02c2bf071147413a744"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n100-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n100-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=22756112-24343711",
+          "byteRange": {
+            "start": 22756112,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "55e33a2a9adf9c8b9f712c5d0724a3bca0bb1715",
+            "sha256": "7ed3e00ac87c4457d8ac3bbc8ab3d67111dee12faec9574a2bc450dbbf0e0314"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n104-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n104-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=23814512-25402111",
+          "byteRange": {
+            "start": 23814512,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a41b46e0768bee0d3cdc6c365db555c189675692",
+            "sha256": "4509e4b56870bd7aa963a555c2ce6d1844f4a9193aa7835963373cf81f452173"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-events",
+          "kind": "midi",
+          "role": "calibration",
+          "fileName": "isolated-note_pedal.mid",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.mid",
+          "expectedBytes": 11025,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "7b7d307658ef5909af7355517b8c059ab86821a4",
+            "sha256": "baf445bb900ac792a6f99ffffd3c4d91d542627618cd5d4710625a2b1eaf7360"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-header",
+          "kind": "aiff-header",
+          "role": "calibration",
+          "fileName": "wet-header.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=0-511",
+          "byteRange": {
+            "start": 0,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 512,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "9335a2368414f41b21f53e40a12efea60db70233",
+            "sha256": "7ff8fcf41cf10424dffc4abbbc29cb8b4964af2ead9efdd56dbe3df6f2b4ec15"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n36-v96-cc127",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n36-v96-cc127.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=4763312-6350911",
+          "byteRange": {
+            "start": 4763312,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "515fe7da18f0ebaa6030d0ee02daf8e9557b8ec6",
+            "sha256": "119e196e0600edc460c462533d58ffbd5692de5b6c06550aec0072fc5281962c"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n60-v96-cc127",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n60-v96-cc127.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=12172112-13759711",
+          "byteRange": {
+            "start": 12172112,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "fb151131145b0b694f69a3231a1acf4a436d4ee2",
+            "sha256": "8c725622dd0c9d8d3c86ce198aee39d905fb34edf6059e2c1d4236cb5bef01a8"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n96-v96-cc127",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n96-v96-cc127.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=21697712-23285311",
+          "byteRange": {
+            "start": 21697712,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d7144cd3256b15b9106b14681501bf7229ada8e2",
+            "sha256": "e34c64a5f786a61c3071545a468e1e36730f2f88db08b68f9e0e6c588ba3a9e0"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n36-v96-cc96",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n36-v96-cc96.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=79380512-80968111",
+          "byteRange": {
+            "start": 79380512,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "8e178248db5ae3cb1a3d17a6d3cba9c1d7f3a05e",
+            "sha256": "acc0172190b6b76d53c13de532ec4e978850e7ab81b863613e32079cce2084b4"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n60-v96-cc96",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n60-v96-cc96.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=86789312-88376911",
+          "byteRange": {
+            "start": 86789312,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "c12ba4f46f48a4f99d3fdf526defe1287be769a7",
+            "sha256": "4a1f7a274c6b17dcc89f53449dbbe44ba0fa79b1d5477651e1026fefdfadf61f"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n96-v96-cc96",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n96-v96-cc96.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=96314912-97902511",
+          "byteRange": {
+            "start": 96314912,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "27bbb71b4f652a563049160534827c27502db7ec",
+            "sha256": "540ed81709bffd4532dbec4c57b1069de98690490e3a8ede63fa962e23070168"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n36-v96-cc64",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n36-v96-cc64.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=153997712-155585311",
+          "byteRange": {
+            "start": 153997712,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "6248120088c4770e142a323354d97ebda38b70ba",
+            "sha256": "dfdd331b483ba304a7b251c94a6d1680072eaa378cce558cf56228dce5b56fb5"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n60-v96-cc64",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n60-v96-cc64.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=161406512-162994111",
+          "byteRange": {
+            "start": 161406512,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e1e18a426df29f5699b497ac0ad74a793f799a35",
+            "sha256": "7505e7dda1b9647c48d58879ec6dd2954660a7f379248569989b50e3de21af6d"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n96-v96-cc64",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n96-v96-cc64.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=170932112-172519711",
+          "byteRange": {
+            "start": 170932112,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4989f1d78db7b39b46ba172881f558a414d07137",
+            "sha256": "b3c0aa46c1dbdb2e456c34941e903a0a5ae60fe66b0df39749990b877a2387b8"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "dry-master",
+          "kind": "audio",
+          "role": "calibration",
+          "fileName": "isolated-note_no-pedal.aif",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif",
+          "expectedBytes": 75774722,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a0d3c372df7123cc192ca5c302813ba4de37de2e",
+            "sha256": "2248f9035c042d93df2a466f119531cc8570b445eb861bddd348f89cc34c5c1d"
+          },
+          "commitPolicy": "never-commit"
+        }
+      ]
+    },
+    {
+      "id": "qmul-disklavier-repetitions",
+      "title": "QMUL repeated strikes at C2, C4 and C7 on the same Yamaha Disklavier grand",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Beici Liang",
+        "instrument": "Yamaha Disklavier grand piano, Yamaha recording studio, Milton Keynes",
+        "canonicalUrl": "https://doi.org/10.5281/zenodo.3242149",
+        "distributionRepository": "Zenodo",
+        "distributionDoi": "10.5281/zenodo.3242149"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license",
+        "attribution": "Beici Liang, Dataset for Analysing Effects of Piano Pedalling Techniques, Zenodo (2019), DOI 10.5281/zenodo.3242149, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Register the original MIDI, AIFF headers, and eight-second stereo windows around repeated strikes at C2/C4/C7 (velocity 96) and C4 (velocities 49 and 80) under all four pedal conditions.",
+        "Check note-on, release velocities, inter-onset times and key durations against the MIDI before contrasting the dry and three pedalled arms.",
+        "Assign all recordings from this piano to calibration, including the isolated-note selection."
+      ],
+      "assets": [
+        {
+          "id": "license",
+          "kind": "text",
+          "role": "license-evidence",
+          "fileName": "deposit.xml",
+          "url": "https://zenodo.org/records/3242149/export/datacite-xml",
+          "expectedBytes": 4639,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0b2f11e8031ee08026e77114ff34180dcddfb3be",
+            "sha256": "92229ee512af5bbdde89b2a82f41f5d8105c1fef490be514f48ba240be19576a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "repeat-dry-events",
+          "kind": "midi",
+          "role": "calibration",
+          "fileName": "repeated-note_no-pedal.mid",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_no-pedal.mid",
+          "expectedBytes": 8609,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "da30e7496b81b72549702044123912891b1659f1",
+            "sha256": "dddf994fe959ad394d4d83b554eab816f35946a8b4392111c023e7f9f98a85ec"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "repeat-dry-header",
+          "kind": "aiff-header",
+          "role": "calibration",
+          "fileName": "repeat-dry-header.bin",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_no-pedal.aif?bytes=0-511",
+          "expectedBytes": 512,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "348c1eb8d9303b86a4949c42b8a10c90561a0a75",
+            "sha256": "12b91b7eaeaf1af96773af76485ee7018d05d1d4a4f2894bbdc9b06e053f70db"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 0,
+            "totalBytes": 128498684
+          }
+        },
+        {
+          "id": "repeat-c4-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_no-pedal.aif?bytes=19846340-21963139",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "dce32714a3897c8c1cd96edccfc01437e1ca4213",
+            "sha256": "6d5cb064e5e8db8ae5caad64ce82769f6c807832384ec0d2a4f026fe5f4d49e2"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 19846340,
+            "totalBytes": 128498684
+          }
+        },
+        {
+          "id": "repeat-wet-events",
+          "kind": "midi",
+          "role": "calibration",
+          "fileName": "repeated-note_anticipatory-pedal.mid",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.mid",
+          "expectedBytes": 27243,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d0b05d3629392a0ae813591604e923234f306901",
+            "sha256": "13bce7ae2cc88f3d0dde24d1fe9840fb8a290d89059d6fde2e69e07f9df5872d"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "repeat-wet-header",
+          "kind": "aiff-header",
+          "role": "calibration",
+          "fileName": "repeat-wet-header.bin",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=0-511",
+          "expectedBytes": 512,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "c79d550b8928bf8eb5035d28f7a7a95c719b4fea",
+            "sha256": "630018c54eea19c4eebe4f438f65e8fe30ebcfd7832e4289e393b2546a901b62"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 0,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c4-v96-cc127",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v96-cc127.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=19846340-21963139",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e54b62693533432f52f68ed215f6be41e8705a5c",
+            "sha256": "74d82ba6ffc6ec222eb4cab24e433e81a9c9d88954e5681901608712c04281ed"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 19846340,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c4-v96-cc96",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v96-cc96.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=146330930-148447729",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "15d76c712ba8c1750774be035f7c8bceed3e7c84",
+            "sha256": "5e71990c6111b2296cc86efe3089de68ee49f627d79db0f7380fa93793d8444c"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 146330930,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c4-v96-cc64",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v96-cc64.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=272815514-274932313",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4443adc47a8296810034aa2eb63a6f280b77d30c",
+            "sha256": "ff80ecb41236b8520c351b5b25ca4d3516c4009046d8958bd8aeb59bef6699da"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 272815514,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c2-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c2-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_no-pedal.aif?bytes=7497788-9614587",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "31a7f80dda0fc134e30ac92b52da9ab1ecfc09f4",
+            "sha256": "30984e51194fb0282be87f80419ca38414b3a28c90a39825b36dc30270e4d445"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 7497788,
+            "totalBytes": 128498684
+          }
+        },
+        {
+          "id": "repeat-c2-v96-cc127",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c2-v96-cc127.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=7497788-9614587",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "adbaeb20b8e5f53eec27f7558125e3309284323c",
+            "sha256": "7f45a516c448c4ab73ed4f3860b8c207fe8f9d7b29abd313e721bc0258dad5ed"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 7497788,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c2-v96-cc96",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c2-v96-cc96.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=133982378-136099177",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "b2925559e823615447713d454589ad6923256bc3",
+            "sha256": "b07698bceae31c93602dbfbef19203c4716dbbbbbc237f50c4c89dc733ff7daf"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 133982378,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c2-v96-cc64",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c2-v96-cc64.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=260466962-262583761",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "3c3de136bed47769d4ab04c6489d7f7aa2966e56",
+            "sha256": "f3277a5eb60bc982acc1c21bf81de1e635b8a91174c217aaaae9916f448aefe4"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 260466962,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c7-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c7-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_no-pedal.aif?bytes=36781568-38898367",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0b665887bc4eae6916ed6cf94b08998d7e3a3567",
+            "sha256": "52cd440308ae811236ac9772d1326f3da4b857d2f04fcda290d5bfbac8605b03"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 36781568,
+            "totalBytes": 128498684
+          }
+        },
+        {
+          "id": "repeat-c7-v96-cc127",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c7-v96-cc127.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=36781568-38898367",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "efcc35670dcc35bbab1f2709b02f5277284402d3",
+            "sha256": "df26d4fe2abfd3a64455da3fd1d5b6dab57ec3e579234f737a8172b29f665bb4"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 36781568,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c7-v96-cc96",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c7-v96-cc96.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=163266152-165382951",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "c528a732e6a0a0bd82f4046db8c8e6dc71aa300b",
+            "sha256": "fe4a8078a6b7d63117234b838b3a44c2ff439a157a4800cdd0161c23d4245a18"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 163266152,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c7-v96-cc64",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c7-v96-cc64.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=289750742-291867541",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d1ca32f4f26303678705fc7b02395934646197c1",
+            "sha256": "0d808c8053a08a7b2eb341c801e78860d90068ee542b4c2a64f8fa1387dfca27"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 289750742,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c4-v49-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v49-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_no-pedal.aif?bytes=104169398-106286197",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "caa299f43dc118d270cb52cd6469aae8e09df3c6",
+            "sha256": "d42fc0011dc6bc89ec2f87f4ec0ad1869dc84770aa237a6baacf5e7fff571d13"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 104169398,
+            "totalBytes": 128498684
+          }
+        },
+        {
+          "id": "repeat-c4-v49-cc127",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v49-cc127.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=104169398-106286197",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "09f5ba34e3ef9803e784288a8559d50511b50327",
+            "sha256": "24cd31707e58038671380eafaa03f333f9643f759daf6674d53c54cd970ae096"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 104169398,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c4-v49-cc96",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v49-cc96.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=230653988-232770787",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "1a92f00cb3fcabed82c28e34b122172bccb17725",
+            "sha256": "f0e2298ff2921a2196dc5a7a731da062b703bd0deeeb1db14ae6f97ec76109a9"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 230653988,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c4-v49-cc64",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v49-cc64.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=357138572-359255371",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "2b3cd981153e5cdd37ba0b79dcd3d6123022dd82",
+            "sha256": "5175023cddd61aafda0d7df950d6e9267e2a9512d510ccc3927812507d26d555"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 357138572,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c4-v80-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v80-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_no-pedal.aif?bytes=62007866-64124665",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e370af863219d4eef58b3e800b6d1e54ff59b892",
+            "sha256": "0d5540e0159ac2b7e41ab88b0be31b483c268f8db597c3684ad790611f663f41"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 62007866,
+            "totalBytes": 128498684
+          }
+        },
+        {
+          "id": "repeat-c4-v80-cc127",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v80-cc127.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=62007866-64124665",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4b0380fcadc6d00d167dccd47f39ff78dd29a9f5",
+            "sha256": "b84300cf1e3b64ac1b735b83c5d717293d915129204ccd8f9593c01169690459"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 62007866,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c4-v80-cc96",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v80-cc96.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=188492456-190609255",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "fd1e262b1c0f1e91f165c28e373371215b501ce8",
+            "sha256": "0dd58dc92fc13b2342fbf0dd2cded535db03e4c9cb9794852d7e1074ae09a1d0"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 188492456,
+            "totalBytes": 383507796
+          }
+        },
+        {
+          "id": "repeat-c4-v80-cc64",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "repeat-c4-v80-cc64.s24",
+          "url": "https://zenodo.org/records/3242149/files/repeated-note_anticipatory-pedal.aif?bytes=314977046-317093845",
+          "expectedBytes": 2116800,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f52d2fefc9502f9799b4b71a0c41c47f76cf4a0e",
+            "sha256": "731810081ef38ca691aa8e9809612a0b964e9857ff7ba54372e8a058ed524310"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 314977046,
+            "totalBytes": 383507796
+          }
+        }
+      ]
+    },
+    {
+      "id": "plath-concert-grand-c4",
+      "title": "Concert grand C4 key impact, bridge acceleration and binaural pressure",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Niko Plath",
+        "instrument": "Concert grand in an anechoic chamber, player-position dummy head, PROD07 session",
+        "canonicalUrl": "https://doi.org/10.5281/zenodo.3271370",
+        "distributionRepository": "Zenodo",
+        "distributionDoi": "10.5281/zenodo.3271370"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license",
+        "attribution": "Niko Plath, Influence of Playing on the Tonal Characteristics of a Concert Piano - Dataset, Zenodo (2019), DOI 10.5281/zenodo.3271370, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Read three PROD07 key 40 takes (M0000–M0002) and their instrument headers from byte ranges of Data.zip.",
+        "Use the shared 50 kHz time base to compare the recorded key/key-bed impact, bridge acceleration and dummy-head pressures.",
+        "Assign all selected takes on this instrument to calibration. Keep the downloaded source entries out of Git."
+      ],
+      "assets": [
+        {
+          "id": "license",
+          "kind": "text",
+          "role": "license-evidence",
+          "fileName": "deposit.xml",
+          "url": "https://zenodo.org/records/3271370/export/datacite-xml",
+          "expectedBytes": 4551,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "bf5c94d0bb7788782dd7979c5f892c40cc604bed",
+            "sha256": "a43d70710f5dcf9869eb0a7290452434a666f46049fb3b0750a303b07e71d162"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c4-0000-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_40__0000_M0000.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1049713920-1055021530",
+          "expectedBytes": 5307611,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f7c5e04ed4a500771090588a0a640a8f8002e78e",
+            "sha256": "fd4fd20e215c7b8d3329eb267798dcd67477289825d82f3dbe03a5c26355c37b"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1049713920,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "c4-0000-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_40__0000_M0000.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1055021531-1055022009",
+          "expectedBytes": 479,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "833b45a5efb504cc95f3201a115471c8dbd1c725",
+            "sha256": "f77b129464fcdfd878e62f1a8ba6f9596ba8f6e8dcf44c1197493a8e22379c9b"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1055021531,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "c4-0001-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_40__0000_M0001.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1055022010-1060292369",
+          "expectedBytes": 5270360,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a95c63a212d5e7d679375569781f71b34fdc826d",
+            "sha256": "b29e95f62802157c1e0ac8610e4681ee45a0f0056639a4a273ba685749c596ca"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1055022010,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "c4-0001-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_40__0000_M0001.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1060292370-1060292848",
+          "expectedBytes": 479,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "542d9a7838a94df6a6db9dbe554ebe35a728275a",
+            "sha256": "adf345af74d38da3cf69e9ad907d2ff582373c52a0dd132b94f20144af028663"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1060292370,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "c4-0002-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_40__0000_M0002.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1060292849-1065545919",
+          "expectedBytes": 5253071,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "c723f27e393e1d365eac39ee3f18f07d06e9206d",
+            "sha256": "612201e9d7330ea31a0b8684e00eef827577b357e5980ebd9e61233d6d0d0046"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1060292849,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "c4-0002-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_40__0000_M0002.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1065545920-1065546398",
+          "expectedBytes": 479,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "cddc6c84c5d8d0394eb27eb19edb746f2e060b3c",
+            "sha256": "eb9ec6eec79105566967d6ee57b51408e8f73914eac90a9881ea892b8270f474"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1065545920,
+            "totalBytes": 4611115433
+          }
+        }
+      ]
+    },
+    {
+      "id": "qmul-chopin-continuous-pedal",
+      "title": "Synchronized continuous sustain pedal and stereo Chopin passage",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Beici Liang",
+        "instrument": "Yamaha baby grand at Queen Mary University of London",
+        "canonicalUrl": "https://doi.org/10.5281/zenodo.3237929",
+        "distributionRepository": "Zenodo",
+        "distributionDoi": "10.5281/zenodo.3237929"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license",
+        "attribution": "Beici Liang, Dataset for Evaluating Pedalling Techniques Recognition Using Gesture Data, Zenodo (2018), DOI 10.5281/zenodo.3237929, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Register the Op. 28 No. 7 passage audio, synchronous pedal trajectory and performer-task labels from the reviewed archive members.",
+        "Compare measured sensor values and stereo levels on the shared 20 ms grid; keep the partial last window separate.",
+        "Use this performance only for calibration. Keep the raw audio and sensor samples outside Git."
+      ],
+      "assets": [
+        {
+          "id": "license",
+          "kind": "text",
+          "role": "license-evidence",
+          "fileName": "deposit.xml",
+          "url": "https://zenodo.org/records/3237929/export/datacite-xml",
+          "expectedBytes": 3351,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "ced8fcfaa63dd1477b1284adafca88893e08e9f6",
+            "sha256": "f234d72df68a51236ace272849dc6be68040bbd2889178ceb413fa003654c321"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "sensor",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "pedal-data.zipentry",
+          "url": "https://zenodo.org/records/3237929/files/pedal-data.zip?bytes=9599067-11051256",
+          "expectedBytes": 1452190,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "6a70379c5435befb7ab214fc5720d6670a80ab9c",
+            "sha256": "c758919490d60670078f0b32b1ab38ebbd6744ea74d6f59b701bd7ae500a1e5a"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 9599067,
+            "totalBytes": 44103119
+          }
+        },
+        {
+          "id": "audio",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "audio-data.zipentry",
+          "url": "https://zenodo.org/records/3237929/files/audio-data.zip?bytes=94521879-100436226",
+          "expectedBytes": 5914348,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a5d02181490a87bcbfd5ac03b1dca56ad9edcd73",
+            "sha256": "13eb3c055900619b3711cd43edf0e5abcc7dd8c404ebfa286e0387177df346a9"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 94521879,
+            "totalBytes": 175141290
+          }
+        },
+        {
+          "id": "labels",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "pedal-label.zipentry",
+          "url": "https://zenodo.org/records/3237929/files/pedal-label.zip?bytes=3306-3606",
+          "expectedBytes": 301,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "3bcd3b2ad355bc443ccad46f3e88a5a7841c9104",
+            "sha256": "4483c183a57de7ec3fa72741d613e9c2f76339202317598867ec11fd0c4a153c"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 3306,
+            "totalBytes": 7177
+          }
+        }
+      ]
+    },
+    {
+      "id": "ishizaka-teldex-microphones",
+      "title": "Teldex Studio simultaneous piano-rim ORTF and rear surround masters",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Kimiko Ishizaka; recording engineer Tobias Lehmann; session production, editing and mixing Anne-Marie Sylvestre",
+        "instrument": "Bösendorfer 280 concert grand, Teldex Studio Berlin",
+        "canonicalUrl": "https://kimikoishizaka.bandcamp.com/album/master-tracks-the-open-well-tempered-clavier",
+        "distributionRepository": "Internet Archive",
+        "distributionItem": "master-tracks-the-open-well-tempered-clavier"
+      },
+      "retrievedAt": "2026-12-03",
+      "license": {
+        "spdx": "CC0-1.0",
+        "evidenceAssetId": "license",
+        "attribution": "Kimiko Ishizaka, Master Tracks: The Open Well-Tempered Clavier (2015), Teldex Studio Berlin. Publisher master-file notice: CC0. Album also links CC BY 4.0. Measurements from four short excerpts; credit retained."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Check the artist’s archived master-file CC0 notice and the publisher’s annotated setup photo. Track names and common duration identify matching stems in section 1 of the edited performance.",
+        "Verify the first 2 MiB of four mono FLAC masters by HTTP range and both registered hashes. Decode the common first eight seconds at native 96 kHz, without independent gain, resampling or time alignment.",
+        "Use the Neumann U67 ORTF pair at the piano rim and the farther-back Neumann M50 surround pair for spatial calibration. Absolute distances, microphone gains, unedited take boundaries, MIDI and pedal trajectories are unspecified. Keep the source out of runtime packs and sealed tests."
+      ],
+      "assets": [
+        {
+          "id": "license",
+          "kind": "text",
+          "role": "license-evidence",
+          "fileName": "publisher-2021.html",
+          "url": "https://web.archive.org/web/20210127042047id_/https://music.kimiko-piano.com/album/master-tracks-the-open-well-tempered-clavier",
+          "expectedBytes": 291092,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e884610dcc44dc2c0ab99c94357a9f4502e63177",
+            "sha256": "66fbbc6da6568a1e1a1a71a97536b80122ee5d1383a26daa51085f905466d248"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "placement",
+          "kind": "image",
+          "role": "calibration",
+          "fileName": "microphone-placement.jpg",
+          "url": "https://archive.org/download/master-tracks-the-open-well-tempered-clavier/Kimiko%20Ishizaka%20-%20Master%20Tracks-%20The%20Open%20Well-Tempered%20Clavier%20-%20Teldex-Microphone-Placement.jpg",
+          "expectedBytes": 2277909,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "34f1f8a188ed859b31f29fae40b2356449e4f5f8",
+            "sha256": "b45e1b6c23085f99d7a01bc34d1362f52f4e387b2a660252aa38f7879a270e4b"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "mic-05",
+          "kind": "flac-fragment",
+          "role": "calibration",
+          "fileName": "mic-05.flac",
+          "url": "https://archive.org/download/master-tracks-the-open-well-tempered-clavier/Kimiko%20Ishizaka%20-%20Master%20Tracks-%20The%20Open%20Well-Tempered%20Clavier%20-%2005%201-4%20-%20Mic%2005%20%28Neumann%20M50%29-%20Surround%20Left.flac",
+          "byteRange": {
+            "start": 0,
+            "totalBytes": 154535646
+          },
+          "expectedBytes": 2097152,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "db130bc4d0e10337791c7b693f0bb760553370bf",
+            "sha256": "5b15e58b5fa30b2fa0b028c098b5e058d45a3b2ce67514a73af5a952f8cea493"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "mic-06",
+          "kind": "flac-fragment",
+          "role": "calibration",
+          "fileName": "mic-06.flac",
+          "url": "https://archive.org/download/master-tracks-the-open-well-tempered-clavier/Kimiko%20Ishizaka%20-%20Master%20Tracks-%20The%20Open%20Well-Tempered%20Clavier%20-%2006%201-4%20-%20Mic%2006%20%28Neumann%20M50%29-%20Surround%20Right.flac",
+          "byteRange": {
+            "start": 0,
+            "totalBytes": 185412153
+          },
+          "expectedBytes": 2097152,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "17961dcff1633c4faa837803032620d6368dd55d",
+            "sha256": "8ccb4587353cc6da28098ac2257792b79da1300f28ed1099455acb607595d10a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "mic-10",
+          "kind": "flac-fragment",
+          "role": "calibration",
+          "fileName": "mic-10.flac",
+          "url": "https://archive.org/download/master-tracks-the-open-well-tempered-clavier/Kimiko%20Ishizaka%20-%20Master%20Tracks-%20The%20Open%20Well-Tempered%20Clavier%20-%2010%201-4%20-%20Mic%2010%20%28Neumann%20U67%29-%20ORTF%20Left.flac",
+          "byteRange": {
+            "start": 0,
+            "totalBytes": 168660167
+          },
+          "expectedBytes": 2097152,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e28390be58a9953c3cdab1a8e94f3700e630b631",
+            "sha256": "4bd96815c4d89ee9923eff81a46b286d81fa35e002a5acd86be1c94a807b7f44"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "mic-11",
+          "kind": "flac-fragment",
+          "role": "calibration",
+          "fileName": "mic-11.flac",
+          "url": "https://archive.org/download/master-tracks-the-open-well-tempered-clavier/Kimiko%20Ishizaka%20-%20Master%20Tracks-%20The%20Open%20Well-Tempered%20Clavier%20-%2011%201-4%20-%20Mic%2011%20%28Neumann%20U67%29-%20ORTF%20Right.flac",
+          "byteRange": {
+            "start": 0,
+            "totalBytes": 169179121
+          },
+          "expectedBytes": 2097152,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "67ef987577037b331a22e9adbb97dfa8a3d80ca0",
+            "sha256": "410922c06b57a6852581f51f978533d21603f1516ef72e591b1f09052eed68d0"
           },
           "commitPolicy": "never-commit"
         }
