@@ -24,6 +24,8 @@ moonlight-bench --mode smoke --scene full-keyboard-pedals-v1 --blocks 128 --devi
 python scripts/check-realtime-report.py work/full.json --enforce-budget
 ~~~
 
+On the revised scale at ca7c16f, all 1,024 timed callbacks also exceeded their deadlines. Across the eight rate and block-size combinations the median took 6.46 to 9.96 callback periods. The longest took 25.62 periods at 44.1 kHz with 64 frames. The ordered trace agrees with each case's observation and miss counts and maxima. The evidence validator accepted the report structure and rejected the absolute timing budget. This shared-device run used 128 observations per case. [Revised report and trace](windows-revised-pedal.zip)
+
 ## Acoustic scan
 
 The scan captures stereo float32 at seed 17, holds one key for 0.75 s and records the release through 1 s. It logs hammer input, stored string energy and the maximum observed system balance error at 256-frame boundaries. The primary spectral peak uses the 0.10–0.70 s held window. This 0.60 s window has approximately 1.67 Hz nominal resolution. Interpolation helps estimate an isolated peak, while beating or weak late signals can change which peak dominates. A deviation in this probe requires investigation before a tuning decision. Levels are RMS relative to full scale. Held change compares 0.10–0.25 s with 0.55–0.70 s. It measures early decay. Long-note T60 requires a longer capture.
@@ -47,3 +49,18 @@ The six-script octave lab and the full pack have different boards and port loads
 ## String-count transitions
 
 With equal velocity 80 and the same 48 kHz stereo pickup and output gains, moving from MIDI 32 to 33 lowered held RMS by 5.03 dB. Moving from 51 to 52 lowered it by 2.94 dB. The earlier geometry applied the same continuously varying core diameter to each individual course, so the total core area jumped at both string-count transitions. An independent design revision apportions a continuously varying total steel core area among the strings of the key. It recomputes mass, tension and stiffness consistently from that geometry. Across the two boundaries the observed changes became +0.18 dB and −0.14 dB respectively. The comparison includes the two neighboring notes on either side of each boundary, at one velocity. Other velocities and perception remain to be evaluated. [Eight paired strikes](string-count-transitions.json)
+
+## Treble reference bandwidth control at ca7c16f
+
+At velocity 120, C8 retains four nominal partials at 44.1 kHz and five at 48 kHz. The device-rate model’s guard now includes each polarization and the full unison-width range. The 4× diagnostic can compile the entire physical pack at the device bandwidth while advancing it at the higher integration rate. It rejects the comparison if any extra coordinates survive. Both rates passed this topology check. The 88-key burst with the revised geometry had 6,174/6,252 coordinates, zero callback allocations, peak stereo sample magnitudes of 0.314/0.309 in the first 256 frames and sampled energy balance error below 1.2e−12 J.
+
+| Device rate | Full-band 4× common-band relative RMS difference | Same-coordinate 4× difference | Full-band reference power above device Nyquist |
+| --- | ---: | ---: | ---: |
+| 44.1 kHz | 0.9245 | 0.1762 | 3.41e−5 |
+| 48 kHz | 0.5323 | 0.1523 | 6.76e−6 |
+
+The additional reference partials materially change the loud-strike output even within the common band. The remaining same-coordinate errors also warrant investigation. A small amount of high-frequency energy alone does not explain the time-domain residual. These figures are engineering diagnostics. [Measured full and matched-band controls](c8-band-control.json)
+
+~~~sh
+python scripts/review-full-keyboard.py --notes 108 --rates 44100 48000 --velocities 120 --reference --matched-band --output work/full-band-control
+~~~
