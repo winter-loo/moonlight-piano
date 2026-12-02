@@ -300,8 +300,21 @@ fn eighty_eight_key_pedal_burst_retains_every_string_without_callback_allocation
         let mut right = [0.0; 128];
         let watch = Watch::start();
         let strike = engine.process_stereo_block(0, &chord, &mut left, &mut right);
+        let peak_strike = left
+            .iter()
+            .chain(&right)
+            .copied()
+            .map(f32::abs)
+            .fold(0.0_f32, f32::max);
         let active = engine.state_counts();
         let off = engine.process_stereo_block(128, &release, &mut left, &mut right);
+        let peak_release = left
+            .iter()
+            .chain(&right)
+            .copied()
+            .map(f32::abs)
+            .fold(0.0_f32, f32::max);
+        let peak = peak_strike.max(peak_release);
         let rang = left.iter().zip(right).any(|(l, r)| *l != r);
         let before = engine.board_diagnostics().unwrap();
         let reset = PianoEvent {
@@ -318,6 +331,7 @@ fn eighty_eight_key_pedal_burst_retains_every_string_without_callback_allocation
         let cleared_count = engine.state_counts();
         let counters = watch.finish();
         assert!(strike.is_ok() && off.is_ok() && rejected.is_err() && cleared.is_ok());
+        assert!(peak > 0.0 && peak < 1.0);
         assert_eq!(active.active_strings, expected_strings);
         assert_eq!(counters, (0, 0));
         assert_eq!(cleared_count.active_strings, 0);
@@ -327,7 +341,7 @@ fn eighty_eight_key_pedal_burst_retains_every_string_without_callback_allocation
         assert_eq!(engine.key_diagnostics(108).unwrap().0, 1.0);
         assert_eq!(engine.key_diagnostics(21).unwrap().0, 0.0);
         println!(
-            "rate={rate} strings={expected_strings} coordinates={} bytes={} balance_j={:.3e}",
+            "rate={rate} strings={expected_strings} peak={peak:.6} coordinates={} bytes={} balance_j={:.3e}",
             active.configured_modes, active.state_bytes, before.system_balance_error_j
         );
     }

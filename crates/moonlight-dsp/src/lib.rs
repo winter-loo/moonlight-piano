@@ -343,7 +343,7 @@ impl<const P: usize> KeyboardEngine<P> {
             .ok_or(ProcessError::InvalidModel(ModelError::InvalidNote))?
             .model
             .note;
-        for key in octave.keys() {
+        for (index, key) in octave.keys().iter().enumerate() {
             let mut hammer = HammerParameters {
                 mass_kg: key.hammer_mass_kg,
                 strike_position_ratio: key.strike_position_ratio,
@@ -355,7 +355,12 @@ impl<const P: usize> KeyboardEngine<P> {
                 hammer.damping_newton_seconds_per_cubic_meter = damping;
             }
             let state = PianoEngine::new_with_hammer(&key.model, rate, seed, hammer)?.realtime;
-            if let Some(bridge) = octave.bridge_resistance {
+            let resistance = octave
+                .unison_ports
+                .as_ref()
+                .map(|ports| ports[index])
+                .or(octave.bridge_resistance);
+            if let Some(bridge) = resistance {
                 let group = match key.courses.len() {
                     1 => unison::Courses::Single(compile_group(key, rate, bridge)?),
                     2 => unison::Courses::Double(compile_group(key, rate, bridge)?),

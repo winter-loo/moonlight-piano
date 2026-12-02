@@ -17,11 +17,13 @@ def row(name, *values):
 
 def model():
     lines = ["MOONLIGHT_PHYSICAL_KEYBOARD_V1", "instrument_id=development-88-v1",
-             "output_gain=0.022", "unison_bridge=0.8", "unison_width=1"]
+             "output_gain=0.022", "unison_width=1"]
     for n in range(1, 17):
         lines.append(row("partial", 6.0 / n**0.52, 1.0 / n**1.2))
     lengths = [(21, 1.95), (33, 1.80), (45, 1.50), (57, 1.05),
                (69, 0.65), (81, 0.35), (93, 0.18), (108, 0.065)]
+    board_ports = []
+    unison_ports = []
     for note in range(21, 109):
         x = (note-21)/87
         length = interpolate(note, lengths)
@@ -44,13 +46,19 @@ def model():
         lines.append(row("felt", note, 5e10*(pitch/261.6256)**1.25, 1.2e7*(pitch/261.6256)**0.65))
         lines.append(row("damper", note, min(1.0, max(0.0, (90-note)/4))))
         count = 1 if note <= 32 else 2 if note <= 51 else 3
+        # Share the fundamental damping budget across the reciprocal ports.
+        # Projection scales by 1/count on each course at its common bridge.
+        modal_drag = 2 * math.log(1000) * modal_mass / (6.0 * 1.60 * 0.28**x)
+        unison_ports.append(0.35 * count * modal_drag)
+        board_ports.append(0.25 * count * modal_drag)
         for string in range(count):
             unison = (string - (count-1)/2) * (0.85 + 0.65*x)
             lines.append(row("course", note, unison, 1.0+0.018*string, modal_mass,
                              0.18+0.05*string, 1.3, 5.0+string, 16.0+1.5*string))
 
     coordinates = [(n-21)/87 for n in range(21, 109)]
-    lines.append(row("board_ports", *(0.24+0.62*(1-x) for x in coordinates)))
+    lines.append(row("board_ports", *board_ports))
+    lines.append(row("unison_ports", *unison_ports))
     lines.append("board_output_gain=1.2")
     for k, freq in enumerate([52, 89, 148, 205, 259, 327, 392, 489, 523, 657, 812, 1081, 1377, 1910]):
         shape = [math.sin(math.pi*((k+1)*0.26+0.8)*(0.08+0.84*x)) for x in coordinates]

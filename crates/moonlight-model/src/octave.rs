@@ -48,6 +48,7 @@ pub struct KeyboardBoard<const P: usize> {
 pub struct PhysicalKeyboard<const P: usize> {
     keys: Vec<OctaveKey>,
     pub bridge_resistance: Option<f64>,
+    pub unison_ports: Option<[f64; P]>,
     pub unison_width: f64,
     pub board: Option<KeyboardBoard<P>>,
 }
@@ -117,6 +118,7 @@ fn parse_keyboard<const P: usize>(
     let mut strings = Vec::new();
     let mut courses: [Vec<StringCourse>; P] = std::array::from_fn(|_| Vec::new());
     let mut bridge_resistance = None;
+    let mut unison_ports = None;
     let mut width = None;
     let mut board_modes = Vec::new();
     let mut board_resistance = None;
@@ -169,13 +171,18 @@ fn parse_keyboard<const P: usize>(
                     bridge_shapes,
                 });
             }
-            "board_ports" => {
+            "board_ports" | "unison_ports" => {
                 let row = fields::<P>(value)?;
                 let mut ports = [0.0; P];
+                let is_board = name.trim() == "board_ports";
                 for (dst, src) in ports.iter_mut().zip(row) {
-                    *dst = bounded(src, 0.0, 1e5)?;
+                    *dst = bounded(src, 0.0, if is_board { 1e5 } else { 50.0 })?;
                 }
-                set_once(&mut board_resistance, ports, "board_ports")?;
+                if is_board {
+                    set_once(&mut board_resistance, ports, "board_ports")?;
+                } else {
+                    set_once(&mut unison_ports, ports, "unison_ports")?;
+                }
             }
             "board_output_gain" => set_once(
                 &mut board_gain,
@@ -250,15 +257,18 @@ fn parse_keyboard<const P: usize>(
     if strings.len() != P {
         return Err(ModelError::InvalidNote);
     }
-    if courses
-        .iter()
-        .any(|group| group.is_empty() == bridge_resistance.is_some())
-    {
+    if unison_ports.is_some() && bridge_resistance.is_some() {
+        return Err(ModelError::DuplicateField(
+            "unison_bridge and unison_ports".into(),
+        ));
+    }
+    let coupled = bridge_resistance.is_some() || unison_ports.is_some();
+    if courses.iter().any(|group| group.is_empty() == coupled) {
         return Err(ModelError::MissingField(
             "complete course topology and unison_bridge",
         ));
     }
-    if width.is_some() && bridge_resistance.is_none() {
+    if width.is_some() && !coupled {
         return Err(ModelError::MissingField("unison_bridge"));
     }
     let mut keys = Vec::with_capacity(strings.len());
@@ -316,13 +326,11 @@ fn parse_keyboard<const P: usize>(
     }
     let board = match (board_modes.is_empty(), board_resistance, board_gain) {
         (true, None, None) => None,
-        (false, Some(port_resistance), Some(output_gain)) if bridge_resistance.is_some() => {
-            Some(KeyboardBoard {
-                modes: board_modes,
-                port_resistance,
-                output_gain,
-            })
-        }
+        (false, Some(port_resistance), Some(output_gain)) if coupled => Some(KeyboardBoard {
+            modes: board_modes,
+            port_resistance,
+            output_gain,
+        }),
         _ => {
             return Err(ModelError::MissingField(
                 "board_mode, board_ports, board_output_gain and course topology",
@@ -340,6 +348,7 @@ fn parse_keyboard<const P: usize>(
         board,
         keys,
         bridge_resistance,
+        unison_ports,
         unison_width: width.unwrap_or(1.0),
     })
 }
@@ -391,6 +400,7 @@ mod tests {
                 "{prefix}"
             );
         }
+        assert!(parse_physical_keyboard(&format!("{text}unison_bridge=1.0\n"), 48_000).is_err());
         assert!(parse_rigid_octave(text, 48_000).is_err());
     }
 

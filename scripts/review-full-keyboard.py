@@ -5,7 +5,9 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 import subprocess
+import tempfile
 import sys
 
 import numpy as np
@@ -17,6 +19,39 @@ MODEL = ROOT / "fixtures/physical-keyboard/full-keyboard.mlpiano"
 
 def rms(x):
     return float(np.sqrt(np.mean(x*x)))
+
+
+def save_json(path, value):
+    with tempfile.NamedTemporaryFile(mode="w", encoding="ascii", dir=path.parent,
+                                     prefix=path.name+".", delete=False) as temp:
+        json.dump(value, temp, indent=2, allow_nan=False)
+        temp.write("\n")
+    Path(temp.name).replace(path)
+
+
+def summarize(rows):
+    pitch_outliers = []
+    register_steps = []
+    velocity_steps = []
+    indexed = {(r["rate"],r["velocity"],r["note"]):r for r in rows}
+    for (rate,velocity,note), row in sorted(indexed.items()):
+        error = row["dominantFundamentalErrorCents"]
+        if error is None or abs(error) > 1:
+            pitch_outliers.append({"rate":rate,"velocity":velocity,"note":note,"errorCents":error})
+        previous = indexed.get((rate,velocity,note-1))
+        if previous and min(previous["heldRms"],row["heldRms"]) > 0:
+            register_steps.append({"rate":rate,"velocity":velocity,"notes":[note-1,note],
+                                   "heldDifferenceDb":20*math.log10(row["heldRms"]/previous["heldRms"])})
+    for rate,note in sorted({(r["rate"],r["note"]) for r in rows}):
+        velocities = sorted((r for r in rows if r["rate"] == rate and r["note"] == note),
+                            key=lambda r:r["velocity"])
+        for old,new in zip(velocities,velocities[1:]):
+            if min(old["heldRms"],new["heldRms"]) > 0:
+                velocity_steps.append({"rate":rate,"note":note,"velocities":[old["velocity"],new["velocity"]],
+                                       "heldDifferenceDb":20*math.log10(new["heldRms"]/old["heldRms"])})
+    return {"pitchOutsideOneCentOrUnresolved":pitch_outliers,
+            "adjacentKeyStepsByMagnitude":sorted(register_steps,key=lambda r:-abs(r["heldDifferenceDb"])),
+            "velocitySteps":velocity_steps}
 
 
 def capture(probe, directory, rate, note, velocity):
@@ -38,7 +73,7 @@ def capture(probe, directory, rate, note, velocity):
     if not valid:
         hashes = {name: hashlib.sha256((folder/name).read_bytes()).hexdigest()
                   for name in ("stereo.f32le", "mechanics.json")}
-        marker.write_text(json.dumps(hashes), encoding="ascii")
+        save_json(marker,hashes)
     return x, mechanics
 
 
@@ -83,29 +118,43 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT/"work/full-scan")
     parser.add_argument("--reference", action="store_true", help="Render the loudest requested strike at 4x rate")
     args = parser.parse_args()
+    model_hash = hashlib.sha256(MODEL.read_text().encode()).hexdigest()
     subprocess.run(["cargo","build","--release","-p","moonlight-dsp","--example","full_keyboard_probe"],
                    cwd=ROOT, check=True)
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT/"target")).resolve()
     probe = target/"release/examples"/("full_keyboard_probe.exe" if sys.platform=="win32" else "full_keyboard_probe")
     binary_hash = hashlib.sha256(probe.read_bytes()).hexdigest()
     directory = args.output.resolve() / binary_hash
+    directory.mkdir(parents=True, exist_ok=True)
+    if hashlib.sha256(MODEL.read_text().encode()).hexdigest() != model_hash:
+        raise ValueError("Model changed during probe compilation")
+    pinned = directory/probe.name
+    if not pinned.exists():
+        with tempfile.TemporaryDirectory(dir=directory) as staging:
+            copy = Path(staging)/probe.name
+            shutil.copy2(probe,copy)
+            if hashlib.sha256(copy.read_bytes()).hexdigest() != binary_hash:
+                raise ValueError("Probe changed before capture")
+            copy.replace(pinned)
+    if hashlib.sha256(pinned.read_bytes()).hexdigest() != binary_hash:
+        raise ValueError("Cached probe hash mismatch")
     rows = []
     for rate in args.rates:
         for note in args.notes:
             for velocity in sorted(set(args.velocities)):
-                x, mechanics = capture(probe, directory, rate, note, velocity)
+                x, mechanics = capture(pinned, directory, rate, note, velocity)
                 metrics = acoustic(x, rate, mechanics["targetHz"])
                 row = {"rate":rate, "note":note, "velocity":velocity, **mechanics, **metrics}
                 if args.reference and velocity == max(args.velocities):
-                    high, _ = capture(probe, directory, 4*rate, note, velocity)
+                    high, _ = capture(pinned, directory, 4*rate, note, velocity)
                     row["oversampling"] = high_rate_check(x, high, rate)
                 rows.append(row)
             print(f"{rate} Hz, MIDI {note}", flush=True)
-    report = {"modelSha256":hashlib.sha256(MODEL.read_text().encode()).hexdigest(),
+    report = {"modelSha256":model_hash,
               "probeSha256":binary_hash, "seed":17, "fundamentalWindowSeconds":[0.1,0.7],
-              "releaseSeconds":0.75, "rows":rows}
+              "releaseSeconds":0.75, "rows":rows, "summary":summarize(rows)}
     path = args.output/"report.json"
-    path.write_text(json.dumps(report, indent=2, allow_nan=False)+"\n", encoding="ascii")
+    save_json(path,report)
     print(path)
 
 
