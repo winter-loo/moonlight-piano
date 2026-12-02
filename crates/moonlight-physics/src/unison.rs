@@ -17,7 +17,7 @@ pub enum UnisonError {
 }
 
 mod state;
-use state::Axis;
+use state::Axes;
 pub use state::{FreeMotion, StepWork, UnisonPartial};
 
 impl<const N: usize> UnisonPartial<N> {
@@ -44,8 +44,12 @@ impl<const N: usize> UnisonPartial<N> {
             h,
             resistance,
         )?;
-        for ((axis, low), high) in group.axes.iter_mut().zip(zero.axes).zip(wide.axes) {
-            axis.stiffness_anchors = [low.stiffness, axis.stiffness, high.stiffness];
+        for i in 0..N {
+            group.axes.stiffness_anchors[i] = [
+                zero.axes.stiffness[i],
+                group.axes.stiffness[i],
+                wide.axes.stiffness[i],
+            ];
         }
         Ok(group)
     }
@@ -65,8 +69,21 @@ impl<const N: usize> UnisonPartial<N> {
             return Err(UnisonError::InvalidBridge);
         }
         let h = step_seconds;
-        let mut axes = [Axis::default(); N];
-        for (axis, spec) in axes.iter_mut().zip(strings) {
+        let mut axes = Axes {
+            stiffness_anchors: [[0.0; 3]; N],
+            free_resistance: [0.0; N],
+            mass: [0.0; N],
+            stiffness: [0.0; N],
+            resistance: [0.0; N],
+            hammer: [0.0; N],
+            bridge: [0.0; N],
+            impulse_velocity_scale: [0.0; N],
+            inverse: [0.0; N],
+            position_scale: [0.0; N],
+            bridge_scale: [0.0; N],
+            force_scale: [0.0; N],
+        };
+        for (i, spec) in strings.iter().enumerate() {
             if !(1e-5..=10.0).contains(&spec.mass_kg)
                 || !(0.1..0.5 / h).contains(&spec.frequency_hz)
                 || !(0.001..=1000.0).contains(&spec.t60_seconds)
@@ -79,17 +96,14 @@ impl<const N: usize> UnisonPartial<N> {
             let (stiffness, resistance) =
                 crate::midpoint_modal_coefficients(mass, spec.frequency_hz, spec.t60_seconds, h);
 
-            *axis = Axis {
-                mass,
-                stiffness,
-                resistance,
-                hammer: spec.hammer_weight,
-                bridge: spec.bridge_weight,
-                impulse_velocity_scale: spec.bridge_weight / mass,
-                stiffness_anchors: [stiffness; 3],
-                free_resistance: resistance,
-                ..Axis::default()
-            };
+            axes.mass[i] = mass;
+            axes.stiffness[i] = stiffness;
+            axes.resistance[i] = resistance;
+            axes.hammer[i] = spec.hammer_weight;
+            axes.bridge[i] = spec.bridge_weight;
+            axes.impulse_velocity_scale[i] = spec.bridge_weight / mass;
+            axes.stiffness_anchors[i] = [stiffness; 3];
+            axes.free_resistance[i] = resistance;
         }
         let mut result = Self {
             axes,
