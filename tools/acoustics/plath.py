@@ -1,4 +1,4 @@
-"""Measure synchronous C4 key impact, bridge acceleration and binaural pressure."""
+"""Measure synchronous bass, middle and treble key impact, bridge acceleration and binaural pressure."""
 import argparse
 import hashlib
 import io
@@ -13,6 +13,8 @@ from .disklavier import ROOT, verified_source
 from .zip_member import read_member
 
 SOURCE = "plath-concert-grand-c4"
+REGISTER_SOURCE = "plath-concert-grand-registers"
+MIDI_NOTES = {"c2": 36, "c4": 60, "c6": 84}
 RATE = 50_000
 TAKES = ("0000", "0001", "0002")
 WINDOWS = {"background": (-0.27, -0.15), "early": (0.10, 0.25), "late": (1.80, 2.00)}
@@ -22,13 +24,14 @@ EAR_LAG_LIMIT = .002
 COLUMNS = "Time [s];Kistler 9722A500 [N];PCB 352C23 [m/s^2];HSU 3.2 left [Pa];HSU 3.2 right [Pa]"
 
 
-def read_take(take, paths):
-    stem = f"D1_PROD07_40__0000_M{take}"
-    header = read_member(paths[f"c4-{take}-txt"], stem+".txt", 8192).decode("utf8")
+def read_take(take, paths, note="c4"):
+    key = MIDI_NOTES[note] - 20
+    stem = f"D1_PROD07_{key:02d}__0000_M{take}"
+    header = read_member(paths[f"{note}-{take}-txt"], stem+".txt", 8192).decode("utf8")
     if any(value not in header for value in ("50.0 kHz", "262144 [4 channels each]", "286.72 ms",
                                               "Kistler 9722A500", "PCB 352C23", "HSU 3.2 left", "HSU 3.2 right")):
         raise ValueError("inconsistent instrument header")
-    csv = io.BytesIO(read_member(paths[f"c4-{take}-csv"], stem+".csv", 20_000_000))
+    csv = io.BytesIO(read_member(paths[f"{note}-{take}-csv"], stem+".csv", 20_000_000))
     if csv.readline().decode("ascii").strip() != COLUMNS:
         raise ValueError("unrecognized measurement channels or units")
     data = np.loadtxt(csv, delimiter=";")
@@ -39,8 +42,8 @@ def read_take(take, paths):
     return data
 
 
-def measure_take(take, paths):
-    data = read_take(take, paths)
+def measure_take(take, paths, note="c4"):
+    data = read_take(take, paths, note)
     times = data[:, 0]
     means = {}
     for name, (start, stop) in WINDOWS.items():
@@ -69,12 +72,17 @@ def measure_take(take, paths):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--raw", type=Path, default=ROOT/"work/acoustic-data/raw"/SOURCE)
-    parser.add_argument("--output", type=Path, default=ROOT/"work/acoustic-analysis/reference-plath-c4.json")
+    parser.add_argument("--note", choices=MIDI_NOTES, default="c4")
+    parser.add_argument("--raw", type=Path)
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    source, assets, paths = verified_source(args.raw, SOURCE)
-    report = dict(source=SOURCE, attribution=source["license"]["attribution"],
-                  deposit=source["origin"]["canonicalUrl"], role="calibration", midiNote=60,
+    source_id = SOURCE if args.note == "c4" else REGISTER_SOURCE
+    raw = args.raw or ROOT/"work/acoustic-data/raw"/source_id
+    output = args.output or ROOT/f"work/acoustic-analysis/reference-plath-{args.note}.json"
+    selection = {"license"} | {f"{args.note}-{take}-{ext}" for take in TAKES for ext in ("txt", "csv")}
+    source, assets, paths = verified_source(raw, source_id, selection)
+    report = dict(source=source_id, attribution=source["license"]["attribution"],
+                  deposit=source["origin"]["canonicalUrl"], role="calibration", midiNote=MIDI_NOTES[args.note],
                   timeOrigin="source acquisition trigger", rmsChannels=["bridge m/s^2", "left Pa", "right Pa"],
                   rmsWindowsSeconds=WINDOWS, peakKeyImpactWindowSeconds=[-.030, .030],
                   earComparison=dict(reference="HSU 3.2 left Pa", observation="HSU 3.2 right Pa",
@@ -87,9 +95,9 @@ def main():
                       estimatorSha256=hashlib.sha256(Path(__file__).with_name("comparison.py").read_bytes()).hexdigest()),
                   inputSha256={k:a["integrity"]["sha256"] for k,a in assets.items()},
                   scriptSha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-                  rows=[measure_take(take, paths) for take in TAKES])
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2, allow_nan=False)+"\n", encoding="utf8")
+                  rows=[measure_take(take, paths, args.note) for take in TAKES])
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, indent=2, allow_nan=False)+"\n", encoding="utf8")
 
 
 if __name__ == "__main__":
