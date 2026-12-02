@@ -1,0 +1,190 @@
+{
+  "ungradedRevision": "1759d6063b13453db447aa97a0563e4b61d16785",
+  "windows": "0\u2013500 ms RMS; 20\u2013100 ms power centroid divided by nominal key frequency",
+  "rates": {
+    "44100": {
+      "32": {
+        "initial": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": -0.2351187637419656,
+            "normalizedCentroidChange": 0.01754509133192439
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -0.9797994967542749,
+            "normalizedCentroidChange": 0.004417510748799591
+          }
+        ],
+        "matchedAggregateMassBeforeTuningTaper": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": -0.5076284406217297,
+            "normalizedCentroidChange": -0.0006834711970371554
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -0.8942140324548689,
+            "normalizedCentroidChange": -0.002365903229844868
+          }
+        ]
+      },
+      "80": {
+        "initial": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": 0.01775496506765961,
+            "normalizedCentroidChange": 0.07095006140534976
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -0.8481378823883148,
+            "normalizedCentroidChange": 0.010085446415480703
+          }
+        ],
+        "matchedAggregateMassBeforeTuningTaper": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": -0.6552820898678178,
+            "normalizedCentroidChange": -0.003898574114178155
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -0.9789448902221025,
+            "normalizedCentroidChange": -0.01178440936061309
+          }
+        ]
+      },
+      "120": {
+        "initial": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": -0.054413185592764535,
+            "normalizedCentroidChange": 0.16364546872783792
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -0.6084410992679494,
+            "normalizedCentroidChange": 0.004931673280763604
+          }
+        ],
+        "matchedAggregateMassBeforeTuningTaper": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": -0.7686771088025495,
+            "normalizedCentroidChange": -0.008721953878944477
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -1.0211081059563867,
+            "normalizedCentroidChange": -0.023017046952669373
+          }
+        ]
+      }
+    },
+    "48000": {
+      "32": {
+        "initial": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": -0.23506746009811508,
+            "normalizedCentroidChange": 0.017469987987209334
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -0.9797191811306689,
+            "normalizedCentroidChange": 0.004382311737902489
+          }
+        ],
+        "matchedAggregateMassBeforeTuningTaper": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": -0.5070559021158729,
+            "normalizedCentroidChange": -0.000615942949116377
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -0.8938884793052324,
+            "normalizedCentroidChange": -0.002246562538184338
+          }
+        ]
+      },
+      "80": {
+        "initial": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": 0.01750527220059439,
+            "normalizedCentroidChange": 0.0709596497013345
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -0.8482971167907607,
+            "normalizedCentroidChange": 0.010104402149160308
+          }
+        ],
+        "matchedAggregateMassBeforeTuningTaper": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": -0.6554466332872266,
+            "normalizedCentroidChange": -0.003949929432050858
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -0.9790983832078339,
+            "normalizedCentroidChange": -0.011765072840123514
+          }
+        ]
+      },
+      "120": {
+        "initial": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": -0.05450548248971643,
+            "normalizedCentroidChange": 0.16362578161754482
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -0.6084833154962155,
+            "normalizedCentroidChange": 0.004955509245873735
+          }
+        ],
+        "matchedAggregateMassBeforeTuningTaper": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": -0.7686228141735967,
+            "normalizedCentroidChange": -0.008689181836781357
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -1.0210913735028768,
+            "normalizedCentroidChange": -0.022980405079455868
+          }
+        ]
+      }
+    }
+  }
+}

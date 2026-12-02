@@ -243,7 +243,7 @@ mod tests {
             [1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3]
         );
         for damaged in [
-            text.replace("unison_bridge=0.008", ""),
+            text.replace("unison_bridge=0.072", ""),
             text.lines()
                 .filter(|l| !l.starts_with("course=60,"))
                 .collect::<Vec<_>>()

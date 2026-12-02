@@ -251,7 +251,8 @@ fn compile_group<const N: usize>(
                 mass_kg: course.modal_mass_kg,
                 hammer_weight: shape * if secondary { phi.sin() } else { phi.cos() }
                     / key.courses.len() as f64,
-                bridge_weight: if secondary { theta.sin() } else { theta.cos() },
+                bridge_weight: (if secondary { theta.sin() } else { theta.cos() })
+                    / key.courses.len() as f64,
             }
         });
         if axes.iter().any(|a| {

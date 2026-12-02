@@ -89,6 +89,34 @@ def analyze(samples, rate):
                 adjacentTroughRatesHz=[float(1/d) for d in intervals], windows=windows)
 
 
+def register_transitions(renderer, root, rate):
+    result = {}
+    for velocity in [32, 80, 120]:
+        rows = []
+        for note in range(60, 73):
+            out = root / str(velocity) / str(note)
+            out.mkdir(parents=True, exist_ok=True)
+            csv = out / "isolated.events.csv"
+            csv.write_text(f"0,note_on,{note},{velocity / 127:.12f}\n")
+            subprocess.run([str(renderer), "--model", str(PACK), "--events", str(csv), "--sample-rate", str(rate),
+                            "--duration", "0.5", "--block-size", "128", "--output-dir", str(out)],
+                           check=True, stdout=subprocess.DEVNULL)
+            _, samples = wavfile.read(out / "octave-reference.wav")
+            x = samples.astype(float) / 32768
+            attack = x[round(.02 * rate):round(.10 * rate)]
+            spectrum = np.abs(np.fft.rfft(np.hanning(len(attack)) * attack)) ** 2
+            hz = np.fft.rfftfreq(len(attack), 1/rate)
+            # Normalize the centroid by nominal key pitch before comparing across notes.
+            centroid = float(np.dot(hz, spectrum) / spectrum.sum())
+            rows.append(dict(note=note, rmsDbfs=float(10 * np.log10(np.mean(x*x))),
+                             attackCentroidInFundamentals=centroid / (440 * 2**((note-69)/12))))
+        result[str(velocity)] = dict(keys=rows, adjacent=[dict(
+            fromNote=a["note"], toNote=b["note"], levelStepDb=b["rmsDbfs"]-a["rmsDbfs"],
+            normalizedCentroidChange=b["attackCentroidInFundamentals"]/a["attackCentroidInFundamentals"]-1)
+            for a, b in zip(rows, rows[1:])])
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "work/unison-review")
@@ -98,7 +126,7 @@ def main():
     subprocess.run(["cargo", "build", "--release", "-p", "moonlight-offline"], cwd=ROOT, check=True)
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")).resolve()
     renderer = target / "release" / ("moonlight-render.exe" if sys.platform == "win32" else "moonlight-render")
-    report = dict(modelSha256=hashlib.sha256(PACK.read_bytes()).hexdigest(), python=sys.version,
+    report = dict(modelSha256=hashlib.sha256(PACK.read_text(encoding="utf8").encode("utf8")).hexdigest(), python=sys.version,
                   numpy=np.__version__, scipy=scipy.__version__, ffmpeg=subprocess.check_output(
                       ["ffmpeg", "-version"], text=True).splitlines()[0], rates={})
     calibration = json.loads((ROOT / "lib/audio/unison-comparison.json").read_text())
@@ -106,6 +134,7 @@ def main():
                            or [calibration[k] for k in ["note","velocity","attackSeconds","releaseSeconds","durationSeconds"]]
                            != [69, 0.72, HIT, RELEASE, DURATION]):
         raise ValueError("lab comparison calibration belongs to another pack or gesture")
+    report["registerTransitions"] = {}
     for rate in [44100, 48000]:
         cases = {}
         for name, width in WIDTHS.items():
@@ -144,7 +173,11 @@ def main():
                     raise ValueError(f"live audition gain fails for {name} at {rate} Hz")
                 case["labMatchedLufs"] = live_level
             case.update(fixedGain=gain, matchedLufs=measured, matchedPeak=peak)
+        counts = [len(cases[name]["held"]["troughTimesSeconds"]) for name in WIDTHS]
+        if counts[0] != 0 or not (0 < counts[1] < counts[2] < counts[3]):
+            raise ValueError(f"A4 beat-width ordering changed at {rate} Hz: {counts}")
         report["rates"][str(rate)] = cases
+        report["registerTransitions"][str(rate)] = register_transitions(renderer, output / str(rate) / "register", rate)
     (output / "unison-review.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf8")
 
 

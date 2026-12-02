@@ -85,6 +85,7 @@ export function EngineLab() {
     engineRef.current = engine;
     unsubscribeEngineRef.current = engine.subscribe(setEngineSnapshot);
     await engine.start();
+    if (engineRef.current === engine) setUnisonWidth(1);
     setEngineSnapshot(engine.snapshot());
     return engine;
   }, [disposeEngine]);
@@ -152,7 +153,6 @@ export function EngineLab() {
       setLogs([]);
       setFrameHealth({ fps: 0, largestGap: 0 });
       setPedals({ sustain: 0, sostenuto: 0, unaCorda: 0 });
-      setUnisonWidth(1);
       frameWindowRef.current = { startedAt: 0, lastAt: 0, frames: 0, largestGap: 0 };
       for (let beat = -1; beat < 8; beat += 1) {
         scheduleMetronome(engine, transport.startTime + beat * beatsToSeconds(1, 60), beat % 3 === 0);
