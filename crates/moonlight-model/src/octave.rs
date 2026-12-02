@@ -44,6 +44,8 @@ impl StringCourse {
 #[derive(Clone, Debug)]
 pub struct OctaveKey {
     pub model: ModelPack,
+    /// Above the pickup passband, these modes still load the nonlinear hammer.
+    pub contact_only_modes: Vec<ModeSpec>,
     pub courses: Vec<StringCourse>,
     pub tuning_cents: f64,
     pub inharmonicity: f64,
@@ -314,20 +316,33 @@ fn parse_keyboard<const P: usize>(
             modes: [ModeSpec::default(); MAX_MODES],
             mode_count: 0,
         };
+        let full = magic == KEYBOARD_MAGIC;
+        let solver_rate = if full {
+            rate.saturating_mul(moonlight_physics::unison::HAMMER_SUBSTEPS as u32)
+        } else {
+            rate
+        };
+        let pickup_guard = f64::from(rate) * 0.5 * NYQUIST_GUARD_RATIO;
+        let solver_guard = f64::from(solver_rate) * 0.5 * NYQUIST_GUARD_RATIO;
+        let mut radiating_count = 0;
         for (i, &(t60, amplitude)) in partials.iter().enumerate() {
             let frequency_hz = rigid_string_frequency(ideal_string_hz, i as u32 + 1, inharmonicity)
                 .map_err(|_| ModelError::InvalidMode {
                     index: i,
                     reason: "invalid rigid-string partial",
                 })?;
-            let guard = f64::from(rate) * 0.5 * NYQUIST_GUARD_RATIO;
-            if frequency_hz >= guard
-                || (magic == KEYBOARD_MAGIC
-                    && courses[usize::from(note - first)]
-                        .iter()
-                        .any(|course| course.exceeds_guard(frequency_hz, guard)))
-            {
+            let outside = |guard| {
+                frequency_hz >= guard
+                    || (full
+                        && courses[usize::from(note - first)]
+                            .iter()
+                            .any(|c| c.exceeds_guard(frequency_hz, guard)))
+            };
+            if outside(solver_guard) {
                 break;
+            }
+            if !outside(pickup_guard) {
+                radiating_count += 1;
             }
             model.modes[i] = ModeSpec {
                 frequency_hz,
@@ -336,8 +351,19 @@ fn parse_keyboard<const P: usize>(
             };
             model.mode_count += 1;
         }
+        let contact_only_modes = if radiating_count < model.mode_count {
+            model.validate(solver_rate)?;
+            let tail = &mut model.modes[radiating_count..model.mode_count];
+            let contact_modes = tail.to_vec();
+            tail.fill(ModeSpec::default());
+            model.mode_count = radiating_count;
+            contact_modes
+        } else {
+            Vec::new()
+        };
         model.validate(rate)?;
         keys.push(OctaveKey {
+            contact_only_modes,
             courses: std::mem::take(&mut courses[usize::from(note - first)]),
             model,
             tuning_cents,
@@ -405,6 +431,21 @@ mod tests {
                     .iter()
                     .all(|mode| mode.frequency_hz < f64::from(rate) * 0.5 * NYQUIST_GUARD_RATIO));
             }
+            let solver_rate = rate * moonlight_physics::unison::HAMMER_SUBSTEPS as u32;
+            let high = parse_physical_keyboard(text, solver_rate).unwrap();
+            for (key, reference) in pack.keys().iter().zip(high.keys()) {
+                let visible = key.model.mode_count;
+                assert_eq!(
+                    &key.model.modes[..visible],
+                    &reference.model.modes[..visible]
+                );
+                assert_eq!(
+                    key.contact_only_modes,
+                    reference.model.modes[visible..reference.model.mode_count]
+                );
+            }
+            assert!(pack.keys()[0].contact_only_modes.is_empty());
+            assert!(!pack.keys()[87].contact_only_modes.is_empty());
             assert!(pack.keys()[87].model.mode_count < pack.keys()[0].model.mode_count);
             assert_eq!(pack.board.unwrap().port_resistance.len(), 88);
         }

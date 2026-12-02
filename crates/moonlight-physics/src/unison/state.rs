@@ -1,3 +1,6 @@
+/// String and hammer integration steps per output frame.
+pub const HAMMER_SUBSTEPS: usize = 4;
+
 #[derive(Clone, Copy, Default)]
 pub(super) struct Axis {
     pub(super) stiffness_anchors: [f64; 3],

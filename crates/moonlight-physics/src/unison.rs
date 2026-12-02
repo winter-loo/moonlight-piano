@@ -18,7 +18,7 @@ pub enum UnisonError {
 
 mod state;
 use state::Axis;
-pub use state::{FreeMotion, StepWork, UnisonPartial};
+pub use state::{FreeMotion, StepWork, UnisonPartial, HAMMER_SUBSTEPS};
 
 impl<const N: usize> UnisonPartial<N> {
     pub fn with_width_range(

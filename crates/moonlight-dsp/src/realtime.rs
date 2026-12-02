@@ -5,7 +5,7 @@
 pub const MODE_CAPACITY: usize = 16;
 pub const MAX_BLOCK_FRAMES: usize = 16_384;
 pub const MAX_EVENTS_PER_BLOCK: usize = 256;
-pub const HAMMER_SUBSTEPS: usize = 4;
+pub use moonlight_physics::unison::HAMMER_SUBSTEPS;
 const CONTACT_ITERATIONS: usize = 32;
 
 /// Prototype physical parameters. These are independently chosen, not measured

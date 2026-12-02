@@ -265,7 +265,13 @@ fn compile_group<const N: usize>(
     let fundamental = key.model.modes[0].frequency_hz;
     let h = 1.0 / (rate as f64 * HAMMER_SUBSTEPS as f64);
     let mut count = 0;
-    for (i, mode) in key.model.modes[..key.model.mode_count].iter().enumerate() {
+    for (i, mode) in key.model.modes[..key.model.mode_count]
+        .iter()
+        .chain(&key.contact_only_modes)
+        .enumerate()
+    {
+        let radiates = i < key.model.mode_count;
+        let guard_rate = if radiates { f64::from(rate) } else { 1.0 / h };
         let shape = (std::f64::consts::PI * (i + 1) as f64 * key.strike_position_ratio).sin();
         let axes: [Polarization; N] = std::array::from_fn(|j| {
             let course = key.courses[j / 2];
@@ -292,7 +298,7 @@ fn compile_group<const N: usize>(
             a.frequency_hz
                 .max(a.frequency_hz * a.frequency_hz / mode.frequency_hz)
                 .max(mode.frequency_hz)
-                >= f64::from(rate) * 0.5 * moonlight_model::NYQUIST_GUARD_RATIO
+                >= guard_rate * 0.5 * moonlight_model::NYQUIST_GUARD_RATIO
         }) {
             break;
         }
@@ -305,9 +311,15 @@ fn compile_group<const N: usize>(
             })?;
         partials[i] = Some(unison::Partial {
             model,
-            radiation: mode.amplitude,
+            radiation: if radiates { mode.amplitude } else { 0.0 },
             // Normalized end slopes have alternating signs in a sine modal basis.
-            bridge_shape: if i % 2 == 0 { 1.0 } else { -1.0 },
+            bridge_shape: if !radiates {
+                0.0
+            } else if i % 2 == 0 {
+                1.0
+            } else {
+                -1.0
+            },
             damper_rate: key.damper_strength * 48.0 * (mode.frequency_hz / fundamental).sqrt(),
         });
         count += 1;
@@ -659,6 +671,39 @@ mod octave_tail_tests {
 mod unison_contact_tests {
     use super::*;
     use moonlight_physics::unison::{Polarization, UnisonPartial};
+
+    #[test]
+    fn treble_contact_modes_receive_hammer_work_outside_the_pickup_and_board_passband() {
+        use moonlight_physics::soundboard::BridgePort;
+        let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        for rate in [44_100, 48_000] {
+            let pack = moonlight_model::parse_physical_keyboard(text, rate).unwrap();
+            let key = pack.keys().last().unwrap();
+            let mut group = compile_group::<6>(
+                key,
+                rate,
+                *pack.unison_ports.as_ref().unwrap().last().unwrap(),
+            )
+            .unwrap();
+            group.apply_impulse(0.001);
+            let mut hidden = 0;
+            for (i, partial) in group.partials.iter_mut().flatten().enumerate() {
+                if i < key.model.mode_count {
+                    assert!(partial.radiation > 0.0);
+                    assert!(partial.model.bridge_velocity_mps() != 0.0);
+                } else {
+                    assert_eq!(partial.radiation, 0.0);
+                    assert_eq!(partial.bridge_shape, 0.0);
+                    assert_eq!(partial.model.coordinate_energies_j(), [0.0; 6]);
+                    let work = partial.model.free_motion().advance(1.0);
+                    assert!(work.stored_joules > 0.0);
+                    hidden += 1;
+                }
+            }
+            assert_eq!(hidden, key.contact_only_modes.len());
+            assert!(hidden > 0);
+        }
+    }
 
     #[test]
     fn one_felt_hammer_exchanges_work_with_two_coupled_partials() {

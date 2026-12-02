@@ -27,6 +27,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let key = &pack.keys()[usize::from(note - 21)];
     let target = key.model.modes[0].frequency_hz;
     let partials = key.model.mode_count;
+    let contact_only = key.contact_only_modes.len();
     let mut engine = FullKeyboardEngine::new(&pack, rate, 17)?;
     let coordinates = engine.state_counts().configured_modes;
     if rate != band_rate
@@ -84,7 +85,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     output.flush()?;
     let d = engine.key_diagnostics(note).unwrap().1;
-    let report = format!("{{\"targetHz\":{target},\"nominalPartials\":{partials},\"modelBandRateHz\":{band_rate},\"instrumentCoordinates\":{coordinates},\"inputJ\":{},\"peakStringJ\":{peak_string_j},\"finalStringJ\":{},\"maxSystemBalanceErrorJ\":{max_error},\"contacts\":{}}}\n",
+    let report = format!("{{\"targetHz\":{target},\"nominalPartials\":{partials},\"contactOnlyPartials\":{contact_only},\"modelBandRateHz\":{band_rate},\"instrumentCoordinates\":{coordinates},\"inputJ\":{},\"peakStringJ\":{peak_string_j},\"finalStringJ\":{},\"maxSystemBalanceErrorJ\":{max_error},\"contacts\":{}}}\n",
                           d.input_energy_joules, d.string_energy_joules, d.contact_count);
     fs::write(dir.join("mechanics.json"), report)?;
     Ok(())
