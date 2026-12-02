@@ -10,6 +10,8 @@ import math
 import numpy as np
 from scipy import signal, stats
 
+from .loudness import integrated_loudness
+
 MAX_DECODED_SCALARS = 16_000_000
 
 
@@ -85,6 +87,26 @@ def _envelope(x, rate, seconds):
     count = len(x) // size
     blocks = x[:count*size].reshape(count, size)
     return (np.arange(count) + .5)*size/rate, np.sqrt(np.mean(blocks**2, axis=1)), size/rate
+
+
+def _file_window_levels(x, rate):
+    early, late = (0.10, 0.25), (0.55, 0.70)
+    shifts = (-0.02, 0.0, 0.02)
+    result = {'reference': 'file start', 'earlySeconds': list(early), 'lateSeconds': list(late)}
+    if len(x) < round((late[1] + max(shifts)) * rate):
+        return {**result, 'status': 'unavailable', 'reason': 'incomplete time windows'}
+    observations = []
+    for shift in shifts:
+        levels = []
+        for begin, end in (early, late):
+            window = x[round((begin+shift)*rate):round((end+shift)*rate)]
+            power = np.mean(window**2)
+            if power == 0:
+                return {**result, 'status': 'unavailable', 'reason': 'silent time window'}
+            levels.append(float(10*np.log10(power)))
+        observations.append({'shiftSeconds': shift, 'earlyDbfs': levels[0],
+                             'lateDbfs': levels[1], 'changeDb': levels[1]-levels[0]})
+    return {**result, 'status': 'measured', 'observations': observations}
 
 
 def _decay(times, envelope, start, end):
@@ -241,9 +263,10 @@ def analyze_note(samples, rate, conditions, *, rendered_rate=None, config=None):
             'decay': {'envelopeResolutionSeconds': decay_step,
                       'early': _decay(decay_times, decay_envelope, decay_start, middle),
                       'late': _decay(decay_times, decay_envelope, middle, sustain_end-decay_step/2)},
+            'fileWindowLevels': _file_window_levels(x, rate),
             'levels': {'rmsDbfs': _db(np.sqrt(np.mean(x*x))),
                        'peakDbfs': _db(np.max(np.abs(x))),
-                       'integratedLufs': None, 'lufsReason': 'RMS is not BS.1770 perceptual loudness'},
+                       **integrated_loudness(x, rate)},
             'spectralCentroidHz': centroid,
             'beating': _beating(segment, rate, reference_f0), 'release': release_result, 'noise': noise,
             'uncertainty': ['FFT padding interpolates peaks; it creates neither bandwidth nor observation time.',
