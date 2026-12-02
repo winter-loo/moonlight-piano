@@ -29,12 +29,15 @@ pub struct UnisonPartial<const N: usize> {
 pub struct FreeMotion<'a, const N: usize> {
     partial: &'a mut UnisonPartial<N>,
     midpoint: [f64; N],
+    pub contact_position_before_m: f64,
     pub contact_position_after_m: f64,
     pub contact_compliance_m_per_n: f64,
 }
 
 #[derive(Default, Debug)]
 pub struct StepWork {
+    pub stored_joules: f64,
+    pub contact_position_m: f64,
     pub applied_joules: f64,
     pub string_loss_joules: f64,
     pub bridge_loss_joules: f64,
@@ -147,14 +150,17 @@ impl<const N: usize> UnisonPartial<N> {
             bridge_velocity += a.bridge * *v;
         }
         let bridge_force = self.bridge_factor * bridge_velocity;
+        let mut before = 0.0;
         let mut after = 0.0;
         for (i, v) in midpoint.iter_mut().enumerate() {
             let a = &self.axes[i];
             *v -= a.bridge_scale * bridge_force;
+            before += a.hammer * self.position[i];
             after += a.hammer * (self.position[i] + self.h * *v);
         }
         FreeMotion {
             midpoint,
+            contact_position_before_m: before,
             contact_position_after_m: after,
             contact_compliance_m_per_n: self.contact_compliance,
             partial: self,
@@ -183,6 +189,10 @@ impl<const N: usize> FreeMotion<'_, N> {
             let midpoint = free_v + a.force_scale * hammer_force_n;
             self.partial.position[i] += self.partial.h * midpoint;
             self.partial.velocity[i] = 2.0 * midpoint - self.partial.velocity[i];
+            work.contact_position_m += a.hammer * self.partial.position[i];
+            work.stored_joules += 0.5
+                * (a.mass * self.partial.velocity[i] * self.partial.velocity[i]
+                    + a.stiffness * self.partial.position[i] * self.partial.position[i]);
             work.applied_joules += self.partial.h * a.hammer * hammer_force_n * midpoint;
             work.string_loss_joules += self.partial.h * a.resistance * midpoint * midpoint;
             bridge_velocity += a.bridge * midpoint;

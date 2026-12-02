@@ -81,8 +81,14 @@ impl<const N: usize> StringGroup<N> {
         width: f64,
         tuning_changed: bool,
     ) -> f64 {
-        if action.move_damper() || tuning_changed {
+        let damping_changed = action.move_damper();
+        if tuning_changed {
             action.diagnostics.tuning_work_joules += self.retune(width, action.damper_lift);
+        } else if damping_changed {
+            let depth = 1.0 - action.damper_lift;
+            for p in self.partials.iter_mut().flatten() {
+                p.model.set_damper_rate(p.damper_rate * depth * depth);
+            }
         }
         if !sounded {
             return 0.0;
@@ -92,30 +98,30 @@ impl<const N: usize> StringGroup<N> {
         }
         let h = action.step_seconds;
         for _ in 0..HAMMER_SUBSTEPS {
-            let compression = action.hammer_position - self.position();
+            let mut before = 0.0;
             let mut free_position = 0.0;
             let mut compliance = 0.5 * h * h / action.hammer_parameters.mass_kg;
             let motions = self.partials.each_mut().map(|p| {
                 p.as_mut().map(|p| {
                     let motion = p.model.free_motion();
+                    before += motion.contact_position_before_m;
                     free_position += motion.contact_position_after_m;
                     compliance += motion.contact_compliance_m_per_n;
                     motion
                 })
             });
+            let compression = action.hammer_position - before;
             let force = action.advance_hammer(compression, free_position, compliance);
+            let mut energy = 0.0;
+            let mut position = 0.0;
             for motion in motions.into_iter().flatten() {
                 let work = motion.advance(force);
+                position += work.contact_position_m;
+                energy += work.stored_joules;
                 action.diagnostics.dissipated_energy_joules +=
                     work.string_loss_joules + work.bridge_loss_joules;
             }
-            let energy = self
-                .partials
-                .iter()
-                .flatten()
-                .flat_map(|p| p.model.coordinate_energies_j())
-                .sum();
-            action.finish_contact(compression, self.position(), energy, force);
+            action.finish_contact(compression, position, energy, force);
         }
         self.partials
             .iter()
