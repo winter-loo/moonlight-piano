@@ -64,3 +64,13 @@ The additional reference partials materially change the loud-strike output even 
 ~~~sh
 python scripts/review-full-keyboard.py --notes 108 --rates 44100 48000 --velocities 120 --reference --matched-band --output work/full-band-control
 ~~~
+
+## Silent receiver in the full-keyboard float output
+
+Using the ca7c16f Web engine, the fixed resonance gesture strikes C4, releases it at 0.35 s and compares a silently held C5 with the damped C5. The unstruck receiver reports zero hammer input in all eight runs. At 44.1 and 48 kHz the connected C5's sampled string energy in the 0.75–1.45 s tail reaches 1.33e−13 J when held, versus 3.84–3.88e−17 J when damped. The stereo float difference over this interval is 3.51e−8 RMS relative to full scale at both rates. Repeating both gestures with the board disconnected before the first strike yields zero receiver energy and bit-identical stereo output in the pair at both rates. This establishes measurable transfer through the full board. Its contribution at this gain is very weak and its perceptual equivalence remains open. [Paired float and mechanical measurements](c5-float-control.json)
+
+After building the Web audio WASM, run:
+
+~~~sh
+node scripts/review-keyboard-receiver.mjs
+~~~

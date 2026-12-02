@@ -1,0 +1,84 @@
+{
+  "wasmSha256": "2ce6c51d1fd9e3e2ffcdeed11a0ba137408c9d4a7e53696601196a13c01bd280",
+  "gestureSha256": "063364bad2afb923b897d09430403f8bcf186a5c1112bcb10ac729d3d47a357d",
+  "seed": 17,
+  "blockFrames": 128,
+  "tailWindowSeconds": [
+    0.75,
+    1.45
+  ],
+  "rows": [
+    {
+      "rate": 44100,
+      "connected": false,
+      "damped": {
+        "receiverPeakJ": 0,
+        "receiverTailPeakJ": 0,
+        "receiverInputJ": 0,
+        "balanceErrorJ": 3.6502051381503975e-14
+      },
+      "held": {
+        "receiverPeakJ": 0,
+        "receiverTailPeakJ": 0,
+        "receiverInputJ": 0,
+        "balanceErrorJ": 3.6502051381503975e-14
+      },
+      "peakDifference": 0,
+      "tailDifferenceRms": 0
+    },
+    {
+      "rate": 44100,
+      "connected": true,
+      "damped": {
+        "receiverPeakJ": 1.0315516439002171e-14,
+        "receiverTailPeakJ": 3.876445732710108e-17,
+        "receiverInputJ": 0,
+        "balanceErrorJ": 3.649046985548407e-14
+      },
+      "held": {
+        "receiverPeakJ": 2.7059493041591006e-13,
+        "receiverTailPeakJ": 1.333303158441341e-13,
+        "receiverInputJ": 0,
+        "balanceErrorJ": 3.6490469939374356e-14
+      },
+      "peakDifference": 2.365268301218748e-7,
+      "tailDifferenceRms": 3.5138931123170405e-8
+    },
+    {
+      "rate": 48000,
+      "connected": false,
+      "damped": {
+        "receiverPeakJ": 0,
+        "receiverTailPeakJ": 0,
+        "receiverInputJ": 0,
+        "balanceErrorJ": 5.345550391222531e-14
+      },
+      "held": {
+        "receiverPeakJ": 0,
+        "receiverTailPeakJ": 0,
+        "receiverInputJ": 0,
+        "balanceErrorJ": 5.345550391222531e-14
+      },
+      "peakDifference": 0,
+      "tailDifferenceRms": 0
+    },
+    {
+      "rate": 48000,
+      "connected": true,
+      "damped": {
+        "receiverPeakJ": 1.0292509812653912e-14,
+        "receiverTailPeakJ": 3.8387114737473175e-17,
+        "receiverInputJ": 0,
+        "balanceErrorJ": 5.34220654467495e-14
+      },
+      "held": {
+        "receiverPeakJ": 2.7045376499133994e-13,
+        "receiverTailPeakJ": 1.3318004812142666e-13,
+        "receiverInputJ": 0,
+        "balanceErrorJ": 5.342206545907726e-14
+      },
+      "peakDifference": 2.3649772629141808e-7,
+      "tailDifferenceRms": 3.513654640521102e-8
+    }
+  ]
+}
