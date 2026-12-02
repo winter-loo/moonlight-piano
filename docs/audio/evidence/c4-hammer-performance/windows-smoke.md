@@ -44,3 +44,19 @@ python scripts/check-realtime-report.py work/realtime/windows-observation.json -
 | `win-short-experiment.json` | `7ff44bee20cb8dc96426ae8c7b4017b0239825f414a41f1e9d1503221280d26e` |
 | `win-paired-original.json` | `946039c9e64bd46005b7814e247be49d208ae80c7c839e5d410f68cef0de3024` |
 | `win-paired-experiment.json` | `af6dc9da165427d2178b7718c6d2c950254fdba26c030a6875aef7558322e7e8` |
+
+## Per-callback thread cycle observations
+
+On the same shared laptop, revision 9a23d6b added an optional host-side trace of the current Windows thread's CPU cycles around each render. The wall-clock timer stays immediately around the DSP call. A separate array stores one cycle delta per measured block, and the CSV is written after each case. The ordinary benchmark still runs without instrumentation. The diagnostic used the host's available eight logical processors; a full-keyboard offline scan was active. [Windows counter semantics](https://learn.microsoft.com/en-us/windows/win32/api/realtimeapiset/nf-realtimeapiset-querythreadcycletime)
+
+| Run order | Blocks per case | Misses across eight cases | Largest wall-time / period |
+| --- | ---: | ---: | ---: |
+| Ordinary | 4,096 | 0 | 0.695 |
+| With thread counter | 4,096 | 0 | 0.573 |
+| With thread counter | 4,096 | 0 | 0.363 |
+| Ordinary | 4,096 | 0 | 0.355 |
+| With thread counter | 100,000 | 9 | 1.965 |
+
+All four short runs passed the absolute checker and produced identical per-case DSP checksums. The 800,000-callback run failed. Eight of its nine misses occurred on tail blocks, one on the attack/reset block. Compared with on-time callbacks in the same rate, block size and 32-block scene phase, two misses had cycle counts at or below the on-time 99th percentile. The largest wall miss (44.1 kHz, 64 frames) took 83.62 times its phase median in wall time but counted 1.51 times the phase median in CPU cycles. Cycle counts cannot establish the duration or cause of an interruption. The earlier 1,006-miss observation also remains part of the device history.
+
+[Ordered traces, reports, checker results, device conditions and analysis](windows-thread-cycle-traces.zip). To reproduce the long run, use `moonlight-bench --mode smoke --blocks 100000 --device-id DEVICE --output report.json --windows-cycle-trace trace.csv` with the benchmark revision in `MOONLIGHT_SOURCE_REVISION`. The checker keeps instrumented and ordinary dedicated comparisons separate. Run `python summarize.py DIRECTORY` on the extracted files to check all percentiles against ordered wall times and compare missed blocks with on-time peers at the same scene phase.
