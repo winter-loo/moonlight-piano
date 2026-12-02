@@ -19,7 +19,7 @@ if actual != expected:
 # The render wrappers borrow buffers, update fixed-size state and map errors.
 # The three concrete render entry points are checked in the independent object audit.
 expected_wrapper_sha256 = '76e9cc55ecb94f5a2fc544892fefb545d8738bfa9e8c4ddce21c14a7d6244ed2'
-if hashlib.sha256((source/'lib.rs').read_bytes()).hexdigest() != expected_wrapper_sha256:
+if hashlib.sha256((source/'lib.rs').read_bytes().replace(b'\r\n', b'\n')).hexdigest() != expected_wrapper_sha256:
     raise SystemExit('Public render wrapper changed: re-audit call closure and allocation/error paths')
 for filename in ('realtime.rs', 'basic.rs', 'unison.rs', '../../moonlight-physics/src/unison/state.rs'):
     text = (source / filename).read_text()
