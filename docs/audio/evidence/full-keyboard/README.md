@@ -456,3 +456,18 @@ On the three check keys, the 0.60 trial reduced central-window mean broadband er
 [All 36 trials, shifts, file hashes, scores and reproduction scripts](held-treble-decay-fit.zip). Reproduce the reference JSON using the #75 measurement command. From that analysis checkout, run the archived `treble_fit.py PACK RENDERER SOURCE_JSON OUTPUT_DIR` with the 6e8baf8 development pack and its release-mode offline renderer. Then run `score_treble.py OUTPUT_DIR/review.json SOURCE_JSON scores.json`. These recordings are calibration material by Beici Liang, *Dataset for Analysing Effects of Piano Pedalling Techniques*, Zenodo, 2019, CC BY 4.0. [Dataset](https://doi.org/10.5281/zenodo.3242149) · [Registered comparison](https://github.com/winter-loo/moonlight-piano/pull/58#issuecomment-7350991107)
 
 To reconstruct the playable pack, run `python fixtures/physical-keyboard/generate.py` from the repository root. The generator reads the [calibrated 50 N/m attachments, C4 damper anchor and 88 unloaded tuning values in MIDI order](../../../../fixtures/physical-keyboard/elastic-calibration.json). The release-fit and loaded-tuning archives above document those inputs. The normalized SHA-256 of this revision is `9429675cc3d8d7a04a559c7528f1aaf04497322899bae8ad7297c2ab8f1aaf8f`.
+
+### Independent decay on the two string polarizations
+
+The strings already support two transverse polarizations. Four further runs combined a primary loss-time multiplier of 0.45 or 0.60 with secondary/primary decay ratios of 2 or 3, blending from the playable settings between C5 and C6. The hammer and bridge directions stayed fixed. As registered, selection used both 0.54–0.72 s and 1.25–1.40 s relative to 0.10–0.25 s, in both bands on keys 84/92/100. The 0.60/3 candidate had the lowest mean absolute error (4.044 dB, playable baseline 10.840 dB). Its pack hash is `6f41a65a9790c3a7c6ca2267126d816fc022d007dee79faa36dd0e7fa74ca70a`.
+
+| Central-window mean absolute error on separate keys 88/96/104 | Playable | Common 0.60 | Two polarizations 0.60/3 |
+| --- | ---: | ---: | ---: |
+| 0.54–0.72 s, broadband | 13.46 dB | 10.84 dB | 10.39 dB |
+| 0.54–0.72 s, fundamental band | 15.36 dB | 12.68 dB | 12.29 dB |
+| 1.25–1.40 s, broadband | 7.89 dB | 11.74 dB | 5.89 dB |
+| 1.25–1.40 s, fundamental band | 10.09 dB | 13.76 dB | 8.45 dB |
+
+Eleven of the twelve check-key mean errors across both windows, both bands and all three offsets declined versus the playable pack. The +25 ms fundamental-band tail worsened from 10.047 to 10.077 dB. In the central window the C7 fundamental-band decay missed the earlier measured loss by 23.4 dB, while E6 lost 14.6 dB too much in the later window. The full-keyboard scan of the selected candidate includes extrapolation above MIDI 104.
+
+[All 24 new renders, acoustic measurements, pack and PCM hashes, scoring and reproduction code](held-treble-polarizations.zip). Run `polarization_fit.py` with the same arguments as `treble_fit.py` above. Supply the #75 checkout in `PYTHONPATH` for the recorded-window analysis. Run `score_polarization.py ORIGINAL_REVIEW NEW_REVIEW SOURCE_JSON SCORES_JSON` using the measured single-loss controls from the preceding archive. [Registered comparison](https://github.com/winter-loo/moonlight-piano/pull/58#issuecomment-7351977880)
