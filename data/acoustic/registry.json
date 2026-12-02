@@ -1454,6 +1454,106 @@
           }
         }
       ]
+    },
+    {
+      "id": "qmul-chopin-continuous-pedal",
+      "title": "Synchronized continuous sustain pedal and stereo Chopin passage",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Beici Liang",
+        "instrument": "Yamaha baby grand at Queen Mary University of London",
+        "canonicalUrl": "https://doi.org/10.5281/zenodo.3237929",
+        "distributionRepository": "Zenodo",
+        "distributionDoi": "10.5281/zenodo.3237929"
+      },
+      "retrievedAt": "2026-12-02",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license",
+        "attribution": "Beici Liang, Dataset for Evaluating Pedalling Techniques Recognition Using Gesture Data, Zenodo (2018), DOI 10.5281/zenodo.3237929, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Register the Op. 28 No. 7 passage audio, synchronous pedal trajectory and performer-task labels from the reviewed archive members.",
+        "Compare measured sensor values and stereo levels on the shared 20 ms grid; keep the partial last window separate.",
+        "Use this performance only for calibration. Keep the raw audio and sensor samples outside Git."
+      ],
+      "assets": [
+        {
+          "id": "license",
+          "kind": "text",
+          "role": "license-evidence",
+          "fileName": "deposit.xml",
+          "url": "https://zenodo.org/records/3237929/export/datacite-xml",
+          "expectedBytes": 3351,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "ced8fcfaa63dd1477b1284adafca88893e08e9f6",
+            "sha256": "f234d72df68a51236ace272849dc6be68040bbd2889178ceb413fa003654c321"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "sensor",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "pedal-data.zipentry",
+          "url": "https://zenodo.org/records/3237929/files/pedal-data.zip?bytes=9599067-11051256",
+          "expectedBytes": 1452190,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "6a70379c5435befb7ab214fc5720d6670a80ab9c",
+            "sha256": "c758919490d60670078f0b32b1ab38ebbd6744ea74d6f59b701bd7ae500a1e5a"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 9599067,
+            "totalBytes": 44103119
+          }
+        },
+        {
+          "id": "audio",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "audio-data.zipentry",
+          "url": "https://zenodo.org/records/3237929/files/audio-data.zip?bytes=94521879-100436226",
+          "expectedBytes": 5914348,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a5d02181490a87bcbfd5ac03b1dca56ad9edcd73",
+            "sha256": "13eb3c055900619b3711cd43edf0e5abcc7dd8c404ebfa286e0387177df346a9"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 94521879,
+            "totalBytes": 175141290
+          }
+        },
+        {
+          "id": "labels",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "pedal-label.zipentry",
+          "url": "https://zenodo.org/records/3237929/files/pedal-label.zip?bytes=3306-3606",
+          "expectedBytes": 301,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "3bcd3b2ad355bc443ccad46f3e88a5a7841c9104",
+            "sha256": "4483c183a57de7ec3fa72741d613e9c2f76339202317598867ec11fd0c4a153c"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 3306,
+            "totalBytes": 7177
+          }
+        }
+      ]
     }
   ]
 }

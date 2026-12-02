@@ -4,12 +4,11 @@ import hashlib
 import io
 import json
 from pathlib import Path
-import struct
-import zlib
 
 import numpy as np
 
 from .disklavier import ROOT, verified_source
+from .zip_member import read_member
 
 SOURCE = "plath-concert-grand-c4"
 RATE = 50_000
@@ -18,28 +17,13 @@ WINDOWS = {"background": (-0.27, -0.15), "early": (0.10, 0.25), "late": (1.80, 2
 COLUMNS = "Time [s];Kistler 9722A500 [N];PCB 352C23 [m/s^2];HSU 3.2 left [Pa];HSU 3.2 right [Pa]"
 
 
-def member(path):
-    raw = path.read_bytes()
-    signature, _, flags, method, _, _, crc, compressed, size, name_size, extra_size = struct.unpack_from(
-        "<I5H3I2H", raw)
-    start = 30 + name_size + extra_size
-    name = raw[30:30+name_size].decode("ascii")
-    if (signature != 0x04034B50 or flags & 9 or method != 8 or name != path.stem
-            or compressed != len(raw)-start or size > 20_000_000):
-        raise ValueError(f"unexpected ZIP member header in {path.name}")
-    stream = zlib.decompressobj(-15)
-    plain = stream.decompress(raw[start:], size + 1)
-    if len(plain) != size or not stream.eof or stream.unused_data or zlib.crc32(plain) != crc:
-        raise ValueError(f"incomplete or corrupt member {name}")
-    return plain
-
-
 def measure_take(take, paths):
-    header = member(paths[f"c4-{take}-txt"]).decode("utf8")
+    stem = f"D1_PROD07_40__0000_M{take}"
+    header = read_member(paths[f"c4-{take}-txt"], stem+".txt", 8192).decode("utf8")
     if any(value not in header for value in ("50.0 kHz", "262144 [4 channels each]", "286.72 ms",
                                               "Kistler 9722A500", "PCB 352C23", "HSU 3.2 left", "HSU 3.2 right")):
         raise ValueError("inconsistent instrument header")
-    csv = io.BytesIO(member(paths[f"c4-{take}-csv"]))
+    csv = io.BytesIO(read_member(paths[f"c4-{take}-csv"], stem+".csv", 20_000_000))
     if csv.readline().decode("ascii").strip() != COLUMNS:
         raise ValueError("unrecognized measurement channels or units")
     data = np.loadtxt(csv, delimiter=";")

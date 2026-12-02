@@ -189,12 +189,9 @@ sealed test assignments follow the [data registry](acoustic-data-registry.md).
 
 The public [Disklavier single-note corpus](https://www.kaggle.com/datasets/riccardosimionato/pianorecordingssinglenotes)
 uses CC BY-SA 4.0 and requires the registry's separate clearance for commercial
-fitting. The [QMUL pedal corpus](https://zenodo.org/records/3237929) provides
-synchronized gesture data and CC BY 4.0 audio of performed Chopin passages.
-Its public manifest describes passages, with no matched isolated-note pair.
+fitting. The QMUL continuous-pedal study below uses one synchronized Chopin passage.
 The [Fraunhofer multi-position corpus](https://www.idmt.fraunhofer.de/en/publications/datasets/piano-mm.html)
-uses CC BY-NC-ND 4.0 for evaluation. These sources have not been ingested into
-the fitting pipeline.
+uses CC BY-NC-ND 4.0 for evaluation. The Fraunhofer and BY-SA sources remain outside the fitting pipeline.
 
 ## What is measured
 
@@ -410,3 +407,19 @@ Niko Plath recorded the key/key-bed impact force, acceleration normal to the sou
 Changes compare RMS levels at 1.80–2.00 s with 0.10–0.25 s on the source trigger clock. Peak absolute force uses ±30 ms around that trigger. The report also retains the background window at −0.27 to −0.15 s and all channel levels in physical units. Across these takes the bridge and ear channels have measurably different decay. The force transducer measures key/key-bed impact. Hammer velocity, string contact force, pedal travel and an audience-position microphone remain unmeasured in these records.
 
 Run `node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-c4`, then `python -m tools.acoustics.plath`. CI publishes `reference-plath-c4.json` with the per-take data and input hashes.
+
+## Continuous physical pedal gesture synchronized with piano audio
+
+Beici Liang recorded the sustain pedal sensor and stereo performance of Chopin’s Op. 28 No. 7 on a Yamaha baby grand. The selected recording contains 1,391,424 audio frames at 44.1 kHz and 695,712 sensor samples at 22.05 kHz over the same 31.552 seconds. The performance, continuous sensor data and publisher's five pedal-depth labels share a calibration assignment. [Original data and CC BY 4.0 license](https://doi.org/10.5281/zenodo.3237929)
+
+| Publisher pedal label | Complete 20 ms windows | Median window-mean sensor value | 10th–90th percentile |
+| --- | ---: | ---: | ---: |
+| None | 266 | 417.37 | 401.51–420.69 |
+| Quarter | 141 | 308.30 | 300.20–323.32 |
+| Half | 822 | 290.87 | 279.93–318.96 |
+| Three-quarter | 255 | 276.11 | 274.38–295.04 |
+| Full | 93 | 258.53 | 256.26–281.99 |
+
+The measured values decrease as the pedal moves down. Adjacent label distributions overlap, especially quarter and half pedal. The last 255 sensor samples (11.6 ms) have a publisher label and are excluded from complete-window statistics. The report retains the sensor trajectory and left/right audio RMS at 20 ms resolution, plus the sensor readings around all 32 annotated label changes. The sensor's published units do not establish millimetres of pedal or damper travel. Notes and dynamics change during the passage, which limits attribution of stereo-level differences to the pedal.
+
+Run `node scripts/acoustic-data-registry.mjs ingest --source qmul-chopin-continuous-pedal`, then `python -m tools.acoustics.qmul_gesture`. CI publishes `reference-qmul-gesture.json` with timing, hashes, tool versions and per-window measurements.

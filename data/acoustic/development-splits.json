@@ -44,7 +44,10 @@
       "plath-concert-grand-c4:c4-0001-csv",
       "plath-concert-grand-c4:c4-0001-txt",
       "plath-concert-grand-c4:c4-0002-csv",
-      "plath-concert-grand-c4:c4-0002-txt"
+      "plath-concert-grand-c4:c4-0002-txt",
+      "qmul-chopin-continuous-pedal:sensor",
+      "qmul-chopin-continuous-pedal:audio",
+      "qmul-chopin-continuous-pedal:labels"
     ],
     "developmentValidation": [],
     "crossPianoValidation": [

@@ -86,6 +86,8 @@ jobs:
           python3 -m tools.acoustics.disklavier_repetitions
           node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-c4
           python3 -m tools.acoustics.plath
+          node scripts/acoustic-data-registry.mjs ingest --source qmul-chopin-continuous-pedal
+          python3 -m tools.acoustics.qmul_gesture
           test -z "$(git ls-files -- work/acoustic-data/raw work/acoustic-analysis/fixtures)"
       - name: Record checkout identity without rewriting source
         run: |
