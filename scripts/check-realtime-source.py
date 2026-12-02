@@ -22,9 +22,9 @@ if actual != expected:
 # module contains type declarations only. Render methods borrow the elements.
 # capture.rs allocates fixed column histories at startup. Control points use fixed-size stack geometry.
 audited_setup = {
-    'capture.rs': '008043d0ae64bf839bcfcdd520a3f4911a34f7987300fc73c8582bc4ba9075e7',
+    'capture.rs': 'd3a4cd6f0fe2cab34906660f456794148fef0db170d4b0d646d4ec46fe127680',
     'lib.rs': '3e3376c0628e3afd0a424afb1b8cf4dc56cd07fe7b330810eaa9d12e66cdf558',
-    'unison/storage.rs': 'b5d5b56195140d25b63c25b861f08f98e198e2075bac5b433e8d21588dbfb0a9',
+    'unison/storage.rs': '1a8318fcd25878e86ee43bfe87d48a0da8d2ecaacdf5fd5d8aa085c251698386',
 }
 for filename, expected_hash in audited_setup.items():
     content = (source / filename).read_bytes().replace(b'\r\n', b'\n')

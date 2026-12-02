@@ -139,6 +139,7 @@ pub(crate) fn prepare<const P: usize>(
         cursor: 0,
         remaining: 0,
         rate,
+        directional: matches!(pose.layout, CaptureLayout::XyCardioid { .. }),
     })
 }
 
@@ -147,7 +148,8 @@ pub(crate) fn advance_to(
     pose: CapturePose,
     frames: u32,
 ) -> Result<(), ProcessError> {
-    if frames == 0 {
+    if frames == 0 || capture.directional != matches!(pose.layout, CaptureLayout::XyCardioid { .. })
+    {
         return Err(ProcessError::UnsupportedControl);
     }
     let targets = paths(capture.rate, pose)?;

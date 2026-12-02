@@ -51,4 +51,5 @@ pub struct DryCapture {
     pub cursor: usize,
     pub remaining: u32,
     pub rate: u32,
+    pub directional: bool,
 }

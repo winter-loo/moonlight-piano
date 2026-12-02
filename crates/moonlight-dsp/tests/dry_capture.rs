@@ -81,6 +81,11 @@ fn receiver_motion_reuses_source_history_and_preserves_the_vibrating_state() {
     }
     let (before, bytes) = moving.capture_info().unwrap();
     assert!(moving.move_capture_to(target, 1).is_err());
+    let wrong_layout = CapturePose {
+        layout: CaptureLayout::XyCardioid { aim_m: [0.; 3] },
+        ..target
+    };
+    assert!(moving.move_capture_to(wrong_layout, 512).is_err());
     assert_eq!(moving.capture_info(), Some((before, bytes)));
     moving.move_capture_to(target, 512).unwrap();
     let mut transit = [0.; 256];
