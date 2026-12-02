@@ -19,13 +19,18 @@ before(async () => {
 });
 after(async () => { if (temporary) await rm(temporary, { recursive: true, force: true }); });
 
-for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison-octave", "moonlight_unison_init"]]) {
+for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison-octave", "moonlight_unison_init"], ["board-octave", "moonlight_board_init"]]) {
   for (const rate of [44_100, 48_000]) {
     test(`polyphonic ${pack} matches native offline bounce at ${rate} Hz`, async () => {
       const events = score.map(([tick, type, note, value]) => [Math.round(Number(tick)*rate/48000), type, Number(note), Number(value)]);
-      if (pack === "unison-octave") {
+      if (pack !== "middle-octave") {
         for (const [seconds, width] of [[0.20, 0], [0.32, 0.5], [1.05, 2], [1.053, 1.7], [3.0, 1]]) {
           events.push([Math.round(seconds * rate), "unison_width", 0, width]);
+        }
+        if (pack === "board-octave") {
+          for (const [seconds, amount] of [[0.22, 0], [0.56, 1], [2.04, 0.4], [2.052, 0.8]]) {
+            events.push([Math.round(seconds * rate), "board_coupling", 0, amount]);
+          }
         }
         events.sort((a, b) => a[0] - b[0]);
       }
@@ -65,7 +70,10 @@ async function render(module, backend, events, rate, block, native, init) {
   const view = new DataView(api.memory.buffer);
   const output = api.moonlight_output_buffer_ptr();
   const eventPtr = api.moonlight_event_buffer_ptr();
-  const pcm = new Float32Array(rate * 5);
+  const channels = native.readUInt16LE(22);
+  assert.equal(channels, init === "moonlight_board_init" ? 2 : 1);
+  assert.equal(native.length, 44 + 2 * channels * rate * 5);
+  const pcm = new Float32Array(rate * 5 * channels);
   let cursor = 0, peak = 0, maxDifference = 0, activePeak = 0;
   for (let start = 0; start < rate*5; start += block) {
     const frames = Math.min(block, rate*5-start);
@@ -74,7 +82,7 @@ async function render(module, backend, events, rate, block, native, init) {
       const [frame, type, note, value] = events[cursor++];
       const ptr = eventPtr + 16*count++;
       view.setUint32(ptr, frame-start, true);
-      view.setUint32(ptr+4, {note_on:1, note_off:2, sustain:4, unison_width:5}[type], true);
+      view.setUint32(ptr+4, {note_on:1, note_off:2, sustain:4, unison_width:5, board_coupling:6}[type], true);
       view.setUint32(ptr+8, note, true);
       view.setFloat32(ptr+12, value, true);
     }
@@ -82,12 +90,15 @@ async function render(module, backend, events, rate, block, native, init) {
     assert.equal(view.buffer, api.memory.buffer);
     activePeak = Math.max(activePeak, view.getUint32(api.moonlight_active_voices_ptr(), true));
     for (let i = 0; i < frames; i++) {
-      const sample = view.getFloat32(output+4*i, true);
-      assert.ok(Number.isFinite(sample));
-      pcm[start+i] = sample;
-      const offline = native.readInt16LE(44+2*(start+i))/32767;
-      maxDifference = Math.max(maxDifference, Math.abs(sample-offline));
-      peak = Math.max(peak, Math.abs(sample));
+      for (let channel = 0; channel < channels; channel++) {
+        const sample = view.getFloat32(output + 4 * (channel * 16384 + i), true);
+        assert.ok(Number.isFinite(sample));
+        const index = channels * (start + i) + channel;
+        pcm[index] = sample;
+        const offline = native.readInt16LE(44 + 2 * index)/32767;
+        maxDifference = Math.max(maxDifference, Math.abs(sample-offline));
+        peak = Math.max(peak, Math.abs(sample));
+      }
     }
   }
   assert.equal(cursor, events.length);

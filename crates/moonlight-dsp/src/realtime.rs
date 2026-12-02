@@ -141,6 +141,7 @@ pub struct HammerDiagnostics {
     pub dissipated_energy_joules: f64,
     pub input_energy_joules: f64,
     pub tuning_work_joules: f64,
+    pub bridge_work_joules: f64,
     pub max_energy_error_joules: f64,
     pub contact_count: u32,
     pub in_contact: bool,
@@ -152,6 +153,7 @@ pub enum PianoEventKind {
     NoteOff { note: u8, release_velocity: f32 },
     Sustain { position: f32 },
     UnisonWidth { width: f32 },
+    BoardCoupling { amount: f32 },
     Reset,
 }
 
@@ -171,6 +173,7 @@ pub struct BlockReport {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum RenderError {
+    ChannelLengthMismatch,
     EmptyOutput,
     BlockTooLarge,
     TooManyEvents,
@@ -244,6 +247,19 @@ pub fn process_block(
     events: &[PianoEvent],
     output: &mut [f32],
 ) -> Result<BlockReport, RenderError> {
+    process_frames(instrument, start, events, output, |instrument, sample| {
+        *sample = instrument.render_frame() as f32;
+        sample.is_finite()
+    })
+}
+
+pub fn process_frames<I: RenderInstrument, T>(
+    instrument: &mut I,
+    start: u64,
+    events: &[PianoEvent],
+    output: &mut [T],
+    mut render: impl FnMut(&mut I, &mut T) -> bool,
+) -> Result<BlockReport, RenderError> {
     // Reject untrusted host sizes before loops, indexing, or state changes.
     if output.is_empty() {
         return Err(RenderError::EmptyOutput);
@@ -286,12 +302,10 @@ pub fn process_block(
                 applied_events += 1;
             }
         }
-        let rendered = instrument.render_frame() as f32;
-        if !rendered.is_finite() {
+        if !render(instrument, sample) {
             instrument.reset();
             return Err(RenderError::NonFiniteOutput);
         }
-        *sample = rendered;
     }
     Ok(BlockReport {
         start_frame: start,
@@ -310,7 +324,9 @@ impl KeyAction {
                 release_velocity,
             } => (note, release_velocity),
             PianoEventKind::Reset => return Ok(()),
-            PianoEventKind::UnisonWidth { .. } => return Err(RenderError::UnsupportedControl),
+            PianoEventKind::UnisonWidth { .. } | PianoEventKind::BoardCoupling { .. } => {
+                return Err(RenderError::UnsupportedControl)
+            }
             PianoEventKind::Sustain { position } => {
                 return if (0.0..=1.0).contains(&position) {
                     Ok(())
@@ -339,7 +355,7 @@ impl KeyAction {
                 self.key_down = false;
                 self.closing_speed = 20.0 + 60.0 * f64::from(release_velocity).clamp(0.0, 1.0);
             }
-            PianoEventKind::UnisonWidth { .. } => {}
+            PianoEventKind::UnisonWidth { .. } | PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),
             PianoEventKind::Sustain { position } => self.pedal_lift = f64::from(position),
         }
@@ -506,7 +522,8 @@ impl KeyAction {
         let error = self.diagnostics.total_energy_joules
             + self.diagnostics.dissipated_energy_joules
             - self.diagnostics.input_energy_joules
-            - self.diagnostics.tuning_work_joules;
+            - self.diagnostics.tuning_work_joules
+            - self.diagnostics.bridge_work_joules;
         let absolute_error = if error < 0.0 { -error } else { error };
         self.diagnostics.max_energy_error_joules =
             self.diagnostics.max_energy_error_joules.max(absolute_error);
@@ -749,7 +766,7 @@ impl RenderInstrument for KeyboardState {
                     self.sounded[index] |= self.keys[index].action.hammer_active;
                 }
             }
-            PianoEventKind::UnisonWidth { .. } => {}
+            PianoEventKind::UnisonWidth { .. } | PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),
             PianoEventKind::Sustain { .. } => {
                 for key in &mut self.keys {

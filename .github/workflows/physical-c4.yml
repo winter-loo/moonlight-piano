@@ -14,6 +14,7 @@ on:
       - "scripts/render-hammer-review.py"
       - "scripts/render-octave-review.py"
       - "scripts/review-unison.py"
+      - "scripts/review-soundboard.py"
       - "lib/audio/unison-comparison.json"
       - "fixtures/physical-octave/**"
       - "tools/acoustics/analysis.py"
@@ -30,6 +31,7 @@ on:
       - "scripts/render-hammer-review.py"
       - "scripts/render-octave-review.py"
       - "scripts/review-unison.py"
+      - "scripts/review-soundboard.py"
       - "lib/audio/unison-comparison.json"
       - "fixtures/physical-octave/**"
       - "tools/acoustics/analysis.py"
@@ -91,12 +93,16 @@ jobs:
             sudo apt-get install -y ffmpeg
           fi
           python3 scripts/review-unison.py --check-lab
+      - name: Render connected and disconnected stereo octave
+        run: python3 scripts/review-soundboard.py
       - name: Upload audible tracer and reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: physical-c4-${{ github.sha }}
           path: |
+            work/board-review/board-review.json
+            work/board-review/48000/*/octave-reference.wav
             work/octave-review/octave-review.json
             work/unison-review/unison-review.json
             work/unison-review/48000/*/held/octave-reference.wav

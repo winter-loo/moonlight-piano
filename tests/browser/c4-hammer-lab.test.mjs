@@ -40,7 +40,7 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
-  await page.goto(`${origin}/lab/engine`);
+  await page.goto(`${origin}/lab/engine`, { waitUntil: "networkidle" });
   await page.getByRole("combobox").selectOption("physical-c4");
   await page.getByRole("button", { name: "启动", exact: true }).click();
   const value = label => page.getByText(label, { exact: true }).locator("..").locator("dd");
@@ -110,6 +110,21 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
   await page.getByRole("button", { name: "宽", exact: true }).click();
   assert.equal(await page.getByRole("slider", { name: /调谐倍率/ }).inputValue(), "2");
   await page.getByRole("button", { name: /等响度试听 A4/ }).click();
+  assert.equal(await value("queue overflow").innerText(), "0");
+
+  await engineSelector.selectOption("physical-board");
+  await waitValue("就绪", "是");
+  await page.getByRole("button", { name: "C 大三和弦", exact: true }).click();
+  await page.waitForFunction(() => {
+    const field = Array.from(document.querySelectorAll("dt")).find(node => node.textContent === "音板储能");
+    return Number.parseFloat(field?.nextElementSibling?.textContent) > 0 && document.querySelectorAll("meter").length === 9;
+  });
+  assert.equal(await value("振动模态").innerText(), "9 / 9");
+  await page.getByRole("button", {name: "同一和弦 · 断开琴桥"}).click();
+  await waitValue("振动模态", "0 / 9");
+  await waitValue("活动 voice", "6");
+  await page.getByRole("button", {name: "同一和弦 · 接通琴桥"}).click();
+  await waitValue("振动模态", "9 / 9");
   assert.equal(await value("queue overflow").innerText(), "0");
 
   // Switching back preserves the accepted default engine's controls.

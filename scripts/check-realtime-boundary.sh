@@ -7,6 +7,7 @@ cat > work/realtime/audit.rs <<'RUST'
 #![no_std]
 extern crate self as moonlight_physics;
 #[path="../../crates/moonlight-physics/src/unison/state.rs"] pub mod unison;
+#[path="../../crates/moonlight-physics/src/soundboard/state.rs"] pub mod soundboard;
 #[path="../../crates/moonlight-dsp/src/realtime.rs"] pub mod realtime;
 #[path="../../crates/moonlight-dsp/src/unison.rs"] pub mod unison_keyboard;
 RUST

@@ -4,14 +4,16 @@ from pathlib import Path
 
 
 def check(defined, undefined):
-    for renderer in ('RealtimeState', 'KeyboardState', 'UnisonKeyboard'):
+    for renderer, entry in [('RealtimeState', 'process_block'), ('KeyboardState', 'process_block'),
+                            ('UnisonKeyboard', 'process_block'), ('BoardKeyboard', 'process_block'),
+                            ('BoardKeyboard', 'process_stereo_block')]:
         retained = any(
             len(fields := line.split()) >= 3 and fields[1] == 'T'
-            and renderer in line and 'process_block' in line
+            and renderer in line and entry in line
             for line in defined.splitlines()
         )
         if not retained:
-            raise ValueError(f'production render symbol missing for {renderer}; refusing a partial audit')
+            raise ValueError(f'production render symbol missing for {renderer}.{entry}; refusing a partial audit')
     allowed = {'memset', 'memcpy', 'memmove'}
     for line in undefined.splitlines():
         fields = line.split()
