@@ -139,7 +139,10 @@ def main():
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT/"target")).resolve()
     probe = target/"release/examples"/("full_keyboard_probe.exe" if sys.platform=="win32" else "full_keyboard_probe")
     binary_hash = hashlib.sha256(probe.read_bytes()).hexdigest()
-    directory = args.output.resolve() / binary_hash
+    capture_hash = binary_hash
+    if args.model is not None:
+        capture_hash = hashlib.sha256(bytes.fromhex(binary_hash + model_hash)).hexdigest()
+    directory = args.output.resolve() / capture_hash
     directory.mkdir(parents=True, exist_ok=True)
     if source.read_text(encoding="utf-8").encode("utf-8") != model_text:
         raise ValueError("Model changed during probe compilation")
@@ -155,8 +158,6 @@ def main():
         raise ValueError("Cached probe hash mismatch")
     pack = None
     if args.model is not None:
-        directory = directory / model_hash
-        directory.mkdir(exist_ok=True)
         pack = directory / "model.mlpiano"
         if not pack.exists():
             with tempfile.TemporaryDirectory(dir=directory) as staging:
@@ -167,7 +168,7 @@ def main():
             raise ValueError("Cached model hash mismatch")
     rows = []
     path = args.output/"report.json"
-    report = {"modelSha256":model_hash, "probeSha256":binary_hash, "seed":17,
+    report = {"modelSha256":model_hash, "probeSha256":binary_hash, "captureDirectory":capture_hash, "seed":17,
               "fundamentalWindowSeconds":[0.1,0.7], "releaseSeconds":0.75,
               "requestedRates":args.rates, "requestedNotes":args.notes,
               "requestedVelocities":sorted(set(args.velocities)), "fullBandReference":args.reference,
