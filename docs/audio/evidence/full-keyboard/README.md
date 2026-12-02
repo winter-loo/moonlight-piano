@@ -437,3 +437,20 @@ The profiled 48 kHz, 64-frame WebAssembly pedal stress captured 512 callbacks co
 ### String-frame coefficient layout
 
 Keeping the midpoint and bridge coefficients contiguous across the two polarizations of each string group changed neither the integrator nor its four substeps. Sixteen interleaved WebAssembly replays of the same full-keyboard pedal stress produced the same stereo hash across both builds and layouts. Each timing run warmed 256 callbacks and measured 512 more at 48 kHz, 64 frames. On shared Windows the median render-thread CPU times for the scalar build were 17.593 s before and 16.320 s after. SIMD128 went from 13.969 s to 13.297 s. Three of four pairs improved for each build. The measured audio interval is only 0.683 s, so the realtime gate remains open. [Timing order, CPU and wall measurements, binary hashes and reproduction scripts](string-frame-timing.zip). Build scalar and SIMD artifacts with the 6e8baf8 pack before and after the layout change, name them scalar.wasm and simd.wasm, place profile.mjs next to the before binaries, and run `python timing.py BEFORE_DIR AFTER_DIR`.
+
+### Six held treble keys on a recorded Disklavier
+
+We compared the playable pack with six levels of free-string damping, using six isolated velocity-96 strikes held for two seconds with the sustain pedal up. A common multiplier on string T60 starts at unity at C5, reaches the trial value at C6 and stays constant above C6. Bridge, hammer, pickups, detuning and dampers were fixed. The score uses the change from 0.10–0.25 s to 0.54–0.72 s after attack. Broadband and fundamental-band absolute errors carry equal weight. The central window selected the multiplier on MIDI 84, 92 and 100. MIDI 88, 96 and 104 were reserved for a separate development check.
+
+| T60 multiplier | Training mean absolute error, dB |
+| --- | ---: |
+| 1.00 (playable pack) | 11.019 |
+| 0.60 | 6.486 |
+| 0.40 | 8.098 |
+| 0.30 | 9.836 |
+| 0.22 | 15.446 |
+| 0.16 | 27.818 |
+
+On the three check keys, the 0.60 trial reduced central-window mean broadband error from 13.46 to 10.84 dB and fundamental-band error from 15.36 to 12.68 dB. Both mean errors also fell at −25 and +25 ms. At E6, broadband error grew from 1.48 to 6.20 dB. At C7, the model lost 7.35 dB against a recorded loss of 26.02 dB. Longer tails also disagree. In the 1.25–1.40 s window the check-key mean errors grew from 7.89 to 11.74 dB broadband and from 10.09 to 13.76 dB in the fundamental band. These results leave the playable pack at its existing calibration.
+
+[All 36 trials, shifts, file hashes, scores and reproduction scripts](held-treble-decay-fit.zip). Reproduce the reference JSON using the #75 measurement command. From that analysis checkout, run the archived `treble_fit.py PACK RENDERER SOURCE_JSON OUTPUT_DIR` with the 6e8baf8 development pack and its release-mode offline renderer. Then run `score_treble.py OUTPUT_DIR/review.json SOURCE_JSON scores.json`. These recordings are calibration material by Beici Liang, *Dataset for Analysing Effects of Piano Pedalling Techniques*, Zenodo, 2019, CC BY 4.0. [Dataset](https://doi.org/10.5281/zenodo.3242149) · [Registered comparison](https://github.com/winter-loo/moonlight-piano/pull/58#issuecomment-7350991107)
