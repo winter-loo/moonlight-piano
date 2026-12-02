@@ -178,3 +178,19 @@ At 44.1 kHz, both arms had the same peak and the same 100 ms RMS observations be
 The [scores, renderer reports, 100 ms levels and reproduction script](vienna-pedal-replay.zip) include the source attribution and file hashes. With the Vienna JSON from #61 and the registered source files, run `python replay.py REPORT p01.match p01.wav RENDERER PACK OUTPUT`. The script checks both input hashes and evaluates the original recording at all three clock shifts.
 
 The two native PCM16 WAVs were **byte-identical** at the original gain despite the relative decay difference. The offline renderer can also export full-precision audio with `moonlight-render --float-reference` plus the normal render arguments. It writes `<prefix>-float.wav` using the engine's interleaved IEEE float32 samples and records the choice in the report. In that export the two arms first differed at frame 88,338. They differed over 61,602 stereo frames, with a peak difference of −106.39 dBFS and whole-render RMS difference of −116.85 dBFS. Quantizing either float file reproduced its entire PCM16 counterpart. The absolute level limits what this gesture can demonstrate about audible pedal behavior. [Independent WAV decode, sample verification and checksums](vienna-float-reference.zip)
+
+### Isolated-note decay and A4 controls
+
+The compiled 88-key pack also rendered held keys with no pedal at MIDI velocities 24 and 96. The twelve licensed calibration recordings cover two published layers on each of A0/C4/C7 from Alexander Holm’s Salamander Yamaha C5 and A0/A4/A7 from Simon Dalzell’s Knight upright. The library layers have no measured MIDI velocities. Release timing and pedal trajectories are unknown. In each stereo WAV we located the first 5 ms block within 40 dB of its peak block RMS. The figures below compare the 1.80–2.00 s window after that onset to the 0.10–0.30 s window, pooling mean-square energy over both channels at the source rate.
+
+| Key | Full model, velocity 24 / 96 (dB) | Yamaha C5, layers 1 / 16 (dB) | Knight upright, layers 1 / 2 (dB) |
+| --- | --- | --- | --- |
+| A0 | −18.6 / −18.8 | −6.3 / −7.9 | −6.7 / −7.9 |
+| C4 | −34.8 / −35.1 | −13.5 / −25.4 | — |
+| A4 | −44.2 / −44.0 | — | −22.3 / −20.1 |
+| C7 | −32.0 / −32.0 | −10.6 / −34.3 | — |
+| A7 | −37.7 / −38.0 | — | −22.3 / window exceeds recording |
+
+The late-window deficit is also present in isolated bass and midrange strikes. At A4, velocity 24, disconnecting the soundboard changed the late-window drop from 44.2 to 38.7 dB. Doubling only A4’s intrinsic partial decay times with the board connected reduced the drop to 33.8 dB. At the original decay times the same envelope dropped 34.3 dB with zero unison width and 27.1 dB with twice the default width. The late RMS is sensitive to both damping and the interference between detuned strings. Calibrating damping from a single tail window would confound the two. These diagnostic packs did not change the playable model.
+
+[Checksummed source and render measurements, window definitions and control scripts](isolated-decay-controls.zip). From the repository root, prepare the registered Salamander and Knight sources at registry revision 81a5488. Run `python compare.py RENDERER PACK work/acoustic-data/raw OUTPUT`, followed by `python a4_controls.py RENDERER PACK OUTPUT`. All 32 source and output hashes and all available window values were checked against the WAVs. These are development measurements of specific recordings with their native gains and pickup conditions.
