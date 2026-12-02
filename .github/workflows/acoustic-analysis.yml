@@ -91,6 +91,9 @@ jobs:
           done
           node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-c4
           python3 -m tools.acoustics.plath
+          node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-registers
+          python3 -m tools.acoustics.plath --note c2
+          python3 -m tools.acoustics.plath --note c6
           node scripts/acoustic-data-registry.mjs ingest --source ishizaka-teldex-microphones
           python3 -m tools.acoustics.teldex
           node scripts/acoustic-data-registry.mjs ingest --source qmul-chopin-continuous-pedal
