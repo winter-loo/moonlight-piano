@@ -37,3 +37,5 @@
 正式登记时，逐项填写实际授权琴包、预设和版本、调律、触键及踏板映射、麦克风／房间、固定增益、候选提交和模型包哈希。以上名称是待核验的选择。目录可见性只能证明产品列出了该预设。听候选结果前，按琴型和行为登记任务、评分锚点、数值容差及其依据、重复次数和区间判定方法。测试组织者保存随机分组密钥，听者使用匿名标识。配对回放之外，还须在同一控制器上完成隐藏品牌的真实试弹。输入文件自身没有评分或验收结论。
 
 在仓库根目录使用已安装的分析依赖运行 `python -m tools.acoustics.listening_midi --output work/paired-midi-v1` 可重建文件。运行 `python -m unittest discover -s tests/acoustics -p test_listening_midi.py` 可核对全部输入。
+
+Moonlight 离线宿主可用 `python -m tools.acoustics.listening_replay pedal.mid --rate 48000 --output work/listening/pedal.csv` 转换已登记文件。转换器校验 MIDI 哈希，按最近采样帧映射事件，半帧向后取整，并保留同帧事件顺序。使用支持对应事件和音域的引擎，把 CSV 作为 `moonlight-render --events` 的输入，按清单时长渲染。两个含接收键的文件须显式选择 `--receiver-mapping silent-key` 或 `--receiver-mapping midi-velocity`。前者触发物理引擎的无槌按键，后者保留普通的力度 1 击键以便诊断。两端的静默资格仍须按上节核验。

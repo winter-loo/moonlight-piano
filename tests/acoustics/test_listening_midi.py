@@ -7,6 +7,7 @@ import unittest
 import mido
 
 from tools.acoustics.listening_midi import DEFAULT_OUTPUT, generate
+from tools.acoustics.listening_replay import translate
 
 
 def decode(path):
@@ -24,6 +25,25 @@ def decode(path):
 
 
 class ListeningMidi(unittest.TestCase):
+    def test_offline_replay_preserves_order_values_and_sample_timing(self):
+        for path in DEFAULT_OUTPUT.glob("*.mid"):
+            *_, events = decode(path)
+            for rate in (44100, 48000):
+                text = translate(path.name, rate, receiver_mapping="midi-velocity")
+                rows = [line.split(",") for line in text.splitlines() if not line.startswith("#")]
+                self.assertEqual(len(rows), len(events))
+                for (tick, kind, (_, number, byte)), (frame, target, note, value) in zip(events, rows):
+                    self.assertLessEqual(abs(1000 * int(frame) - tick * rate), 500)
+                    self.assertEqual((target, int(note)), ("sustain", 0) if kind == "control_change" else (kind, number))
+                    self.assertEqual(round(float(value) * 127), byte)
+        for arm in ("receiver-only", "receiver-and-strike"):
+            file = f"resonance-{arm}.mid"
+            with self.assertRaisesRegex(ValueError, "receiver"):
+                translate(file, 48000)
+            mapped = translate(file, 48000, receiver_mapping="silent-key").splitlines()
+            self.assertEqual(sum(",silent_key_down," in line for line in mapped), 3)
+            self.assertEqual(sum(",note_on," in line for line in mapped), 0 if arm == "receiver-only" else 3)
+
     def test_committed_inputs_regenerate_and_release_every_key(self):
         manifest = json.loads((DEFAULT_OUTPUT / "manifest.json").read_bytes())
         self.assertEqual(len(manifest["files"]), 9)
