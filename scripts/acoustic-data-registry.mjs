@@ -359,9 +359,44 @@ async function ingestValidatedSource({ source, outputRoot, fetchImpl }) {
     rawCommitPolicy: "never-commit",
     assets: receipts,
   };
-  const receiptPath = confinedPath(receiptDirectory, `${source.id}.json`);
-  await writeOrVerifyFile(receiptPath, Buffer.from(`${JSON.stringify(receipt, null, 2)}\n`));
+  const receiptPath = await storeReceipt(receiptDirectory, source, receipt);
   return { receipt, receiptPath };
+}
+
+function expandedReceiptPath(directory, source) {
+  const revision = sha256(Buffer.from(JSON.stringify(source.assets)));
+  return confinedPath(directory, `${source.id}.${revision}.json`);
+}
+
+async function storeReceipt(directory, source, receipt) {
+  const originalPath = confinedPath(directory, `${source.id}.json`);
+  const bytes = Buffer.from(`${JSON.stringify(receipt, null, 2)}\n`);
+  try {
+    await writeOrVerifyFile(originalPath, bytes);
+    return originalPath;
+  } catch (error) {
+    if (error.code !== "INTEGRITY_MISMATCH") throw error;
+    const stat = await lstat(originalPath);
+    if (!stat.isFile() || stat.size >= bytes.length) throw error;
+    const original = await readJson(originalPath);
+    if (!Array.isArray(original?.assets)) throw error;
+    const priorIds = new Set(original.assets.map(asset => asset.assetId));
+    if (!priorIds.size || priorIds.size >= receipt.assets.length) throw error;
+    const retained = source.assets.filter(asset => priorIds.has(asset.id));
+    validateReceipt({ ...source, assets: retained }, original);
+  }
+  const file = expandedReceiptPath(directory, source);
+  await writeOrVerifyFile(file, bytes);
+  return file;
+}
+
+async function optionalReceipt(file) {
+  try {
+    return await readJson(file);
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+    return null;
+  }
 }
 
 export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
@@ -477,12 +512,8 @@ export async function buildProvenanceReport({ receiptsDirectory, requireAllRecei
   const validated = await loadAndValidateRegistry(registryOptions);
   const sources = [];
   for (const source of validated.registry.sources) {
-    let receipt = null;
-    try {
-      receipt = await readJson(path.join(receiptsDirectory, `${source.id}.json`));
-    } catch (error) {
-      if (error?.code !== "ENOENT") throw error;
-    }
+    const receipt = await optionalReceipt(expandedReceiptPath(receiptsDirectory, source)) ??
+      await optionalReceipt(path.join(receiptsDirectory, `${source.id}.json`));
     if (receipt) validateReceipt(source, receipt);
     else if (requireAllReceipts && source.status !== "blocked") {
       throw new RegistryError(`${source.id}: required ingestion receipt is missing`, "RECEIPT_MISSING");
