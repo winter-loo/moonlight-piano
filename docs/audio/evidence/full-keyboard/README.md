@@ -630,3 +630,14 @@ The selected eta 1.0 contact law is available as a development pack. Generate it
 All twelve device-rate stereo renders for the six reported velocity pairs reproduced the compiled study's held level within 1.5e-10 dB and peak force within 3.4e-13 relative error after pack serialization. A chord on the three affected keys produced identical native, scalar WASM and SIMD128 stereo float samples at both rates. Two zero-linear-stiffness controls reproduced the previous playable audio hashes exactly. [Pack verification, per-render diagnostics and replay scripts](authored-treble-felt.zip)
 
 [Download the original and revised treble auditions](treble-felt-audition.zip). Each stereo FLAC opens with the same C4/80 strike, followed at one-second intervals by the two velocities on MIDI 106, then 107, then 108. Both files use one fixed gain from the identical first second at −23 LUFS. Comparing strikes within each pair reveals the direction of the level change. The archive includes the frame-timed events, level report, checksums, and replay script.
+
+### Bass energy above the sixteenth partial
+
+Twenty-four paired dry strikes use the same native WAV hashes as the full dry-scale comparison. On each key the split frequency is 1.05 times the sixteenth partial of the authored unloaded stiff string. A stereo Hann power estimate counts energy from that split to 10 kHz as a share of the 20 Hz–10 kHz band. The original recording exceeded its pre-key upper-band background by more than 10 dB on 414 of 432 attack/hold alignments. The remaining 18 observations are retained with their ambiguity flag.
+
+| Key and split frequency | Recorded early-hold upper-band share at MIDI velocity 49 / 80 / 96 | Model share at all three velocities |
+| --- | ---: | ---: |
+| MIDI 24, 547 Hz | 20.91% / 36.28% / 38.46% | below 0.000001% |
+| MIDI 28, 691 Hz | 10.57% / 27.62% / 30.57% | below 0.000001% |
+
+Both low keys cleared the recorded upper-band background by at least 51.9 dB at the central early-hold landmark. C4/49 was only 4.16 dB above background at its 4.41 kHz split. These are band-energy observations on one instrument and pickup. They do not separately identify acoustic power from transverse modes, longitudinal modes, action noise or the room. [Per-window band power, background, hashes and replay script](bass-radiation-band.zip)
