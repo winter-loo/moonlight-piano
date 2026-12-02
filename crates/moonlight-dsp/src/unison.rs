@@ -6,7 +6,42 @@ use moonlight_physics::soundboard::{BoardState, BridgePort, BridgeSpring, Mode};
 
 #[path = "unison/storage.rs"]
 mod storage;
-pub use storage::{Courses, Partial, StringGroup};
+pub use storage::{CaptureMode, Courses, DryCapture, Partial, StringGroup};
+
+impl DryCapture {
+    fn pressure(&mut self, velocities: impl Iterator<Item = f64>) -> [f64; 2] {
+        let mut pressure = [0.0; 2];
+        for (mode, velocity) in self.modes.iter_mut().zip(velocities) {
+            let difference = velocity - mode.previous_velocity;
+            mode.previous_velocity = velocity;
+            for index in [self.cursor, self.cursor + self.period] {
+                if let Some(slot) = mode.history.get_mut(index) {
+                    *slot = difference;
+                }
+            }
+            // The mirrored history makes the oldest through newest required samples contiguous.
+            if let Some(history) = mode.history.get(self.cursor + 1..) {
+                for (tap, sample) in mode.taps.iter().zip(history) {
+                    pressure[0] += tap[0] * sample;
+                    pressure[1] += tap[1] * sample;
+                }
+            }
+        }
+        self.cursor += 1;
+        if self.cursor == self.period {
+            self.cursor = 0;
+        }
+        pressure
+    }
+
+    fn reset(&mut self) {
+        self.cursor = 0;
+        for mode in self.modes.iter_mut() {
+            mode.previous_velocity = 0.0;
+            mode.history.fill(0.0);
+        }
+    }
+}
 
 impl<const N: usize> BridgePort for StringGroup<N> {
     fn velocity_mps(&self) -> f64 {
@@ -346,6 +381,7 @@ pub struct CouplingControl {
 }
 
 pub struct BoardKeyboard<'a, const P: usize = 13> {
+    pub capture: Option<&'a mut DryCapture>,
     pub strings: UnisonKeyboard<'a>,
     pub board: BoardState<P, &'a mut [Mode<P>]>,
     pub springs: Option<&'a mut [BridgeSpring; P]>,
@@ -381,6 +417,9 @@ impl<const P: usize> BoardKeyboard<'_, P> {
             dry += key.frame::<true>();
         }
         *self.dissipated += self.board.step();
+        if let Some(capture) = &mut self.capture {
+            return capture.pressure(self.board.mode_velocities_mps());
+        }
         self.board
             .stereo_velocity_mps()
             .map(|v| dry + self.gain * v)
@@ -448,6 +487,9 @@ impl<const P: usize> RenderInstrument for BoardKeyboard<'_, P> {
     fn reset(&mut self) {
         self.strings.reset();
         self.board.reset();
+        if let Some(capture) = &mut self.capture {
+            capture.reset();
+        }
         if let Some(springs) = &mut self.springs {
             for spring in springs.iter_mut() {
                 spring.reset();

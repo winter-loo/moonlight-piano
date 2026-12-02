@@ -77,6 +77,7 @@ export type SoundEnginePedals = {
 };
 
 export type SoundEngineSnapshot = {
+  capture?: { delayFrames: number; storageBytes: number; correlation: number | null; monoFoldDb: number | null };
   id: string;
   label: string;
   state: SoundEngineState;
@@ -91,6 +92,8 @@ export type SoundEngineSnapshot = {
   lastEventType: SoundEngineEvent["type"] | null;
   lastError: string | null;
 };
+
+export type KeyboardCapture = `${"performer" | "inside" | "audience"}/${"spaced-omni" | "xy-cardioid"}`;
 
 export type SoundEngineListener = (snapshot: SoundEngineSnapshot) => void;
 

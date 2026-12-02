@@ -129,6 +129,12 @@ The unison, board and full physical keyboard accept continuous grand hammer shif
 
 To replay a coupled control, run `cargo run --release -p moonlight-dsp --example full_keyboard_probe -- --grand-shift 0.5 48000 36 80 work/shift-c2`. Compare the SHA-256 of `stereo.f32le` with the archive's `una-corda/rows.json` entry for `[36,48000,false,0.5]`. The same command accepts MIDI 24, 36 and 60, rates 44100 and 48000, and positions 0, 0.5 and 1 for the 18 coupled controls.
 
+### Fixed dry microphone positions
+
+In the 88-key lab, choose the microphone position and pair under **下次启动的拾音机位**, then start the engine. Performer, inside and audience positions each support an 18 cm spaced omni pair and a coincident 90° XY cardioid pair. The lab displays the earliest propagation delay, the filter storage, stereo correlation and the level change on folding to mono. The last two readings require a measurable signal. To compare positions, replay the same gesture with one monitor gain.
+
+The offline renderer accepts the same positions. Add `--capture inside/xy-cardioid --float-reference` to a full-keyboard render to save the modeled stereo pressure in pascals alongside the PCM16 audition. To specify that geometry in metres, use `--capture 0.18,0.05,0.25/xy-cardioid --capture-aim 0,0,0`. The center must sit at least 5 cm above the source plane and within 8 m of its origin. The XY pair aims at the origin by default. These renders include direct radiation from the bridge strip. Moving the microphones during a performance, lid and cabinet radiation, and room reflections remain separate validation tasks.
+
 ### Sostenuto on the physical keyboard
 
 In the board or full-keyboard lab choose **三踏板交叠 · 捕获 C5 后击 G4**. A C5 strike precedes the sostenuto catch. With the hammer shifted to 75% and sustain at 50%, the player releases C5 and strikes G4. Sustain releases first, followed by the shift and then the latch. The three sliders display the engine's applied positions. At 44.1 and 48 kHz, the board-octave stereo control changed by up to 77, 40 and 179 PCM16 steps when sustain, sostenuto and una corda were individually removed. Run `python scripts/review-soundboard.py` and inspect the four `threePedals` render directories under each rate in `work/board-review/resonance`. [Score and stereo control hashes](evidence/full-keyboard/three-pedal-gesture.json)

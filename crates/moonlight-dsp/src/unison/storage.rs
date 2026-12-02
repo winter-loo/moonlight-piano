@@ -22,3 +22,15 @@ pub enum Courses {
     Double(StringGroup<4>),
     Triple(StringGroup<6>),
 }
+
+pub struct CaptureMode {
+    pub previous_velocity: f64,
+    pub history: Box<[f64]>,
+    pub taps: Box<[[f64; 2]]>,
+}
+
+pub struct DryCapture {
+    pub modes: Box<[CaptureMode]>,
+    pub period: usize,
+    pub cursor: usize,
+}

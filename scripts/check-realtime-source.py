@@ -9,7 +9,7 @@ import re
 
 root = pathlib.Path(__file__).resolve().parents[1]
 source = root / 'crates/moonlight-dsp/src'
-expected = {'lib.rs', 'realtime.rs', 'basic.rs', 'unison.rs', 'unison/storage.rs'}
+expected = {'lib.rs', 'capture.rs', 'realtime.rs', 'basic.rs', 'unison.rs', 'unison/storage.rs'}
 actual = {p.relative_to(source).as_posix() for p in source.rglob('*.rs')}
 if actual != expected:
     raise SystemExit('Realtime source set changed: update audited closure deliberately')
@@ -20,9 +20,11 @@ if actual != expected:
 # The concrete mono and stereo render entry points are checked in the independent object audit.
 # StringGroup owns a fixed boxed slice prepared in compile_group. Its storage
 # module contains type declarations only. Render methods borrow the elements.
+# capture.rs prepares delay taps and fixed history before the first callback.
 audited_setup = {
-    'lib.rs': '3c035c57aa3833acd7c032c1600ded71a86253d353304060bdba4bad180b0484',
-    'unison/storage.rs': 'bfd3a765fe8458e16d01826b1282a8f0551ebdd7334a658757a388a33d087a9e',
+    'capture.rs': 'd3442ec7d81c8782ec23d2eeb3b9dc7bb88ef5f773bd81d128c00a39d9755cb6',
+    'lib.rs': 'cae2d30325b999e09b98da1dbb0655decc25c7673904be52b3f410c68e609a8e',
+    'unison/storage.rs': 'fef7dc574696f12e8eff6066820021a4aac93ae434cc58d99f5d48952c97fa2c',
 }
 for filename, expected_hash in audited_setup.items():
     content = (source / filename).read_bytes().replace(b'\r\n', b'\n')

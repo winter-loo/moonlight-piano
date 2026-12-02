@@ -14,7 +14,7 @@ import { scheduleMetronome } from "@/lib/audio/scheduler";
 import { createC4VelocitySweep, type C4SweepKind } from "@/lib/audio/c4-velocity-sweep";
 import { PhysicalC4WorkletEngine } from "@/lib/audio/physical-c4-worklet-engine";
 import comparison from "@/lib/audio/unison-comparison.json";
-import { NOW, atSampleFrame, type SoundEngine, type SoundEngineSnapshot } from "@/lib/audio/sound-engine";
+import { NOW, atSampleFrame, type KeyboardCapture, type SoundEngine, type SoundEngineSnapshot } from "@/lib/audio/sound-engine";
 import { PracticeTransport, type TransportSnapshot } from "@/lib/engine/transport";
 import { mariageAmourContent } from "@/lib/music/content/mariage-amour";
 import { beatsToSeconds } from "@/lib/music/tempo";
@@ -47,6 +47,7 @@ export function EngineLab() {
   const frameWindowRef = useRef({ startedAt: 0, lastAt: 0, frames: 0, largestGap: 0 });
   const [selectedEngineId, setSelectedEngineId] = useState<BrowserSoundEngineId>("basic-piano");
   const [keyboardPack, setKeyboardPack] = useState<File>();
+  const [keyboardCapture, setKeyboardCapture] = useState<KeyboardCapture>();
   const packWorkerRef = useRef<Worker | null>(null);
   const [checkingPack, setCheckingPack] = useState(false);
   const isPhysicalKeyboard = selectedEngineId === "physical-keyboard";
@@ -92,6 +93,7 @@ export function EngineLab() {
     await disposeEngine();
     const engine = createBrowserSoundEngine(id, {
       context, ownsContext: false, keyboardPack: id === "physical-keyboard" ? keyboardPack : undefined,
+      keyboardCapture: id === "physical-keyboard" ? keyboardCapture : undefined,
     });
     engineRef.current = engine;
     unsubscribeEngineRef.current = engine.subscribe(setEngineSnapshot);
@@ -99,7 +101,7 @@ export function EngineLab() {
     if (engineRef.current === engine) setUnisonWidth(1);
     setEngineSnapshot(engine.snapshot());
     return engine;
-  }, [disposeEngine, keyboardPack]);
+  }, [disposeEngine, keyboardPack, keyboardCapture]);
 
   const runAnimation = useCallback((transport: PracticeTransport, engine: SoundEngine) => {
     const tick = () => {
@@ -504,6 +506,17 @@ export function EngineLab() {
           </label>
           <p>{BROWSER_SOUND_ENGINES.find((engine) => engine.id === selectedEngineId)?.description}</p>
           {isPhysicalKeyboard && <>
+            <label>下次启动的拾音机位
+              <select value={keyboardCapture ?? ""} onChange={event => setKeyboardCapture((event.target.value || undefined) as KeyboardCapture | undefined)}>
+                <option value="">开发模型原始混音</option>
+                {([["performer", "演奏者"], ["inside", "琴内"], ["audience", "听众席"]] as const).map(([id, label]) => (
+                  <optgroup key={id} label={label}>
+                    <option value={id + "/spaced-omni"}>{label} · 间隔全指向</option>
+                    <option value={id + "/xy-cardioid"}>{label} · XY 心形</option>
+                  </optgroup>
+                ))}
+              </select>
+            </label>
             <label>全键盘模型文件（可选）
               <input type="file" accept=".mlpiano" onChange={(event) => {
                 const file = event.currentTarget.files?.[0];
@@ -517,6 +530,12 @@ export function EngineLab() {
           <dl>
             <div><dt>状态</dt><dd>{engineSnapshot?.state ?? "未启动"}</dd></div>
             <div><dt>就绪</dt><dd>{engineSnapshot?.ready ? "是" : "否"}</dd></div>
+            {engineSnapshot?.capture && <>
+              <div><dt>拾音传播延迟</dt><dd>{engineSnapshot.capture.delayFrames} 帧</dd></div>
+              <div><dt>拾音滤波器存储</dt><dd>{engineSnapshot.capture.storageBytes} B</dd></div>
+              <div><dt>左右声道相关系数</dt><dd>{engineSnapshot.capture.correlation?.toFixed(3) ?? "—"}</dd></div>
+              <div><dt>单声道折叠</dt><dd>{engineSnapshot.capture.monoFoldDb == null ? "—" : engineSnapshot.capture.monoFoldDb.toFixed(2) + " dB"}</dd></div>
+            </>}
             <div><dt>活动 voice</dt><dd>{engineSnapshot?.activeVoices ?? 0}</dd></div>
             <div><dt>最后事件</dt><dd>{engineSnapshot?.lastEventType ?? "—"}</dd></div>
             <div><dt>最后错误</dt><dd>{engineSnapshot?.lastError ?? startupError ?? "—"}</dd></div>

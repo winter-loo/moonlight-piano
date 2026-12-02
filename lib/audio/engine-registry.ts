@@ -1,6 +1,6 @@
 import { LegacyWebAudioEngine, type LegacyWebAudioProfile } from "./legacy-web-audio-engine.ts";
 import { PhysicalC4WorkletEngine, WORKLET_MODELS } from "./physical-c4-worklet-engine.ts";
-import type { SoundEngine } from "./sound-engine.ts";
+import type { KeyboardCapture, SoundEngine } from "./sound-engine.ts";
 
 export const BROWSER_SOUND_ENGINES = [
   {
@@ -81,6 +81,7 @@ export type BrowserSoundEngineOptions = {
   context?: AudioContext;
   ownsContext?: boolean;
   keyboardPack?: Blob;
+  keyboardCapture?: KeyboardCapture;
 };
 
 const lessonEngineByContext = new WeakMap<AudioContext, SoundEngine>();

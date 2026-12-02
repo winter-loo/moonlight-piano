@@ -33,6 +33,11 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
     this.lastDeadlineRatio = 0;
     this.basic = options.processorOptions?.mode === "basic";
     this.keyboard = options.processorOptions?.mode === "keyboard";
+    this.keyboardCapture = options.processorOptions?.keyboardCapture;
+    this.powerL = 0;
+    this.powerR = 0;
+    this.crossPower = 0;
+    this.sumL = this.sumR = this.meterFrames = 0;
     this.board = this.keyboard || options.processorOptions?.mode === "board";
     this.unison = options.processorOptions?.mode === "unison";
     this.octave = this.board || this.unison || options.processorOptions?.mode === "octave";
@@ -107,6 +112,12 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       this.hammerPtr = this.exports.moonlight_hammer_diagnostics_ptr();
       this.eventView = new DataView(this.memory.buffer);
       this.outputView = new Float32Array(this.memory.buffer, this.outputPtr, 32768);
+      if (this.keyboard && this.keyboardCapture) {
+        this.telemetryMessage.capture = {
+          delayFrames: this.exports.moonlight_capture_info(0), storageBytes: this.exports.moonlight_capture_info(1),
+          correlation: null, monoFoldDb: null,
+        };
+      }
       this.ready = true;
       this.port.postMessage({ type: "ready", memoryBytes: this.memory.buffer.byteLength });
     }).catch((error) => this.fail(error instanceof Error ? error.message : String(error)));
@@ -114,15 +125,25 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
 
   initializeKeyboard(pack) {
     const api = this.exports;
-    if (pack === undefined) return api.moonlight_keyboard_init(sampleRate, 0x243f6a88, 0x85a308d3);
-    if (!api.moonlight_keyboard_pack_buffer || !api.moonlight_keyboard_init_pack) {
-      throw new Error("Rebuild the audio WASM to load a keyboard model file.");
+    if (pack !== undefined) {
+      if (!api.moonlight_keyboard_pack_buffer || !api.moonlight_keyboard_init_pack) {
+        throw new Error("Rebuild the audio WASM to load a keyboard model file.");
+      }
+      if (!pack.byteLength || pack.byteLength > 0xffffffff) throw new Error("Invalid keyboard model size.");
+      const pointer = api.moonlight_keyboard_pack_buffer(pack.byteLength) >>> 0;
+      if (!pointer) throw new Error("Could not allocate memory for the keyboard model.");
+      new Uint8Array(api.memory.buffer, pointer, pack.byteLength).set(new Uint8Array(pack));
     }
-    if (!pack.byteLength || pack.byteLength > 0xffffffff) throw new Error("Invalid keyboard model size.");
-    const pointer = api.moonlight_keyboard_pack_buffer(pack.byteLength) >>> 0;
-    if (!pointer) throw new Error("Could not allocate memory for the keyboard model.");
-    new Uint8Array(api.memory.buffer, pointer, pack.byteLength).set(new Uint8Array(pack));
-    const status = api.moonlight_keyboard_init_pack(sampleRate, 0x243f6a88, 0x85a308d3);
+    let status;
+    if (this.keyboardCapture) {
+      if (!api.moonlight_keyboard_init_capture) throw new Error("请重新构建音频引擎以启用干声拾音。");
+      const [placement, layout] = this.keyboardCapture.split("/");
+      status = api.moonlight_keyboard_init_capture(sampleRate, 0x243f6a88, 0x85a308d3, Number(pack !== undefined),
+        ["performer", "inside", "audience"].indexOf(placement), ["spaced-omni", "xy-cardioid"].indexOf(layout));
+    } else {
+      const init = pack === undefined ? api.moonlight_keyboard_init : api.moonlight_keyboard_init_pack;
+      status = init(sampleRate, 0x243f6a88, 0x85a308d3);
+    }
     if (status === 1) throw new Error("无法读取全键盘模型包，请检查 .mlpiano 文件的格式和参数。");
     return status;
   }
@@ -264,12 +285,31 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
     for (let index = 0; index < frames; index += 1) {
       channel[index] = this.outputView[index];
       if (right) right[index] = this.outputView[16384 + index];
+      if (this.keyboardCapture && right) {
+        this.sumL += channel[index];
+        this.sumR += right[index];
+        this.powerL += channel[index] * channel[index];
+        this.powerR += right[index] * right[index];
+        this.crossPower += channel[index] * right[index];
+      }
     }
 
     this.telemetryCountdown += 1;
+    if (this.keyboardCapture && right) this.meterFrames += frames;
     if (this.telemetryCountdown >= (this.basic ? 128 : 8)) {
       this.telemetryCountdown = 0;
       const message = this.telemetryMessage;
+      if (message.capture) {
+        const sum = this.powerL + this.powerR;
+        const varianceL = this.powerL - this.sumL * this.sumL / this.meterFrames;
+        const varianceR = this.powerR - this.sumR * this.sumR / this.meterFrames;
+        const covariance = this.crossPower - this.sumL * this.sumR / this.meterFrames;
+        message.capture.correlation = varianceL > 0 && varianceR > 0
+          ? Math.max(-1, Math.min(1, covariance / Math.sqrt(varianceL * varianceR))) : null;
+        message.capture.monoFoldDb = sum > 0 ? 10 * Math.log10(Math.max(0, 0.5 + this.crossPower / sum)) : null;
+        this.powerL = this.powerR = this.crossPower = 0;
+        this.sumL = this.sumR = this.meterFrames = 0;
+      }
       message.blockSize = frames;
       message.deadlineRatio = this.lastDeadlineRatio;
       message.memoryBytes = this.memory.buffer.byteLength;

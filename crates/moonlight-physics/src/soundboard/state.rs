@@ -193,6 +193,10 @@ impl<const P: usize, M: AsRef<[Mode<P>]> + AsMut<[Mode<P>]>> BoardState<P, M> {
         output
     }
 
+    pub fn mode_velocities_mps(&self) -> impl ExactSizeIterator<Item = f64> + '_ {
+        self.modes.as_ref().iter().map(|mode| mode.velocity)
+    }
+
     pub fn mode_energies_j(&self) -> impl ExactSizeIterator<Item = f64> + '_ {
         self.modes.as_ref().iter().map(|m| {
             0.5 * (m.mass * m.velocity * m.velocity + m.stiffness * m.position * m.position)

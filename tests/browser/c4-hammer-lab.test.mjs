@@ -8,7 +8,7 @@ import { chromium } from "playwright";
 
 const root = path.resolve(import.meta.dirname, "../..");
 
-async function openLab(t, engineId) {
+async function openLab(t, engineId, capture) {
   let origin = process.env.PIANO_LAB_URL;
   let server;
   if (!origin) {
@@ -42,6 +42,7 @@ async function openLab(t, engineId) {
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.goto(`${origin}/lab/engine`, { waitUntil: "networkidle" });
   await page.getByRole("combobox").selectOption(engineId);
+  if (capture) await page.getByLabel("下次启动的拾音机位").selectOption(capture);
   await page.getByRole("button", { name: "启动", exact: true }).click();
   const value = label => page.getByText(label, { exact: true }).locator("..").locator("dd");
   const waitValue = (label, expected) => page.waitForFunction(({ label, expected }) => {
@@ -51,6 +52,20 @@ async function openLab(t, engineId) {
   await waitValue("就绪", "是");
   return { page, pageErrors, value, waitValue };
 }
+
+test("the full-keyboard lab meters stereo pressure from the configured microphones", { timeout: 60000 }, async t => {
+  const { page, pageErrors, value } = await openLab(t, "physical-keyboard", "inside/xy-cardioid");
+  await page.waitForFunction(() => [...document.querySelectorAll("dt")].some(node => node.textContent === "拾音传播延迟"));
+  assert.ok(Number.parseInt(await value("拾音传播延迟").innerText()) > 0);
+  assert.ok(Number.parseInt(await value("拾音滤波器存储").innerText()) > 0);
+  await page.getByLabel("试奏琴键").selectOption("60");
+  await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
+  await page.waitForFunction(() => {
+    const read = key => Number.parseFloat([...document.querySelectorAll("dt")].find(node => node.textContent === key)?.nextElementSibling?.textContent);
+    return Math.abs(read("左右声道相关系数")) <= 1 && read("单声道折叠") <= 0;
+  });
+  assert.deepEqual(pageErrors, []);
+});
 
 test("the full physical keyboard plays and releases the overlapping three-pedal gesture", { timeout: 60000 }, async t => {
   const { page, pageErrors, waitValue } = await openLab(t, "physical-keyboard");

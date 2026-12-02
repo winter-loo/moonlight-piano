@@ -22,10 +22,11 @@ before(async () => {
 });
 after(async () => { if (temporary) await rm(temporary, { recursive: true, force: true }); });
 
-for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison-octave", "moonlight_unison_init"], ["board-octave", "moonlight_board_init"], ["full-keyboard", "moonlight_keyboard_init"], ["external-keyboard", "moonlight_keyboard_init_pack"]]) {
+for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison-octave", "moonlight_unison_init"], ["board-octave", "moonlight_board_init"], ["full-keyboard", "moonlight_keyboard_init"], ["external-keyboard", "moonlight_keyboard_init_pack"], ["capture-keyboard", "moonlight_keyboard_init_capture"]]) {
   for (const rate of [44_100, 48_000]) {
     test(`polyphonic ${pack} matches native offline bounce at ${rate} Hz`, async () => {
-      const external = pack === "external-keyboard";
+      const capture = pack === "capture-keyboard";
+      const external = capture || pack === "external-keyboard";
       const full = external || pack === "full-keyboard";
       const folder = full ? "physical-keyboard" : "physical-octave";
       const duration = full ? 0.56 : 5;
@@ -62,13 +63,16 @@ for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison
       let packBytes;
       if (external) {
         const original = await readFile(modelPath, "utf8");
-        const candidate = original.replace(/^output_gain=.+$/m, "output_gain=0.044");
+        const candidate = capture
+          ? original.replace(/^board_port_stiffness_n_per_m=.+$/m, "board_port_stiffness_n_per_m=25")
+          : original.replace(/^output_gain=.+$/m, "output_gain=0.044");
         assert.notEqual(candidate, original);
         packBytes = Buffer.from(candidate);
         modelPath = path.join(temporary, "candidate.mlpiano");
         await writeFile(modelPath, packBytes);
       }
       const bounce = spawnSync(renderer, ["--model", modelPath, "--events", csv,
+        ...(capture ? ["--capture", "inside/xy-cardioid"] : []),
         "--sample-rate", String(rate), "--seed", "17", "--block-size", "128", "--duration", String(duration), "--output-dir", out],
         { cwd: root, encoding: "utf8" });
       assert.equal(bounce.status, 0, bounce.stderr);
@@ -101,12 +105,13 @@ async function render(module, backend, events, rate, block, native, init, durati
     assert.notEqual(pointer, 0);
     new Uint8Array(api.memory.buffer, pointer, packBytes.length).set(packBytes);
   }
-  assert.equal(api[init](rate, 17, 0), 0);
+  const capture = init === "moonlight_keyboard_init_capture";
+  assert.equal(api[init](rate, 17, 0, ...(capture ? [1, 1, 1] : [])), 0);
   const view = new DataView(api.memory.buffer);
   const output = api.moonlight_output_buffer_ptr();
   const eventPtr = api.moonlight_event_buffer_ptr();
   const channels = native.readUInt16LE(22);
-  assert.equal(channels, ["moonlight_board_init", "moonlight_keyboard_init", "moonlight_keyboard_init_pack"].includes(init) ? 2 : 1);
+  assert.equal(channels, capture || ["moonlight_board_init", "moonlight_keyboard_init", "moonlight_keyboard_init_pack"].includes(init) ? 2 : 1);
   const totalFrames = Math.round(rate * duration);
   assert.equal(native.length, 44 + 2 * channels * totalFrames);
   const pcm = new Float32Array(totalFrames * channels);

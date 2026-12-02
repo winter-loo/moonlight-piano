@@ -5,6 +5,8 @@ use std::fmt::{Display, Formatter};
 use moonlight_model::{ModelError, ModelPack, PhysicalKeyboard, KEYBOARD_PORTS, OCTAVE_PORTS};
 
 mod basic;
+mod capture;
+pub use capture::{CaptureLayout, CapturePose};
 mod realtime;
 mod unison;
 pub use basic::{BasicError, BasicPianoEngine, FIRST_NOTE, LAST_NOTE, MAX_VOICES};
@@ -227,6 +229,7 @@ pub struct KeyboardEngine<const P: usize> {
 }
 
 struct InstalledBoard<const P: usize> {
+    capture: Option<unison::DryCapture>,
     model: moonlight_physics::soundboard::Soundboard<P>,
     springs: Option<Box<[moonlight_physics::soundboard::BridgeSpring; P]>>,
     gain: f64,
@@ -240,6 +243,7 @@ impl<const P: usize> InstalledBoard<P> {
         keys: &'a mut [unison::UnisonKey],
     ) -> unison::BoardKeyboard<'a, P> {
         unison::BoardKeyboard {
+            capture: self.capture.as_mut(),
             strings: unison::UnisonKeyboard { keys },
             board: self.model.borrow_mut(),
             springs: self.springs.as_deref_mut(),
@@ -358,6 +362,24 @@ fn compile_group<const N: usize>(
 
 impl<const P: usize> KeyboardEngine<P> {
     pub fn new(octave: &PhysicalKeyboard<P>, rate: u32, seed: u64) -> Result<Self, ProcessError> {
+        Self::new_with_capture(octave, rate, seed, None)
+    }
+
+    pub fn new_with_capture(
+        octave: &PhysicalKeyboard<P>,
+        rate: u32,
+        seed: u64,
+        pose: Option<CapturePose>,
+    ) -> Result<Self, ProcessError> {
+        let capture = pose
+            .map(|p| {
+                let board = octave
+                    .board
+                    .as_ref()
+                    .ok_or(ProcessError::UnsupportedControl)?;
+                capture::prepare(&board.modes, rate, p)
+            })
+            .transpose()?;
         let mut coupled = Vec::new();
         let mut keys = Vec::new();
         let first_note = octave
@@ -433,6 +455,7 @@ impl<const P: usize> KeyboardEngine<P> {
                     )
                     .map(|model| {
                         Box::new(InstalledBoard {
+                            capture,
                             model,
                             springs,
                             gain: spec.output_gain,
@@ -547,6 +570,22 @@ impl<const P: usize> KeyboardEngine<P> {
 
     pub fn board_mode_energies(&self) -> Option<impl ExactSizeIterator<Item = f64> + '_> {
         Some(self.board.as_ref()?.model.mode_energies_j())
+    }
+
+    /// Earliest propagation delay (frames) and bytes owned by the microphone filter.
+    pub fn capture_info(&self) -> Option<(usize, usize)> {
+        let capture = self.board.as_ref()?.capture.as_ref()?;
+        let first = capture.period - capture.modes.first()?.taps.len();
+        let bytes = capture
+            .modes
+            .iter()
+            .map(|mode| {
+                std::mem::size_of_val(mode)
+                    + std::mem::size_of_val(mode.taps.as_ref())
+                    + std::mem::size_of_val(mode.history.as_ref())
+            })
+            .sum();
+        Some((first, bytes))
     }
 
     pub fn board_diagnostics(&self) -> Option<BoardDiagnostics> {

@@ -1,0 +1,86 @@
+use moonlight_dsp::{CaptureLayout, CapturePose, OctaveEngine, PianoEvent, PianoEventKind};
+use moonlight_model::parse_rigid_octave;
+
+const BOARD: &str = include_str!("../../../fixtures/physical-octave/board-octave.mlpiano");
+
+fn strike(frame: u64) -> PianoEvent {
+    PianoEvent {
+        frame,
+        kind: PianoEventKind::NoteOn {
+            note: 67,
+            velocity: 0.78,
+        },
+    }
+}
+
+#[test]
+fn capture_preserves_system_work_and_clears_propagation_history_on_reset() {
+    let rate = 48_000;
+    let pack = parse_rigid_octave(BOARD, rate).unwrap();
+    for layout in [
+        CaptureLayout::SpacedOmni,
+        CaptureLayout::XyCardioid { aim_m: [0.; 3] },
+    ] {
+        let pose = CapturePose::named("audience", layout);
+        let mut capture = OctaveEngine::new_with_capture(&pack, rate, 17, pose).unwrap();
+        let mut normal = OctaveEngine::new(&pack, rate, 17).unwrap();
+        let (delay, bytes) = capture.capture_info().unwrap();
+        assert!(delay > 300 && bytes > 0);
+        let mut left = [0.0; 1024];
+        let mut right = left;
+        capture
+            .process_stereo_block(0, &[strike(0)], &mut left, &mut right)
+            .unwrap();
+        normal
+            .process_block(0, &[strike(0)], &mut [0.; 1024])
+            .unwrap();
+        assert!(left[..delay].iter().all(|v| *v == 0.0));
+        assert!(right[..delay].iter().all(|v| *v == 0.0));
+        assert!(left[delay..].iter().any(|v| *v != 0.0));
+        assert_ne!(left, right);
+        assert_eq!(
+            normal.board_diagnostics().unwrap().energy_j,
+            capture.board_diagnostics().unwrap().energy_j
+        );
+        assert_eq!(
+            normal.key_diagnostics(67).unwrap().1.string_energy_joules,
+            capture.key_diagnostics(67).unwrap().1.string_energy_joules
+        );
+        let expected = (left, right);
+        let reset = PianoEvent {
+            frame: 1024,
+            kind: PianoEventKind::Reset,
+        };
+        capture
+            .process_stereo_block(1024, &[reset], &mut left[..128], &mut right[..128])
+            .unwrap();
+        assert!(left[..128].iter().chain(&right[..128]).all(|v| *v == 0.0));
+        for (i, (l, r)) in left.chunks_mut(64).zip(right.chunks_mut(64)).enumerate() {
+            let start = 1152 + 64 * i as u64;
+            let hit = [strike(start)];
+            capture
+                .process_stereo_block(start, if i == 0 { &hit } else { &[] }, l, r)
+                .unwrap();
+        }
+        assert_eq!((left, right), expected);
+    }
+}
+
+#[test]
+fn invalid_geometry_fails_before_rendering() {
+    let pack = parse_rigid_octave(BOARD, 48_000).unwrap();
+    for pose in [
+        CapturePose {
+            center_m: [0., 0., f64::NAN],
+            layout: CaptureLayout::SpacedOmni,
+        },
+        CapturePose {
+            center_m: [0., 0., 1.],
+            layout: CaptureLayout::XyCardioid {
+                aim_m: [0., 0., 1.],
+            },
+        },
+    ] {
+        assert!(OctaveEngine::new_with_capture(&pack, 48_000, 17, Some(pose)).is_err());
+    }
+}

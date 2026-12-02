@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use moonlight_dsp::{
-    BlockReport, KeyboardEngine, PianoEngine, PianoEvent, PianoEventKind, ProcessError,
+    BlockReport, CaptureLayout, CapturePose, KeyboardEngine, PianoEngine, PianoEvent,
+    PianoEventKind, ProcessError,
 };
 use moonlight_model::{
     parse_model_pack, parse_physical_keyboard, parse_rigid_octave, ModelError, PhysicalKeyboard,
@@ -174,6 +175,14 @@ pub fn render_reference_files(
     config: &RenderConfig,
     output: ReferenceOutput,
 ) -> Result<RenderMetrics, OfflineError> {
+    render_with_capture(config, output, None)
+}
+
+pub fn render_with_capture(
+    config: &RenderConfig,
+    output: ReferenceOutput,
+    capture: Option<CapturePose>,
+) -> Result<RenderMetrics, OfflineError> {
     validate_config(config)?;
     let model_text = fs::read_to_string(&config.model_path)?;
     let total_frames = (config.duration_seconds * config.sample_rate_hz as f64).round() as usize;
@@ -192,13 +201,18 @@ pub fn render_reference_files(
     let mut channels = 1;
     let (id, prefix, elapsed) = if header == Some(OCTAVE_MAGIC) {
         let pack = parse_rigid_octave(&model_text, config.sample_rate_hz)?;
-        let elapsed = render_keyboard(&pack, config, &events, &mut samples, &mut channels)?;
+        let elapsed =
+            render_keyboard(&pack, config, &events, &mut samples, &mut channels, capture)?;
         (pack.instrument_id().to_owned(), "octave", elapsed)
     } else if header == Some(KEYBOARD_MAGIC) {
         let pack = parse_physical_keyboard(&model_text, config.sample_rate_hz)?;
-        let elapsed = render_keyboard(&pack, config, &events, &mut samples, &mut channels)?;
+        let elapsed =
+            render_keyboard(&pack, config, &events, &mut samples, &mut channels, capture)?;
         (pack.instrument_id().to_owned(), "keyboard", elapsed)
     } else {
+        if capture.is_some() {
+            return Err(OfflineError::Process(ProcessError::UnsupportedControl));
+        }
         let pack = parse_model_pack(&model_text, config.sample_rate_hz)?;
         let mut engine = PianoEngine::new(&pack, config.sample_rate_hz, config.seed)?;
         let started = Instant::now();
@@ -227,6 +241,7 @@ pub fn render_reference_files(
         &id,
         &metrics,
         output,
+        capture,
     )?;
     write_energy_csv(
         &config.output_dir.join(format!("{prefix}-energy.csv")),
@@ -248,8 +263,10 @@ fn render_keyboard<const P: usize>(
     events: &[PianoEvent],
     samples: &mut Vec<f32>,
     channels: &mut u16,
+    capture: Option<CapturePose>,
 ) -> Result<std::time::Duration, OfflineError> {
-    let mut engine = KeyboardEngine::new(pack, config.sample_rate_hz, config.seed)?;
+    let mut engine =
+        KeyboardEngine::new_with_capture(pack, config.sample_rate_hz, config.seed, capture)?;
     let started = Instant::now();
     if pack.board.is_some() {
         *channels = 2;
@@ -439,7 +456,20 @@ fn write_report(
     instrument_id: &str,
     metrics: &RenderMetrics,
     output: ReferenceOutput,
+    capture: Option<CapturePose>,
 ) -> Result<(), OfflineError> {
+    let metadata = capture.map_or_else(String::new, |pose| {
+        let layout = match pose.layout {
+            CaptureLayout::SpacedOmni => String::from("\"layout\":\"spaced-omni\""),
+            CaptureLayout::XyCardioid { aim_m } => {
+                format!("\"layout\":\"xy-cardioid\",\"aimM\":{aim_m:?}")
+            }
+        };
+        format!(
+            "  \"capture\":{{{layout},\"centerM\":{:?},\"units\":\"Pa\"}},\n",
+            pose.center_m
+        )
+    });
     let json = format!(
         concat!(
             "{{\n",
@@ -454,6 +484,7 @@ fn write_report(
             "  \"peak\": {:.12},\n",
             "  \"rms\": {:.12},\n",
             "  \"floatReferenceWritten\": {},\n",
+            "{}",
             "  \"pcmFnv1a64\": \"{:016x}\"\n",
             "}}\n"
         ),
@@ -467,6 +498,7 @@ fn write_report(
         metrics.peak,
         metrics.rms,
         output == ReferenceOutput::Pcm16AndFloat32,
+        metadata,
         metrics.pcm_fnv1a64,
     );
     fs::write(path, json)?;

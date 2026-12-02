@@ -5,8 +5,8 @@
 use std::cell::RefCell;
 
 use moonlight_dsp::{
-    BasicPianoEngine, FullKeyboardEngine, KeyboardEngine, OctaveEngine, PianoEngine, PianoEvent,
-    PianoEventKind, MAX_BLOCK_FRAMES, MAX_EVENTS_PER_BLOCK,
+    BasicPianoEngine, CaptureLayout, CapturePose, FullKeyboardEngine, KeyboardEngine, OctaveEngine,
+    PianoEngine, PianoEvent, PianoEventKind, MAX_BLOCK_FRAMES, MAX_EVENTS_PER_BLOCK,
 };
 use moonlight_model::{parse_model_pack, parse_physical_keyboard, parse_rigid_octave};
 
@@ -116,8 +116,7 @@ pub extern "C" fn moonlight_board_init(rate: u32, seed_lo: u32, seed_hi: u32) ->
 
 #[no_mangle]
 pub extern "C" fn moonlight_keyboard_init(rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {
-    let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
-    init_keyboard(text, rate, seed_lo, seed_hi)
+    load_keyboard(rate, seed_lo, seed_hi, false, None)
 }
 
 /// Obtain a writable region for one UTF-8 pack before starting the worklet.
@@ -140,22 +139,84 @@ pub extern "C" fn moonlight_keyboard_pack_buffer(len: u32) -> *mut u8 {
 
 #[no_mangle]
 pub extern "C" fn moonlight_keyboard_init_pack(rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {
-    let bytes = KEYBOARD_PACK.take();
-    match std::str::from_utf8(&bytes) {
-        Ok(text) => init_keyboard(text, rate, seed_lo, seed_hi),
-        Err(_) => 1,
-    }
+    load_keyboard(rate, seed_lo, seed_hi, true, None)
 }
 
-fn init_keyboard(text: &str, rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {
+#[no_mangle]
+pub extern "C" fn moonlight_keyboard_init_capture(
+    rate: u32,
+    seed_lo: u32,
+    seed_hi: u32,
+    external_pack: u32,
+    placement: u32,
+    layout: u32,
+) -> i32 {
+    let placement = match placement {
+        0 => "performer",
+        1 => "inside",
+        2 => "audience",
+        _ => return 1,
+    };
+    let layout = match layout {
+        0 => CaptureLayout::SpacedOmni,
+        1 => CaptureLayout::XyCardioid { aim_m: [0.0; 3] },
+        _ => return 1,
+    };
+    if external_pack > 1 {
+        return 1;
+    }
+    load_keyboard(
+        rate,
+        seed_lo,
+        seed_hi,
+        external_pack == 1,
+        CapturePose::named(placement, layout),
+    )
+}
+
+fn load_keyboard(
+    rate: u32,
+    seed_lo: u32,
+    seed_hi: u32,
+    external: bool,
+    pose: Option<CapturePose>,
+) -> i32 {
+    let bytes;
+    let text = if external {
+        bytes = KEYBOARD_PACK.take();
+        let Ok(text) = std::str::from_utf8(&bytes) else {
+            return 1;
+        };
+        text
+    } else {
+        include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano")
+    };
     let seed = (u64::from(seed_hi) << 32) | u64::from(seed_lo);
     let Ok(pack) = parse_physical_keyboard(text, rate) else {
         return 1;
     };
-    let Ok(engine) = FullKeyboardEngine::new(&pack, rate, seed) else {
+    let Ok(engine) = FullKeyboardEngine::new_with_capture(&pack, rate, seed, pose) else {
         return 2;
     };
     install(Core::Full(Box::new(engine)))
+}
+
+#[no_mangle]
+pub extern "C" fn moonlight_capture_info(field: u32) -> u32 {
+    ENGINE.with(|slot| {
+        let slot = slot.borrow();
+        let Some(Core::Full(engine)) = slot.as_ref().map(|state| &state.engine) else {
+            return 0;
+        };
+        let Some((delay, bytes)) = engine.capture_info() else {
+            return 0;
+        };
+        match field {
+            0 => delay as u32,
+            1 => bytes as u32,
+            _ => 0,
+        }
+    })
 }
 
 fn init_octave(text: &str, rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {

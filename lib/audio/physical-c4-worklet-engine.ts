@@ -2,6 +2,7 @@ import {
   resolveEventTimeSeconds,
   validateSoundEngineEvent,
   type SoundEngine,
+  type KeyboardCapture,
   type SoundEngineClock,
   type SoundEngineEvent,
   type SoundEngineListener,
@@ -26,6 +27,7 @@ type Options = {
   ownsContext?: boolean;
   mode?: WorkletMode;
   keyboardPack?: Blob;
+  keyboardCapture?: KeyboardCapture;
   wasmUrl?: string;
   workletUrl?: string;
   outputGain?: number;
@@ -56,7 +58,7 @@ type HammerTelemetry = {
 
 type WorkletMessage =
   | { type: "ready"; memoryBytes: number }
-  | { type: "telemetry"; blockSize: number; deadlineRatio: number; memoryBytes: number; underruns: number; lateEvents: number; overflowEvents: number; activeVoices: number; hammer: HammerTelemetry }
+  | { type: "telemetry"; blockSize: number; deadlineRatio: number; memoryBytes: number; underruns: number; lateEvents: number; overflowEvents: number; activeVoices: number; hammer: HammerTelemetry; capture?: SoundEngineSnapshot["capture"] }
   | ({ type: "board" } & NonNullable<SoundEngineSnapshot["board"]>)
   | { type: "error"; message: string };
 
@@ -69,6 +71,8 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
   private readonly hasBoard: boolean;
   private readonly mode: WorkletMode;
   private readonly keyboardPack?: Blob;
+  private readonly keyboardCapture?: KeyboardCapture;
+  private capture?: SoundEngineSnapshot["capture"];
   private readonly outputGain: number;
   private readonly wasmUrl: string;
   private readonly workletUrl: string;
@@ -92,6 +96,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
   constructor(options: Options = {}) {
     this.mode = options.mode ?? "c4";
     this.keyboardPack = options.keyboardPack;
+    this.keyboardCapture = options.keyboardCapture;
     this.hasBoard = this.mode === "board" || this.mode === "keyboard";
     this.outputGain = options.outputGain ?? 1;
     if (!Number.isFinite(this.outputGain) || this.outputGain < 0) throw new RangeError("Invalid output gain.");
@@ -276,6 +281,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       profile: WORKLET_MODELS[this.mode].profile,
       activeVoices: this.activeVoices,
       board: this.board,
+      capture: this.capture,
       pedals: { sustain: this.sustain, sostenuto: this.hammer?.sostenutoPosition ?? 0, unaCorda: this.hammer?.unaCordaPosition ?? 0 },
       parameters: {
         blockSize: this.telemetry.blockSize,
@@ -385,7 +391,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
         numberOfInputs: 0,
         numberOfOutputs: 1,
         outputChannelCount: [this.mode === "basic" || this.hasBoard ? 2 : 1],
-        processorOptions: { wasmBytes, mode: this.mode, keyboardPack },
+        processorOptions: { wasmBytes, mode: this.mode, keyboardPack, keyboardCapture: this.keyboardCapture },
       });
       const createdMaster = context.createGain();
       node = createdNode;
@@ -461,6 +467,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
             }
             this.telemetry = message;
             this.hammer = message.hammer;
+            this.capture = message.capture;
             if (this.mode !== "basic") this.sustain = message.hammer.sustainPosition;
             this.activeVoices = message.activeVoices;
             this.emit();
