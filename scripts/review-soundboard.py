@@ -16,10 +16,10 @@ MODEL = ROOT / "fixtures/physical-octave/board-octave.mlpiano"
 SCORE = MODEL.with_name("gestures.events.csv")
 
 
-def stereo(path, rate):
+def stereo(path, rate, duration):
     with wave.open(str(path), "rb") as audio:
-        if (audio.getnchannels(), audio.getsampwidth(), audio.getframerate(), audio.getnframes()) != (2, 2, rate, 5*rate):
-            raise ValueError("expected five seconds of stereo PCM16")
+        if (audio.getnchannels(), audio.getsampwidth(), audio.getframerate(), audio.getnframes()) != (2, 2, rate, round(duration*rate)):
+            raise ValueError("unexpected stereo PCM16 format or frame count")
         pcm = array.array("h", audio.readframes(audio.getnframes()))
         if sys.byteorder != "little":
             pcm.byteswap()
@@ -32,19 +32,23 @@ def rms(values, count):
 
 def render(output, renderer, rate, connected):
     directory = output / str(rate) / ("connected" if connected else "disconnected")
-    directory.mkdir(parents=True, exist_ok=True)
     events = [f"0,board_coupling,0,{int(connected)}"]
     for line in SCORE.read_text().splitlines():
         if line and not line.startswith("#"):
             frame, payload = line.split(",", 1)
             events.append(f"{round(int(frame)*rate/48000)},{payload}")
+    return bounce(directory, renderer, rate, 5, events)
+
+
+def bounce(directory, renderer, rate, duration, events):
+    directory.mkdir(parents=True, exist_ok=True)
     csv = directory / "gestures.events.csv"
     csv.write_text("\n".join(events) + "\n", encoding="utf8")
     subprocess.run([str(renderer), "--model", str(MODEL), "--events", str(csv),
-                    "--sample-rate", str(rate), "--duration", "5", "--block-size", "128",
+                    "--sample-rate", str(rate), "--duration", str(duration), "--block-size", "128",
                     "--seed", "17", "--output-dir", str(directory)], check=True)
     wav = directory / "octave-reference.wav"
-    pcm = stereo(wav, rate)
+    pcm = stereo(wav, rate, duration)
     side = rms(((l-r)/2 for l, r in zip(pcm[::2], pcm[1::2])), len(pcm)//2)
     return pcm, {
         "sha256": hashlib.sha256(wav.read_bytes()).hexdigest(),
@@ -52,6 +56,44 @@ def render(output, renderer, rate, connected):
         "peak": max(map(abs, pcm)) / 32767,
         "rms": rms(pcm, len(pcm)),
     }
+
+
+def review_resonance(output, renderer, rate, preset):
+    def render_gesture(name, gesture):
+        driver, receiver = preset["driverNote"], preset["receiverNote"]
+        events = [(preset["strikeSeconds"], "note_on", driver, preset["velocity"]),
+                  (preset["releaseSeconds"], "note_off", driver, preset["releaseVelocity"])]
+        if gesture["hold"]:
+            events.extend([(preset["silentDownSeconds"], "silent_key_down", receiver, 0),
+                           (preset["silentUpSeconds"], "note_off", receiver, 0.5)])
+        events.extend((t, "sustain", 0, position) for t, position in gesture["pedal"])
+        score = [f"{round(t*rate)},{kind},{note},{v}" for t, kind, note, v in sorted(events, key=lambda e: e[0])]
+        return bounce(output/str(rate)/name, renderer, rate, preset["durationSeconds"], score)
+
+    observations = {}
+    tails = {}
+    dry_pcm = None
+    for name in ["damped", *(key for key in preset["gestures"] if key != "damped")]:
+        gesture = preset["gestures"][name]
+        pcm, metrics = render_gesture(name, gesture)
+        # The same key has already been released in every arm. All scripted flutter
+        # movements have finished, and the common final pedal-up has not happened.
+        if name == "damped":
+            dry_pcm = pcm
+        tail = pcm[2*round(0.75*rate):2*round(1.45*rate)]
+        metrics["tailRms"] = rms(tail, len(tail))
+        metrics["peakDifferenceFromDampedPcm16Steps"] = max(abs(a-b) for a,b in zip(pcm,dry_pcm))
+        metrics["differenceFromDampedRms"] = rms((a-b for a,b in zip(pcm,dry_pcm)),len(pcm))
+        observations[name] = metrics
+        tails[name] = tail
+    for name, tail in tails.items():
+        delta = rms((a-b for a,b in zip(tail,tails["damped"])),len(tail))
+        observations[name]["tailDifferenceFromDampedRms"] = delta
+    if not all(0 < obs["peak"] < 1 for obs in observations.values()):
+        raise ValueError("silent or clipped pedal gesture")
+    if len({obs["sha256"] for obs in observations.values()}) != len(observations):
+        raise ValueError("two pedal gestures have identical stereo output")
+    return observations
 
 
 def main():
@@ -63,13 +105,19 @@ def main():
     renderer = target/"release"/("moonlight-render.exe" if sys.platform == "win32" else "moonlight-render")
     report = {"modelSha256": hashlib.sha256(MODEL.read_text().encode()).hexdigest(),
               "eventScoreSha256": hashlib.sha256(SCORE.read_text().encode()).hexdigest(), "rates": {}}
+    gesture_file = ROOT/"lib/audio/resonance-gestures.json"
+    gestures = json.loads(gesture_file.read_text(encoding="utf8"))
+    resonance = {"modelSha256":report["modelSha256"], "gestureSha256":hashlib.sha256(gesture_file.read_text().encode()).hexdigest(),
+                 "tailWindowSeconds":[0.75,1.45], "rates":{}}
     for rate in (44100, 48000):
+        resonance["rates"][str(rate)] = review_resonance(output/"resonance", renderer, rate, gestures)
         wet, on = render(output, renderer, rate, True)
         dry, off = render(output, renderer, rate, False)
         delta = rms((x-y for x, y in zip(wet, dry)), len(wet))
         if not (off["stereoSideRms"] == 0 and on["stereoSideRms"] > 0 and delta > 0 and 0 < max(on["peak"],off["peak"]) < 1):
             raise ValueError(f"bridge comparison failed at {rate} Hz")
         report["rates"][str(rate)] = {"connected": on, "disconnected": off, "differenceRms": delta}
+    (output / "resonance-review.json").write_text(json.dumps(resonance, indent=2) + "\n", encoding="utf8")
     (output / "board-review.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
 
 

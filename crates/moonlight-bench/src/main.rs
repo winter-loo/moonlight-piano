@@ -89,6 +89,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         | "rigid-octave-chords-v1"
                         | "unison-octave-chords-v1"
                         | "board-octave-chords-v1"
+                        | "octave-resonance-pedals-v1"
                 ) =>
             {
                 scene = value
@@ -120,12 +121,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let compiler = String::from_utf8(compiler.stdout)?;
     let binary_bytes = fs::metadata(env::current_exe()?)?.len();
-    let octave = matches!(
-        scene.as_str(),
-        "rigid-octave-chords-v1" | "unison-octave-chords-v1" | "board-octave-chords-v1"
-    );
+    let resonance = scene == "octave-resonance-pedals-v1";
+    let stereo = resonance || scene == "board-octave-chords-v1";
+    let octave = resonance
+        || matches!(
+            scene.as_str(),
+            "rigid-octave-chords-v1" | "unison-octave-chords-v1" | "board-octave-chords-v1"
+        );
     let model = match scene.as_str() {
-        "board-octave-chords-v1" => BOARD,
+        "board-octave-chords-v1" | "octave-resonance-pedals-v1" => BOARD,
         "unison-octave-chords-v1" => UNISON,
         "rigid-octave-chords-v1" => OCTAVE,
         _ => MODEL,
@@ -157,14 +161,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 )?))
             };
             let mut samples = vec![0.0_f32; block_size];
-            let mut right = vec![
-                0.0_f32;
-                if scene == "board-octave-chords-v1" {
-                    block_size
-                } else {
-                    0
-                }
-            ];
+            let mut right = vec![0.0_f32; if stereo { block_size } else { 0 }];
             let mut ratios = vec![0.0_f64; blocks];
             let mut max_modes = 0;
             let mut checksum = 0_u64;
@@ -198,9 +195,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         0 | 30 => {
                             chord = std::array::from_fn(|i| PianoEvent {
                                 frame: start,
-                                kind: PianoEventKind::NoteOn {
-                                    note: 60 + i as u8,
-                                    velocity: 0.7,
+                                kind: if resonance && i == 12 {
+                                    PianoEventKind::SilentKeyDown { note: 72 }
+                                } else {
+                                    PianoEventKind::NoteOn {
+                                        note: 60 + i as u8,
+                                        velocity: 0.7,
+                                    }
                                 },
                             });
                             &chord
@@ -215,6 +216,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             });
                             &chord
                         }
+                        12 | 36 | 42 if resonance => &[pedal(1.0)],
+                        32 | 39 | 46 if resonance => &[pedal(0.1)],
                         17 => &[pedal(0.5)],
                         24 => &[pedal(1.0)],
                         48 => &[pedal(0.0)],

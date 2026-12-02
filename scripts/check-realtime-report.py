@@ -38,7 +38,7 @@ def validate(report):
         for key in ('observations', 'stateBytes', 'outputBytes', 'measurementBufferBytes', 'configuredModes'):
             if type(case.get(key)) is not int or case[key] <= 0:
                 raise ValueError(f'invalid {key}')
-        if case['outputBytes'] != case['blockFrames'] * (8 if report['scene'] == 'board-octave-chords-v1' else 4):
+        if case['outputBytes'] != case['blockFrames'] * (8 if report['scene'] in ('board-octave-chords-v1', 'octave-resonance-pedals-v1') else 4):
             raise ValueError('output memory mismatch')
         if case['measurementBufferBytes'] != case['observations']*8:
             raise ValueError('measurement memory mismatch')
