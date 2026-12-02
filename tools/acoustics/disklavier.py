@@ -112,10 +112,12 @@ def levels(samples, onset_frame):
     return values
 
 
-def verified_source(raw, source_id):
+def verified_source(raw, source_id, asset_ids=None):
     registry = json.loads((ROOT/"data/acoustic/registry.json").read_bytes())
     source = next(s for s in registry["sources"] if s["id"] == source_id)
     assets = {a["id"]: a for a in source["assets"]}
+    if asset_ids is not None:
+        assets = {key: assets[key] for key in sorted(asset_ids)}
     paths = {}
     for key, asset in assets.items():
         path = raw/asset["fileName"]
