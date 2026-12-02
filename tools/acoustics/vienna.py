@@ -1,4 +1,4 @@
-"""Measure the two clocks and the final key release in one Vienna 4x22 take."""
+"""Measure the two clocks, final key release and subsequent pedal lift in one Vienna 4x22 take."""
 
 import argparse
 import hashlib
@@ -73,6 +73,35 @@ def verified_paths(raw, registry):
     return paths
 
 
+def stereo_level(audio, rate, start, end):
+    lo, hi = round(start * rate), round(end * rate)
+    if lo < 0 or hi > len(audio) or lo >= hi:
+        raise ValueError("measurement window outside WAV")
+    power = np.mean(audio[lo:hi] ** 2)
+    return float(10 * np.log10(power)) if power > 0 else None
+
+
+def measure_pedal_tail(pedal, last_off, tick_seconds, clock, radius, audio, rate):
+    half_window = 0.025
+    wave_tick = tick_seconds * (1 + clock["driftSecondsPerSecond"])
+    offset = clock["offsetSeconds"]
+    off_time = offset + last_off * wave_tick
+    events = []
+    for tick, value in pedal[pedal[:, 0] > last_off]:
+        center = float(offset + tick * wave_tick)
+        event = dict(tick=int(tick), cc64=int(value), estimatedWavSeconds=center)
+        if center - half_window - radius < off_time or center + half_window + radius > len(audio) / rate:
+            event["windowStatus"] = "outside recorded all-keys-up interval"
+        else:
+            event["windowStatus"] = "measured"
+            event["stereoRmsDbfs"] = [
+                stereo_level(audio, rate, center + shift - half_window, center + shift + half_window)
+                for shift in (-radius, 0.0, radius)]
+        events.append(event)
+    return dict(lastKeyOffTick=int(last_off), cc64AtLastKeyOff=int(pedal[pedal[:, 0] <= last_off][-1, 1]),
+                windowSeconds=2 * half_window, shiftsSeconds=[-radius, 0.0, radius], events=events)
+
+
 def measure(raw):
     sources = json.loads((ROOT / "data/acoustic/registry.json").read_text(encoding="utf8"))["sources"]
     source = next(s for s in sources if s["id"] == SOURCE)
@@ -94,11 +123,6 @@ def measure(raw):
         raise ValueError("clock uncertainty exceeds half the 100 ms separation from key-off")
     score_seconds = offs[-1] * tick_seconds
     off_time = score_seconds * (1 + clock["driftSecondsPerSecond"]) + clock["offsetSeconds"]
-    def stereo_level(t, end):
-        lo, hi = round(t * rate), round(end * rate)
-        if lo < 0 or hi > len(audio) or lo >= hi:
-            raise ValueError("release window outside WAV")
-        return float(10 * np.log10(np.mean(audio[lo:hi] ** 2)))
     def pedal_at(tick):
         return int(pedal[np.flatnonzero(pedal[:, 0] <= tick)[-1], 1])
     release = dict(midiNote=int(pitches[-1]), velocity=int(velocities[-1]),
@@ -108,8 +132,8 @@ def measure(raw):
                    estimatedWavKeyOffSeconds=off_time, windowSensitivitySeconds=radius)
     for label, lo, hi in [("before", -0.2, -0.1), ("after", 0.1, 0.2)]:
         release[label] = dict(windowRelativeSeconds=[lo, hi],
-                              stereoRmsDbfs=stereo_level(off_time + lo, off_time + hi),
-                              shiftedWindowDbfs=[stereo_level(off_time + lo + shift, off_time + hi + shift)
+                              stereoRmsDbfs=stereo_level(audio, rate, off_time + lo, off_time + hi),
+                              shiftedWindowDbfs=[stereo_level(audio, rate, off_time + lo + shift, off_time + hi + shift)
                                                  for shift in [-radius, radius]])
     first_onset = next(float(line.split()[1]) for line in paths["onset-anchors"].read_text().splitlines()
                        if line.split()[:1] == ["1"])
@@ -120,12 +144,14 @@ def measure(raw):
                   uncertainty="Window-shift sensitivity = max held-out residual + half FFT width + one lag step. No hardware timestamp or statistical confidence interval.")
     return dict(source=SOURCE, method=method, attribution=source["license"]["attribution"], sourceUrls={
                     a["id"]: dict(url=a["url"], sha256=a["integrity"]["sha256"]) for a in source["assets"]},
+                analysisScriptSha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                 tools=dict(python=platform.python_version(), numpy=np.__version__, scipy=scipy.__version__,
                            soundfile=sf.__version__), rateHz=rate, channels=audio.shape[1], frames=len(audio),
                 registeredFirstOnsetTableSeconds=first_onset, clock=clock, noteCount=len(notes),
                 velocityRange=[int(velocities.min()), int(velocities.max())], secondsPerTick=tick_seconds,
                 sustainEvents=len(pedal), distinctSustainValues=len(np.unique(pedal[:, 1])),
-                sustainRange=[int(pedal[:, 1].min()), int(pedal[:, 1].max())], finalRelease=release)
+                sustainRange=[int(pedal[:, 1].min()), int(pedal[:, 1].max())], finalRelease=release,
+                pedalAfterLastKeyOff=measure_pedal_tail(pedal, offs.max(), tick_seconds, clock, radius, audio, rate))
 
 
 def main():
@@ -134,6 +160,8 @@ def main():
     p.add_argument("--output", type=Path, default=ROOT / "work/acoustic-analysis/reference-vienna-performance.json")
     args = p.parse_args()
     report = measure(args.raw)
+    report["reproduceCommand"] = ["python", "-m", "tools.acoustics.vienna",
+                                  "--raw", str(args.raw), "--output", str(args.output)]
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf8")
 

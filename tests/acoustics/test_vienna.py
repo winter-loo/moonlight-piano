@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tools.acoustics.vienna import align
+from tools.acoustics.vienna import align, measure_pedal_tail
 
 
 class PerformanceClock(unittest.TestCase):
@@ -26,3 +26,18 @@ class PerformanceClock(unittest.TestCase):
         times = np.arange(0, 60, 0.01)
         with self.assertRaisesRegex(ValueError, "insufficient independent"):
             align(times[::40], np.ones(len(times[::40])), times, np.ones(len(times)))
+
+    def test_pedal_tail_keeps_all_events_and_measures_only_complete_windows(self):
+        rate = 1000
+        stereo = np.column_stack((np.full(rate, 0.5), np.full(rate, -0.5)))
+        pedal = np.array([(80, 90), (100, 85), (120, 82), (400, 60), (990, 18), (1200, 7)])
+        clock = {"offsetSeconds": 0.01, "driftSecondsPerSecond": 0.001}
+        trace = measure_pedal_tail(pedal, 100, 0.001, clock, 0.01, stereo, rate)
+        self.assertEqual(trace["cc64AtLastKeyOff"], 85)
+        self.assertEqual([e["cc64"] for e in trace["events"]], [82, 60, 18, 7])
+        self.assertEqual(trace["shiftsSeconds"], [-0.01, 0, 0.01])
+        early, measured, edge, late = trace["events"]
+        self.assertAlmostEqual(measured["estimatedWavSeconds"], 0.4104)
+        np.testing.assert_allclose(measured["stereoRmsDbfs"], 20 * np.log10(0.5))
+        for event in (early, edge, late):
+            self.assertNotIn("stereoRmsDbfs", event)
