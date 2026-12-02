@@ -560,3 +560,15 @@ Four physical felt variants used a smooth log coefficient transition from MIDI 9
 | 1.75 | 2 | 28.15 dB | 33→49 |
 
 All four changes deepened the worst dip. The earlier experimental tuning and polarization pack also exhibited reductions of 22.65, 23.29 and 23.46 dB on MIDI 106, 107 and 108. Neither unloaded tuning nor these four felt settings resolved the mid-velocity excitation problem. The playable pack retains its existing values. [Trial registration](https://github.com/winter-loo/moonlight-piano/pull/58#issuecomment-7353981927) · [All four packs and their 508 force records, tuning controls and reproduction code](treble-felt-velocity-sweep.zip). Run `fit_contact.py PLAYABLE_PACK BASELINE_CONTACT_JSON PROBE OUTPUT_DIR` using the 48 kHz baseline contact file in the preceding study.
+
+### Held stereo levels at the mid-velocity treble dip
+
+The playable pack showed the force dip at both rates. The 44.1 kHz control adds 381 force traces with positive, strictly increasing total impulse on each key and measured separation at every velocity. The velocity of the weakest projected impulse moved by one MIDI unit for B7 and C8 between rates. To compare audible output at identical commands, the stereo captures use the 48 kHz force-selected velocity pairs at both rates.
+
+| Key | Fixed velocity pair | Held stereo RMS reduction at 44.1 / 48 kHz | Worst projected-force drop at 44.1 / 48 kHz |
+| --- | --- | ---: | ---: |
+| B♭7 | 41→56 | 17.14 / 17.16 dB | 32.65 / 22.45 dB |
+| B7 | 43→60 | 10.74 / 12.24 dB | 31.77 / 23.14 dB |
+| C8 | 45→63 | 9.82 / 10.90 dB | 27.19 / 27.76 dB |
+
+The 40 stereo measurements reuse 18 byte-identified four-velocity sweep captures. All other captures were newly rendered on the same native probe and pack. The held window is 0.10–0.70 s. The reduction with increasing velocity persists in the physical output across all three keys. [Raw mechanics, stereo and force-trace hashes, held levels, capture and reproduction code](treble-velocity-output.zip). Run `probe_contact_grid.py PROBE PACK OUTPUT_DIR --notes 107 106 108 --rate 44100` and `check_contact_output.py PACK PROBE review-full-keyboard.py FULL_SCAN_JSON CONTACT_48000_JSON OUTPUT_DIR`.
