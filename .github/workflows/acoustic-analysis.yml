@@ -2,9 +2,9 @@ name: acoustic-analysis
 on:
   push:
     branches: [main]
-    paths: ['tools/acoustics/**', 'tests/acoustics/**', 'data/acoustic/**', 'scripts/*acoustic*.mjs', 'tests/unit/acoustic*.test.mjs', 'package.json', 'package-lock.json', '.github/workflows/acoustic-analysis.yml']
+    paths: ['fixtures/listening/**', 'tools/acoustics/**', 'tests/acoustics/**', 'data/acoustic/**', 'scripts/*acoustic*.mjs', 'tests/unit/acoustic*.test.mjs', 'package.json', 'package-lock.json', '.github/workflows/acoustic-analysis.yml']
   pull_request:
-    paths: ['tools/acoustics/**', 'tests/acoustics/**', 'data/acoustic/**', 'scripts/*acoustic*.mjs', 'tests/unit/acoustic*.test.mjs', 'package.json', 'package-lock.json', '.github/workflows/acoustic-analysis.yml']
+    paths: ['fixtures/listening/**', 'tools/acoustics/**', 'tests/acoustics/**', 'data/acoustic/**', 'scripts/*acoustic*.mjs', 'tests/unit/acoustic*.test.mjs', 'package.json', 'package-lock.json', '.github/workflows/acoustic-analysis.yml']
   workflow_dispatch:
 permissions:
   contents: read
