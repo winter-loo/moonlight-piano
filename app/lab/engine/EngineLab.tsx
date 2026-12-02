@@ -47,7 +47,8 @@ export function EngineLab() {
   const frameWindowRef = useRef({ startedAt: 0, lastAt: 0, frames: 0, largestGap: 0 });
   const [selectedEngineId, setSelectedEngineId] = useState<BrowserSoundEngineId>("basic-piano");
   const [keyboardPack, setKeyboardPack] = useState<File>();
-  const packInputRef = useRef<HTMLInputElement>(null);
+  const packWorkerRef = useRef<Worker | null>(null);
+  const [checkingPack, setCheckingPack] = useState(false);
   const isPhysicalKeyboard = selectedEngineId === "physical-keyboard";
   const isOctave = selectedEngineId === "physical-board" || selectedEngineId === "physical-octave" || selectedEngineId === "physical-unison";
   const [snapshot, setSnapshot] = useState(EMPTY_SNAPSHOT);
@@ -179,6 +180,9 @@ export function EngineLab() {
   }, [activateEngine, runAnimation, selectedEngineId, stopLab]);
 
   const selectEngine = useCallback(async (id: BrowserSoundEngineId) => {
+    packWorkerRef.current?.terminate();
+    packWorkerRef.current = null;
+    setCheckingPack(false);
     const attempt = labAttemptRef.current + 1;
     labAttemptRef.current = attempt;
     setSelectedEngineId(id);
@@ -425,13 +429,44 @@ export function EngineLab() {
   }, [stopLab]);
 
   function selectKeyboardPack(file?: File) {
-    void stopCurrentLab();
+    packWorkerRef.current?.terminate();
+    packWorkerRef.current = null;
+    setCheckingPack(false);
     setStartupError(null);
-    setKeyboardPack(file);
-    if (!file && packInputRef.current) packInputRef.current.value = "";
+    if (!file) {
+      setKeyboardPack(undefined);
+      return;
+    }
+    try {
+      const liveContext = transportRef.current?.context;
+      const context = liveContext && liveContext.state !== "closed" ? liveContext : new AudioContext();
+      const sampleRate = context.sampleRate;
+      if (context !== liveContext) void context.close();
+      const worker = new Worker("/audio/validate-keyboard-pack.js");
+      packWorkerRef.current = worker;
+      setCheckingPack(true);
+      const finish = (error?: string) => {
+        if (packWorkerRef.current !== worker) return;
+        worker.terminate();
+        packWorkerRef.current = null;
+        setCheckingPack(false);
+        if (error) setStartupError(error);
+        else setKeyboardPack(file);
+      };
+      worker.onmessage = ({ data }) => finish(data.ok ? undefined : data.message);
+      worker.onerror = () => finish("无法运行模型校验器，请刷新后重试。");
+      worker.postMessage({ file, sampleRate });
+    } catch (error) {
+      packWorkerRef.current?.terminate();
+      packWorkerRef.current = null;
+      setCheckingPack(false);
+      setStartupError(errorMessage(error));
+    }
   }
 
   useEffect(() => () => {
+    packWorkerRef.current?.terminate();
+    packWorkerRef.current = null;
     labAttemptRef.current += 1;
     void stopLab();
   }, [stopLab]);
@@ -470,10 +505,14 @@ export function EngineLab() {
           <p>{BROWSER_SOUND_ENGINES.find((engine) => engine.id === selectedEngineId)?.description}</p>
           {isPhysicalKeyboard && <>
             <label>全键盘模型文件（可选）
-              <input type="file" accept=".mlpiano" ref={packInputRef}
-                onChange={(event) => selectKeyboardPack(event.currentTarget.files?.[0])} />
+              <input type="file" accept=".mlpiano" onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) selectKeyboardPack(file);
+              }} />
             </label>
-            {keyboardPack && <button type="button" onClick={() => selectKeyboardPack()}>恢复内置模型</button>}
+            <p role="status">{checkingPack ? "正在校验模型文件…" : `下次启动模型：${keyboardPack?.name ?? "内置模型"}`}</p>
+            {(keyboardPack || checkingPack) && <button type="button" onClick={() => selectKeyboardPack()}>恢复内置模型</button>}
           </>}
           <dl>
             <div><dt>状态</dt><dd>{engineSnapshot?.state ?? "未启动"}</dd></div>
@@ -490,7 +529,7 @@ export function EngineLab() {
             <div><dt>queue overflow</dt><dd>{engineSnapshot?.parameters.overflowEvents ?? "—"}</dd></div>
           </dl>
           <div className="dialog-actions">
-            <button type="button" onClick={() => void start()}><Play size={18} weight="fill" />启动</button>
+            <button type="button" disabled={checkingPack} onClick={() => void start()}><Play size={18} weight="fill" />启动</button>
             <button type="button" onClick={() => void togglePause()}><Pause size={18} weight="fill" />暂停/继续</button>
             <button type="button" onClick={() => void stopCurrentLab()}><Stop size={18} weight="fill" />停止</button>
           </div>

@@ -13,6 +13,8 @@ use std::fmt::{Display, Formatter};
 use moonlight_physics::modal_coefficients;
 
 pub const MODEL_MAGIC: &str = "MOONLIGHT_MODEL_V1";
+/// Maximum encoded size of a V1 full-keyboard text pack, including comments.
+pub const KEYBOARD_PACK_MAX_BYTES: usize = 1024 * 1024;
 pub const MODEL_SCHEMA_VERSION: u32 = 1;
 pub const MAX_MODES: usize = 16;
 pub const NYQUIST_GUARD_RATIO: f64 = 0.98;
@@ -46,6 +48,7 @@ pub struct ModelPack {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModelError {
+    KeyboardPackTooLarge,
     MissingMagic,
     DuplicateField(String),
     MissingField(&'static str),

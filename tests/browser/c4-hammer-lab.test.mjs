@@ -181,15 +181,32 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
   await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
   await waitValue("queue overflow", "0");
   const file = page.getByLabel("全键盘模型文件（可选）");
+  await page.evaluate(() => {
+    const disconnect = AudioWorkletNode.prototype.disconnect;
+    window.packDisconnects = 0;
+    AudioWorkletNode.prototype.disconnect = function (...args) {
+      window.packDisconnects++;
+      return disconnect.apply(this, args);
+    };
+  });
   await file.setInputFiles({ name: "invalid.mlpiano", mimeType: "text/plain", buffer: Buffer.from("invalid") });
-  await waitValue("就绪", "否");
-  await page.getByRole("button", { name: "启动", exact: true }).click();
   await page.waitForFunction(() => document.body.textContent.includes("请检查 .mlpiano 文件"));
+  await waitValue("就绪", "是");
+  await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
+  await page.waitForFunction(() => Array.from(document.querySelectorAll("dt")).some(node =>
+    node.textContent === "活动 voice" && Number(node.nextElementSibling?.textContent) > 0));
   await file.setInputFiles(path.join(root, "fixtures/physical-keyboard/full-keyboard.mlpiano"));
+  await page.getByText("下次启动模型：full-keyboard.mlpiano", { exact: true }).waitFor();
+  await file.setInputFiles({ name: "large.mlpiano", mimeType: "text/plain", buffer: Buffer.alloc(1024 * 1024 + 1) });
+  await page.waitForFunction(() => document.body.textContent.includes("超过 1 MiB"));
+  await page.getByText("下次启动模型：full-keyboard.mlpiano", { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.packDisconnects), 0);
   await page.getByRole("button", { name: "启动", exact: true }).click();
+  await page.waitForFunction(() => window.packDisconnects > 0);
   await waitValue("就绪", "是");
   await page.getByRole("button", { name: "恢复内置模型" }).click();
-  await waitValue("就绪", "否");
+  await page.getByText("下次启动模型：内置模型", { exact: true }).waitFor();
+  await waitValue("就绪", "是");
   assert.equal(await file.inputValue(), "");
   await page.getByRole("button", { name: "启动", exact: true }).click();
   await waitValue("就绪", "是");

@@ -127,7 +127,10 @@ pub extern "C" fn moonlight_keyboard_pack_buffer(len: u32) -> *mut u8 {
         let mut bytes = slot.borrow_mut();
         bytes.clear();
         let len = len as usize;
-        if len == 0 || bytes.try_reserve_exact(len).is_err() {
+        if len == 0
+            || len > moonlight_model::KEYBOARD_PACK_MAX_BYTES
+            || bytes.try_reserve_exact(len).is_err()
+        {
             return std::ptr::null_mut();
         }
         bytes.resize(len, 0);

@@ -91,8 +91,13 @@ continuous release and repedal behavior remain issue #8.
 To audition a full-keyboard calibration, open `/lab/engine`, select the
 88-key physical keyboard, choose the same `.mlpiano` file used with
 `moonlight-render --model`, and start the engine. The browser reads the file
-locally. Selecting another file stops playback. Select **恢复内置模型** and
-start the engine again to return to the bundled instrument.
+locally. A dedicated worker builds the candidate with the same Rust validator
+at the device sample rate. The V1 full-keyboard text pack limit is 1 MiB,
+including comments. Playback continues while the candidate is checked. An
+invalid file leaves the running instrument and the previously selected pack
+available. The lab shows the accepted model for the next explicit start.
+Select **恢复内置模型** to stage the bundled instrument. Startup currently
+builds the selected model again in the new worklet.
 
 The external-pack parity test doubles the pack's output gain and compares
 the rendered samples with native PCM16 at 44.1 and 48 kHz, using 64- and

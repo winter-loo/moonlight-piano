@@ -370,6 +370,9 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
 
       const wasmBytes = await waitFor(response.arrayBuffer());
       assertCurrent();
+      if (this.mode === "keyboard" && this.keyboardPack && this.keyboardPack.size > 1024 * 1024) {
+        throw new Error("全键盘模型文件超过 1 MiB。");
+      }
       const keyboardPack = this.mode === "keyboard" && this.keyboardPack
         ? await waitFor(this.keyboardPack.arrayBuffer()) : undefined;
       assertCurrent();

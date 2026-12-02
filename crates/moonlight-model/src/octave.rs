@@ -134,6 +134,9 @@ pub fn parse_physical_keyboard(
     text: &str,
     rate: u32,
 ) -> Result<PhysicalKeyboard<KEYBOARD_PORTS>, ModelError> {
+    if text.len() > super::KEYBOARD_PACK_MAX_BYTES {
+        return Err(ModelError::KeyboardPackTooLarge);
+    }
     parse_keyboard(text, rate, KEYBOARD_FIRST, KEYBOARD_MAGIC)
 }
 
@@ -468,6 +471,19 @@ fn parse_keyboard<const P: usize>(
 mod tests {
     use super::*;
     const MODEL: &str = include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano");
+    #[test]
+    fn full_keyboard_bounds_encoded_bytes_before_parsing() {
+        let mut text =
+            include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano").to_string();
+        text.push_str("\n#");
+        text.push_str(&" ".repeat(crate::KEYBOARD_PACK_MAX_BYTES - text.len()));
+        assert!(parse_physical_keyboard(&text, 48_000).is_ok());
+        text.push(' ');
+        assert_eq!(
+            parse_physical_keyboard(&text, 48_000).unwrap_err(),
+            ModelError::KeyboardPackTooLarge
+        );
+    }
     #[test]
     fn full_keyboard_clearance_is_optional_and_bounded() {
         let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
