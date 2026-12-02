@@ -496,3 +496,18 @@ The 6e8baf8 renderer replayed the registered 4,059 events as 17,494,848 stereo f
 A separate end-to-end playback check matched the two development revisions at a common −44 LUFS anchor. The earlier pack required −0.271099 dB throughout its nine files and the revised pack required −0.037869 dB. Both exported anchors were within 4×10⁻⁹ LU of target. Every exported stereo sample in both arms equaled its original sample multiplied by that arm’s fixed gain and stored as float32. The check used Moonlight on both sides. Formal §18.3 evidence still requires the registered licensed comparator and brand-hidden playing trials.
 
 [Inputs, native renderer and pack identities, all output hashes, complete measurements and reproduction scripts](elastic-paired-midi-replay.zip). Extract the archive, copy the 6e8baf8 compiled pack as `model.mlpiano` and run `python replay-nine.py RENDERER EXTRACTED_DIR` followed by `python verify-nine.py EXTRACTED_DIR`. From the analysis checkout with #76 merged, run `python compare_replay_gain.py EARLIER_REPLAY_DIR REVISED_REPLAY_DIR RESULT.json`. Put the result on the same filesystem as both replays for the temporary input hard links. The fixed-gain exports are verified before their temporary directory is removed.
+
+### Treble calibration across strike velocities
+
+The experimental two-polarization decay pack was tuned at velocity 96 and 48 kHz by correcting its unloaded frequencies against the fixed target on MIDI 73–108. The maximum absolute dominant-peak error on these 36 calibration keys fell from 1.46090 to 0.00290 cents. Rendering the six reference strikes again gave check-key central mean errors of 10.387/12.286 dB for the earlier window and 5.896/8.448 dB for the later window (broadband/fundamental). At +25 ms the fundamental-band tail error remained above the playable control, 10.077 versus 10.047 dB.
+
+C8 passed the one-cent pitch check at both rates and all four probe velocities. B7 passed at 80, 96 and 120, but its quiet strike at 24 landed 1.383 cents sharp. A separate fixed adjustment of −0.690549 cents to B7 centered the eight rate/velocity measurements. The following table uses fresh native renders after that correction. The three velocities in the last columns were excluded from the selection. The strongest fundamental peak at velocity 60 is outside the one-cent inspection band on both rates.
+
+| Rate | 24 | 80 | 96 | 120 | 36 | 60 | 108 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 44.1 kHz | +0.692 | −0.693 | −0.691 | −0.691 | +0.693 | −2.150 | −0.691 |
+| 48 kHz | +0.693 | −0.692 | −0.691 | −0.690 | +0.693 | −2.153 | −0.690 |
+
+The playable pack keeps its previous tuning. The earlier single-loss and two-polarization scans stopped after 19 and 9 completed rate/key groups respectively. Their measurements and reasons for stopping are retained. [Calibration registration](https://github.com/winter-loo/moonlight-piano/pull/58#issuecomment-7353706195) · [Measured spectra and pitch estimates, 4× references, model packs and reproduction scripts](treble-tuning-cross-velocity.zip)
+
+Run the archived `retune_polarization.py PACK PROBE review-full-keyboard.py polarization-scan/report.json OUTPUT` with the preceding 0.60/3 pack and the release `full_keyboard_probe` from 6e8baf8. The two tuning phases produce `OUTPUT/adjusted.mlpiano`. Run `review_retuned_top_pair.py EXTRACTED_DIR PROBE OUTPUT/adjusted.mlpiano`, then `balance_b7.py OUTPUT/adjusted.mlpiano EXTRACTED_DIR/retuned-top-pair/report.json PROBE review-full-keyboard.py BALANCED_DIR`. To repeat the separate six-key decay comparison, run `check_adjusted_treble.py OUTPUT/adjusted.mlpiano RENDERER REFERENCE_TREBLE_JSON REVIEW_DIR` with the #75 analysis modules in the Python path.
