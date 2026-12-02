@@ -126,12 +126,7 @@ export function validateRegistryDocument(registry, policy, splits, holdout, clea
       else if (asset.fileName !== path.basename(asset.fileName) || asset.fileName === "." || asset.fileName === "..") {
         errors.push(`${assetPrefix}: fileName must be a basename confined to the source raw directory`);
       }
-      const pinnedUrlError = validatePinnedAssetUrl(
-        asset?.url,
-        source?.origin?.distributionRepository,
-        source?.origin?.distributionCommit,
-        source?.origin?.canonicalUrl,
-      );
+      const pinnedUrlError = validatePinnedAssetUrl(asset?.url, source?.origin);
       if (pinnedUrlError) errors.push(`${assetPrefix}: ${pinnedUrlError}`);
       if (!Number.isSafeInteger(asset?.expectedBytes) || asset.expectedBytes <= 0) errors.push(`${assetPrefix}: expectedBytes must be positive`);
       if (asset?.integrity?.algorithm !== "git-sha1" || !/^[0-9a-f]{40}$/.test(asset?.integrity?.value ?? "")) {
@@ -202,11 +197,18 @@ function validateLegalClearances(document, errors) {
 }
 
 function validateOrigin(origin, prefix, errors) {
-  for (const key of ["creator", "instrument", "canonicalUrl", "distributionRepository", "distributionCommit"]) {
+  for (const key of ["creator", "instrument", "canonicalUrl", "distributionRepository"]) {
     if (!nonEmpty(origin?.[key])) errors.push(`${prefix}: origin.${key} is required`);
   }
   if (origin?.canonicalUrl && !origin.canonicalUrl.startsWith("https://")) errors.push(`${prefix}: canonicalUrl must use HTTPS`);
-  if (origin?.distributionCommit && !/^[0-9a-f]{40}$/.test(origin.distributionCommit)) errors.push(`${prefix}: distributionCommit must be immutable`);
+  if (origin?.distributionDoi !== undefined) {
+    if (origin.distributionRepository !== "Princeton Data Commons" || !PRINCETON_DEPOSITS.has(origin.distributionDoi) ||
+        origin.canonicalUrl !== `https://doi.org/${origin.distributionDoi}` || origin.distributionCommit !== undefined) {
+      errors.push(`${prefix}: DOI must identify one reviewed Princeton deposit`);
+    }
+  } else if (!/^[0-9a-f]{40}$/.test(origin?.distributionCommit ?? "")) {
+    errors.push(`${prefix}: distributionCommit must be immutable`);
+  }
 }
 
 function validateSplits(splits, assetsByReference, errors) {
@@ -361,7 +363,7 @@ async function ingestValidatedSource({ source, outputRoot, fetchImpl }) {
     schemaVersion: 1,
     sourceId: source.id,
     sourceStatus: source.status,
-    distributionCommit: source.origin.distributionCommit,
+    ...distributionIdentity(source.origin),
     license: source.license.spdx,
     attribution: source.license.attribution,
     rawCommitPolicy: "never-commit",
@@ -452,7 +454,7 @@ export async function buildProvenanceReport({ receiptsDirectory, requireAllRecei
       license: source.license.spdx,
       attribution: source.license.attribution,
       productModelFitting: source.permittedUse.modelParameterFitting,
-      distributionCommit: source.origin.distributionCommit,
+      ...distributionIdentity(source.origin),
       registeredAssets: source.assets.map((asset) => ({ id: asset.id, role: asset.role, integrity: asset.integrity })),
       ingested: Boolean(receipt),
       receiptAssets: receipt?.assets?.map((asset) => ({ assetId: asset.assetId, sha256: asset.sha256, actualBytes: asset.actualBytes })) ?? [],
@@ -477,7 +479,7 @@ function validateReceipt(source, receipt) {
   for (const [field, expected] of [
     ["sourceId", source.id],
     ["sourceStatus", source.status],
-    ["distributionCommit", source.origin.distributionCommit],
+    ...Object.entries(distributionIdentity(source.origin)),
     ["license", source.license.spdx],
     ["attribution", source.license.attribution],
     ["rawCommitPolicy", "never-commit"],
@@ -528,7 +530,7 @@ export function provenanceReportMarkdown(report) {
       `- License: ${source.license}`,
       `- Attribution: ${source.attribution}`,
       `- Product model fitting: ${source.productModelFitting ? "allowed by registered policy" : "isolated"}`,
-      `- Pinned distribution commit: \`${source.distributionCommit}\``,
+      source.distributionDoi ? `- Distribution DOI: ${source.distributionDoi}` : `- Pinned distribution commit: \`${source.distributionCommit}\``,
       `- Ingestion receipt present: ${source.ingested ? "yes" : "no"}`,
       "",
     );
@@ -611,7 +613,24 @@ const VIENNA_ORIGINALS = new Set([
   "https://repo.mdw.ac.at/projects/IWK/the_vienna_4x22_piano_corpus/data/audio/Chopin_Ballade/Chopin_op38_FirstOnsets.txt",
 ]);
 
-function validatePinnedAssetUrl(value, repository, commit, canonicalUrl) {
+const PRINCETON_DEPOSITS = new Map([
+  ["10.34770/r75s-9j74", "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/r75s-9j74/36/"],
+  ["10.34770/5d16-w750", "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/5d16-w750/389/"],
+]);
+
+function distributionIdentity(origin) {
+  return origin.distributionDoi ? { distributionDoi: origin.distributionDoi } : { distributionCommit: origin.distributionCommit };
+}
+
+function validatePinnedAssetUrl(value, origin = {}) {
+  const { distributionRepository: repository, distributionCommit: commit, canonicalUrl, distributionDoi } = origin ?? {};
+  if (distributionDoi !== undefined) {
+    const root = PRINCETON_DEPOSITS.get(distributionDoi);
+    if (!root || typeof value !== "string" || !value.startsWith(root) ||
+        !/^[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*$/.test(value.slice(root.length)) ||
+        new URL(value).href !== value) return "URL must identify a file within the declared Princeton deposit";
+    return null;
+  }
   if (typeof value !== "string" || !nonEmpty(repository) || !/^[0-9a-f]{40}$/.test(commit ?? "")) {
     return "URL, repository, and immutable commit are required";
   }

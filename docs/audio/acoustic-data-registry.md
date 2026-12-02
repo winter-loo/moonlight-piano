@@ -9,7 +9,7 @@ must never be committed or embedded in a model pack.
 
 `data/acoustic/registry.json` records, for every source:
 
-- origin and immutable distribution commit;
+- origin and distribution identity (Git commit or reviewed Princeton deposit DOI);
 - retrieval date;
 - SPDX license and checksummed license evidence;
 - explicit commercial, fitting, runtime, redistribution, and research use;
@@ -35,6 +35,8 @@ npm run acoustic:validate
 npm run acoustic:ingest:all
 npm run acoustic:report
 ```
+
+The bitKlavier Piano Bar and House ORTF releases have distinct Princeton Data Commons DOIs. Each registry entry binds its DOI to the corresponding published Globus directory and pins the bytes of three recordings and the bundled license notice. The SHA-1 field is computed in Git blob format and the SHA-256 field covers the raw bytes.
 
 For Vienna 4x22, the match edition and attribution README are pinned to a CPJKU commit. The original DAT transfer and first-onset table are served separately by mdw. The importer accepts their two exact HTTPS URLs for that corpus DOI and verifies the registered length, blob digest and SHA-256 before use.
 

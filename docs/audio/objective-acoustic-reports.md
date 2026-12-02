@@ -265,3 +265,30 @@ The JSON in `work/acoustic-analysis/reference-vienna-performance.json` includes 
 The WAV contains 5,653,588 stereo frames at 44.1 kHz. Its audio starts with the performance. Using the published first-onset table value of 2.4855 s as the offset for this WAV would misalign the key events. For each eight-second section the report searches ±250 ms for the lag with the largest velocity-squared-weighted spectral novelty at recorded note-on times. Even sections fit the affine clock, odd sections check it. The measured offset is −5.79 ms, with +0.259 ms drift per performance second. The largest residual across the eight held-out section landmarks is 2.59 ms. Individual mechanical events can have greater uncertainty.
 
 The final A4 had MIDI velocity 25, a 1.414 s key hold and CC64 value 107 at both strike and release. Key-off maps to WAV time 126.202 s. Stereo RMS over 100–200 ms before and after key-off is −43.94 and −43.26 dBFS. Moving both windows by ±16.70 ms gives before-window readings of −44.31/−43.25 dBFS and after-window readings of −43.24/−43.39 dBFS. The readings include the ringing piano and room with sustain active. Isolated damper loss, calibrated strike speed, a silent-key contrast, and near/audience radiation still require controlled evidence.
+
+## Steinway D early decay at string and audience microphone positions
+
+The bitKlavier team recorded a Steinway D with its lid open in Princeton's Taplin Auditorium in January 2021. An Earthworks omni pair inside the piano near the hammers supplies the Piano Bar view. The audience view uses a Schoeps CMC64 ORTF pair at the stage edge, approximately nine feet above the stage. Andrés Villalta recorded Matt Wang, with Dan Trueman producing. The recording guide documents an 18-channel Pro Tools session at 96 kHz/24 bit. Both Princeton deposits license the released audio under CC BY 4.0. [Recording, editing and credits](https://bitklavier.com/the-bitklavier-grand/) · [Piano Bar deposit](https://doi.org/10.34770/r75s-9j74) · [House ORTF deposit](https://doi.org/10.34770/5d16-w750) · [License](https://creativecommons.org/licenses/by/4.0/)
+
+For A0, C4 and C7, the following measurements use the individually downloadable 48 kHz/24-bit stereo files ending in `v8.wav`. The number denotes level 8 of 16 hand-selected dynamic layers. The pianist played multiple strikes at each pitch. The release identifies the layer, while physical hammer speed, pedal state and a common take identifier for the two edited files remain unknown. The editors denoised the recordings, trimmed them by detected onset, applied fades and adjusted level. These pairs support comparisons of early decay within the published files. Physical propagation delay, cross-placement phase, absolute sound pressure and microphone gain need the aligned, calibrated source channels. [Production and naming](https://bitklavier.com/the-bitklavier-grand/) · [Piano Bar file manifest](https://datacommons.princeton.edu/discovery/catalog/doi-10-34770-r75s-9j74.json) · [House ORTF file manifest](https://datacommons.princeton.edu/discovery/catalog/doi-10-34770-5d16-w750.json)
+
+Pool squared samples from both channels without downmixing. For each file compute late-to-early change as `10 * log10(mean(late**2) / mean(early**2))`, with half-open windows at 0.10–0.25 and 0.55–0.70 seconds after file start. The last column gives the minimum and maximum across common window shifts of −20, 0 and +20 ms. The span describes window sensitivity. Across these three pitches the close view changes by different amounts, and C7 is particularly sensitive to the window position.
+
+| Note | View | Stereo frames | Change (dB) | Window sensitivity (dB) |
+| --- | --- | ---: | ---: | --- |
+| A0 | PianoBar | 1,870,656 | -3.00 | -3.09 to -2.94 |
+| A0 | HouseORTF | 1,870,464 | -2.34 | -2.65 to -2.15 |
+| C4 | PianoBar | 1,490,976 | -4.78 | -4.97 to -4.70 |
+| C4 | HouseORTF | 1,490,592 | -3.98 | -4.08 to -3.83 |
+| C7 | PianoBar | 368,304 | -7.79 | -9.01 to -7.79 |
+| C7 | HouseORTF | 368,064 | -12.92 | -13.87 to -10.63 |
+
+
+The six independent per-file reports use the normal registry and analysis commands. For example, reproduce the inside-piano C4 case from the repository root:
+
+~~~sh
+node scripts/prepare-acoustic-analysis.mjs --case bitklavier-grand-piano-bar-c4-v8 --output work/acoustic-analysis/c4-piano-bar-job.json
+python -m tools.acoustics.cli --manifest work/acoustic-analysis/c4-piano-bar-job.json --output work/acoustic-analysis/reference-c4-piano-bar
+~~~
+
+In each JSON report, `cases[0].measurement.fileWindowLevels` contains both absolute window levels and their within-file change for every offset. The analysis workflow publishes all six reports. The registry pins each file and the publisher's license notice to its own Princeton deposit and assigns the audio to cross-piano development validation.
