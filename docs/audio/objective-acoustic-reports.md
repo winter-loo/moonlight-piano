@@ -182,7 +182,7 @@ the fitting pipeline.
   periods (minimum 25 ms), with the derived resolution recorded; declared fixed segments and amplitude-dB linear fits,
   slope standard error and R-squared. T60 is extrapolated only for a sufficiently
   linear negative slope; a poor or short fit returns unavailable.
-- Levels: RMS and peak dBFS. **Not** BS.1770 integrated LUFS or acoustic SPL.
+- Levels include RMS and sample peak in dBFS and whole-file integrated loudness in LUFS for mono or front stereo. The meter filters each channel at the source rate, sums channel powers and gates complete 400 ms blocks every 100 ms. The absolute gate is −70 LUFS and the second gate is 10 LU below the absolute-gated mean. Reports record how many blocks survived. Clips shorter than a block, entirely below-gate material and files with unspecified multichannel speaker layout have a null loudness and a reason. [ITU-R BS.1770-5, Annex 1](https://www.itu.int/rec/R-REC-BS.1770-5-202311-I/en)
 - Spectral centroid: power-weighted within the common guarded bandwidth.
 - Beating: a periodic narrowband-envelope **candidate**, not proof of unison
   strings. Room reflections and amplitude modulation are confounders.
@@ -242,8 +242,7 @@ commit; hosted CI on the rebased implementation is the authoritative current
 integration gate.
 
 Remaining before full Issue #20 acceptance: sufficiently documented real examples
-for the bass/treble/velocity/pedal/microphone matrix. Integrated perceptual
-loudness, confidence calibration on real recordings and source-specific
+for the bass/treble/velocity/pedal/microphone matrix. Confidence calibration on real recordings and source-specific
 estimator error characterization remain explicit limitations, not fabricated
 measurements.
 
@@ -292,3 +291,21 @@ python -m tools.acoustics.cli --manifest work/acoustic-analysis/c4-piano-bar-job
 ~~~
 
 In each JSON report, `cases[0].measurement.fileWindowLevels` contains both absolute window levels and their within-file change for every offset. The analysis workflow publishes all six reports. The registry pins each file and the publisher's license notice to its own Princeton deposit and assigns the audio to cross-piano development validation.
+
+### Integrated loudness of the distributed files
+
+Version 0.2.0 also measures the stereo files at their supplied gain. Each entry below gives integrated LUFS and the number of 400 ms blocks retained by both gates. Short treble tails make the C7 results depend on only six blocks in each view.
+
+| Note | PianoBar LUFS | Blocks | HouseORTF LUFS | Blocks |
+| --- | ---: | ---: | ---: | ---: |
+| A0 | −35.61 | 63/386 | −36.32 | 68/386 |
+| C4 | −36.42 | 31/307 | −27.74 | 33/307 |
+| C7 | −37.30 | 6/73 | −39.38 | 6/73 |
+
+FFmpeg 8.1.1's independent `ebur128` meter agreed within 0.008 LU on all six files. To reproduce the comparison, run the following on each registered WAV and compare the last `lavfi.r128.I` to `measurement.levels.integratedLufs`.
+
+~~~sh
+ffmpeg -v error -i INPUT.wav -af "ebur128=metadata=1,ametadata=mode=print:key=lavfi.r128.I:file=-" -f null -
+~~~
+
+Publisher gain edits limit comparisons of absolute level across views. For §18.3, measure an agreed calibration passage and keep each side's chosen gain fixed across the entire dynamic and decay comparison. Matching each note separately would erase part of the dynamic response under test.

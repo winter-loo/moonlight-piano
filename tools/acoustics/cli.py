@@ -168,7 +168,7 @@ def create_report(job_path, *, rendered_rate=48000, config=None, command=None):
             'limitations': [
                 'Synthetic validation proves estimator behavior, not professional piano sound quality.',
                 'Unknown recording velocity, note-off, pedal, or microphone metadata are not inferred.',
-                'Levels are RMS/peak dBFS, not calibrated SPL or BS.1770 integrated LUFS.',
+                'Integrated LUFS measures the digital file at its supplied gain. Acoustic SPL needs calibration.',
                 'Source-native high-rate analysis is available; upsampling cannot recover absent partials.',
                 'Phase/delay requires same-take synchronization; measured transfer includes room and microphones.'],
             'cases': results, 'comparisons': comparisons}
@@ -182,6 +182,10 @@ def markdown(report):
              shlex.join(report['reproduceCommand']), '```', '', '## Measurements', '']
     for case in report['cases']:
         m = case['measurement']
+        levels = m['levels']
+        loudness = (f"{levels['integratedLufs']:.2f} LUFS ({levels['includedBlocks']} of "
+                    f"{levels['gatingBlocks']} blocks included)" if levels['integratedLufs'] is not None
+                    else f"unavailable ({levels['lufsReason']})")
         lines += [f"### {case['id']}", '',
                   f"Conditions: `{json.dumps(m['conditions'], sort_keys=True)}`", '',
                   f"Recording SHA-256: `{case['recordingSha256']}`", '',
@@ -190,7 +194,8 @@ def markdown(report):
                   f"Inharmonicity: `{json.dumps(m['inharmonicity'], sort_keys=True)}`", '',
                   f"Attack: `{json.dumps(m['attack'], sort_keys=True)}`", '',
                   f"Early / late decay: `{json.dumps(m['decay'], sort_keys=True)}`", '',
-                  f"Levels (not LUFS): `{json.dumps(m['levels'], sort_keys=True)}`", '',
+                  f"RMS {levels['rmsDbfs']:.2f} dBFS, sample peak {levels['peakDbfs']:.2f} dBFS.",
+                  f"Integrated loudness is {loudness}.", '',
                   f"Channel-pooled early and late windows from file start: `{json.dumps(m['fileWindowLevels'], sort_keys=True)}`", '',
                   f"Spectral power centroid: {m['spectralCentroidHz']:.3f} Hz.", '',
                   f"Beating: `{json.dumps(m['beating'], sort_keys=True)}`", '',

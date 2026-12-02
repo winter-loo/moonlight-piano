@@ -10,6 +10,8 @@ import math
 import numpy as np
 from scipy import signal, stats
 
+from .loudness import integrated_loudness
+
 MAX_DECODED_SCALARS = 16_000_000
 
 
@@ -264,7 +266,7 @@ def analyze_note(samples, rate, conditions, *, rendered_rate=None, config=None):
             'fileWindowLevels': _file_window_levels(x, rate),
             'levels': {'rmsDbfs': _db(np.sqrt(np.mean(x*x))),
                        'peakDbfs': _db(np.max(np.abs(x))),
-                       'integratedLufs': None, 'lufsReason': 'RMS is not BS.1770 perceptual loudness'},
+                       **integrated_loudness(x, rate)},
             'spectralCentroidHz': centroid,
             'beating': _beating(segment, rate, reference_f0), 'release': release_result, 'noise': noise,
             'uncertainty': ['FFT padding interpolates peaks; it creates neither bandwidth nor observation time.',
