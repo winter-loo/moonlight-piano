@@ -99,9 +99,9 @@ def attack_time(samples, predicted):
     return lo+index*step
 
 
-def levels(samples, onset_frame):
+def levels(samples, onset_frame, windows=WINDOWS):
     values = {}
-    for name, (start, end) in WINDOWS.items():
+    for name, (start, end) in windows.items():
         readings = []
         for shift in SHIFTS:
             a, b = (onset_frame + round((shift+t)*RATE) for t in (start, end))
