@@ -1,4 +1,6 @@
 //! Host-side measurements; clocks, allocation and serialization stay outside DSP.
+mod cycle_trace;
+
 use std::env;
 use std::fs;
 use std::hint::black_box;
@@ -36,6 +38,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut blocks = 2048_usize;
     let mut device = String::from("unidentified-host");
     let mut output_path = None;
+    let mut trace_path = None;
     let mut seen = std::collections::HashSet::new();
     let mut args = env::args().skip(1);
     while let Some(key) = args.next() {
@@ -47,6 +50,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "--mode" => mode = value,
             "--blocks" => blocks = value.parse()?,
             "--device-id" => device = value,
+            "--windows-cycle-trace" => trace_path = Some(PathBuf::from(value)),
             "--output" => output_path = Some(PathBuf::from(value)),
             _ => return Err(format!("unknown option {key}").into()),
         }
@@ -57,6 +61,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if mode == "dedicated" && (blocks < 100_000 || device == "unidentified-host") {
         return Err("dedicated runs require >=100000 blocks and a --device-id".into());
     }
+    if trace_path.is_some() && trace_path == output_path {
+        return Err("trace and report need distinct paths".into());
+    }
+    let mut trace = trace_path
+        .as_deref()
+        .map(|p| cycle_trace::CycleTrace::new(p, blocks))
+        .transpose()?;
     let cpu = fs::read_to_string("/proc/cpuinfo")
         .ok()
         .and_then(|text| {
@@ -97,10 +108,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     },
                 ];
                 let events = if block % 32 == 0 { &events[..] } else { &[] };
+                let before_cycles = if trace.is_some() {
+                    cycle_trace::thread_cycles()?
+                } else {
+                    0
+                };
                 let clock = Instant::now();
                 let result =
                     engine.process_block(start, black_box(events), black_box(&mut samples));
                 let elapsed = clock.elapsed().as_secs_f64();
+                if let Some(trace) = &mut trace {
+                    let after_cycles = cycle_trace::thread_cycles()?;
+                    if block >= WARMUP {
+                        trace.record(block - WARMUP, before_cycles, after_cycles)?;
+                    }
+                }
                 result?;
                 // Ensure output remains observable without timing serialization.
                 checksum = checksum.wrapping_add(black_box(samples[0]).to_bits() as u64);
@@ -114,6 +136,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .any(|ratio| !ratio.is_finite() || *ratio < 0.0)
             {
                 return Err("invalid clock observation".into());
+            }
+            if let Some(trace) = &mut trace {
+                trace.write_case(sample_rate, block_size, &ratios)?;
             }
             ratios.sort_by(f64::total_cmp);
             let state = engine.state_counts();
@@ -151,6 +176,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "\"sourceRevision\":{},\"warmupBlocks\":{},\"binaryBytes\":{},",
             "\"modelBytes\":{},\"modelFingerprint\":{},\"tailResolutionSufficient\":{},",
             "\"timingIncludesClockOverhead\":true,\"thermalCertification\":false,",
+            "\"threadCycleTrace\":{},\"cycleTraceBufferBytes\":{},",
             "\"cases\":[{}]\n}}\n"
         ),
         quote(&mode),
@@ -165,6 +191,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         MODEL.len(),
         quote(&format!("{:016x}", fingerprint(MODEL.as_bytes()))),
         blocks >= 100_000,
+        trace.is_some(),
+        if trace.is_some() {
+            blocks * std::mem::size_of::<u64>()
+        } else {
+            0
+        },
         cases.join(",\n"),
     );
     if let Some(path) = output_path {
