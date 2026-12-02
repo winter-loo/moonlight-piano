@@ -186,7 +186,11 @@ impl UnisonKey {
         let changing = self.width != self.target_width;
         if changing {
             let increment = 50.0 * self.action.step_seconds * HAMMER_SUBSTEPS as f64;
-            self.width += (self.target_width - self.width).clamp(-increment, increment);
+            self.width = if self.width < self.target_width {
+                (self.width + increment).min(self.target_width)
+            } else {
+                (self.width - increment).max(self.target_width)
+            };
         }
         let value = match &mut self.group {
             Courses::Single(group) => {

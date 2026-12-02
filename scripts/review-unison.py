@@ -30,12 +30,17 @@ def integrate_loudness(wav, gain=1.0):
     return float(measurement["input_i"])
 
 
-def bounce(renderer, out, rate, width, repeat):
+def bounce(renderer, out, rate, width, gesture):
     out.mkdir(parents=True, exist_ok=True)
-    events = [(0, "unison_width", 0, width), (HIT, "note_on", 69, 0.72)]
-    if repeat:
-        events += [(2.05, "note_off", 69, 0.5), (2.1, "note_on", 69, 0.72)]
-    events.append((RELEASE, "note_off", 69, 0.5))
+    events = [(0, "unison_width", 0, width)]
+    if gesture != "isolated":
+        events.append((HIT, "note_on", 69, 0.72))
+    if gesture in ("damped", "repeated"):
+        events.append((2.05, "note_off", 69, 0.5))
+    if gesture in ("isolated", "repeated"):
+        events.append((2.1, "note_on", 69, 0.72))
+    if gesture != "damped":
+        events.append((RELEASE, "note_off", 69, 0.5))
     csv = out / "a4.events.csv"
     csv.write_text("".join(f"{round(t * rate)},{kind},{note},{v}\n" for t, kind, note, v in events))
     subprocess.run([str(renderer), "--model", str(PACK), "--events", str(csv), "--sample-rate", str(rate),
@@ -105,11 +110,17 @@ def main():
         cases = {}
         for name, width in WIDTHS.items():
             root = output / str(rate) / name
-            wav, held = bounce(renderer, root / "held", rate, width, False)
-            _, repeated = bounce(renderer, root / "repeated", rate, width, True)
+            wav, held = bounce(renderer, root / "held", rate, width, "held")
+            _, repeated = bounce(renderer, root / "repeated", rate, width, "repeated")
+            _, damped = bounce(renderer, root / "damped", rate, width, "damped")
+            _, isolated = bounce(renderer, root / "isolated", rate, width, "isolated")
             sl = slice(round(2.1 * rate), round(2.18 * rate))
             cases[name] = dict(width=width, integratedLufs=integrate_loudness(wav),
                                held=analyze(held, rate), repeated=analyze(repeated, rate),
+                               restrikeResidualAgainstAdditiveControlRms=float(np.sqrt(np.mean(
+                                   (repeated[sl] - damped[sl] - isolated[sl])**2))),
+                               dampedTailRms=float(np.sqrt(np.mean(damped[round(2.1*rate):round(2.4*rate)]**2))),
+                               heldTailRms=float(np.sqrt(np.mean(held[round(2.1*rate):round(2.4*rate)]**2))),
                                retriggerDifferenceRms=float(np.sqrt(np.mean((repeated[sl] - held[sl])**2))),
                                wavSha256=hashlib.sha256(wav.read_bytes()).hexdigest())
         for name, case in cases.items():
