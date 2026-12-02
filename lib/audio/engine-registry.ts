@@ -28,6 +28,14 @@ export const BROWSER_SOUND_ENGINES = [
     labLevel: 1.0,
   },
   {
+    id: "physical-unison",
+    label: "Rust 同音弦八度",
+    description: "一个琴槌击打同键的多根琴弦。C4 为单弦，升 C4 至 E4 为双弦，F4 至 C5 为三弦。",
+    kind: "physical" as const,
+    profile: "physical-unison",
+    labLevel: 1.0,
+  },
+  {
     id: "legacy-lesson-tone",
     label: "当前课程音色",
     description: "课程示范的三角波与二次泛音基线，用于响度匹配 A/B。",
@@ -66,7 +74,7 @@ export function createBrowserSoundEngine(
 ): SoundEngine {
   const descriptor = getBrowserSoundEngineDescriptor(id);
   if (descriptor.kind === "physical") {
-    return new PhysicalC4WorkletEngine({ ...options, mode: id === "basic-piano" ? "basic" : id === "physical-octave" ? "octave" : "c4" });
+    return new PhysicalC4WorkletEngine({ ...options, mode: id === "basic-piano" ? "basic" : id === "physical-octave" ? "octave" : id === "physical-unison" ? "unison" : "c4" });
   }
   return new LegacyWebAudioEngine({
     id: descriptor.id,

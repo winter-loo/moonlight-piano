@@ -13,6 +13,8 @@ on:
       - "scripts/render-physical-c4.sh"
       - "scripts/render-hammer-review.py"
       - "scripts/render-octave-review.py"
+      - "scripts/review-unison.py"
+      - "lib/audio/unison-comparison.json"
       - "fixtures/physical-octave/**"
       - "tools/acoustics/analysis.py"
       - "tools/acoustics/requirements.txt"
@@ -27,6 +29,8 @@ on:
       - "scripts/render-physical-c4.sh"
       - "scripts/render-hammer-review.py"
       - "scripts/render-octave-review.py"
+      - "scripts/review-unison.py"
+      - "lib/audio/unison-comparison.json"
       - "fixtures/physical-octave/**"
       - "tools/acoustics/analysis.py"
       - "tools/acoustics/requirements.txt"
@@ -78,6 +82,15 @@ jobs:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
         run: python3 scripts/render-octave-review.py
+      - name: Verify unison beating and fixed-gain A4 auditions
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          python3 scripts/review-unison.py --check-lab
       - name: Upload audible tracer and reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -85,6 +98,8 @@ jobs:
           name: physical-c4-${{ github.sha }}
           path: |
             work/octave-review/octave-review.json
+            work/unison-review/unison-review.json
+            work/unison-review/48000/*/held/octave-reference.wav
             work/c4-a/c4-reference.wav
             work/c4-a/c4-report.json
             work/c4-a/c4-energy.csv

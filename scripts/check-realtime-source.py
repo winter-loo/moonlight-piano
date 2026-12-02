@@ -9,7 +9,7 @@ import re
 
 root = pathlib.Path(__file__).resolve().parents[1]
 source = root / 'crates/moonlight-dsp/src'
-expected = {'lib.rs', 'realtime.rs', 'basic.rs'}
+expected = {'lib.rs', 'realtime.rs', 'basic.rs', 'unison.rs'}
 actual = {str(p.relative_to(source)) for p in source.rglob('*.rs')}
 if actual != expected:
     raise SystemExit('Realtime source set changed: update audited closure deliberately')
@@ -17,11 +17,11 @@ if actual != expected:
 # fresh explicit audit, not merely scanning the inner numeric loop.
 # Parameter validation, model parsing and octave assembly allocate only in new.
 # The render wrappers borrow buffers, update fixed-size state and map errors.
-# Both concrete render entry points are checked in the independent object audit.
-expected_wrapper_sha256 = '8339b076c7d3fddea28f9833efd5837f1ed9cda9973e92d5f7916ba815954bb4'
+# The three concrete render entry points are checked in the independent object audit.
+expected_wrapper_sha256 = '76e9cc55ecb94f5a2fc544892fefb545d8738bfa9e8c4ddce21c14a7d6244ed2'
 if hashlib.sha256((source/'lib.rs').read_bytes()).hexdigest() != expected_wrapper_sha256:
     raise SystemExit('Public render wrapper changed: re-audit call closure and allocation/error paths')
-for filename in ('realtime.rs', 'basic.rs'):
+for filename in ('realtime.rs', 'basic.rs', 'unison.rs', '../../moonlight-physics/src/unison/state.rs'):
     text = (source / filename).read_text()
     text = re.sub(r'//[^\n]*', '', text)
     for forbidden in [r'\b(?:std|alloc)\s*::', r'\bunsafe\b', r'\bextern\b',

@@ -15,6 +15,7 @@ use moonlight_dsp::{
 use moonlight_model::{parse_model_pack, parse_rigid_octave};
 
 const MODEL: &str = include_str!("../../../fixtures/physical-c4/minimal-c4.mlpiano");
+const UNISON: &str = include_str!("../../../fixtures/physical-octave/unison-octave.mlpiano");
 const OCTAVE: &str = include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano");
 
 enum BenchEngine {
@@ -81,7 +82,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "--scene"
                 if matches!(
                     value.as_str(),
-                    "c4-damper-gestures-v1" | "c4-restrike-tail-v1" | "rigid-octave-chords-v1"
+                    "c4-damper-gestures-v1"
+                        | "c4-restrike-tail-v1"
+                        | "rigid-octave-chords-v1"
+                        | "unison-octave-chords-v1"
                 ) =>
             {
                 scene = value
@@ -121,8 +125,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let compiler = String::from_utf8(compiler.stdout)?;
     let binary_bytes = fs::metadata(env::current_exe()?)?.len();
-    let octave = scene == "rigid-octave-chords-v1";
-    let model = if octave { OCTAVE } else { MODEL };
+    let octave = matches!(
+        scene.as_str(),
+        "rigid-octave-chords-v1" | "unison-octave-chords-v1"
+    );
+    let model = match scene.as_str() {
+        "unison-octave-chords-v1" => UNISON,
+        "rigid-octave-chords-v1" => OCTAVE,
+        _ => MODEL,
+    };
     if trace_path.is_some() && trace_path == output_path {
         return Err("trace and report need distinct paths".into());
     }
