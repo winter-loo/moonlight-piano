@@ -57,7 +57,7 @@ export function EngineLab() {
   const [startupError, setStartupError] = useState<string | null>(null);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [frameHealth, setFrameHealth] = useState({ fps: 0, largestGap: 0 });
-  const [pedals, setPedals] = useState({ sustain: 0, sostenuto: 0, unaCorda: 0 });
+  const pedals = engineSnapshot?.pedals ?? { sustain: 0, sostenuto: 0, unaCorda: 0 };
   const [unisonWidth, setUnisonWidth] = useState(1);
   const [chosenNote, setChosenNote] = useState(60);
   const canChooseKey = isOctave || isPhysicalKeyboard;
@@ -163,7 +163,6 @@ export function EngineLab() {
       }
       setLogs([]);
       setFrameHealth({ fps: 0, largestGap: 0 });
-      setPedals({ sustain: 0, sostenuto: 0, unaCorda: 0 });
       frameWindowRef.current = { startedAt: 0, lastAt: 0, frames: 0, largestGap: 0 };
       for (let beat = -1; beat < 8; beat += 1) {
         scheduleMetronome(engine, transport.startTime + beat * beatsToSeconds(1, 60), beat % 3 === 0);
@@ -219,16 +218,21 @@ export function EngineLab() {
     const at = (seconds: number) => atSampleFrame(start + Math.round(clock.sampleRate * seconds));
     const gesture = resonance.gestures[name];
     const { hold, pedal } = gesture;
+    const driver = "driverNote" in gesture ? gesture.driverNote : resonance.driverNote;
+    const receiverDown = "receiverVelocity" in gesture
+      ? { type: "note-on" as const, velocity: gesture.receiverVelocity }
+      : { type: "silent-key-down" as const };
     engine.stopAll(at(0));
     engine.dispatch([
-      ...(hold ? [{ type: "silent-key-down" as const, sourceId: "resonance-c5", note: resonance.receiverNote, time: at(resonance.silentDownSeconds) }] : []),
-      { type: "note-on", sourceId: "resonance-c4", note: resonance.driverNote, velocity: resonance.velocity, time: at(resonance.strikeSeconds) },
-      { type: "note-off", sourceId: "resonance-c4", note: resonance.driverNote, releaseVelocity: resonance.releaseVelocity, time: at(resonance.releaseSeconds) },
+      ...(hold ? [{ ...receiverDown,
+        sourceId: "resonance-c5", note: resonance.receiverNote, time: at(resonance.silentDownSeconds) }] : []),
+      { type: "note-on", sourceId: "resonance-driver", note: driver, velocity: resonance.velocity, time: at(resonance.strikeSeconds) },
+      { type: "note-off", sourceId: "resonance-driver", note: driver, releaseVelocity: resonance.releaseVelocity, time: at(resonance.releaseSeconds) },
       ...("latch" in gesture ? gesture.latch.map(([seconds, position]) => ({ type: "sostenuto" as const, position, time: at(seconds) })) : []),
+      ...("shift" in gesture ? gesture.shift.map(([seconds, position]) => ({ type: "una-corda" as const, position, time: at(seconds) })) : []),
       ...pedal.map(([seconds, position]) => ({ type: "sustain" as const, position, time: at(seconds) })),
       ...(hold ? [{ type: "note-off" as const, sourceId: "resonance-c5", note: resonance.receiverNote, releaseVelocity: 0.5, time: at("silentUpSeconds" in gesture ? gesture.silentUpSeconds : resonance.silentUpSeconds) }] : []),
     ]);
-    setPedals({ sustain: 0, sostenuto: 0, unaCorda: 0 });
   }
 
   function compareBoard(connected: boolean) {
@@ -243,7 +247,6 @@ export function EngineLab() {
       ...[60, 64, 67].map((note, i) => ({ type: "note-on" as const, sourceId: "board-ab-" + note, note, velocity: 0.78, time: at(0.1 + 0.05*i) })),
       ...[60, 64, 67].map(note => ({ type: "note-off" as const, sourceId: "board-ab-" + note, note, releaseVelocity: 0.5, time: at(1.20) })),
     ]);
-    setPedals({ sustain: 0, sostenuto: 0, unaCorda: 0 });
   }
 
   async function playMatchedUnison() {
@@ -390,10 +393,6 @@ export function EngineLab() {
     const engine = engineRef.current;
     if (!engine) return;
     engine.dispatch({ type, position, time: NOW });
-    setPedals((current) => ({
-      ...current,
-      [type === "una-corda" ? "unaCorda" : type]: position,
-    }));
   }, []);
 
   const togglePause = useCallback(async () => {
@@ -695,6 +694,11 @@ export function EngineLab() {
 
         <article className="lab-card lab-input">
           <h2>踏板事件</h2>
+          {(selectedEngineId === "physical-board" || isPhysicalKeyboard) && (
+            <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance("threePedals")}>
+              三踏板交叠 · 捕获 C5 后击 G4
+            </button>
+          )}
           <label>
             Sustain {Math.round(pedals.sustain * 100)}%
             <input type="range" min="0" max="1" step={selectedEngineId === "basic-piano" ? "1" : "0.01"} disabled={!engineSnapshot?.ready} value={pedals.sustain} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("sustain", Number(event.target.value))} />

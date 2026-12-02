@@ -8,7 +8,7 @@ import { chromium } from "playwright";
 
 const root = path.resolve(import.meta.dirname, "../..");
 
-test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly", { timeout: 60000 }, async t => {
+async function openLab(t, engineId) {
   let origin = process.env.PIANO_LAB_URL;
   let server;
   if (!origin) {
@@ -41,7 +41,7 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.goto(`${origin}/lab/engine`, { waitUntil: "networkidle" });
-  await page.getByRole("combobox").selectOption("physical-c4");
+  await page.getByRole("combobox").selectOption(engineId);
   await page.getByRole("button", { name: "启动", exact: true }).click();
   const value = label => page.getByText(label, { exact: true }).locator("..").locator("dd");
   const waitValue = (label, expected) => page.waitForFunction(({ label, expected }) => {
@@ -49,6 +49,23 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
     return field?.nextElementSibling?.textContent === expected;
   }, { label, expected });
   await waitValue("就绪", "是");
+  return { page, pageErrors, value, waitValue };
+}
+
+test("the full physical keyboard plays and releases the overlapping three-pedal gesture", { timeout: 60000 }, async t => {
+  const { page, pageErrors, waitValue } = await openLab(t, "physical-keyboard");
+  await page.getByRole("button", { name: /三踏板交叠/ }).click();
+  await page.waitForFunction(() => {
+    const positions = [...document.querySelectorAll("label")].filter(label => /^(Sustain|Sostenuto|Una corda) /.test(label.textContent.trim()));
+    return positions.map(label => label.querySelector("input")?.value).join(",") === "0.5,1,0.75";
+  });
+  await waitValue("琴槌横移位置", "0%");
+  await waitValue("C5 制音器抬升", "0%");
+  assert.deepEqual(pageErrors, []);
+});
+
+test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly", { timeout: 60000 }, async t => {
+  const { page, pageErrors, value, waitValue } = await openLab(t, "physical-c4");
   await page.getByRole("button", { name: "扫描 127 档力度" }).click();
 
   // The original eight-beat timing probe completes well before the 32-second

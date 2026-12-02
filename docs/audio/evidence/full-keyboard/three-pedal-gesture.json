@@ -1,0 +1,47 @@
+{
+  "modelSha256": "23f1366a201ad69dfa12d06beff9bc9ac2ae4692b42f83e033a0b2a621a1ccff",
+  "gestureSha256": "2371f10c0dbb0b6e340f5761072f12cab13ecd36c3b04bc7378822cd81741657",
+  "seed": 17,
+  "blockFrames": 128,
+  "gesture": "threePedals",
+  "rates": {
+    "44100": {
+      "sha256": "4d893a5e403d564990e2e81e83e8c0664b919fed998cfd59ad494bca125f3fce",
+      "peak": 0.04657124546037172,
+      "rms": 0.004886886972713683,
+      "withoutController": {
+        "sustain": {
+          "sha256": "2cd73bd6555f22415f93ee19b6fd711045fd4dc0e0ef6af0287a0edaf882e5e5",
+          "peakDifferencePcm16Steps": 77
+        },
+        "sostenuto": {
+          "sha256": "b8e98f7e875d5107d93bb0f94979b3df20e76408f6e852f22c755afcc8729341",
+          "peakDifferencePcm16Steps": 40
+        },
+        "unaCorda": {
+          "sha256": "9d3fb05f8d0f7053b1c0d0655f1e5db0f016356c1bb5db6332ea127afb231e95",
+          "peakDifferencePcm16Steps": 179
+        }
+      }
+    },
+    "48000": {
+      "sha256": "f34140726d2bc15ee5829e044b3d359bb5f3e2c4a7334db9ca893971c97b4ba8",
+      "peak": 0.04660176396984771,
+      "rms": 0.004886910717042854,
+      "withoutController": {
+        "sustain": {
+          "sha256": "ea0204cde6fa24e6694d413c8257d36a6764ede0d26a315e2a978b071fe606b3",
+          "peakDifferencePcm16Steps": 77
+        },
+        "sostenuto": {
+          "sha256": "6a2541b4f678b7fe57c3c9839da8191a9a832f783fbee606919d6a5a0e4f6dc6",
+          "peakDifferencePcm16Steps": 40
+        },
+        "unaCorda": {
+          "sha256": "a2b497bf3fbc2c165e283d878659481bea1220549a17f23a874154a6664dd29c",
+          "peakDifferencePcm16Steps": 179
+        }
+      }
+    }
+  }
+}
