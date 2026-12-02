@@ -2,7 +2,7 @@
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
-use moonlight_model::{ModelError, ModelPack};
+use moonlight_model::{ModelError, ModelPack, RigidOctave, OCTAVE_FIRST, OCTAVE_LAST};
 
 mod basic;
 mod realtime;
@@ -11,7 +11,7 @@ pub use realtime::{
     BlockReport, HammerDiagnostics, HammerParameters, PianoEvent, PianoEventKind, HAMMER_SUBSTEPS,
     MAX_BLOCK_FRAMES, MAX_EVENTS_PER_BLOCK,
 };
-use realtime::{ModeState, RealtimeState, RenderError, MODE_CAPACITY};
+use realtime::{ModalBank, RealtimeState, RenderError, MODE_CAPACITY};
 
 #[derive(Debug)]
 pub enum ProcessError {
@@ -94,13 +94,8 @@ impl PianoEngine {
         }
         let step_seconds = 1.0 / (sample_rate_hz as f64 * HAMMER_SUBSTEPS as f64);
         let fundamental_hz = 440.0 * 2.0_f64.powf((f64::from(pack.note) - 69.0) / 12.0);
-        let mut modes = [ModeState::default(); MODE_CAPACITY];
-        for (index, (mode, spec)) in modes
-            .iter_mut()
-            .zip(pack.modes.iter())
-            .take(pack.mode_count)
-            .enumerate()
-        {
+        let mut modes = ModalBank::default();
+        for (index, spec) in pack.modes.iter().take(pack.mode_count).enumerate() {
             // Inverse bilinear pole mapping gives midpoint integration exactly
             // the pack's damped frequency/T60. The energy uses this equivalent
             // stiffness, not an unwarped frequency inserted after the solve.
@@ -125,22 +120,14 @@ impl PianoEngine {
             // Provisional passive felt load. Higher partials lose energy faster.
             let felt_resistance =
                 2.0 * hammer.modal_mass_kg * 24.0 * (spec.frequency_hz / fundamental_hz).sqrt();
-            *mode = ModeState {
-                mass: hammer.modal_mass_kg,
-                stiffness: hammer.modal_mass_kg * frequency_squared,
-                damping: free_damping,
-                free_damping,
-                felt_resistance,
-                free_scales: [inverse_midpoint, position_scale, force_scale],
-                strike_weight,
-                output_weight: spec.amplitude,
-                velocity_scale: inverse_midpoint,
-                position_scale,
-                force_scale,
-                position: 0.0,
-                velocity: 0.0,
-                midpoint_velocity: 0.0,
-            };
+            modes.stiffness[index] = hammer.modal_mass_kg * frequency_squared;
+            modes.free_damping[index] = free_damping;
+            modes.felt_resistance[index] = felt_resistance;
+            modes.strike_weight[index] = strike_weight;
+            modes.output_weight[index] = spec.amplitude;
+            modes.free_velocity_scale[index] = inverse_midpoint;
+            modes.free_position_scale[index] = position_scale;
+            modes.free_force_scale[index] = force_scale;
         }
         let mut realtime = RealtimeState {
             note: pack.note,
@@ -215,6 +202,68 @@ impl PianoEngine {
     }
 }
 
+const OCTAVE_KEYS: usize = (OCTAVE_LAST - OCTAVE_FIRST + 1) as usize;
+pub struct OctaveEngine {
+    realtime: realtime::KeyboardState,
+}
+impl OctaveEngine {
+    pub fn new(octave: &RigidOctave, rate: u32, seed: u64) -> Result<Self, ProcessError> {
+        let mut keys = Vec::with_capacity(OCTAVE_KEYS);
+        for key in octave.keys() {
+            let mut hammer = HammerParameters {
+                mass_kg: key.hammer_mass_kg,
+                strike_position_ratio: key.strike_position_ratio,
+                loudest_velocity_mps: key.loudest_velocity_mps,
+                ..HammerParameters::default()
+            };
+            if let Some((stiffness, damping)) = key.felt_coefficients {
+                hammer.stiffness_newtons_per_cubic_meter = stiffness;
+                hammer.damping_newton_seconds_per_cubic_meter = damping;
+            }
+            keys.push(PianoEngine::new_with_hammer(&key.model, rate, seed, hammer)?.realtime);
+        }
+        let keys = keys
+            .try_into()
+            .map_err(|_| ProcessError::InvalidModel(ModelError::InvalidNote))?;
+        Ok(Self {
+            realtime: realtime::KeyboardState {
+                keys,
+                sounded: [false; OCTAVE_KEYS],
+            },
+        })
+    }
+    pub fn process_block(
+        &mut self,
+        start: u64,
+        events: &[PianoEvent],
+        output: &mut [f32],
+    ) -> Result<BlockReport, ProcessError> {
+        let result = self.realtime.process_block(start, events, output);
+        if result.is_err() && output.len() <= MAX_BLOCK_FRAMES {
+            output.fill(0.0);
+        }
+        result.map_err(ProcessError::from)
+    }
+    pub fn sustain_position(&self) -> f64 {
+        self.realtime.keys[0].pedal_lift
+    }
+    pub fn state_counts(&self) -> StateCounts {
+        let mut counts = StateCounts {
+            configured_modes: 0,
+            active_modes: 0,
+            active_strings: 0,
+            state_bytes: std::mem::size_of::<Self>(),
+        };
+        for key in &self.realtime.keys {
+            let active = key.active_modes();
+            counts.configured_modes += key.mode_count;
+            counts.active_modes += active;
+            counts.active_strings += usize::from(active > 0);
+        }
+        counts
+    }
+}
+
 fn validate_hammer(parameters: HammerParameters) -> Result<(), ProcessError> {
     let bounded =
         |value: f64, lower: f64, upper: f64| value.is_finite() && (lower..=upper).contains(&value);
@@ -234,4 +283,71 @@ fn validate_hammer(parameters: HammerParameters) -> Result<(), ProcessError> {
         return Err(ProcessError::InvalidHammerParameters);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod octave_tail_tests {
+    use super::*;
+    use moonlight_model::parse_rigid_octave;
+
+    #[test]
+    fn free_frame_matches_the_coupled_substeps_through_repedal_and_restrike() {
+        let model = include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano");
+        for rate in [8_000, 44_100, 48_000, 96_000] {
+            let pack = parse_rigid_octave(model, rate).unwrap();
+            let mut octave = OctaveEngine::new(&pack, rate, 17).unwrap();
+            let mut reference = OctaveEngine::new(&pack, rate, 17).unwrap();
+            let index = 12;
+            let string = &mut reference.realtime.keys[index];
+            let note = string.note;
+            let on = PianoEventKind::NoteOn {
+                note,
+                velocity: 0.8,
+            };
+            let off = PianoEventKind::NoteOff {
+                note,
+                release_velocity: 0.6,
+            };
+            let gestures = [
+                (0, on),
+                (137, on),
+                (207, off),
+                (271, PianoEventKind::Sustain { position: 0.45 }),
+                (503, PianoEventKind::Sustain { position: 1.0 }),
+                (1207, on),
+                (1601, off),
+                (1800, PianoEventKind::Sustain { position: 0.0 }),
+                (4095, PianoEventKind::Reset),
+            ];
+            let mut cursor = 0;
+            for frame in 0..4096 {
+                let mut current = [PianoEvent { frame, kind: on }];
+                let events = if cursor < gestures.len() && gestures[cursor].0 == frame {
+                    current[0].kind = gestures[cursor].1;
+                    cursor += 1;
+                    &current[..]
+                } else {
+                    &[]
+                };
+                let mut packed = [0.0];
+                let mut scalar = [0.0];
+                octave.process_block(frame, events, &mut packed).unwrap();
+                string.process_block(frame, events, &mut scalar).unwrap();
+                assert_eq!(packed, scalar, "rate {rate} frame {frame}");
+                let observed = octave.realtime.keys[index].diagnostics;
+                assert_eq!(
+                    observed.string_energy_joules,
+                    string.diagnostics.string_energy_joules
+                );
+                assert!(
+                    (observed.dissipated_energy_joules
+                        - string.diagnostics.dissipated_energy_joules)
+                        .abs()
+                        < 1e-12
+                );
+                assert!(observed.max_energy_error_joules < 1e-9);
+            }
+            assert_eq!(cursor, gestures.len());
+        }
+    }
 }

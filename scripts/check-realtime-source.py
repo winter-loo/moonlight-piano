@@ -15,12 +15,10 @@ if actual != expected:
     raise SystemExit('Realtime source set changed: update audited closure deliberately')
 # The thin public wrapper is part of the contract too. A change requires a
 # fresh explicit audit, not merely scanning the inner numeric loop.
-# Issues #7–8 audit: physical parameter validation/pole compilation stays in new;
-# process/reset/diagnostics/state_counts use only bounded numeric state, static
-# error mapping and borrowed buffers. Damper getters read two scalars; reset
-# and travel update at most MODE_CAPACITY preallocated coefficient sets. Independent no_std/object + allocation
-# tests cover the changed production closure; this digest records that review.
-expected_wrapper_sha256 = '57e439b725e96a55d1337ef84e9b942543d139760ee4a8338ea376e61f371a5a'
+# Parameter validation, model parsing and octave assembly allocate only in new.
+# The render wrappers borrow buffers, update fixed-size state and map errors.
+# Both concrete render entry points are checked in the independent object audit.
+expected_wrapper_sha256 = '8339b076c7d3fddea28f9833efd5837f1ed9cda9973e92d5f7916ba815954bb4'
 if hashlib.sha256((source/'lib.rs').read_bytes()).hexdigest() != expected_wrapper_sha256:
     raise SystemExit('Public render wrapper changed: re-audit call closure and allocation/error paths')
 for filename in ('realtime.rs', 'basic.rs'):
@@ -33,4 +31,4 @@ for filename in ('realtime.rs', 'basic.rs'):
                       r'\b(?:print|println|eprint|eprintln|dbg)\s*!']:
         if re.search(forbidden, text):
             raise SystemExit(f'Forbidden realtime construct in {filename}: {forbidden}')
-print('Production realtime source policy checked; C4 compiled-object audit is separate')
+print('Production realtime source policy checked; C4 and octave compiled-object audit is separate')

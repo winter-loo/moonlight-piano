@@ -5,10 +5,10 @@
 use std::cell::RefCell;
 
 use moonlight_dsp::{
-    BasicPianoEngine, PianoEngine, PianoEvent, PianoEventKind, MAX_BLOCK_FRAMES,
+    BasicPianoEngine, OctaveEngine, PianoEngine, PianoEvent, PianoEventKind, MAX_BLOCK_FRAMES,
     MAX_EVENTS_PER_BLOCK,
 };
-use moonlight_model::parse_model_pack;
+use moonlight_model::{parse_model_pack, parse_rigid_octave};
 
 const C4_MODEL: &str = include_str!("../../../fixtures/physical-c4/minimal-c4.mlpiano");
 
@@ -34,6 +34,7 @@ struct WasmEngine {
 enum Core {
     C4(Box<PianoEngine>),
     Basic(Box<BasicPianoEngine>),
+    Octave(Box<OctaveEngine>),
 }
 
 thread_local! {
@@ -56,9 +57,13 @@ pub extern "C" fn moonlight_engine_init(sample_rate_hz: u32, seed_lo: u32, seed_
         Ok(engine) => engine,
         Err(_) => return 2,
     };
+    install(Core::C4(Box::new(engine)))
+}
+
+fn install(engine: Core) -> i32 {
     ENGINE.with(|slot| {
         *slot.borrow_mut() = Some(WasmEngine {
-            engine: Core::C4(Box::new(engine)),
+            engine,
             active_voices: 0,
             hammer_diagnostics: [0.0; 17],
             events: [WasmEvent::default(); MAX_EVENTS_PER_BLOCK],
@@ -69,21 +74,25 @@ pub extern "C" fn moonlight_engine_init(sample_rate_hz: u32, seed_lo: u32, seed_
 }
 
 #[no_mangle]
+pub extern "C" fn moonlight_octave_init(rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {
+    let seed = (u64::from(seed_hi) << 32) | u64::from(seed_lo);
+    let text = include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano");
+    let Ok(pack) = parse_rigid_octave(text, rate) else {
+        return 1;
+    };
+    let Ok(engine) = OctaveEngine::new(&pack, rate, seed) else {
+        return 2;
+    };
+    install(Core::Octave(Box::new(engine)))
+}
+
+#[no_mangle]
 pub extern "C" fn moonlight_basic_init(sample_rate_hz: u32) -> i32 {
     let engine = match BasicPianoEngine::new(sample_rate_hz) {
         Ok(engine) => engine,
         Err(_) => return 2,
     };
-    ENGINE.with(|slot| {
-        *slot.borrow_mut() = Some(WasmEngine {
-            engine: Core::Basic(Box::new(engine)),
-            active_voices: 0,
-            hammer_diagnostics: [0.0; 17],
-            events: [WasmEvent::default(); MAX_EVENTS_PER_BLOCK],
-            output: [0.0; MAX_BLOCK_FRAMES * 2],
-        });
-    });
-    0
+    install(Core::Basic(Box::new(engine)))
 }
 
 #[no_mangle]
@@ -190,6 +199,9 @@ pub extern "C" fn moonlight_process_block(
             Core::C4(engine) => engine
                 .process_block(block_start, &events[..event_count as usize], output)
                 .is_ok(),
+            Core::Octave(engine) => engine
+                .process_block(block_start, &events[..event_count as usize], output)
+                .is_ok(),
             Core::Basic(engine) => engine
                 .process_stereo_block(
                     block_start,
@@ -200,9 +212,13 @@ pub extern "C" fn moonlight_process_block(
                 .is_ok(),
         };
         state.active_voices = match &state.engine {
+            Core::Octave(engine) => engine.state_counts().active_strings as u32,
             Core::C4(engine) => engine.state_counts().active_strings as u32,
             Core::Basic(engine) => engine.active_voices() as u32,
         };
+        if let Core::Octave(engine) = &state.engine {
+            state.hammer_diagnostics[16] = engine.sustain_position();
+        }
         if let Core::C4(engine) = &state.engine {
             let hammer = engine.hammer_diagnostics();
             state.hammer_diagnostics = [
