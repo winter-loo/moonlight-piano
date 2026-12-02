@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -126,13 +127,14 @@ export function validateRegistryDocument(registry, policy, splits, holdout, clea
       else if (asset.fileName !== path.basename(asset.fileName) || asset.fileName === "." || asset.fileName === "..") {
         errors.push(`${assetPrefix}: fileName must be a basename confined to the source raw directory`);
       }
-      const pinnedUrlError = validatePinnedAssetUrl(
-        asset?.url,
-        source?.origin?.distributionRepository,
-        source?.origin?.distributionCommit,
-      );
+      const pinnedUrlError = validatePinnedAssetUrl(asset?.url, source?.origin);
       if (pinnedUrlError) errors.push(`${assetPrefix}: ${pinnedUrlError}`);
       if (!Number.isSafeInteger(asset?.expectedBytes) || asset.expectedBytes <= 0) errors.push(`${assetPrefix}: expectedBytes must be positive`);
+      if (asset?.byteRange !== undefined) {
+        const { start, totalBytes } = asset.byteRange ?? {};
+        if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(totalBytes) ||
+            start > totalBytes - asset.expectedBytes) errors.push(`${assetPrefix}: invalid source byte range`);
+      }
       if (asset?.integrity?.algorithm !== "git-sha1" || !/^[0-9a-f]{40}$/.test(asset?.integrity?.value ?? "")) {
         errors.push(`${assetPrefix}: a valid git-sha1 checksum is required`);
       }
@@ -201,11 +203,26 @@ function validateLegalClearances(document, errors) {
 }
 
 function validateOrigin(origin, prefix, errors) {
-  for (const key of ["creator", "instrument", "canonicalUrl", "distributionRepository", "distributionCommit"]) {
+  for (const key of ["creator", "instrument", "canonicalUrl", "distributionRepository"]) {
     if (!nonEmpty(origin?.[key])) errors.push(`${prefix}: origin.${key} is required`);
   }
   if (origin?.canonicalUrl && !origin.canonicalUrl.startsWith("https://")) errors.push(`${prefix}: canonicalUrl must use HTTPS`);
-  if (origin?.distributionCommit && !/^[0-9a-f]{40}$/.test(origin.distributionCommit)) errors.push(`${prefix}: distributionCommit must be immutable`);
+  if (origin?.distributionItem !== undefined) {
+    if (origin.distributionItem !== TELDEX_ITEM || origin.distributionRepository !== "Internet Archive" ||
+        origin.canonicalUrl !== TELDEX_PUBLISHER || origin.distributionDoi !== undefined || origin.distributionCommit !== undefined) {
+      errors.push(`${prefix}: archive item must match the reviewed publisher and mirror`);
+    }
+  } else if (origin?.distributionDoi !== undefined) {
+    const zenodo = ZENODO_DEPOSITS.has(origin.distributionDoi);
+    const known = zenodo ? origin.distributionRepository === "Zenodo" :
+      origin.distributionRepository === "Princeton Data Commons" && PRINCETON_DEPOSITS.has(origin.distributionDoi);
+    if (!known ||
+        origin.canonicalUrl !== `https://doi.org/${origin.distributionDoi}` || origin.distributionCommit !== undefined) {
+      errors.push(`${prefix}: DOI must identify one reviewed ${zenodo ? "Zenodo" : "Princeton"} deposit`);
+    }
+  } else if (!/^[0-9a-f]{40}$/.test(origin?.distributionCommit ?? "")) {
+    errors.push(`${prefix}: distributionCommit must be immutable`);
+  }
 }
 
 function validateSplits(splits, assetsByReference, errors) {
@@ -322,26 +339,7 @@ async function ingestValidatedSource({ source, outputRoot, fetchImpl }) {
     if (asset.expectedBytes > 256 * 1024 * 1024) {
       throw new RegistryError("asset exceeds the 256 MiB ingestion budget", "ASSET_TOO_LARGE");
     }
-    const response = await fetchImpl(asset.url, {
-      redirect: "error",
-      signal: AbortSignal.timeout(60_000),
-    });
-    if (!response.ok) {
-      throw new RegistryError(`${source.id}:${asset.id} download failed with HTTP ${response.status}`, "DOWNLOAD_FAILED");
-    }
-    if (!response.body) throw new RegistryError("download has no body", "DOWNLOAD_FAILED");
-
-    const chunks = [];
-    let byteCount = 0;
-    for await (const chunk of response.body) {
-      byteCount += chunk.length;
-      if (byteCount > asset.expectedBytes) {
-        throw new RegistryError("download exceeds registered byte count", "INTEGRITY_MISMATCH");
-      }
-      chunks.push(chunk);
-    }
-
-    const buffer = Buffer.concat(chunks, byteCount);
+    const buffer = await downloadRegisteredBytes(source.id, asset, fetchImpl);
     verifyAssetBuffer(source.id, asset, buffer);
     const localPath = confinedPath(rawDirectory, asset.fileName);
     await writeOrVerifyFile(localPath, buffer);
@@ -360,15 +358,116 @@ async function ingestValidatedSource({ source, outputRoot, fetchImpl }) {
     schemaVersion: 1,
     sourceId: source.id,
     sourceStatus: source.status,
-    distributionCommit: source.origin.distributionCommit,
+    ...distributionIdentity(source.origin),
     license: source.license.spdx,
     attribution: source.license.attribution,
     rawCommitPolicy: "never-commit",
     assets: receipts,
   };
-  const receiptPath = confinedPath(receiptDirectory, `${source.id}.json`);
-  await writeOrVerifyFile(receiptPath, Buffer.from(`${JSON.stringify(receipt, null, 2)}\n`));
+  const receiptPath = await storeReceipt(receiptDirectory, source, receipt);
   return { receipt, receiptPath };
+}
+
+function expandedReceiptPath(directory, source) {
+  const revision = sha256(Buffer.from(JSON.stringify(source.assets)));
+  return confinedPath(directory, `${source.id}.${revision}.json`);
+}
+
+async function storeReceipt(directory, source, receipt) {
+  const originalPath = confinedPath(directory, `${source.id}.json`);
+  const bytes = Buffer.from(`${JSON.stringify(receipt, null, 2)}\n`);
+  try {
+    await writeOrVerifyFile(originalPath, bytes);
+    return originalPath;
+  } catch (error) {
+    if (error.code !== "INTEGRITY_MISMATCH") throw error;
+    const stat = await lstat(originalPath);
+    if (!stat.isFile() || stat.size >= bytes.length) throw error;
+    const original = await readJson(originalPath);
+    if (!Array.isArray(original?.assets)) throw error;
+    const priorIds = new Set(original.assets.map(asset => asset.assetId));
+    if (!priorIds.size || priorIds.size >= receipt.assets.length) throw error;
+    const retained = source.assets.filter(asset => priorIds.has(asset.id));
+    validateReceipt({ ...source, assets: retained }, original);
+  }
+  const file = expandedReceiptPath(directory, source);
+  await writeOrVerifyFile(file, bytes);
+  return file;
+}
+
+async function optionalReceipt(file) {
+  try {
+    return await readJson(file);
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+    return null;
+  }
+}
+
+export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
+  const range = asset.byteRange;
+  const end = range && range.start + asset.expectedBytes - 1;
+  const archiveFile = TELDEX_ASSETS.has(asset.url) && asset.url.startsWith(TELDEX_PREFIX);
+  const options = {
+    headers: {
+      "User-Agent": "moonlight-piano/0.1 (https://github.com/winter-loo/moonlight-piano)",
+      ...(range && { Range: `bytes=${range.start}-${end}` }),
+    },
+    redirect: archiveFile ? "manual" : "error",
+    signal: AbortSignal.timeout(60_000),
+  };
+  let response = await fetchImpl(asset.url, options);
+  if (archiveFile && [301, 302, 303, 307, 308].includes(response.status)) {
+    const location = response.headers.get("location");
+    await response.body?.cancel();
+    const mirror = location && URL.canParse(location) ? new URL(location) : null;
+    const itemPath = new URL(asset.url).pathname.replace("/download/", "/items/");
+    if (!mirror || mirror.protocol !== "https:" || !mirror.hostname.endsWith(".archive.org") ||
+        mirror.username || mirror.password || mirror.port || mirror.search || mirror.hash ||
+        !/^\/\d+\/items\//.test(mirror.pathname) || mirror.pathname.replace(/^\/\d+/, "") !== itemPath) {
+      throw new RegistryError("archive redirect does not identify the registered file", "INTEGRITY_MISMATCH");
+    }
+    response = await fetchImpl(mirror.href, { ...options, redirect: "error" });
+  }
+  if (!response.ok) {
+    await response.body?.cancel();
+    const error = new RegistryError(`${sourceId}:${asset.id} download failed with HTTP ${response.status}`, "DOWNLOAD_FAILED");
+    error.status = response.status;
+    throw error;
+  }
+  if (range && (response.status !== 206 || response.headers.get("content-range") !==
+      `bytes ${range.start}-${end}/${range.totalBytes}`)) {
+    await response.body?.cancel();
+    throw new RegistryError("server did not return the registered source byte range", "INTEGRITY_MISMATCH");
+  }
+  if (!response.body) throw new RegistryError("download has no body", "DOWNLOAD_FAILED");
+  return response;
+}
+
+export async function downloadRegisteredBytes(sourceId, asset, fetchImpl) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetchRegisteredAsset(sourceId, asset, fetchImpl);
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of response.body) {
+        size += chunk.length;
+        if (size > asset.expectedBytes) {
+          throw new RegistryError("download exceeds registered byte count", "INTEGRITY_MISMATCH");
+        }
+        chunks.push(chunk);
+      }
+      return Buffer.concat(chunks, size);
+    } catch (error) {
+      const transient = error.name === "TimeoutError" || [500, 502, 503, 504].includes(error.status);
+      if (!transient) throw error;
+      if (attempt === 3) {
+        throw new RegistryError(`${sourceId}:${asset.id} download failed after ${attempt} attempts (${error.message})`, "DOWNLOAD_FAILED");
+      }
+      console.warn(`${sourceId}:${asset.id} retrying after attempt ${attempt}: ${error.message}`);
+      await delay(1000 * attempt);
+    }
+  }
 }
 
 export function verifyAssetBuffer(sourceId, asset, buffer) {
@@ -432,12 +531,8 @@ export async function buildProvenanceReport({ receiptsDirectory, requireAllRecei
   const validated = await loadAndValidateRegistry(registryOptions);
   const sources = [];
   for (const source of validated.registry.sources) {
-    let receipt = null;
-    try {
-      receipt = await readJson(path.join(receiptsDirectory, `${source.id}.json`));
-    } catch (error) {
-      if (error?.code !== "ENOENT") throw error;
-    }
+    const receipt = await optionalReceipt(expandedReceiptPath(receiptsDirectory, source)) ??
+      await optionalReceipt(path.join(receiptsDirectory, `${source.id}.json`));
     if (receipt) validateReceipt(source, receipt);
     else if (requireAllReceipts && source.status !== "blocked") {
       throw new RegistryError(`${source.id}: required ingestion receipt is missing`, "RECEIPT_MISSING");
@@ -451,7 +546,7 @@ export async function buildProvenanceReport({ receiptsDirectory, requireAllRecei
       license: source.license.spdx,
       attribution: source.license.attribution,
       productModelFitting: source.permittedUse.modelParameterFitting,
-      distributionCommit: source.origin.distributionCommit,
+      ...distributionIdentity(source.origin),
       registeredAssets: source.assets.map((asset) => ({ id: asset.id, role: asset.role, integrity: asset.integrity })),
       ingested: Boolean(receipt),
       receiptAssets: receipt?.assets?.map((asset) => ({ assetId: asset.assetId, sha256: asset.sha256, actualBytes: asset.actualBytes })) ?? [],
@@ -476,7 +571,7 @@ function validateReceipt(source, receipt) {
   for (const [field, expected] of [
     ["sourceId", source.id],
     ["sourceStatus", source.status],
-    ["distributionCommit", source.origin.distributionCommit],
+    ...Object.entries(distributionIdentity(source.origin)),
     ["license", source.license.spdx],
     ["attribution", source.license.attribution],
     ["rawCommitPolicy", "never-commit"],
@@ -527,7 +622,8 @@ export function provenanceReportMarkdown(report) {
       `- License: ${source.license}`,
       `- Attribution: ${source.attribution}`,
       `- Product model fitting: ${source.productModelFitting ? "allowed by registered policy" : "isolated"}`,
-      `- Pinned distribution commit: \`${source.distributionCommit}\``,
+      source.distributionItem ? `- Distribution item: ${source.distributionItem}` :
+        source.distributionDoi ? `- Distribution DOI: ${source.distributionDoi}` : `- Pinned distribution commit: \`${source.distributionCommit}\``,
       `- Ingestion receipt present: ${source.ingested ? "yes" : "no"}`,
       "",
     );
@@ -605,7 +701,69 @@ function isoDate(value) {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 }
 
-function validatePinnedAssetUrl(value, repository, commit) {
+const VIENNA_ORIGINALS = new Set([
+  "https://repo.mdw.ac.at/projects/IWK/the_vienna_4x22_piano_corpus/data/midi/Chopin_op38_p01.mid",
+  "https://repo.mdw.ac.at/projects/IWK/the_vienna_4x22_piano_corpus/data/audio/Chopin_Ballade/Chopin_op38_p01.wav",
+  "https://repo.mdw.ac.at/projects/IWK/the_vienna_4x22_piano_corpus/data/audio/Chopin_Ballade/Chopin_op38_FirstOnsets.txt",
+]);
+
+const PRINCETON_DEPOSITS = new Map([
+  ["10.34770/r75s-9j74", "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/r75s-9j74/36/"],
+  ["10.34770/5d16-w750", "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/5d16-w750/389/"],
+]);
+
+const ZENODO_DEPOSITS = new Map([
+  ["10.5281/zenodo.3237929", {
+    root: "https://zenodo.org/records/3237929/",
+    file: /^files\/(?:audio-data|pedal-data|pedal-label)\.zip\?bytes=\d+-\d+$/,
+  }],
+  ["10.5281/zenodo.3242149", {
+    root: "https://zenodo.org/records/3242149/",
+    file: /^files\/(?:isolated-note_(?:no-pedal|pedal)|repeated-note_(?:no-pedal|anticipatory-pedal))\.(mid|aif)(?:\?bytes=\d+-\d+)?$/,
+  }],
+  ["10.5281/zenodo.3271370", {
+    root: "https://zenodo.org/records/3271370/",
+    file: /^files\/Data\.zip\?bytes=\d+-\d+$/,
+  }],
+]);
+
+const TELDEX_ITEM = "master-tracks-the-open-well-tempered-clavier";
+const TELDEX_PUBLISHER = `https://kimikoishizaka.bandcamp.com/album/${TELDEX_ITEM}`;
+const TELDEX_PREFIX = `https://archive.org/download/${TELDEX_ITEM}/Kimiko%20Ishizaka%20-%20Master%20Tracks-%20The%20Open%20Well-Tempered%20Clavier%20-%20`;
+const TELDEX_ASSETS = new Set([
+  `https://web.archive.org/web/20210127042047id_/https://music.kimiko-piano.com/album/${TELDEX_ITEM}`,
+  TELDEX_PREFIX + "Teldex-Microphone-Placement.jpg",
+  TELDEX_PREFIX + "05%201-4%20-%20Mic%2005%20%28Neumann%20M50%29-%20Surround%20Left.flac",
+  TELDEX_PREFIX + "06%201-4%20-%20Mic%2006%20%28Neumann%20M50%29-%20Surround%20Right.flac",
+  TELDEX_PREFIX + "10%201-4%20-%20Mic%2010%20%28Neumann%20U67%29-%20ORTF%20Left.flac",
+  TELDEX_PREFIX + "11%201-4%20-%20Mic%2011%20%28Neumann%20U67%29-%20ORTF%20Right.flac",
+]);
+
+function distributionIdentity(origin) {
+  if (origin.distributionItem) return { distributionItem: origin.distributionItem };
+  return origin.distributionDoi ? { distributionDoi: origin.distributionDoi } : { distributionCommit: origin.distributionCommit };
+}
+
+function validatePinnedAssetUrl(value, origin = {}) {
+  const { distributionRepository: repository, distributionCommit: commit, canonicalUrl, distributionDoi } = origin ?? {};
+  if (origin?.distributionItem !== undefined) {
+    return origin.distributionItem === TELDEX_ITEM && TELDEX_ASSETS.has(value) ? null :
+      "URL must identify a reviewed Teldex master, setup photograph or publisher license record";
+  }
+  if (distributionDoi !== undefined) {
+    const deposit = ZENODO_DEPOSITS.get(distributionDoi);
+    if (deposit) {
+      if (value === deposit.root + "export/datacite-xml") return null;
+      if (typeof value === "string" && value.startsWith(deposit.root) &&
+          deposit.file.test(value.slice(deposit.root.length))) return null;
+      return "URL must identify a reviewed file or license record in the declared Zenodo deposit";
+    }
+    const root = PRINCETON_DEPOSITS.get(distributionDoi);
+    if (!root || typeof value !== "string" || !value.startsWith(root) ||
+        !/^[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*$/.test(value.slice(root.length)) ||
+        new URL(value).href !== value) return "URL must identify a file within the declared Princeton deposit";
+    return null;
+  }
   if (typeof value !== "string" || !nonEmpty(repository) || !/^[0-9a-f]{40}$/.test(commit ?? "")) {
     return "URL, repository, and immutable commit are required";
   }
@@ -614,6 +772,9 @@ function validatePinnedAssetUrl(value, repository, commit) {
     parsed = new URL(value);
   } catch {
     return "URL must be valid";
+  }
+  if (repository === "CPJKU/vienna4x22" && canonicalUrl === "https://doi.org/10.21939/4X22" && VIENNA_ORIGINALS.has(value)) {
+    return null;
   }
   if (parsed.protocol !== "https:" || parsed.hostname !== "raw.githubusercontent.com") {
     return "URL must use HTTPS raw.githubusercontent.com distribution";

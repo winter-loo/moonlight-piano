@@ -9,6 +9,19 @@ from acoustics.analysis import analyze_note
 
 
 class NoteAnalysisTests(unittest.TestCase):
+    def test_file_window_change_pools_channel_power_and_preserves_file_clock(self):
+        from acoustics.analysis import _file_window_levels
+        rate = 8000
+        samples = np.ones((rate, 2))
+        samples[:, 1] *= -1
+        samples[rate//2:] *= 0.5
+        result = _file_window_levels(samples, rate)
+        for observed in result['observations']:
+            self.assertAlmostEqual(observed['changeDb'], 20*np.log10(0.5))
+        self.assertEqual(_file_window_levels(samples[:rate//2], rate)['status'], 'unavailable')
+        samples[rate//2:] = 0
+        self.assertEqual(_file_window_levels(samples, rate)['status'], 'unavailable')
+
     def test_known_sine_frequency_and_silent_input(self):
         rate = 24000
         t = np.arange(rate * 3) / rate
