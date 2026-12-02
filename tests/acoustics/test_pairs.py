@@ -18,7 +18,15 @@ class PairTests(unittest.TestCase):
         self.assertAlmostEqual(report['delaySeconds'], .001, delta=1/rate)
         self.assertAlmostEqual(report['gainDb'], -6.0206, delta=.15)
         self.assertGreater(report['alignedCorrelation'], .99)
-        self.assertTrue(report['crossSpectrum'])
+        self.assertFalse(report['delayAtSearchBoundary'])
+        clipped = compare_microphones(x, y, rate, synchronized=True, max_delay_seconds=.001)
+        self.assertTrue(clipped['delayAtSearchBoundary'])
+        self.assertTrue(clipped['delayAmbiguous'])
+        feature = min(report['crossSpectrum'], key=lambda row: abs(row['hz']-750))
+        phase_error = feature['phaseRadians'] + 2*np.pi*feature['hz']*.001
+        self.assertLess(abs(np.angle(np.exp(1j*phase_error))), .03)
+        self.assertAlmostEqual(feature['transferGainDb'], -6.0206, delta=.1)
+        self.assertGreater(feature['coherence'], .99)
         unavailable = compare_microphones(x, y, rate, synchronized=False)
         self.assertIsNone(unavailable['delaySeconds'])
 

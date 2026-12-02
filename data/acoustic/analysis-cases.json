@@ -17,5 +17,403 @@
       "This case is inspectable development evidence, never sealed final holdout.",
       "Additional real bass, treble, controlled pedal and multi-position cases require registered, licensed, checksummed sources. Synthetic fixtures are not a substitute for those data."
     ]
-  }]
+  },
+    {
+      "id": "salamander-v3-flac-a0-v1",
+      "assetReference": "salamander-v3-flac:a0-v1",
+      "conditions": {
+        "note": 21,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "AKG C414 AB stereo pair",
+        "instrument": "Yamaha C5 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "A0v1.flac is published library layer 1 of 16. Layer rank is known; exact recorded MIDI velocity and hammer speed are unspecified.",
+        "The source documents an AB stereo pair about 12 cm above the strings. This stereo view is not a set of separate microphone placements.",
+        "The source does not establish a pedal trajectory or release timestamp for this note file.",
+        "This is the same source library as the Tone.js C4 probe. All are calibration evidence from one piano, with no independent holdout claim."
+      ]
+    },
+    {
+      "id": "salamander-v3-flac-a0-v16",
+      "assetReference": "salamander-v3-flac:a0-v16",
+      "conditions": {
+        "note": 21,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "AKG C414 AB stereo pair",
+        "instrument": "Yamaha C5 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "A0v16.flac is published library layer 16 of 16. Layer rank is known; exact recorded MIDI velocity and hammer speed are unspecified.",
+        "The source documents an AB stereo pair about 12 cm above the strings. This stereo view is not a set of separate microphone placements.",
+        "The source does not establish a pedal trajectory or release timestamp for this note file.",
+        "This is the same source library as the Tone.js C4 probe. All are calibration evidence from one piano, with no independent holdout claim."
+      ]
+    },
+    {
+      "id": "salamander-v3-flac-c4-v1",
+      "assetReference": "salamander-v3-flac:c4-v1",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "AKG C414 AB stereo pair",
+        "instrument": "Yamaha C5 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "C4v1.flac is published library layer 1 of 16. Layer rank is known; exact recorded MIDI velocity and hammer speed are unspecified.",
+        "The source documents an AB stereo pair about 12 cm above the strings. This stereo view is not a set of separate microphone placements.",
+        "The source does not establish a pedal trajectory or release timestamp for this note file.",
+        "This is the same source library as the Tone.js C4 probe. All are calibration evidence from one piano, with no independent holdout claim."
+      ]
+    },
+    {
+      "id": "salamander-v3-flac-c4-v16",
+      "assetReference": "salamander-v3-flac:c4-v16",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "AKG C414 AB stereo pair",
+        "instrument": "Yamaha C5 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "C4v16.flac is published library layer 16 of 16. Layer rank is known; exact recorded MIDI velocity and hammer speed are unspecified.",
+        "The source documents an AB stereo pair about 12 cm above the strings. This stereo view is not a set of separate microphone placements.",
+        "The source does not establish a pedal trajectory or release timestamp for this note file.",
+        "This is the same source library as the Tone.js C4 probe. All are calibration evidence from one piano, with no independent holdout claim."
+      ]
+    },
+    {
+      "id": "salamander-v3-flac-c7-v1",
+      "assetReference": "salamander-v3-flac:c7-v1",
+      "conditions": {
+        "note": 96,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "AKG C414 AB stereo pair",
+        "instrument": "Yamaha C5 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "C7v1.flac is published library layer 1 of 16. Layer rank is known; exact recorded MIDI velocity and hammer speed are unspecified.",
+        "The source documents an AB stereo pair about 12 cm above the strings. This stereo view is not a set of separate microphone placements.",
+        "The source does not establish a pedal trajectory or release timestamp for this note file.",
+        "This is the same source library as the Tone.js C4 probe. All are calibration evidence from one piano, with no independent holdout claim."
+      ]
+    },
+    {
+      "id": "salamander-v3-flac-c7-v16",
+      "assetReference": "salamander-v3-flac:c7-v16",
+      "conditions": {
+        "note": 96,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "AKG C414 AB stereo pair",
+        "instrument": "Yamaha C5 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "C7v16.flac is published library layer 16 of 16. Layer rank is known; exact recorded MIDI velocity and hammer speed are unspecified.",
+        "The source documents an AB stereo pair about 12 cm above the strings. This stereo view is not a set of separate microphone placements.",
+        "The source does not establish a pedal trajectory or release timestamp for this note file.",
+        "This is the same source library as the Tone.js C4 probe. All are calibration evidence from one piano, with no independent holdout claim."
+      ]
+    },
+    {
+      "id": "vcsl-steinway-b-pedal-up",
+      "assetReference": "vcsl-steinway-b-pedal:c4-pedal-up",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": "up",
+        "microphone": "VCSL Close",
+        "instrument": "Steinway B grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "A published C4 velocity layer 2 round-robin 1 recording. The actual strike velocity and release time are unspecified.",
+        "The recorded pedal label distinguishes the NoSus and Sus articulations. No continuous pedal trace or matched strike calibration is published.",
+        "The publisher normalized both articulations. Compare state-specific decay observations, with loudness and causal claims limited by normalization and unmatched strike conditions.",
+        "One close-mic view is available for this pair."
+      ]
+    },
+    {
+      "id": "vcsl-steinway-b-pedal-down",
+      "assetReference": "vcsl-steinway-b-pedal:c4-pedal-down",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": "down",
+        "microphone": "VCSL Close",
+        "instrument": "Steinway B grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "A published C4 velocity layer 2 round-robin 1 recording. The actual strike velocity and release time are unspecified.",
+        "The recorded pedal label distinguishes the NoSus and Sus articulations. No continuous pedal trace or matched strike calibration is published.",
+        "The publisher normalized both articulations. Compare state-specific decay observations, with loudness and causal claims limited by normalization and unmatched strike conditions.",
+        "One close-mic view is available for this pair."
+      ]
+    },
+    {
+      "id": "salamander-v3-flac-c4-v16-ab",
+      "assetReference": "salamander-v3-flac:c4-v16",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "AKG C414 AB stereo pair",
+        "instrument": "Yamaha C5 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Both channels come from the same verified stereo file and share the actual strike and pedal state, whose values were not published.",
+        "The source documents two AKG C414 microphones in an AB position about 12 cm above the strings. Individual coordinates and hardware gain settings are unavailable.",
+        "The measured comparison includes microphone, room and recording chain. It does not establish transfer across separate player and audience placements."
+      ],
+      "microphonePair": [
+        "Salamander V3 C414 AB channel 1",
+        "Salamander V3 C414 AB channel 2"
+      ]
+    },
+    {
+      "id": "headroom-yamaha-c3-c4-close",
+      "assetReference": "headroom-yamaha-c3:c4-close",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "Close Mic",
+        "instrument": "Yamaha C3 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Published recording layer 3 of 5. Actual strike velocity, note-off and pedal metadata are unavailable.",
+        "Two separately published positions share note and layer labels. Same-take clock alignment is not documented.",
+        "The source does not provide gain calibration, microphone coordinates or exact geometry."
+      ]
+    },
+    {
+      "id": "headroom-yamaha-c3-c4-decca",
+      "assetReference": "headroom-yamaha-c3:c4-decca",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "Decca Tree",
+        "instrument": "Yamaha C3 grand piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Published recording layer 3 of 5. Actual strike velocity, note-off and pedal metadata are unavailable.",
+        "Two separately published positions share note and layer labels. Same-take clock alignment is not documented.",
+        "The source does not provide gain calibration, microphone coordinates or exact geometry."
+      ]
+    },
+    {
+      "id": "bitklavier-grand-piano-bar-a0-v8",
+      "assetReference": "bitklavier-grand-piano-bar:a0-v8",
+      "conditions": {
+        "note": 21,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "Earthworks omni pair inside the piano near the hammers",
+        "instrument": "Steinway D, Taplin Auditorium, lid open",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Published loudness layer 8 of 16. Actual MIDI velocity, hammer speed, key release and pedal state are unknown.",
+        "Original setup used 18 channels. The edited files lack original take IDs, common-clock attack offsets and calibrated gain."
+      ]
+    },
+    {
+      "id": "bitklavier-grand-piano-bar-c4-v8",
+      "assetReference": "bitklavier-grand-piano-bar:c4-v8",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "Earthworks omni pair inside the piano near the hammers",
+        "instrument": "Steinway D, Taplin Auditorium, lid open",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Published loudness layer 8 of 16. Actual MIDI velocity, hammer speed, key release and pedal state are unknown.",
+        "Original setup used 18 channels. The edited files lack original take IDs, common-clock attack offsets and calibrated gain."
+      ]
+    },
+    {
+      "id": "bitklavier-grand-piano-bar-c7-v8",
+      "assetReference": "bitklavier-grand-piano-bar:c7-v8",
+      "conditions": {
+        "note": 96,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "Earthworks omni pair inside the piano near the hammers",
+        "instrument": "Steinway D, Taplin Auditorium, lid open",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Published loudness layer 8 of 16. Actual MIDI velocity, hammer speed, key release and pedal state are unknown.",
+        "Original setup used 18 channels. The edited files lack original take IDs, common-clock attack offsets and calibrated gain."
+      ]
+    },
+    {
+      "id": "bitklavier-grand-house-ortf-a0-v8",
+      "assetReference": "bitklavier-grand-house-ortf:a0-v8",
+      "conditions": {
+        "note": 21,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "Schoeps CMC64 ORTF at the stage edge, audience perspective",
+        "instrument": "Steinway D, Taplin Auditorium, lid open",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Published loudness layer 8 of 16. Actual MIDI velocity, hammer speed, key release and pedal state are unknown.",
+        "Original setup used 18 channels. The edited files lack original take IDs, common-clock attack offsets and calibrated gain."
+      ]
+    },
+    {
+      "id": "bitklavier-grand-house-ortf-c4-v8",
+      "assetReference": "bitklavier-grand-house-ortf:c4-v8",
+      "conditions": {
+        "note": 60,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "Schoeps CMC64 ORTF at the stage edge, audience perspective",
+        "instrument": "Steinway D, Taplin Auditorium, lid open",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Published loudness layer 8 of 16. Actual MIDI velocity, hammer speed, key release and pedal state are unknown.",
+        "Original setup used 18 channels. The edited files lack original take IDs, common-clock attack offsets and calibrated gain."
+      ]
+    },
+    {
+      "id": "bitklavier-grand-house-ortf-c7-v8",
+      "assetReference": "bitklavier-grand-house-ortf:c7-v8",
+      "conditions": {
+        "note": 96,
+        "velocity": null,
+        "pedal": null,
+        "microphone": "Schoeps CMC64 ORTF at the stage edge, audience perspective",
+        "instrument": "Steinway D, Taplin Auditorium, lid open",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Published loudness layer 8 of 16. Actual MIDI velocity, hammer speed, key release and pedal state are unknown.",
+        "Original setup used 18 channels. The edited files lack original take IDs, common-clock attack offsets and calibrated gain."
+      ]
+    },
+    {
+      "id": "vcsl-knight-upright-a0-v1",
+      "assetReference": "vcsl-knight-upright:a0-v1",
+      "conditions": {
+        "note": 21,
+        "velocity": null,
+        "velocityLayer": 1,
+        "pedal": null,
+        "microphone": null,
+        "instrument": "Knight upright piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Player_vl1_rr1_A-1.wav is distributed as sustain layer 1 of two, round robin 1. Exact strike speed, MIDI velocity and capture gain are unknown.",
+        "No synchronized pedal, key-off or microphone geometry is documented for this file."
+      ]
+    },
+    {
+      "id": "vcsl-knight-upright-a0-v2",
+      "assetReference": "vcsl-knight-upright:a0-v2",
+      "conditions": {
+        "note": 21,
+        "velocity": null,
+        "velocityLayer": 2,
+        "pedal": null,
+        "microphone": null,
+        "instrument": "Knight upright piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Player_vl2_rr1_A-1.wav is distributed as sustain layer 2 of two, round robin 1. Exact strike speed, MIDI velocity and capture gain are unknown.",
+        "No synchronized pedal, key-off or microphone geometry is documented for this file."
+      ]
+    },
+    {
+      "id": "vcsl-knight-upright-a4-v1",
+      "assetReference": "vcsl-knight-upright:a4-v1",
+      "conditions": {
+        "note": 69,
+        "velocity": null,
+        "velocityLayer": 1,
+        "pedal": null,
+        "microphone": null,
+        "instrument": "Knight upright piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Player_vl1_rr1_A3.wav is distributed as sustain layer 1 of two, round robin 1. Exact strike speed, MIDI velocity and capture gain are unknown.",
+        "No synchronized pedal, key-off or microphone geometry is documented for this file."
+      ]
+    },
+    {
+      "id": "vcsl-knight-upright-a4-v2",
+      "assetReference": "vcsl-knight-upright:a4-v2",
+      "conditions": {
+        "note": 69,
+        "velocity": null,
+        "velocityLayer": 2,
+        "pedal": null,
+        "microphone": null,
+        "instrument": "Knight upright piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Player_vl2_rr1_A3.wav is distributed as sustain layer 2 of two, round robin 1. Exact strike speed, MIDI velocity and capture gain are unknown.",
+        "No synchronized pedal, key-off or microphone geometry is documented for this file."
+      ]
+    },
+    {
+      "id": "vcsl-knight-upright-a7-v1",
+      "assetReference": "vcsl-knight-upright:a7-v1",
+      "conditions": {
+        "note": 105,
+        "velocity": null,
+        "velocityLayer": 1,
+        "pedal": null,
+        "microphone": null,
+        "instrument": "Knight upright piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Player_vl1_rr1_A6.wav is distributed as sustain layer 1 of two, round robin 1. Exact strike speed, MIDI velocity and capture gain are unknown.",
+        "No synchronized pedal, key-off or microphone geometry is documented for this file."
+      ]
+    },
+    {
+      "id": "vcsl-knight-upright-a7-v2",
+      "assetReference": "vcsl-knight-upright:a7-v2",
+      "conditions": {
+        "note": 105,
+        "velocity": null,
+        "velocityLayer": 2,
+        "pedal": null,
+        "microphone": null,
+        "instrument": "Knight upright piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Player_vl2_rr1_A6.wav is distributed as sustain layer 2 of two, round robin 1. Exact strike speed, MIDI velocity and capture gain are unknown.",
+        "No synchronized pedal, key-off or microphone geometry is documented for this file."
+      ]
+    }
+  ]
 }
