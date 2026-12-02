@@ -2,24 +2,11 @@ use crate::realtime::{
     process_block, BlockReport, KeyAction, PianoEvent, PianoEventKind, RenderError,
     RenderInstrument, HAMMER_SUBSTEPS, MODE_CAPACITY,
 };
-use moonlight_physics::{
-    soundboard::{BoardState, BridgePort, BridgeSpring, Mode},
-    unison::UnisonPartial,
-};
+use moonlight_physics::soundboard::{BoardState, BridgePort, BridgeSpring, Mode};
 
-pub struct Partial<const N: usize> {
-    pub model: UnisonPartial<N>,
-    pub radiation: f64,
-    pub bridge_shape: f64,
-    pub damper_rate: f64,
-}
-
-pub struct StringGroup<const N: usize> {
-    pub partials: [Option<Partial<N>>; MODE_CAPACITY],
-    pub inverse_damper_clearance: Option<f64>,
-    pub bridge_inverse_mass: f64,
-    pub bridge_velocity: f64,
-}
+#[path = "unison/storage.rs"]
+mod storage;
+pub use storage::{Courses, Partial, StringGroup};
 
 impl<const N: usize> BridgePort for StringGroup<N> {
     fn velocity_mps(&self) -> f64 {
@@ -30,7 +17,7 @@ impl<const N: usize> BridgePort for StringGroup<N> {
     }
     fn apply_impulse(&mut self, impulse_ns: f64) {
         self.bridge_velocity += impulse_ns * self.bridge_inverse_mass;
-        for partial in self.partials.iter_mut().flatten() {
+        for partial in self.partials.iter_mut() {
             partial
                 .model
                 .apply_bridge_impulse(partial.bridge_shape * impulse_ns);
@@ -43,7 +30,7 @@ impl<const N: usize> StringGroup<N> {
         let mut active_strings = [false; N];
         let mut active = 0;
         let mut configured = 0;
-        for p in self.partials.iter().flatten() {
+        for p in self.partials.iter() {
             configured += N;
             for (i, energy) in p.model.coordinate_energies_j().into_iter().enumerate() {
                 if energy > 0.0 {
@@ -61,7 +48,6 @@ impl<const N: usize> StringGroup<N> {
     fn position(&self) -> f64 {
         self.partials
             .iter()
-            .flatten()
             .map(|p| p.model.contact_position_m())
             .sum()
     }
@@ -80,7 +66,6 @@ impl<const N: usize> StringGroup<N> {
         let damping = self.damping_at_lift(lift);
         self.partials
             .iter_mut()
-            .flatten()
             .map(|p| p.model.set_width_and_damper(width, damping(p.damper_rate)))
             .sum()
     }
@@ -90,7 +75,7 @@ impl<const N: usize> StringGroup<N> {
         let mut position = 0.0;
         let mut output = 0.0;
         self.bridge_velocity = 0.0;
-        for p in self.partials.iter_mut().flatten() {
+        for p in self.partials.iter_mut() {
             for step in 0..HAMMER_SUBSTEPS {
                 let (energy, loss) = p.model.free_step();
                 energies[step] += energy;
@@ -127,7 +112,7 @@ impl<const N: usize> StringGroup<N> {
                 .is_none_or(|inverse| previous_lift.min(action.damper_lift) * inverse < 1.0)
         {
             let damping = self.damping_at_lift(action.damper_lift);
-            for p in self.partials.iter_mut().flatten() {
+            for p in self.partials.iter_mut() {
                 p.model.set_damper_rate(damping(p.damper_rate));
             }
         }
@@ -142,15 +127,14 @@ impl<const N: usize> StringGroup<N> {
             let mut before = 0.0;
             let mut free_position = 0.0;
             let mut compliance = 0.5 * h * h / action.hammer_parameters.mass_kg;
-            let motions = self.partials.each_mut().map(|p| {
-                p.as_mut().map(|p| {
-                    let motion = p.model.free_motion();
-                    before += motion.contact_position_before_m;
-                    free_position += motion.contact_position_after_m;
-                    compliance += motion.contact_compliance_m_per_n;
-                    motion
-                })
-            });
+            let mut motions: [_; MODE_CAPACITY] = core::array::from_fn(|_| None);
+            for (slot, p) in motions.iter_mut().zip(self.partials.iter_mut()) {
+                let motion = p.model.free_motion();
+                before += motion.contact_position_before_m;
+                free_position += motion.contact_position_after_m;
+                compliance += motion.contact_compliance_m_per_n;
+                *slot = Some(motion);
+            }
             let compression = action.hammer_position - before;
             let force = action.advance_hammer(compression, free_position, compliance);
             let mut energy = 0.0;
@@ -166,7 +150,7 @@ impl<const N: usize> StringGroup<N> {
         }
         let mut output = 0.0;
         self.bridge_velocity = 0.0;
-        for p in self.partials.iter().flatten() {
+        for p in self.partials.iter() {
             let velocity = p.model.bridge_velocity_mps();
             output += p.radiation * velocity;
             if BOARD {
@@ -178,19 +162,11 @@ impl<const N: usize> StringGroup<N> {
 
     fn reset(&mut self, width: f64) {
         self.bridge_velocity = 0.0;
-        for p in self.partials.iter_mut().flatten() {
+        for p in self.partials.iter_mut() {
             p.model.reset();
         }
         self.retune(width, 0.0);
     }
-}
-
-// The host allocates all 13 key slots together before playback. Keep each bank inline.
-#[allow(clippy::large_enum_variant)]
-pub enum Courses {
-    Single(StringGroup<2>),
-    Double(StringGroup<4>),
-    Triple(StringGroup<6>),
 }
 
 pub struct UnisonKey {

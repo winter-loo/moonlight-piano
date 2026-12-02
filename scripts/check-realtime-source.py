@@ -9,8 +9,8 @@ import re
 
 root = pathlib.Path(__file__).resolve().parents[1]
 source = root / 'crates/moonlight-dsp/src'
-expected = {'lib.rs', 'realtime.rs', 'basic.rs', 'unison.rs'}
-actual = {str(p.relative_to(source)) for p in source.rglob('*.rs')}
+expected = {'lib.rs', 'realtime.rs', 'basic.rs', 'unison.rs', 'unison/storage.rs'}
+actual = {p.relative_to(source).as_posix() for p in source.rglob('*.rs')}
 if actual != expected:
     raise SystemExit('Realtime source set changed: update audited closure deliberately')
 # The thin public wrapper is part of the contract too. A change requires a
@@ -18,9 +18,16 @@ if actual != expected:
 # Parameter validation, model parsing and octave assembly allocate only in new.
 # The render wrappers borrow buffers, update fixed-size state and map errors.
 # The concrete mono and stereo render entry points are checked in the independent object audit.
-expected_wrapper_sha256 = '7a1e88eb3fd2949623095255cbb0922f4361255a8b6a969f04da5e812d7afc9f'
-if hashlib.sha256((source/'lib.rs').read_bytes().replace(b'\r\n', b'\n')).hexdigest() != expected_wrapper_sha256:
-    raise SystemExit('Public render wrapper changed: re-audit call closure and allocation/error paths')
+# StringGroup owns a fixed boxed slice prepared in compile_group. Its storage
+# module contains type declarations only. Render methods borrow the elements.
+audited_setup = {
+    'lib.rs': 'abb52bc5c8130f9c90f65b38f4a44e707941825127269115a7a98bc849ab58c2',
+    'unison/storage.rs': 'bfd3a765fe8458e16d01826b1282a8f0551ebdd7334a658757a388a33d087a9e',
+}
+for filename, expected_hash in audited_setup.items():
+    content = (source / filename).read_bytes().replace(b'\r\n', b'\n')
+    if hashlib.sha256(content).hexdigest() != expected_hash:
+        raise SystemExit(f'{filename} changed: re-audit render ownership, allocation and error paths')
 for filename in ('realtime.rs', 'basic.rs', 'unison.rs', '../../moonlight-physics/src/unison/state.rs', '../../moonlight-physics/src/soundboard/state.rs'):
     text = (source / filename).read_text()
     text = re.sub(r'//[^\n]*', '', text)

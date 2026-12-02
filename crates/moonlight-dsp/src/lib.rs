@@ -273,10 +273,16 @@ fn compile_group<const N: usize>(
     damper_clearance_lift: Option<f64>,
 ) -> Result<unison::StringGroup<N>, ProcessError> {
     use moonlight_physics::unison::{Polarization, UnisonPartial};
-    let mut partials = std::array::from_fn(|_| None);
+    let count = key
+        .model
+        .mode_count
+        .saturating_add(key.contact_only_modes.len());
+    if count > MODE_CAPACITY {
+        return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount));
+    }
+    let mut partials = Vec::with_capacity(count);
     let fundamental = key.model.modes[0].frequency_hz;
     let h = 1.0 / (rate as f64 * HAMMER_SUBSTEPS as f64);
-    let mut count = 0;
     for (i, mode) in key.model.modes[..key.model.mode_count]
         .iter()
         .chain(&key.contact_only_modes)
@@ -321,7 +327,7 @@ fn compile_group<const N: usize>(
                     reason: "invalid coupled partial",
                 })
             })?;
-        partials[i] = Some(unison::Partial {
+        partials.push(unison::Partial {
             model,
             radiation: if radiates { mode.amplitude } else { 0.0 },
             // Normalized end slopes have alternating signs in a sine modal basis.
@@ -334,18 +340,16 @@ fn compile_group<const N: usize>(
             },
             damper_rate: key.damper_strength * 48.0 * (mode.frequency_hz / fundamental).sqrt(),
         });
-        count += 1;
     }
-    if count == 0 {
+    if partials.is_empty() {
         return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount));
     }
     let bridge_inverse_mass = partials
         .iter()
-        .flatten()
         .map(|p| p.bridge_shape * p.bridge_shape * p.model.bridge_inverse_mass_per_kg())
         .sum();
     Ok(unison::StringGroup {
-        partials,
+        partials: partials.into_boxed_slice(),
         inverse_damper_clearance: damper_clearance_lift.map(f64::recip),
         bridge_inverse_mass,
         bridge_velocity: 0.0,
@@ -733,7 +737,7 @@ mod unison_contact_tests {
             .unwrap();
             group.apply_impulse(0.001);
             let mut hidden = 0;
-            for (i, partial) in group.partials.iter_mut().flatten().enumerate() {
+            for (i, partial) in group.partials.iter_mut().enumerate() {
                 if i < key.model.mode_count {
                     assert!(partial.radiation > 0.0);
                     assert!(partial.model.bridge_velocity_mps() != 0.0);
