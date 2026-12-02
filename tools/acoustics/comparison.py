@@ -5,6 +5,19 @@ from scipy import signal
 from .analysis import _audio, _db
 
 
+def cross_spectrum_features(a, b, rate):
+    """Welch phase, coherence and gain relative to one response unit per input unit."""
+    nperseg = min(4096, len(a)//4)
+    frequency, cross = signal.csd(a, b, fs=rate, nperseg=nperseg)
+    _, power_a = signal.welch(a, fs=rate, nperseg=nperseg)
+    _, coherence = signal.coherence(a, b, fs=rate, nperseg=nperseg)
+    valid = np.where((frequency > 20) & (power_a > np.max(power_a)*1e-4))[0]
+    stride = max(1, len(valid)//96)
+    return [{'hz': float(frequency[k]), 'phaseRadians': float(np.angle(cross[k])),
+                 'transferGainDb': _db(abs(cross[k])/max(power_a[k], 1e-30)),
+                 'coherence': float(np.clip(coherence[k], 0, 1))} for k in valid[::stride]]
+
+
 def compare_microphones(reference, other, rate, *, synchronized=False, max_delay_seconds=.02):
     a = _audio(reference, rate)
     b = _audio(other, rate)
@@ -35,21 +48,15 @@ def compare_microphones(reference, other, rate, *, synchronized=False, max_delay
     coefficient = float(np.dot(aa, bb)/np.sqrt(np.dot(aa, aa)*np.dot(bb, bb)))
     # The correlation estimate is ambiguous for a periodic tone. Report that,
     # rather than calling one arbitrarily selected lag a physical distance.
-    peaks, _ = signal.find_peaks(np.abs(local))
-    candidates = sorted((float(abs(local[k])), int(k)) for k in peaks)[::-1]
-    ambiguity = len(candidates) > 1 and candidates[1][0] > candidates[0][0]*.98
-    nperseg = min(4096, len(a)//4)
-    frequency, cross = signal.csd(a, b, fs=rate, nperseg=nperseg)
-    _, power_a = signal.welch(a, fs=rate, nperseg=nperseg)
-    _, coherence = signal.coherence(a, b, fs=rate, nperseg=nperseg)
-    valid = np.where((frequency > 20) & (power_a > np.max(power_a)*1e-4))[0]
-    stride = max(1, len(valid)//96)
-    features = [{'hz': float(frequency[k]), 'phaseRadians': float(np.angle(cross[k])),
-                 'transferGainDb': _db(abs(cross[k])/max(power_a[k], 1e-30)),
-                 'coherence': float(np.clip(coherence[k], 0, 1))} for k in valid[::stride]]
+    magnitude = np.abs(local)
+    peaks, _ = signal.find_peaks(np.pad(magnitude, 1, constant_values=-np.inf))
+    candidates = sorted(magnitude[peaks-1], reverse=True)
+    at_bound = abs(delay) == bound
+    ambiguity = at_bound or (len(candidates) > 1 and candidates[1] > candidates[0]*.98)
     result.update(status='measured', delaySeconds=delay/rate, delayResolutionSeconds=1/rate,
-                  delayAmbiguous=ambiguity, alignedCorrelation=coefficient,
-                  synchronization='declared-same-take', crossSpectrum=features)
+                  delayAmbiguous=bool(ambiguity), delayAtSearchBoundary=at_bound,
+                  alignedCorrelation=coefficient,
+                  synchronization='declared-same-take', crossSpectrum=cross_spectrum_features(a, b, rate))
     return result
 
 
