@@ -236,3 +236,18 @@ Sixteen further renders retained half C4 damper strength and changed passive par
 The combined change narrowed the full-pedal discrepancy from 7.41 to 3.34 dB, while the half-pedal discrepancy grew from 0.39 to 4.32 dB. These four controls therefore do not establish a single calibration across the four pedal positions. All 16 regenerated float WAVs matched the original hashes, and the 96 shifted held and released window levels were recalculated from the samples.
 
 [Reproduction scripts, float hashes, shifted windows and paired results](disklavier-pedal-controls.zip). With the source reports from commits 8883d57 and 3eff10f respectively, run `python replay.py MEASUREMENT_SCRIPT ISOLATED_REPORT RENDERER PACK OUTPUT` using `tools/acoustics/disklavier.py` from 8883d57, then `python repeated_controls.py REPEATED_REPORT RENDERER PACK OUTPUT`. Reproduce the native float renderer from 9da064a at 44.1 kHz. The reports bind the source and engine results by hash.
+
+### C4 restrikes with progressively shorter gaps
+
+Four renders replayed all 14 matched key-down and release events on the playable pack. The score retains the recorded MIDI velocity, release velocity and pedal condition. After aligning the first acoustic attack separately for each recording and render, each subsequent strike uses its MIDI offset. The table shows the mean-square level from 5 to 30 ms after the predicted second strike relative to the level from 30 to 5 ms before it. That strike arrives 804 ms after the first.
+
+| CC64 | Recorded rise, dB | Model rise, dB |
+| ---: | ---: | ---: |
+| 0 | 26.15 | 73.55 |
+| 64 | 21.72 | 35.96 |
+| 96 | 10.47 | 20.95 |
+| 127 | 10.47 | 15.90 |
+
+The model's dry second-strike contrast exceeds the recorded one by 47.41 dB using unrounded levels. The dry recording gave 22.63–32.17 dB across ±5 ms window shifts, versus 73.15–73.84 dB for the model. This observation includes the preceding sound floor, release decay, capture space and mechanical timing. At the shortest analyzed inter-onset interval (92 ticks, 95.8 ms), the dry contrasts were 2.43 dB recorded and 7.94 dB modeled. One take per pedal condition and first-attack alignment limit inference about individual hammer reset times.
+
+All 312 shifted contrasts across the 13 restrikes and four pedal settings were verified independently against the recorded PCM24 and rendered float32. [Replay, capture hashes and per-strike results](disklavier-restrikes.zip). Run `python restrikes.py REPEATED_REPORT RAW_SOURCE_DIRECTORY RENDERER PACK OUTPUT` with the #65 registered recordings and the same renderer and pack as above.
