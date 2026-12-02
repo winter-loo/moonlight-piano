@@ -408,6 +408,19 @@ Changes compare RMS levels at 1.80–2.00 s with 0.10–0.25 s on the source tri
 
 Run `node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-c4`, then `python -m tools.acoustics.plath`. CI publishes `reference-plath-c4.json` with the per-take data and input hashes.
 
+### Simultaneous bridge and ear observations
+
+The same three instrument records provide a shared sample clock for the bridge accelerometer and both player-ear pressure channels. The report compares 0.10–0.35 s with 1.75–2.00 s after the acquisition trigger. It repeats each window 25 ms earlier and later. Each 250 ms window contributes six overlapping Hann segments of 3,125 frames to the spectra, with 16 Hz bin spacing. The signed lag maximizes absolute correlation within ±2 ms. Positive lag means the right waveform follows the left. Competing peaks within 2% of the largest or a maximum at the search boundary flag the lag as ambiguous.
+
+| Unshifted window, range across three takes | Right/left level | Right vs. left waveform lag | Aligned correlation | Right/left phase at the 256 Hz bin |
+| --- | ---: | ---: | ---: | ---: |
+| Early | +1.96 to +2.02 dB | −0.20 ms | 0.803 to 0.825 | +0.001 to +0.006 rad |
+| Late | −0.53 to −0.32 dB | −0.34 to −0.32 ms | 0.575 to 0.616 | +1.304 to +1.317 rad |
+
+The inter-ear balance changes sign in every take and at each of the three window offsets. The report also gives the cross-spectrum from the bridge sensor to each ear. At 256 Hz the early left pressure/acceleration magnitude is −26.61 to −26.42 dB relative to 1 Pa per (m/s²), with squared coherence above 0.998. The late left magnitude falls to −33.13 to −33.10 dB. The reported magnitude is the absolute cross-spectrum divided by reference autospectral power. Phase uses the conjugate of the reference spectrum. These relationships include the string excitation, instrument radiation, room, sensor axis and ear placement. A waveform lag alone does not determine distance. An audience-position channel is still needed for the close/audience comparison.
+
+The existing Plath command writes the signed lags, ambiguity flags, window offsets and frequency-resolved gains, phases and coherences into `rows[].earComparisons` of `reference-plath-c4.json`. The report identifies each unit, both tool versions and the estimator source hash. [Original four-channel measurement and instrument setup](https://doi.org/10.5281/zenodo.3271370)
+
 ## Continuous physical pedal gesture synchronized with piano audio
 
 Beici Liang recorded the sustain pedal sensor and stereo performance of Chopin’s Op. 28 No. 7 on a Yamaha baby grand. The selected recording contains 1,391,424 audio frames at 44.1 kHz and 695,712 sensor samples at 22.05 kHz over the same 31.552 seconds. The performance, continuous sensor data and publisher's five pedal-depth labels share a calibration assignment. [Original data and CC BY 4.0 license](https://doi.org/10.5281/zenodo.3237929)

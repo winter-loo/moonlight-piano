@@ -6,7 +6,9 @@ import json
 from pathlib import Path
 
 import numpy as np
+import scipy
 
+from .comparison import compare_microphones, cross_spectrum_features
 from .disklavier import ROOT, verified_source
 from .zip_member import read_member
 
@@ -14,6 +16,9 @@ SOURCE = "plath-concert-grand-c4"
 RATE = 50_000
 TAKES = ("0000", "0001", "0002")
 WINDOWS = {"background": (-0.27, -0.15), "early": (0.10, 0.25), "late": (1.80, 2.00)}
+EAR_WINDOWS = {"early": (0.10, 0.35), "late": (1.75, 2.00)}
+EAR_SHIFT_FRAMES = (-1250, 0, 1250)
+EAR_LAG_LIMIT = .002
 COLUMNS = "Time [s];Kistler 9722A500 [N];PCB 352C23 [m/s^2];HSU 3.2 left [Pa];HSU 3.2 right [Pa]"
 
 
@@ -37,13 +42,24 @@ def measure_take(take, paths):
         values = data[(times >= start) & (times < stop), 2:]
         means[name] = np.mean(values**2, axis=0)
     changes = 10*np.log10(means["late"]/means["early"])
+    ears = {}
+    for name, (start, stop) in EAR_WINDOWS.items():
+        first, last = np.searchsorted(times, [start, stop])
+        ears[name] = []
+        for shift in EAR_SHIFT_FRAMES:
+            bridge, left, right = data[first+shift:last+shift, 2:5].T
+            comparison = compare_microphones(left, right, RATE, synchronized=True,
+                                             max_delay_seconds=EAR_LAG_LIMIT)
+            structural = {ear: cross_spectrum_features(bridge, pressure, RATE)
+                          for ear, pressure in (("left", left), ("right", right))}
+            ears[name].append(dict(shiftFrames=shift, **comparison, bridgeToPressure=structural))
     impulse_window = (times >= -.030) & (times < .030)
     peak = np.argmax(np.abs(data[impulse_window, 1]))
     return dict(take=take, timebaseHz=RATE, frames=len(times),
                 peakAbsoluteKeyImpactN=float(abs(data[impulse_window, 1][peak])),
                 keyImpactPeakTimeSeconds=float(times[impulse_window][peak]),
                 rmsByWindow={k: np.sqrt(v).tolist() for k, v in means.items()},
-                lateMinusEarlyDb=changes.tolist())
+                lateMinusEarlyDb=changes.tolist(), earComparisons=ears)
 
 
 def main():
@@ -56,6 +72,14 @@ def main():
                   deposit=source["origin"]["canonicalUrl"], role="calibration", midiNote=60,
                   timeOrigin="source acquisition trigger", rmsChannels=["bridge m/s^2", "left Pa", "right Pa"],
                   rmsWindowsSeconds=WINDOWS, peakKeyImpactWindowSeconds=[-.030, .030],
+                  earComparison=dict(reference="HSU 3.2 left Pa", observation="HSU 3.2 right Pa",
+                      windowsSeconds=EAR_WINDOWS, shiftsFrames=EAR_SHIFT_FRAMES,
+                      maxLagSeconds=EAR_LAG_LIMIT, positiveLag="right follows left",
+                      bridgeToPressureGainReference="1 Pa per (m/s^2) at the bridge sensor",
+                      acquisition="pressure channels in the same four-channel instrument record",
+                      limitation="the lag aligns waveforms and cannot independently identify a propagation time",
+                      numpyVersion=np.__version__, scipyVersion=scipy.__version__,
+                      estimatorSha256=hashlib.sha256(Path(__file__).with_name("comparison.py").read_bytes()).hexdigest()),
                   inputSha256={k:a["integrity"]["sha256"] for k,a in assets.items()},
                   scriptSha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                   rows=[measure_take(take, paths) for take in TAKES])
