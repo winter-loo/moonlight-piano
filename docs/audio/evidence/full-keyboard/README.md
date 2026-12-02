@@ -397,3 +397,18 @@ Entries are the RMS difference in dB relative to the dry tail at 48 kHz, 0.1–1
 Across the 24 scalar/SIMD WebAssembly comparisons at 500 N/m, the largest difference from native float output was 9.10e−13 or less. For the pack with no stiffness field, 12 captures spanning 552,600 stereo frames matched the previously archived float bytes and mechanics reports exactly.
 
 [Probe sources, pack settings, PCM hashes and measurements](elastic-bridge-study.zip). Extract to `work/bridge-elastic-study`. From the repository root, build its Cargo manifest and the workspace's `full_keyboard_probe` release example. Run `python STUDY/study.py fixtures/physical-keyboard/full-keyboard.mlpiano JOINT_REVIEW STUDY/48000 48000` and repeat at 44100. Run `python STUDY/strikes.py STUDY FULL_KEYBOARD_PROBE` and `python STUDY/loaded_tuning.py STUDY FULL_KEYBOARD_PROBE`. To reproduce the retuned transfer row, pass the generated `loaded-tuning/iteration-2.mlpiano` to `study.py` as the pack and append the final argument `50`. For the web comparison set an absolute `CARGO_TARGET_DIR`, build the native workspace once to create its lockfile, install the wasm32-unknown-unknown Rust target, then run `python STUDY/build_wasm.py STUDY` and `node STUDY/web.mjs STUDY`.
+
+### Keep the assembled pitch target during calibration
+
+The `string` row gives the requested tuning in cents from 12-tone equal temperament. The optional `unloaded_tuning_cents` row specifies the unloaded string tuning in the same units, ordered from MIDI 21 to 108. Compilation uses these values for the modal frequencies. The full-keyboard probe reports the original assembled target when comparing measured audio. A pack without the new row uses its requested tuning for both.
+
+For the 50 N/m candidate, two iterations adjusted the unloaded tuning at 48 kHz, velocity 96, using the fixed 88-key target. The following independent cross-rate and cross-velocity sweep measured the post-fit pack. Each cell gives the largest absolute short-window fundamental error in cents across all 88 keys. The largest error was on A1 in every column. All 704 fundamental estimates resolved.
+
+| Sample rate | Velocity 24 | Velocity 80 | Velocity 96 | Velocity 120 |
+| --- | ---: | ---: | ---: | ---: |
+| 44.1 kHz | 0.3900 | 0.3452 | 0.3393 | 0.3331 |
+| 48 kHz | 0.3900 | 0.3452 | 0.3393 | 0.3331 |
+
+The 48 kHz velocity-96 column rechecks the fitted conditions. The other seven columns use another rate, velocity or both. At the registered dry first-release window this candidate changed the modeled C2/96 drop from −16.87 to −16.45 dB (recorded −16.48). At C4/49 and C4/96 the modeled drops changed from −27.48 and −27.74 to −26.98 and −27.07 dB (recorded −27.76 and −28.04). The complete release report also retains the discrepancies in the three nonzero pedal settings. These transfer, tuning and release tests use the development instrument.
+
+[All 704 estimates and float hashes, model pack, release measurements and replay scripts](loaded-tuning.zip). Extract alongside the elastic bridge study and run its fit and sweeps first. Run `encode_tuning.py ORIGINAL_PACK STUDY/loaded-tuning/iteration-2.mlpiano STUDY/loaded-tuning/compensated.mlpiano` and `check_encoding.py STUDY FULL_KEYBOARD_PROBE` to check the equivalent pack representation against the original fixed targets and rendered bytes.

@@ -34,7 +34,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     fs::create_dir_all(&dir)?;
     let pack = parse_physical_keyboard(alternate_model.as_deref().unwrap_or(MODEL), band_rate)?;
     let key = &pack.keys()[usize::from(note - 21)];
-    let target = key.model.modes[0].frequency_hz;
+    let target = key.target_pitch_hz();
     let partials = key.model.mode_count;
     let contact_only = key.contact_only_modes.len();
     let mut engine = FullKeyboardEngine::new(&pack, rate, 17)?;

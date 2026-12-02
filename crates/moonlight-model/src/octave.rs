@@ -59,6 +59,17 @@ pub struct OctaveKey {
     pub felt_coefficients: Option<(f64, f64)>,
 }
 
+impl OctaveKey {
+    /// Acoustic tuning target for the assembled instrument, including any bridge load.
+    pub fn target_pitch_hz(&self) -> f64 {
+        pitch_hz(self.model.note, self.tuning_cents)
+    }
+}
+
+fn pitch_hz(note: u8, cents: f64) -> f64 {
+    440.0 * 2.0_f64.powf((f64::from(note) - 69.0 + cents / 100.0) / 12.0)
+}
+
 pub const OCTAVE_PORTS: usize = (OCTAVE_LAST - OCTAVE_FIRST + 1) as usize;
 
 #[derive(Clone, Debug)]
@@ -150,6 +161,7 @@ fn parse_keyboard<const P: usize>(
     let mut board_modes = Vec::new();
     let mut board_resistance = None;
     let mut board_stiffness = None;
+    let mut unloaded_tuning = None;
     let mut board_gain = None;
     let last = first + (P - 1) as u8;
     let mut damper_strength = [None; P];
@@ -159,6 +171,13 @@ fn parse_keyboard<const P: usize>(
             .split_once('=')
             .ok_or_else(|| ModelError::UnknownField(line.to_owned()))?;
         match name.trim() {
+            "unloaded_tuning_cents" if magic == KEYBOARD_MAGIC => {
+                let mut tuning = [0.0; P];
+                for (target, cell) in tuning.iter_mut().zip(fields::<P>(value)?) {
+                    *target = bounded(cell, -100.0, 100.0)?;
+                }
+                set_once(&mut unloaded_tuning, tuning, "unloaded_tuning_cents")?;
+            }
             "board_port_stiffness_n_per_m" => set_once(
                 &mut board_stiffness,
                 bounded(
@@ -327,7 +346,10 @@ fn parse_keyboard<const P: usize>(
         let strike_position_ratio = bounded(strike, 0.05, 0.45)?;
         let hammer_mass_kg = bounded(mass, 0.001, 0.03)?;
         let loudest_velocity_mps = bounded(speed, 0.13, 8.0)?;
-        let pitch = 440.0 * 2.0_f64.powf((f64::from(note) - 69.0 + tuning_cents / 100.0) / 12.0);
+        let unloaded_cents = unloaded_tuning
+            .as_ref()
+            .map_or(tuning_cents, |tuning| tuning[usize::from(note - first)]);
+        let pitch = pitch_hz(note, unloaded_cents);
         let ideal_string_hz = pitch / (1.0 + inharmonicity).sqrt();
         let mut model = ModelPack {
             schema_version: MODEL_SCHEMA_VERSION,
@@ -543,6 +565,38 @@ mod tests {
         ] {
             assert!(parse_rigid_octave(&damaged, 48000).is_err());
         }
+    }
+
+    #[test]
+    fn bridge_load_compensation_keeps_the_acoustic_pitch_target() {
+        let pack = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let base = parse_physical_keyboard(pack, 48_000).unwrap();
+        let mut cents: Vec<_> = base
+            .keys()
+            .iter()
+            .map(|k| k.tuning_cents.to_string())
+            .collect();
+        let index = usize::from(60 - KEYBOARD_FIRST);
+        cents[index] = (base.keys()[index].tuning_cents - 20.0).to_string();
+        let field = format!("unloaded_tuning_cents={}", cents.join(","));
+        let text = format!("{pack}\n{field}");
+        let candidate = parse_physical_keyboard(&text, 48_000).unwrap();
+        for (i, (before, after)) in base.keys().iter().zip(candidate.keys()).enumerate() {
+            assert_eq!(before.target_pitch_hz(), after.target_pitch_hz());
+            let ratio = after.model.modes[0].frequency_hz / before.model.modes[0].frequency_hz;
+            let difference = 1200.0 * ratio.log2();
+            assert!((difference - if i == index { -20.0 } else { 0.0 }).abs() < 1e-9);
+        }
+        assert!(parse_physical_keyboard(&format!("{text}\n{field}"), 48_000).is_err());
+        assert!(
+            parse_physical_keyboard(&format!("{pack}\nunloaded_tuning_cents=0"), 48_000).is_err()
+        );
+        cents[index] = "NaN".into();
+        assert!(parse_physical_keyboard(
+            &format!("{pack}\nunloaded_tuning_cents={}", cents.join(",")),
+            48_000
+        )
+        .is_err());
     }
 
     #[test]
