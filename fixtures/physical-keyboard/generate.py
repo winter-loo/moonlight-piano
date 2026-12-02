@@ -1,4 +1,5 @@
 """Generate the independent A0–C8 development scale. SI units throughout."""
+import argparse
 import json
 import math
 from pathlib import Path
@@ -31,7 +32,52 @@ def smooth_ratio(note, low_note, high_note, low_ratio, high_ratio):
     return low_ratio * (high_ratio/low_ratio)**blend
 
 
-def model():
+def string_scale():
+    lengths = [(21, 1.95), (33, 1.80), (45, 1.50), (57, 1.05),
+               (69, 0.65), (81, 0.35), (93, 0.18), (108, 0.065)]
+    scale = {}
+    for note in range(21, 109):
+        count = 1 if note <= 32 else 2 if note <= 51 else 3
+        x = (note-21)/87
+        length = interpolate(note, lengths)
+        # Total core area varies smoothly across a change of string count.
+        core_diameter = 0.00120 * (0.00077/0.00120)**x * math.sqrt((1+2*x)/count)
+        winding = max(0.0, (50-note)/29)**1.8
+        core_area = math.pi * core_diameter**2 / 4
+        linear_mass = 7850.0 * core_area * (1 + 5.7*winding)
+        bending_rigidity = 2e11 * math.pi * core_diameter**4 / 64
+        _, pitch = stretch_and_pitch(note)
+        tension = (2*pitch*length)**2 * linear_mass - math.pi**2*bending_rigidity/length**2
+        dispersion = math.pi**2 * bending_rigidity / (tension * length**2)
+        if tension <= 0 or not 0 < dispersion < 0.1:
+            raise ValueError(f"Invalid scale at {note}")
+        scale[note] = count, linear_mass * length / 2, float(f"{dispersion:.12g}")
+    return scale
+
+
+def calibrated_dispersions(scale, anchors):
+    from scipy.interpolate import PchipInterpolator
+
+    if not anchors or any(note not in scale or not 0 < b < 0.1 for note, b in anchors.items()):
+        raise ValueError("dispersion anchors require MIDI 21–108 and finite B between 0 and 0.1")
+    fitted = dict(scale)
+    for low, high in ((21, 32), (33, 51), (52, 108)):
+        knots = {n: math.log(b/scale[n]) for n, b in anchors.items() if low <= n <= high}
+        if not knots:
+            continue
+        knots.setdefault(low, 0.0)
+        knots.setdefault(high, 0.0)
+        notes = sorted(knots)
+        curve = PchipInterpolator(notes, [knots[n] for n in notes], extrapolate=False)
+        for n in range(low, high+1):
+            b = scale[n] * math.exp(float(curve(n)))
+            if not 0 < b < 0.1:
+                raise ValueError(f"interpolated dispersion out of range at MIDI {n}")
+            fitted[n] = b
+    return fitted
+
+
+def model(dispersion_anchors=None):
     calibration = json.loads(Path(__file__).with_name("elastic-calibration.json").read_bytes())
     unloaded_tuning = calibration["unloadedTuningCents"]
     if len(unloaded_tuning) != 88 or not all(math.isfinite(value) for value in unloaded_tuning):
@@ -40,35 +86,23 @@ def model():
              "output_gain=0.022", "unison_width=1", "damper_clearance_lift=0.75"]
     for n in range(1, 17):
         lines.append(row("partial", 6.0 / n**0.52, 1.0 / n**1.2))
-    lengths = [(21, 1.95), (33, 1.80), (45, 1.50), (57, 1.05),
-               (69, 0.65), (81, 0.35), (93, 0.18), (108, 0.065)]
     board_ports = []
     unison_ports = []
+    scale = string_scale()
+    dispersion = {note: b for note, (_, _, b) in scale.items()}
+    if dispersion_anchors is not None:
+        dispersion = calibrated_dispersions(dispersion, dispersion_anchors)
     _, c6_pitch = stretch_and_pitch(84)
     c6_stiffness = 5e10 * (c6_pitch/261.6256)**1.25
-    for note in range(21, 109):
-        count = 1 if note <= 32 else 2 if note <= 51 else 3
+    for note, (count, modal_mass, _) in scale.items():
         x = (note-21)/87
-        length = interpolate(note, lengths)
-        # Total core area varies smoothly across a change of string count.
-        core_diameter = 0.00120 * (0.00077/0.00120)**x * math.sqrt((1+2*x)/count)
-        winding = max(0.0, (50-note)/29)**1.8
-        steel_density = 7850.0
-        core_area = math.pi * core_diameter**2 / 4
-        linear_mass = steel_density * core_area * (1 + 5.7*winding)
-        bending_rigidity = 2e11 * math.pi * core_diameter**4 / 64
         stretch_cents, pitch = stretch_and_pitch(note)
-        tension = (2*pitch*length)**2 * linear_mass - math.pi**2*bending_rigidity/length**2
-        dispersion = math.pi**2 * bending_rigidity / (tension * length**2)
-        if tension <= 0 or not 0 < dispersion < 0.1:
-            raise ValueError(f"Invalid scale at {note}")
-        modal_mass = linear_mass * length / 2
         mass = hammer_mass(note)
         # A0 and C4 held-note measurements anchor the passive decay controls.
         intrinsic_ratio = (smooth_ratio(note, 21, 60, 3, 2) if note <= 60
                            else smooth_ratio(note, 60, 96, 2, 1))
         nominal_decay = 1.60 * 0.28**x
-        lines.append(row("string", note, stretch_cents, dispersion, nominal_decay*intrinsic_ratio,
+        lines.append(row("string", note, stretch_cents, dispersion[note], nominal_decay*intrinsic_ratio,
                          0.145-0.045*x, mass, 4.2-0.6*x))
         stiffness = 5e10 * (pitch/261.6256)**1.25
         if note > 84:
@@ -113,4 +147,15 @@ def model():
 
 
 if __name__ == "__main__":
-    Path(__file__).with_name("full-keyboard.mlpiano").write_bytes(model().encode("ascii"))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dispersion-calibration", type=Path, help="JSON with equivalent string B anchors by MIDI note")
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    anchors = None
+    if args.dispersion_calibration:
+        if args.output is None:
+            parser.error("--dispersion-calibration requires an --output pack path")
+        values = json.loads(args.dispersion_calibration.read_bytes())["anchors"]
+        anchors = {int(note): b for note, b in values.items()}
+    output = args.output or Path(__file__).with_name("full-keyboard.mlpiano")
+    output.write_bytes(model(anchors).encode("ascii"))

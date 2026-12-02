@@ -600,3 +600,27 @@ All 63 MIDI note/velocity pairs from #79 were replayed at 44.1 kHz using the pla
 The table uses the central acoustic landmark and time offset on each of 63 strikes. All three landmarks and all three offsets are retained. Early-hold levels increased on all 42 adjacent tested velocity pairs in each arm, but the mean absolute discrepancy in the size of those steps was 2.70 dB. On MIDI 104 at velocity 49 the model's early hold was 23.1 dB quieter than the recorded take after the single C4 gain match. The models' pickup and recorded microphones differ. Absolute SPL and source repeatability remain unknown. [Recorded source](https://doi.org/10.5281/zenodo.3242149) · [Native scores, hashes, fixed-gain comparison and replay scripts](dry-scale-model-comparison.zip)
 
 Use the #79 analysis modules in the Python path. Run `compare_scale_model.py REFERENCE_SCALE_JSON PLAYABLE_PACK RENDERER OUTPUT_DIR`, then `score_scale_model.py REFERENCE_SCALE_JSON OUTPUT_DIR/model.json scores.json`. The replay can resume completed strikes if its original inputs and measurement script still match.
+
+### Recorded string dispersion on held-out keys
+
+Generate this alternate development instrument with the pinned SciPy in `tools/acoustics/requirements.txt`:
+
+```sh
+python fixtures/physical-keyboard/generate.py --dispersion-calibration fixtures/physical-keyboard/disklavier-dispersion.json --output measured.mlpiano
+```
+
+The seven velocity-80 anchors represent equivalent string inharmonicity B. The generator interpolates the logarithm of measured-to-design B independently within each string-count register. The generated pack has SHA-256 `b7aceb5f6727389ecbb1c7f7b0780393c1f2808bb3e91aca75e4e723439397d2`.
+
+Sixty native renders covered both packs, ten excluded keys and three velocities. Seven recorded keys at each velocity met the predeclared source-fit criteria. At the central onset, mean absolute error of measurable partial-frequency ratios fell from 11.54 to 6.87 cents at velocity 49, 13.93 to 6.78 at 80, and 14.92 to 7.44 at 96. All three onset rules gave the same direction. Only 26/59, 34/61 and 40/61 recorded upper partials were common to both arms. At velocity 49 the candidate missed one additional recorded partial. A separate bass/middle/treble chord and release produced byte-identical float32 stereo in native, scalar WASM and SIMD128 WASM with the generated external pack at both 44.1 and 48 kHz. [Native renders, per-key errors, omitted partials, playback hashes and replay scripts](native-dispersion-check.zip)
+
+### Parallel linear and cubic felt contact in the top register
+
+Four native solver variants replayed all 127 B7 velocities. Adding a unilateral linear term with a matching quadratic energy, blended from MIDI 96 to 106, removed the mechanical reversal at two tested stiffness settings. The zero-linear-term control reproduced all 127 previous force trace hashes. The weakest tested setting (eta 1.6) deepened the B7 impulse drop to 40.10 dB. Both tied settings (eta 0.6 and 1.0) produced monotonically increasing projected impulse on velocities 12–120 on MIDI 106–108 at both sample rates. Peak tracked system energy error in the 40 matched stereo renders was 4.57e-14 J for eta 1.0.
+
+| MIDI note and velocity pair | Previous held-level step at 44.1 / 48 kHz | Eta 1.0 held-level step at 44.1 / 48 kHz |
+| --- | ---: | ---: |
+| 106, 41 to 56 | −17.14 / −17.16 dB | +4.19 / +4.15 dB |
+| 107, 43 to 60 | −10.74 / −12.24 dB | +4.57 / +4.51 dB |
+| 108, 45 to 63 | −9.82 / −10.90 dB | +4.47 / +4.38 dB |
+
+With the existing C4/80 fixed gain and the same MIDI 104/49 Disklavier take, early-hold level error changed from −23.14 to +4.61 dB. The soft tail remained 21.29 dB below the real take, the velocity-96 late hold remained 19.50 dB above it, and velocity-80 attack error worsened from −1.70 to −3.57 dB. The maximum absolute pitch error of the 40 candidate renders was 1.49 cents. These results leave upper-register tuning and decay open. The [solver build, selection, held-out traces, stereo and measured-control reports](parallel-contact-check.zip) include the tied and rejected arms. Baseline inputs for scoring come from the preceding dry-scale and velocity-output archives.
