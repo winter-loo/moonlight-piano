@@ -314,3 +314,19 @@ The 16 registered Yamaha Disklavier sequences in [#68](https://github.com/winter
 Lower strength improved the dry release on all three damped comparisons. At CC64=64 it improved C2 and worsened both C4 comparisons. Two further controls kept the reduced strength and applied 1−(1−u)² and 1−(1−u)³ to the incoming normalized pedal command. At C4 velocity 96 the squared and cubed inputs produced −8.60 and −7.59 dB at CC64=64, further from the recorded −15.23 dB. At full pedal both controls still produced −7.26 dB. A command curve alone cannot close that endpoint difference. The C7 design has no local damper. The recorded C7 levels span almost 10 dB across four separate takes. There is one take per condition and no isolated measurement of remote strings' contribution.
 
 [Reproduction script, source hashes, score and WAV hashes, and all 52 renders' measured levels](register-pedal-transfer.zip). Run `python transfer.py SOURCE_REPORT_DIRECTORY RENDERER FULL_KEYBOARD_PACK OUTPUT` with the four #68 source reports. All 312 shifted window levels were independently recomputed from float WAV samples. The nonlinear transfer functions are experimental controls.
+
+### Dry restrikes and their onset clocks
+
+A passive damper control sets the C2 resting strength to 0.30 and C4 to 0.55. All four commands were replayed across all 14 strikes of each C2/96, C4/49 and C4/96 take. These strengths were selected from the first release. The later strikes use the same performances and serve as a within-take check.
+
+| Note/velocity | Recorded first dry drop (dB) | Pack → control first dry drop (dB) | Median absolute error over the next 13 dry restrike rises, pack → control (dB) |
+| --- | ---: | ---: | ---: |
+| C2/96 | −16.48 | −41.68 → −16.83 | 5.00 → 4.25 |
+| C4/49 | −27.76 | −41.40 → −27.40 | 14.48 → 9.08 |
+| C4/96 | −28.04 | −41.53 → −27.67 | 7.85 → 4.46 |
+
+The original clock anchors to the first steepest 5 ms RMS rise. For modeled C2 this is 14.85 ms after the MIDI note-on. The nominal 30–5 ms pre-strike window can therefore already contain attack audio. For comparison, a second clock selects the first three consecutive 1 ms blocks exceeding both ten times the preroll RMS and 1% of local peak block RMS. It moves the dry C2 first attack 16.1 ms earlier in the recording and 15.1 ms earlier in the model. Under this clock the dry second strike rises 30.7 dB recorded, 57.5 dB in the current pack and 27.2 dB in the control. The median dry C2 errors on this clock are 18.7 and 2.1 dB. The source-clock result above remains part of the evidence. Neither clock directly senses the physical instant of impact.
+
+At C4/96 the alternate-clock median errors for half pedal rise from 1.5 to 4.7 dB even while dry errors fall from 10.8 to 2.4 dB. At full pedal the control reproduces the baseline score response. The register-dependent strengths improve dry releases while still leaving an error in partial contact.
+
+[All 24 renders, both clock estimates, per-strike contrasts, hashes and scripts](register-restrikes.zip). Run `python later_strikes.py REPORT_DIRECTORY RAW_DIRECTORY RENDERER BASE_PACK OUTPUT`, then `python alternate_clock.py RAW_DIRECTORY OUTPUT REPORT_DIRECTORY`. The second script recomputes all 1,872 original-clock source and model contrasts across the 24 renders from the pinned audio. The 12 recording takes appear in both model arms.
