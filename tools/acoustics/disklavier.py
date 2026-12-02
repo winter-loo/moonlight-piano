@@ -21,7 +21,7 @@ WINDOWS = {"early": (0.10, 0.35), "held": (0.65, 0.90),
 SHIFTS = (-0.025, 0.0, 0.025)
 
 
-def selected_strikes(path, pedalled):
+def selected_strikes(path, pedalled, selected_velocity=96, selected_notes=NOTES):
     timestamp = 0.0
     notes, controls = [], []
     active = None
@@ -42,7 +42,7 @@ def selected_strikes(path, pedalled):
         raise ValueError("incomplete MIDI file")
     result = {}
     for note, velocity, on, off, release_velocity in notes:
-        if note not in NOTES or velocity != 96:
+        if note not in selected_notes or velocity != selected_velocity:
             continue
         before = [(t, v) for t, v in controls if t <= on]
         t, cc = before[-1]
@@ -50,7 +50,8 @@ def selected_strikes(path, pedalled):
             continue
         after = next(((t1, v) for t1, v in controls if t1 > on), None)
         if ((pedalled and (cc not in DEPTHS[1:] or after != (on+2, 0) or off-on != 1))
-                or (not pedalled and (cc != 0 or off-on != 2)) or release_velocity != 85):
+                or (not pedalled and (cc != 0 or off-on != 2 or (after and after[0] < off)))
+                or release_velocity != 85):
             raise ValueError("unexpected pedal or key-release timing")
         key = (note, cc)
         if key in result:
@@ -127,30 +128,35 @@ def verified_source(raw, source_id, asset_ids=None):
     return source, assets, paths
 
 
+def isolated_capture(strike, header, asset, paths):
+    size = header["byteRange"]["totalBytes"]
+    base = payload_offset(paths[header["id"]].read_bytes(), size)
+    extent = asset["byteRange"]
+    if extent["totalBytes"] != size or extent["start"] < base or (extent["start"]-base) % 6:
+        raise ValueError("invalid PCM extent")
+    start = (extent["start"]-base)/(6*RATE)
+    samples, _ = sf.read(paths[asset["id"]], format="RAW", endian="BIG", subtype="PCM_24", samplerate=RATE, channels=2)
+    predicted = strike["keyOnSeconds"]-start
+    if predicted != 2 or len(samples) != 6*RATE:
+        raise ValueError("excerpt is not centered on the declared MIDI event")
+    attack = attack_time(samples, predicted)
+    return samples, attack, dict(**strike, asset=asset["id"], sourceStartSeconds=start,
+                                 observedAttackFrame=round(start*RATE)+attack,
+                                 observedAttackSeconds=start+attack/RATE, audioMinusMidiSeconds=attack/RATE-predicted)
+
+
 def measure(raw):
-    source, assets, paths = verified_source(raw, SOURCE)
+    required = {"license", "dry-events", "dry-header", "wet-events", "wet-header"}
+    required.update(f"n{note}-v96-cc{cc}" for note in NOTES for cc in DEPTHS)
+    source, assets, paths = verified_source(raw, SOURCE, required)
     rows = []
     for arm in ("dry", "wet"):
         strikes = selected_strikes(paths[arm+"-events"], arm == "wet")
         header = assets[arm+"-header"]
-        size = header["byteRange"]["totalBytes"]
-        base = payload_offset(paths[arm+"-header"].read_bytes(), size)
         for (note, cc), strike in strikes.items():
             key = f"n{note}-v96-cc{cc}"
-            extent = assets[key]["byteRange"]
-            if extent["totalBytes"] != size or (extent["start"]-base) % 6:
-                raise ValueError("invalid PCM extent")
-            start = (extent["start"]-base)/(6*RATE)
-            samples, _ = sf.read(paths[key], format="RAW", endian="BIG", subtype="PCM_24", samplerate=RATE, channels=2)
-            predicted = strike["keyOnSeconds"]-start
-            if predicted != 2 or len(samples) != 6*RATE:
-                raise ValueError("excerpt is not centered on the declared MIDI event")
-            attack_frame = attack_time(samples, predicted)
-            readings = levels(samples, attack_frame)
-            rows.append(dict(**strike, asset=key, sourceStartSeconds=start,
-                             observedAttackFrame=round(start*RATE)+attack_frame,
-                             observedAttackSeconds=start+attack_frame/RATE, audioMinusMidiSeconds=attack_frame/RATE-predicted,
-                             rmsDbfs=readings))
+            samples, attack, row = isolated_capture(strike, header, assets[key], paths)
+            rows.append(dict(**row, rmsDbfs=levels(samples, attack)))
     index = {(r["midiNote"], r["cc64"]):r for r in rows}
     contrasts = []
     for note in NOTES:

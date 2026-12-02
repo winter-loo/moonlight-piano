@@ -82,6 +82,7 @@ jobs:
           python3 -m tools.acoustics.vienna
           node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling
           python3 -m tools.acoustics.disklavier
+          python3 -m tools.acoustics.disklavier_dynamics
           node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-repetitions
           for repetition in c4-v96 c2-v96 c7-v96 c4-v49 c4-v80; do
             python3 -m tools.acoustics.disklavier_repetitions --case "$repetition"
