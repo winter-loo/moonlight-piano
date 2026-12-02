@@ -53,6 +53,33 @@ test("ingestion is repeatable but does not silently repair tampered cached bytes
   assert.deepEqual(await readFile(raw), changed);
 });
 
+test("an expanded source preserves its prior receipt and reports the complete new asset set", async t => {
+  const f = await setup(t);
+  const options = { ...f, fetchImpl: async () => new Response(f.bytes) };
+  const [initial] = await ingestAllSources(options);
+  const original = await readFile(initial.receiptPath);
+  const source = f.registry.sources[0];
+  const newAsset = { ...source.assets[0], id: "additional-note", fileName: "E4.mp3",
+    url: source.assets[0].url.replace("C4.mp3", "E4.mp3") };
+  source.assets.unshift(newAsset);
+  f.splits.roles.calibration.push(`${source.id}:${newAsset.id}`);
+  await writeFile(f.registryOptions.registryPath, JSON.stringify(f.registry));
+  await writeFile(f.registryOptions.splitsPath, JSON.stringify(f.splits));
+  const receiptsDirectory = path.dirname(initial.receiptPath);
+  await assert.rejects(buildProvenanceReport({ ...f, receiptsDirectory }), /incomplete/);
+  const [expanded] = await ingestAllSources(options);
+  assert.notEqual(expanded.receiptPath, initial.receiptPath);
+  assert.deepEqual(await readFile(initial.receiptPath), original);
+  assert.deepEqual(await ingestAllSources(options), [expanded]);
+  const report = await buildProvenanceReport({ ...f, receiptsDirectory, requireAllReceipts: true });
+  assert.equal(report.sources[0].receiptAssets.length, 3);
+  const corrupted = structuredClone(expanded.receipt);
+  corrupted.assets[0].sha256 = "0".repeat(64);
+  await writeFile(expanded.receiptPath, JSON.stringify(corrupted));
+  await assert.rejects(buildProvenanceReport({ ...f, receiptsDirectory }), /does not prove/);
+  await assert.rejects(ingestAllSources(options), /existing ingestion/);
+});
+
 test("a registered excerpt requires the exact byte range and parent size", async t => {
   const fixture = await setup(t);
   const asset = fixture.registry.sources[0].assets[0];

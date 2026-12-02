@@ -10,7 +10,8 @@ import mido
 import numpy as np
 import soundfile as sf
 
-from .disklavier import RATE, ROOT, SHIFTS, attack_time, payload_offset, verified_source
+from .disklavier import RATE, ROOT, SHIFTS, SOURCE as ISOLATED_SOURCE
+from .disklavier import attack_time, isolated_capture, levels, payload_offset, selected_strikes, verified_source
 
 SOURCE = "qmul-disklavier-repetitions"
 DEPTHS = (0, 64, 96, 127)
@@ -98,12 +99,7 @@ def measure(raw, case="c4-v96"):
             raise ValueError("excerpt does not contain the selected MIDI sequence")
         samples, _ = sf.read(paths[key], format="RAW", endian="BIG", subtype="PCM_24", samplerate=RATE, channels=2)
         attack = attack_time(samples, command-start/RATE)
-        readings = {}
-        for name, (begin, end) in windows.items():
-            readings[name] = []
-            for shift in SHIFTS:
-                a, b = attack+round((begin+shift)*RATE), attack+round((end+shift)*RATE)
-                readings[name].append(float(10*np.log10(np.mean(samples[a:b]**2))))
+        readings = levels(samples, attack, windows)
         rows.append(dict(cc64=depth, midiFirstOnTick=events[0][0], sourceStartFrame=start,
                          audioAttackFrame=start+attack, audioMinusMidiSeconds=(start+attack)/RATE-command,
                          eventsRelativeTicks=pattern, rmsDbfs=readings,
@@ -123,11 +119,55 @@ def measure(raw, case="c4-v96"):
                 rows=rows)
 
 
+def compare_isolated(raw, repetition):
+    note, velocity = repetition["midiNote"], repetition["strikeVelocity"]
+    depths = DEPTHS if velocity == 96 else (0,)
+    required = {"license", "dry-header", "dry-events"}
+    if len(depths) > 1:
+        required.update(("wet-header", "wet-events"))
+    required.update(f"n{note}-v{velocity}-cc{depth}" for depth in depths)
+    source, assets, paths = verified_source(raw, ISOLATED_SOURCE, required)
+    windows = repetition["rmsWindowsAfterObservedAttackSeconds"]
+    rows = []
+    for rep in repetition["rows"]:
+        cc = rep["cc64"]
+        if cc not in depths:
+            continue
+        arm = "wet" if cc else "dry"
+        strike = selected_strikes(paths[arm+"-events"], bool(cc), velocity, (note,))[(note, cc)]
+        ticks = rep["eventsRelativeTicks"]
+        start, end, note_on, note_off = ticks[0]
+        seconds = repetition["midiSecondsPerTick"]
+        gap_start, gap_end = windows["released"]
+        isolated_hold = strike["keyOffSeconds"] - strike["keyOnSeconds"]
+        if (note_on != strike["velocity"] or note_off != strike["releaseVelocity"]
+                or not (windows["held"][1] + max(SHIFTS) < (end-start)*seconds
+                        < gap_start + min(SHIFTS) < gap_end + max(SHIFTS)
+                        < min(isolated_hold, (ticks[1][0]-start)*seconds))):
+            raise ValueError("held and released windows must bracket only the first repeated key-off")
+        key = f"n{note}-v{velocity}-cc{cc}"
+        samples, onset, metadata = isolated_capture(strike, assets[arm+"-header"], assets[key], paths)
+        readings = levels(samples, onset, windows)
+        held_drop = np.subtract(readings["released"], readings["held"])
+        released_drop = np.array(rep["releasedMinusHeldDb"])
+        rows.append(dict(cc64=cc, isolatedStrike=metadata, repeatedHoldSeconds=(end-start)*seconds,
+                         isolatedHoldSeconds=isolated_hold, isolatedRmsDbfs=readings,
+                         isolatedLateMinusEarlyDb=held_drop.tolist(), repeatedLateMinusEarlyDb=released_drop.tolist(),
+                         releaseMinusIsolatedDb=(released_drop-held_drop).tolist(),
+                         independentShiftRangeDb=[float(min(released_drop)-max(held_drop)),
+                                                  float(max(released_drop)-min(held_drop))]))
+    return dict(source=ISOLATED_SOURCE, role="calibration", deposit=source["origin"]["canonicalUrl"],
+                attribution=source["license"]["attribution"],
+                inputSha256={k:a["integrity"]["sha256"] for k,a in assets.items()}, rows=rows,
+                interpretation="Independent takes at the same strike and pedal commands. The isolated key remains held in both windows. The repeated key is released only in the later window. Window shifts quantify timing sensitivity, not between-take variability.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--raw", type=Path, default=ROOT/"work/acoustic-data/raw"/SOURCE)
     parser.add_argument("--case", choices=CASES, default="c4-v96")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--isolated-raw", type=Path, help="Compare to registered isolated strikes from the same piano")
     args = parser.parse_args()
     suffix = "" if args.case == "c4-v96" else "-"+args.case
     if args.output is None:
@@ -135,6 +175,9 @@ def main():
     report = measure(args.raw, args.case)
     report["command"] = ["python", "-m", "tools.acoustics.disklavier_repetitions", "--case", args.case,
                          "--raw", str(args.raw), "--output", str(args.output)]
+    if args.isolated_raw is not None:
+        report["isolatedComparison"] = compare_isolated(args.isolated_raw, report)
+        report["command"].extend(["--isolated-raw", str(args.isolated_raw)])
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report,indent=2, allow_nan=False)+"\n",encoding="utf8")
 

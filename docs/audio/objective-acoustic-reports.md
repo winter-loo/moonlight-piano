@@ -458,3 +458,71 @@ The same Yamaha Disklavier study also provides matched first releases at C2 and 
 Full pedal raised the first-gap level relative to dry by 10.07 dB at C2 and by 25.83/27.32/25.77 dB at C4 velocities 49/80/96. At C7 the observed full-pedal increment was 4.03 dB, smaller than either partial-pedal increment. These are single performances of each gesture; there is no per-string damper measurement. The reports retain readings at −25, 0 and +25 ms and all 15 MIDI events, excluding the unequal last release from the matched observations.
 
 After ingesting `qmul-disklavier-repetitions`, run `python -m tools.acoustics.disklavier_repetitions --case CASE` with `c2-v96`, `c4-v49`, `c4-v80`, `c4-v96` or `c7-v96`. The original C4/96 command and output filename remain supported.
+
+## Free decay across the upper register
+
+Six isolated Yamaha Disklavier strikes have MIDI velocity 96, release velocity 85, CC64=0 and a two-second key hold. The late window (0.54–0.72 s after observed attack) and the early window (0.10–0.25 s) both precede key-off. The table compares the change in full-band stereo RMS with that of a Hann-windowed power band extending 4% to either side of the equal-tempered fundamental. Stereo channel powers are summed before conversion to dB. The last column compares late band power with the same band during preroll.
+
+| MIDI note | Full-band change | Fundamental-band change | Late fundamental band above preroll |
+| ---: | ---: | ---: | ---: |
+| 84 | −17.11 dB | −16.10 dB | 69.33 dB |
+| 88 | −13.72 dB | −12.17 dB | 68.80 dB |
+| 92 | −28.25 dB | −28.03 dB | 55.13 dB |
+| 96 | −26.02 dB | −26.39 dB | 51.80 dB |
+| 100 | −16.30 dB | −16.54 dB | 47.30 dB |
+| 104 | −19.16 dB | −19.45 dB | 42.57 dB |
+
+One strike per key supports a register check on this instrument. The measured decline varies by key, including between neighboring sampled notes. Reproduce with `node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling` and `python -m tools.acoustics.disklavier_treble`. The JSON records the original source ranges by registered asset ID, hashes, source-frame onsets, six windows from preroll through 1.40 s, three onset shifts and the analysis versions. [Beici Liang, QMUL piano pedalling dataset, CC BY 4.0](https://doi.org/10.5281/zenodo.3242149).
+
+## Isolated C4 strikes at three known velocities
+
+Three separate strikes from the QMUL isolated-note recording share the same stereo microphone setup, MIDI note 60, two-second commanded hold, CC64=0 and release velocity 85. For each take the report locates the acoustic rise approximately 0.50 s after the MIDI timestamp. The table gives the change in stereo RMS and the ratio of power-weighted centroids from 100 Hz to 10 kHz. All windows start from the observed acoustic rise and use the original recording gain.
+
+| MIDI velocity change | RMS change at 20–100 ms | Centroid ratio at 20–100 ms | RMS change at 100–250 ms | Centroid ratio at 100–250 ms |
+| --- | ---: | ---: | ---: | ---: |
+| 49 → 80 | +8.55 dB | 1.229 | +8.12 dB | 1.120 |
+| 80 → 96 | +2.91 dB | 1.056 | +2.60 dB | 1.038 |
+
+Reproduce with `node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling` and `python -m tools.acoustics.disklavier_dynamics`. The JSON records all six combinations of window and onset offset per take, original signal/MIDI/license hashes and tool versions. Each velocity has one isolated performance on this instrument. The same-piano repeated-note recording supplies a separate comparison. Both belong to calibration. [Beici Liang, QMUL piano pedalling dataset, CC BY 4.0](https://doi.org/10.5281/zenodo.3242149).
+
+## Held notes and the first repeated-note release
+
+The isolated and repeated-note takes on the same QMUL Disklavier use the same note, strike velocity, release velocity (85), pedal command and fixed stereo setup. In the repeated sequence the key is released after 0.402 s and the next strike arrives at 0.804 s. The isolated key is held for two seconds dry and one second with pedal. Both recordings therefore contain the first strike in the early window (0.10–0.25 s), while only the isolated key remains down in the late window (0.54–0.72 s). Window times are relative to each take's detected acoustic rise.
+
+| Dry condition | Held key, late minus early RMS | Released key, late minus early RMS | Released minus held change |
+| --- | ---: | ---: | ---: |
+| C2/96 | −5.03 dB | −16.48 dB | −11.45 dB |
+| C4/49 | −7.38 dB | −27.76 dB | −20.37 dB |
+| C4/80 | −7.92 dB | −29.31 dB | −21.39 dB |
+| C4/96 | −8.23 dB | −28.04 dB | −19.82 dB |
+| C7/96 | −26.02 dB | −24.07 dB | +1.95 dB |
+
+At C7 the dry held note already loses 26.02 dB over these windows. The large decline after release on that recording alone therefore gives insufficient grounds to add a treble damper. At C2 and C4, CC64=127 narrows the released-minus-held difference to +0.07 and +0.17 dB at velocity 96. Each entry compares separate performances. The spread across the ±25 ms window shifts quantifies timing sensitivity. Between-take variability remains unmeasured.
+
+Reproduce each row with `python -m tools.acoustics.disklavier_repetitions --case CASE --isolated-raw work/acoustic-data/raw/qmul-disklavier-pedalling` after ingesting both QMUL sources. The resulting JSON includes paired and independent shift ranges, both source-hash sets and the exact note and pedal events. C4/49 and C4/80 have a registered dry comparison. The three velocity-96 registers also have CC64=64/96/127 comparisons. [Original MIDI and recordings, Beici Liang, CC BY 4.0](https://doi.org/10.5281/zenodo.3242149).
+
+### Piano-rim and rear-room pickup from the same performance
+
+Four mono master tracks from Kimiko Ishizaka’s Bösendorfer 280 performance at Teldex Studio share a 96 kHz, 24-bit timeline of 143,807,971 frames. The session photograph places the U67 ORTF pair (10/11) at the rim and identifies the M50 surround pair (05/06) farther back. The release credits Tobias Lehmann for engineering and Anne-Marie Sylvestre for session production, editing and mixing. The artist’s master-file notice grants CC0, and the album also links CC BY 4.0. The registry retains attribution and verifies the archived publisher notice. [Publisher and track identities](https://kimikoishizaka.bandcamp.com/album/master-tracks-the-open-well-tempered-clavier) · [Archived publisher notice](https://web.archive.org/web/20210127042047id_/https://music.kimiko-piano.com/album/master-tracks-the-open-well-tempered-clavier) · [Annotated session photograph](https://archive.org/download/master-tracks-the-open-well-tempered-clavier/Kimiko%20Ishizaka%20-%20Master%20Tracks-%20The%20Open%20Well-Tempered%20Clavier%20-%20Teldex-Microphone-Placement.jpg)
+
+From section one of each master, verify the registered 2 MiB prefix and decode exactly the common first 768,000 frames. The table uses original channel gains. Stereo RMS averages left and right power. The mono fold averages left and right samples first and compares its power with the stereo average.
+
+| File interval | Rear minus rim RMS | Rim / rear L–R correlation | Rim / rear mono fold |
+| --- | ---: | ---: | ---: |
+| 2–4 s | −8.87 dB | 0.536 / 0.327 | −1.15 / −1.81 dB |
+| 4–6 s | −9.99 dB | −0.014 / 0.049 | −3.07 / −2.80 dB |
+| 6–8 s | −10.16 dB | 0.102 / 0.023 | −2.59 / −2.91 dB |
+
+Run `node scripts/acoustic-data-registry.mjs ingest --source ishizaka-teldex-microphones` followed by `python -m tools.acoustics.teldex`. The report includes four original channel levels per window and same-side cross-spectral comparisons. Measured levels combine instrument radiation, mic characteristics, gain and room. The aligned master tracks document one edited performance. Physical distances, preamp gains, an audience-seat coordinate, absolute propagation time, MIDI and pedal depth remain unknown. [Public distribution inventory](https://archive.org/metadata/master-tracks-the-open-well-tempered-clavier)
+
+Windows and the hosted Linux analysis produced the same six waveform-lag and ambiguity decisions. Across all three windows, the 33 checked channel/stereo levels, mono folds, rear-minus-rim differences and correlations agreed within 5.6 × 10⁻¹⁶ in their reported units. The Linux registry job independently fetched the complete registered collection. [Analysis and report](https://github.com/winter-loo/moonlight-piano/actions/runs/46930902955) · [Ingestion and provenance](https://github.com/winter-loo/moonlight-piano/actions/runs/46930924169)
+
+The estimator also repeats the level, correlation and mono-fold calculations after trimming 100 ms from the start or the end of each common two-second window. On these masters the rear-minus-rim level difference moved by at most 0.218 dB across the six trims. This quantifies dependence on the chosen passage boundaries in this performance. The command writes the measured variations and software versions to JSON and places a readable window summary beside it in Markdown.
+
+### Dry Disklavier dynamics across the recorded scale
+
+Beici Liang’s complete CC BY 4.0 dry recording contains 21 keys at four-semitone intervals, MIDI 24 through 104. Each key was struck once at each of velocities 49, 80 and 96, with CC64 at zero. The master reproduces all ten previously registered dry PCM excerpts and their header byte for byte. [Source and original MIDI](https://doi.org/10.5281/zenodo.3242149)
+
+Run `node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling` and `python -m tools.acoustics.disklavier_scale`. The JSON retains three estimates of acoustic onset for each strike. Each estimate has four held windows, three offsets per window, stereo RMS at recording gain and a 20 Hz–10 kHz power centroid. The Markdown table lists the measured keys in pitch order. Across 42 adjacent velocity pairs the central attack and early-hold levels increased in all 42, the late-hold level in 41, and the tail level in 39. Each pair compares two strikes on the same key.
+
+On MIDI 32 the strongest-rise detector picked a later rise at all three velocities, carrying the tail window past MIDI release. The report retains those failures. An onset rule registered after that discovery selects the first sustained rise above local background and a fraction of the strike peak. The detector alternatives differ by as much as 74.83 ms on the quietest MIDI 24 strike. Inspect the measurements at all three landmarks before fitting weak notes. The recording supplies one take per setting and does not establish repeatability, hammer contact time or perceptual equivalence. [Detector rule and recorded failures](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7353549841)

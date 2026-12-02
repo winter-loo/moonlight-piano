@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "registryId": "moonlight-acoustic-evidence-v1",
-  "updatedAt": "2026-12-02",
+  "updatedAt": "2026-12-03",
   "sources": [
     {
       "id": "salamander-tonejs-c4",
@@ -834,7 +834,8 @@
       "processing": [
         "Register both original MIDI files, AIFF headers and six-second PCM ranges around selected isolated strikes. Retain byte offsets and fixed parent object sizes.",
         "Use the same calibration assignment for the recordings and their MIDI on this piano. Controller values describe commanded strike and pedal inputs.",
-        "Decode stereo PCM24 at 44100 Hz and estimate each acoustic onset before measuring post-strike and post-release windows."
+        "Decode stereo PCM24 at 44100 Hz and estimate each acoustic onset before measuring post-strike and post-release windows.",
+        "Use the complete dry AIFF to measure the 63 isolated strikes in the original dry MIDI. Zenodo lists MD5 47b1c174251d12e72a5ab3a205ee0477. Check all previously registered dry ranges against the same parent. The complete recording remains development calibration."
       ],
       "assets": [
         {
@@ -902,6 +903,42 @@
           "commitPolicy": "never-commit"
         },
         {
+          "id": "n60-v49-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n60-v49-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=61916912-63504511",
+          "byteRange": {
+            "start": 61916912,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "7e158d18ac174171cdb192716cd598bb182f8e4a",
+            "sha256": "bd95ebf19a60179973f55062091fa789aadb3575020cddf3f1cba64b251d3a76"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n60-v80-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n60-v80-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=37044512-38632111",
+          "byteRange": {
+            "start": 37044512,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "7dd2a457b4fc36f2e1b11971392148790f451866",
+            "sha256": "8ab604d74d6b64972bb7a1e110800af1dcec391e7f20607ba0e3b55aab0be0b7"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
           "id": "n60-v96-cc0",
           "kind": "pcm-fragment",
           "role": "calibration",
@@ -920,6 +957,60 @@
           "commitPolicy": "never-commit"
         },
         {
+          "id": "n84-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n84-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=18522512-20110111",
+          "byteRange": {
+            "start": 18522512,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "c056b72f04f71d14b4105f591f542c2b455a57cc",
+            "sha256": "378365a00485e65d980e938914edcc0ad1b113e36c220ffbe185c3c945e2525b"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n88-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n88-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=19580912-21168511",
+          "byteRange": {
+            "start": 19580912,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0f17b27bbfaabfbdcf69fea1cc8e9e0dfb2af5c1",
+            "sha256": "3908caad2756ea7fbd030d6fdbdef5af063c9f5ec340fdd9eec99ca90d6c542f"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n92-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n92-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=20639312-22226911",
+          "byteRange": {
+            "start": 20639312,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "1a4023593f3178087d193b2531140fd85ff38e21",
+            "sha256": "995b24e274552c4b60932509334864eab7ed77e31cc0ce9d02a9cb8260f405a6"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
           "id": "n96-v96-cc0",
           "kind": "pcm-fragment",
           "role": "calibration",
@@ -934,6 +1025,42 @@
             "algorithm": "git-sha1",
             "value": "e874817423511100b03fc1145da6236f877ebc5c",
             "sha256": "1512f121acdb3a3940362b750e2811936aaa8058a868d02c2bf071147413a744"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n100-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n100-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=22756112-24343711",
+          "byteRange": {
+            "start": 22756112,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "55e33a2a9adf9c8b9f712c5d0724a3bca0bb1715",
+            "sha256": "7ed3e00ac87c4457d8ac3bbc8ab3d67111dee12faec9574a2bc450dbbf0e0314"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n104-v96-cc0",
+          "kind": "pcm-fragment",
+          "role": "calibration",
+          "fileName": "n104-v96-cc0.s24",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif?bytes=23814512-25402111",
+          "byteRange": {
+            "start": 23814512,
+            "totalBytes": 75774722
+          },
+          "expectedBytes": 1587600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a41b46e0768bee0d3cdc6c365db555c189675692",
+            "sha256": "4509e4b56870bd7aa963a555c2ce6d1844f4a9193aa7835963373cf81f452173"
           },
           "commitPolicy": "never-commit"
         },
@@ -1128,6 +1255,20 @@
             "algorithm": "git-sha1",
             "value": "4989f1d78db7b39b46ba172881f558a414d07137",
             "sha256": "b3c0aa46c1dbdb2e456c34941e903a0a5ae60fe66b0df39749990b877a2387b8"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "dry-master",
+          "kind": "audio",
+          "role": "calibration",
+          "fileName": "isolated-note_no-pedal.aif",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_no-pedal.aif",
+          "expectedBytes": 75774722,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a0d3c372df7123cc192ca5c302813ba4de37de2e",
+            "sha256": "2248f9035c042d93df2a466f119531cc8570b445eb861bddd348f89cc34c5c1d"
           },
           "commitPolicy": "never-commit"
         }
@@ -1854,6 +1995,138 @@
             "start": 3306,
             "totalBytes": 7177
           }
+        }
+      ]
+    },
+    {
+      "id": "ishizaka-teldex-microphones",
+      "title": "Teldex Studio simultaneous piano-rim ORTF and rear surround masters",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Kimiko Ishizaka; recording engineer Tobias Lehmann; session production, editing and mixing Anne-Marie Sylvestre",
+        "instrument": "Bösendorfer 280 concert grand, Teldex Studio Berlin",
+        "canonicalUrl": "https://kimikoishizaka.bandcamp.com/album/master-tracks-the-open-well-tempered-clavier",
+        "distributionRepository": "Internet Archive",
+        "distributionItem": "master-tracks-the-open-well-tempered-clavier"
+      },
+      "retrievedAt": "2026-12-03",
+      "license": {
+        "spdx": "CC0-1.0",
+        "evidenceAssetId": "license",
+        "attribution": "Kimiko Ishizaka, Master Tracks: The Open Well-Tempered Clavier (2015), Teldex Studio Berlin. Publisher master-file notice: CC0. Album also links CC BY 4.0. Measurements from four short excerpts; credit retained."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Check the artist’s archived master-file CC0 notice and the publisher’s annotated setup photo. Track names and common duration identify matching stems in section 1 of the edited performance.",
+        "Verify the first 2 MiB of four mono FLAC masters by HTTP range and both registered hashes. Decode the common first eight seconds at native 96 kHz, without independent gain, resampling or time alignment.",
+        "Use the Neumann U67 ORTF pair at the piano rim and the farther-back Neumann M50 surround pair for spatial calibration. Absolute distances, microphone gains, unedited take boundaries, MIDI and pedal trajectories are unspecified. Keep the source out of runtime packs and sealed tests."
+      ],
+      "assets": [
+        {
+          "id": "license",
+          "kind": "text",
+          "role": "license-evidence",
+          "fileName": "publisher-2021.html",
+          "url": "https://web.archive.org/web/20210127042047id_/https://music.kimiko-piano.com/album/master-tracks-the-open-well-tempered-clavier",
+          "expectedBytes": 291092,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e884610dcc44dc2c0ab99c94357a9f4502e63177",
+            "sha256": "66fbbc6da6568a1e1a1a71a97536b80122ee5d1383a26daa51085f905466d248"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "placement",
+          "kind": "image",
+          "role": "calibration",
+          "fileName": "microphone-placement.jpg",
+          "url": "https://archive.org/download/master-tracks-the-open-well-tempered-clavier/Kimiko%20Ishizaka%20-%20Master%20Tracks-%20The%20Open%20Well-Tempered%20Clavier%20-%20Teldex-Microphone-Placement.jpg",
+          "expectedBytes": 2277909,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "34f1f8a188ed859b31f29fae40b2356449e4f5f8",
+            "sha256": "b45e1b6c23085f99d7a01bc34d1362f52f4e387b2a660252aa38f7879a270e4b"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "mic-05",
+          "kind": "flac-fragment",
+          "role": "calibration",
+          "fileName": "mic-05.flac",
+          "url": "https://archive.org/download/master-tracks-the-open-well-tempered-clavier/Kimiko%20Ishizaka%20-%20Master%20Tracks-%20The%20Open%20Well-Tempered%20Clavier%20-%2005%201-4%20-%20Mic%2005%20%28Neumann%20M50%29-%20Surround%20Left.flac",
+          "byteRange": {
+            "start": 0,
+            "totalBytes": 154535646
+          },
+          "expectedBytes": 2097152,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "db130bc4d0e10337791c7b693f0bb760553370bf",
+            "sha256": "5b15e58b5fa30b2fa0b028c098b5e058d45a3b2ce67514a73af5a952f8cea493"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "mic-06",
+          "kind": "flac-fragment",
+          "role": "calibration",
+          "fileName": "mic-06.flac",
+          "url": "https://archive.org/download/master-tracks-the-open-well-tempered-clavier/Kimiko%20Ishizaka%20-%20Master%20Tracks-%20The%20Open%20Well-Tempered%20Clavier%20-%2006%201-4%20-%20Mic%2006%20%28Neumann%20M50%29-%20Surround%20Right.flac",
+          "byteRange": {
+            "start": 0,
+            "totalBytes": 185412153
+          },
+          "expectedBytes": 2097152,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "17961dcff1633c4faa837803032620d6368dd55d",
+            "sha256": "8ccb4587353cc6da28098ac2257792b79da1300f28ed1099455acb607595d10a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "mic-10",
+          "kind": "flac-fragment",
+          "role": "calibration",
+          "fileName": "mic-10.flac",
+          "url": "https://archive.org/download/master-tracks-the-open-well-tempered-clavier/Kimiko%20Ishizaka%20-%20Master%20Tracks-%20The%20Open%20Well-Tempered%20Clavier%20-%2010%201-4%20-%20Mic%2010%20%28Neumann%20U67%29-%20ORTF%20Left.flac",
+          "byteRange": {
+            "start": 0,
+            "totalBytes": 168660167
+          },
+          "expectedBytes": 2097152,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e28390be58a9953c3cdab1a8e94f3700e630b631",
+            "sha256": "4bd96815c4d89ee9923eff81a46b286d81fa35e002a5acd86be1c94a807b7f44"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "mic-11",
+          "kind": "flac-fragment",
+          "role": "calibration",
+          "fileName": "mic-11.flac",
+          "url": "https://archive.org/download/master-tracks-the-open-well-tempered-clavier/Kimiko%20Ishizaka%20-%20Master%20Tracks-%20The%20Open%20Well-Tempered%20Clavier%20-%2011%201-4%20-%20Mic%2011%20%28Neumann%20U67%29-%20ORTF%20Right.flac",
+          "byteRange": {
+            "start": 0,
+            "totalBytes": 169179121
+          },
+          "expectedBytes": 2097152,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "67ef987577037b331a22e9adbb97dfa8a3d80ca0",
+            "sha256": "410922c06b57a6852581f51f978533d21603f1516ef72e591b1f09052eed68d0"
+          },
+          "commitPolicy": "never-commit"
         }
       ]
     }

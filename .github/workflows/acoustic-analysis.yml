@@ -2,9 +2,9 @@ name: acoustic-analysis
 on:
   push:
     branches: [main]
-    paths: ['tools/acoustics/**', 'tests/acoustics/**', 'data/acoustic/**', 'scripts/*acoustic*.mjs', 'tests/unit/acoustic*.test.mjs', 'package.json', 'package-lock.json', '.github/workflows/acoustic-analysis.yml']
+    paths: ['fixtures/listening/**', 'tools/acoustics/**', 'tests/acoustics/**', 'data/acoustic/**', 'scripts/*acoustic*.mjs', 'tests/unit/acoustic*.test.mjs', 'package.json', 'package-lock.json', '.github/workflows/acoustic-analysis.yml']
   pull_request:
-    paths: ['tools/acoustics/**', 'tests/acoustics/**', 'data/acoustic/**', 'scripts/*acoustic*.mjs', 'tests/unit/acoustic*.test.mjs', 'package.json', 'package-lock.json', '.github/workflows/acoustic-analysis.yml']
+    paths: ['fixtures/listening/**', 'tools/acoustics/**', 'tests/acoustics/**', 'data/acoustic/**', 'scripts/*acoustic*.mjs', 'tests/unit/acoustic*.test.mjs', 'package.json', 'package-lock.json', '.github/workflows/acoustic-analysis.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -82,12 +82,17 @@ jobs:
           python3 -m tools.acoustics.vienna
           node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling
           python3 -m tools.acoustics.disklavier
+          python3 -m tools.acoustics.disklavier_dynamics
+          python3 -m tools.acoustics.disklavier_treble
+          python3 -m tools.acoustics.disklavier_scale
           node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-repetitions
           for repetition in c4-v96 c2-v96 c7-v96 c4-v49 c4-v80; do
-            python3 -m tools.acoustics.disklavier_repetitions --case "$repetition"
+            python3 -m tools.acoustics.disklavier_repetitions --case "$repetition" --isolated-raw work/acoustic-data/raw/qmul-disklavier-pedalling
           done
           node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-c4
           python3 -m tools.acoustics.plath
+          node scripts/acoustic-data-registry.mjs ingest --source ishizaka-teldex-microphones
+          python3 -m tools.acoustics.teldex
           node scripts/acoustic-data-registry.mjs ingest --source qmul-chopin-continuous-pedal
           python3 -m tools.acoustics.qmul_gesture
           test -z "$(git ls-files -- work/acoustic-data/raw work/acoustic-analysis/fixtures)"
