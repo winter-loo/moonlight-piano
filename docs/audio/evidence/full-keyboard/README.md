@@ -2,7 +2,7 @@
 
 PR #58 extends the octave's independent modal strings, two transverse coordinates per string, nonlinear hammers and shared reciprocal board. The initial full pack at 377748e has 88 key groups and 221 strings. MIDI 21–32 have one string each, 33–51 have two and 52–108 have three. Fourteen board modes have left and right pickups and 88 separate attachment weights. A key's physical coordinates persist across strikes, releases and pedal changes.
 
-The current development pack incorporates the [bass and midrange decay adjustment](#passive-bass-and-midrange-decay-in-the-development-pack). Earlier sweeps on this page identify their model and sampling conditions.
+The current development pack incorporates the [bass and midrange decay adjustment](#passive-bass-and-midrange-decay-in-the-development-pack) and the [register-dependent damper contact](#damper-contact-in-the-playable-development-pack). Earlier sweeps on this page identify their model and sampling conditions.
 
 ## Scale and playing conditions
 
@@ -341,3 +341,19 @@ For the pack at 347bb2a, each device rate has 264 measured strikes and 176 high-
 | [48 kHz report and hashes](compiled-decay-48000.zip) | −6.574 dB | 0.17246 / 0.15066 | 7.59e−13 J | 60 of 264 |
 
 At both rates MIDI 80, velocity 24, went from approximately −0.79 cents to −1.23 cents over 0.10–0.70 s, bringing the count up from 59. An independent continuous-frequency Fourier estimate gives −1.28 cents for the same capture and −0.002 cents over 0.10–0.40 s. In a width-zero control the estimate is within 0.001 cents of target on MIDI 79–81 at both rates. Unison interference and analysis-window choice affect the observed peak. The original one-cent results above are retained. [Twelve captures, both estimators, window details and reproduction script](gsharp5-width-control.zip).
+
+### Damper contact in the playable development pack
+
+The full-size pack specifies a normalized clearance lift of 0.75. Its viscous contact loss decreases linearly with the remaining overlap and reaches zero at clearance. Continuous lift, including key and pedal travel during transitions, is still advanced each frame. Resting strength is 0.30 through C2 and 0.55 at C4. It interpolates smoothly in log ratio to 1.0 at MIDI 86 before the existing transition to undamped strings. The C2 and C4 anchors use the matched Disklavier releases. Values between anchors and the normalized clearance are engineering approximations. The recording does not supply damper displacement in millimetres.
+
+| First-release drop, dB | Recorded, CC64 0 / 64 / 96 / 127 | Current development pack, same events |
+| --- | --- | --- |
+| C2/96 | −16.48 / −7.66 / −6.19 / −6.41 | −16.87 / −7.86 / −2.76 / −2.76 |
+| C4/49 | −27.76 / −17.25 / −2.05 / −1.93 | −27.48 / −14.53 / −7.03 / −7.03 |
+| C4/96 | −28.04 / −15.23 / −2.13 / −2.27 | −27.74 / −14.79 / −7.26 / −7.26 |
+
+All three first dry drops are within 0.40 dB of these calibration observations. At CC64=64 the C4/49 difference grows from 0.13 to 2.72 dB. The model still retains too much energy at full pedal on C2 and too little on C4. The undamped C7 first release remains near −1 dB. Using the alternate onset clock above, median errors on the next 13 dry strikes fall from 18.7 to 2.1 dB at C2/96, from 15.6 to 9.5 dB at C4/49 and from 10.8 to 2.3 dB at C4/96. On half pedal C4/96 worsens from 1.5 to 3.7 dB. Each group is one real take per pedal condition.
+
+In the separate continuous foot-gesture replay the 1.25–1.45 s repedal levels are −60.13 dBFS at C2 and −76.36 dBFS at C4, respectively 23.78 and 38.54 dB above leaving the pedal up. Sixteen legacy-pack renders with the optional clearance field omitted reproduce the earlier float WAV bytes exactly. All 68 release-workspace tests passed. The 88-key burst retained 221 strings, zero callback allocations/frees and maximum sampled energy residuals below 1e−12 J. Scalar WebAssembly and SIMD128 outputs were identical at 44.1 and 48 kHz, 64 and 512 frames, and agreed with native PCM16 to within half a quantization step.
+
+[Original commands, measured levels, independent onset checks, legacy hashes and WebAssembly comparisons](damper-clearance.zip). For the normalized pack SHA-256 `e8fc238509627f4ffc42dab2c7ed7794c548170df0fe3c4aef8fee6467577fb8`, run `python physical.py SOURCE_REPORTS SOURCE_AUDIO RENDERER PACK OUTPUT` followed by `python check_physical_restrikes.py SOURCE_AUDIO OUTPUT SOURCE_REPORTS --arms physical`. The 24 exploratory clearance simulations used equivalent constant commands on the earlier quadratic loss law. The 16 first strikes and 12 accelerating sequences for this pack used the original recorded commands, with the new law acting inside the physical engine.

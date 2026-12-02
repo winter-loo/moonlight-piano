@@ -32,7 +32,7 @@ def smooth_ratio(note, low_note, high_note, low_ratio, high_ratio):
 
 def model():
     lines = ["MOONLIGHT_PHYSICAL_KEYBOARD_V1", "instrument_id=development-88-v1",
-             "output_gain=0.022", "unison_width=1"]
+             "output_gain=0.022", "unison_width=1", "damper_clearance_lift=0.75"]
     for n in range(1, 17):
         lines.append(row("partial", 6.0 / n**0.52, 1.0 / n**1.2))
     lengths = [(21, 1.95), (33, 1.80), (45, 1.50), (57, 1.05),
@@ -74,7 +74,9 @@ def model():
             blend = u*u*(3-2*u)
             stiffness *= (target/stiffness)**blend
         lines.append(row("felt", note, stiffness, 1.2e7*(pitch/261.6256)**0.65))
-        lines.append(row("damper", note, min(1.0, max(0.0, (90-note)/4))))
+        rest_strength = (smooth_ratio(note, 36, 60, 0.30, 0.55) if note <= 60
+                         else smooth_ratio(note, 60, 86, 0.55, 1))
+        lines.append(row("damper", note, rest_strength * min(1.0, max(0.0, (90-note)/4))))
         # Share the fundamental damping budget across the reciprocal ports.
         # Projection scales by 1/count on each course at its common bridge.
         port_ratio = smooth_ratio(note, 21, 60, 1/3, 1)

@@ -259,6 +259,7 @@ fn compile_group<const N: usize>(
     key: &moonlight_model::OctaveKey,
     rate: u32,
     bridge: f64,
+    damper_clearance_lift: Option<f64>,
 ) -> Result<unison::StringGroup<N>, ProcessError> {
     use moonlight_physics::unison::{Polarization, UnisonPartial};
     let mut partials = std::array::from_fn(|_| None);
@@ -334,6 +335,7 @@ fn compile_group<const N: usize>(
         .sum();
     Ok(unison::StringGroup {
         partials,
+        inverse_damper_clearance: damper_clearance_lift.map(f64::recip),
         bridge_inverse_mass,
         bridge_velocity: 0.0,
     })
@@ -367,10 +369,11 @@ impl<const P: usize> KeyboardEngine<P> {
                 .map(|ports| ports[index])
                 .or(octave.bridge_resistance);
             if let Some(bridge) = resistance {
+                let clearance = octave.damper_clearance_lift;
                 let group = match key.courses.len() {
-                    1 => unison::Courses::Single(compile_group(key, rate, bridge)?),
-                    2 => unison::Courses::Double(compile_group(key, rate, bridge)?),
-                    3 => unison::Courses::Triple(compile_group(key, rate, bridge)?),
+                    1 => unison::Courses::Single(compile_group(key, rate, bridge, clearance)?),
+                    2 => unison::Courses::Double(compile_group(key, rate, bridge, clearance)?),
+                    3 => unison::Courses::Triple(compile_group(key, rate, bridge, clearance)?),
                     _ => return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount)),
                 };
                 let mut voice = unison::UnisonKey {
@@ -688,6 +691,7 @@ mod unison_contact_tests {
                 key,
                 rate,
                 *pack.unison_ports.as_ref().unwrap().last().unwrap(),
+                pack.damper_clearance_lift,
             )
             .unwrap();
             group.apply_impulse(0.001);

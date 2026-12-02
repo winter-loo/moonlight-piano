@@ -16,6 +16,7 @@ pub struct Partial<const N: usize> {
 
 pub struct StringGroup<const N: usize> {
     pub partials: [Option<Partial<N>>; MODE_CAPACITY],
+    pub inverse_damper_clearance: Option<f64>,
     pub bridge_inverse_mass: f64,
     pub bridge_velocity: f64,
 }
@@ -65,15 +66,22 @@ impl<const N: usize> StringGroup<N> {
             .sum()
     }
 
-    fn retune(&mut self, width: f64, lift: f64) -> f64 {
+    fn damping_at_lift(&self, lift: f64) -> impl Fn(f64) -> f64 {
         let depth = 1.0 - lift;
+        let overlap = self
+            .inverse_damper_clearance
+            .map(|inverse| (1.0 - lift * inverse).max(0.0));
+        move |rest_rate| match overlap {
+            Some(overlap) => rest_rate * overlap,
+            None => rest_rate * depth * depth,
+        }
+    }
+    fn retune(&mut self, width: f64, lift: f64) -> f64 {
+        let damping = self.damping_at_lift(lift);
         self.partials
             .iter_mut()
             .flatten()
-            .map(|p| {
-                p.model
-                    .set_width_and_damper(width, p.damper_rate * depth * depth)
-            })
+            .map(|p| p.model.set_width_and_damper(width, damping(p.damper_rate)))
             .sum()
     }
     fn free_frame<const BOARD: bool>(&mut self, action: &mut KeyAction) -> f64 {
@@ -113,9 +121,9 @@ impl<const N: usize> StringGroup<N> {
         if tuning_changed {
             action.diagnostics.tuning_work_joules += self.retune(width, action.damper_lift);
         } else if damping_changed {
-            let depth = 1.0 - action.damper_lift;
+            let damping = self.damping_at_lift(action.damper_lift);
             for p in self.partials.iter_mut().flatten() {
-                p.model.set_damper_rate(p.damper_rate * depth * depth);
+                p.model.set_damper_rate(damping(p.damper_rate));
             }
         }
         if !sounded {

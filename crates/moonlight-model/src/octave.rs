@@ -71,6 +71,7 @@ pub struct PhysicalKeyboard<const P: usize> {
     pub bridge_resistance: Option<f64>,
     pub unison_ports: Option<[f64; P]>,
     pub unison_width: f64,
+    pub damper_clearance_lift: Option<f64>,
     pub board: Option<KeyboardBoard<P>>,
 }
 pub type RigidOctave = PhysicalKeyboard<OCTAVE_PORTS>;
@@ -141,6 +142,7 @@ fn parse_keyboard<const P: usize>(
     let mut bridge_resistance = None;
     let mut unison_ports = None;
     let mut width = None;
+    let mut damper_clearance_lift = None;
     let mut board_modes = Vec::new();
     let mut board_resistance = None;
     let mut board_gain = None;
@@ -243,6 +245,11 @@ fn parse_keyboard<const P: usize>(
                     bridge_angle_degrees: bounded(bridge_angle, -90.0, 90.0)?,
                 });
             }
+            "damper_clearance_lift" if magic == KEYBOARD_MAGIC => set_once(
+                &mut damper_clearance_lift,
+                bounded(value.trim(), 0.001, 1.0)?,
+                "damper_clearance_lift",
+            )?,
             "damper" if magic == KEYBOARD_MAGIC => {
                 let [note, strength] = fields(value)?;
                 let note = note.parse::<u8>().map_err(|_| ModelError::InvalidNote)?;
@@ -401,6 +408,7 @@ fn parse_keyboard<const P: usize>(
         bridge_resistance,
         unison_ports,
         unison_width: width.unwrap_or(1.0),
+        damper_clearance_lift,
     })
 }
 
@@ -408,6 +416,31 @@ fn parse_keyboard<const P: usize>(
 mod tests {
     use super::*;
     const MODEL: &str = include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano");
+    #[test]
+    fn full_keyboard_clearance_is_optional_and_bounded() {
+        let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let normalized = text.replace("\r\n", "\n");
+        let legacy = normalized.replace("damper_clearance_lift=0.75\n", "");
+        assert_eq!(
+            parse_physical_keyboard(&legacy, 48_000)
+                .unwrap()
+                .damper_clearance_lift,
+            None
+        );
+        assert_eq!(
+            parse_physical_keyboard(text, 48_000)
+                .unwrap()
+                .damper_clearance_lift,
+            Some(0.75)
+        );
+        for invalid in ["0", "1.1", "NaN"] {
+            let pack = format!("{legacy}damper_clearance_lift={invalid}\n");
+            assert!(parse_physical_keyboard(&pack, 48_000).is_err());
+        }
+        assert!(
+            parse_physical_keyboard(&format!("{text}damper_clearance_lift=1\n"), 48_000).is_err()
+        );
+    }
     #[test]
     fn full_keyboard_requires_all_physical_mappings_and_filters_ultrasonic_partials() {
         let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
