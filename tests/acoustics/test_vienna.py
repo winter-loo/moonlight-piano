@@ -1,11 +1,44 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
+import mido
 import numpy as np
 
-from tools.acoustics.vienna import align, measure_pedal_tail
+from tools.acoustics.vienna import align, measure_pedal_tail, original_performance
 
 
 class PerformanceClock(unittest.TestCase):
+    def test_original_pedal_clock_preserves_preroll_repeated_notes_and_key_state(self):
+        midi = mido.MidiFile(ticks_per_beat=500)
+        track = midi.add_track()
+        track.extend([
+            mido.MetaMessage("set_tempo", tempo=500_000),
+            mido.Message("control_change", control=64, value=90),
+            mido.Message("control_change", control=67, value=0),
+            mido.Message("note_on", note=60, velocity=80, time=200),
+            mido.Message("control_change", control=67, value=64, time=20),
+            mido.Message("control_change", control=67, value=64, time=5),
+            mido.Message("note_off", note=60, velocity=55, time=25),
+            mido.Message("note_on", note=60, velocity=81, time=50),
+            mido.Message("note_off", note=60, velocity=56, time=50),
+            mido.Message("control_change", control=67, value=0),
+        ])
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "take.mid"
+            midi.save(path)
+            report = original_performance(path, [(60, 0, 50, 80), (60, 100, 150, 81)],
+                [(0, 0), (20, 64), (150, 0)], .001, {"offsetSeconds": .01, "driftSecondsPerSecond": 0},
+                .002, np.full((1000, 2), .1), 1000)
+        changes = report["cc67ChangesIncludingInitial"]
+        self.assertNotIn("stereoRmsDbfs", changes[0])
+        self.assertEqual([event["heldKeys"] for event in changes], [[], [60], []])
+        self.assertEqual(changes[1]["cc64"], 90)
+        np.testing.assert_allclose(changes[1]["stereoRmsDbfs"], -20)
+        self.assertEqual(report["cc67Messages"], 4)
+        self.assertEqual(report["releaseVelocities"], [55, 56])
+        self.assertEqual(report["cc64Preroll"], [{"tick": 0, "cc64": 90}])
+
     def test_recovers_offset_and_clock_drift_from_alternate_sections(self):
         rng = np.random.default_rng(41)
         onsets = np.cumsum(rng.uniform(0.2, 0.65, 185))

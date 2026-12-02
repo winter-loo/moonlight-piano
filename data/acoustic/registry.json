@@ -418,6 +418,20 @@
           "commitPolicy": "never-commit"
         },
         {
+          "id": "original-midi",
+          "role": "cross-piano-validation",
+          "kind": "midi",
+          "fileName": "p01.mid",
+          "url": "https://repo.mdw.ac.at/projects/IWK/the_vienna_4x22_piano_corpus/data/midi/Chopin_op38_p01.mid",
+          "expectedBytes": 30540,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "15137901bc25c3504e5acadc7d07d85bb19d959f",
+            "sha256": "6d146b9d1865aa84ce9f605e3fca9c7bb7bf64850055b9b8202365a8ea334f08"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
           "id": "events",
           "role": "cross-piano-validation",
           "kind": "text",
