@@ -144,3 +144,21 @@ fn board_validates_mode_data_supports_variable_order_and_rejects_unknown_ports()
         ));
     }
 }
+
+#[test]
+fn board_port_velocity_matches_a_pickup_with_the_same_mode_shapes() {
+    let mut modes = modes();
+    for mode in &mut modes {
+        mode.pickups = mode.bridge_shapes;
+    }
+    let mut board = Soundboard::new(&modes, H, [0.5; 2]).unwrap();
+    let mut string = strings();
+    string.free_motion().advance(11.0);
+    board.couple(0, &mut string).unwrap();
+    board.step();
+    let pickups = board.stereo_velocity_mps();
+    assert_ne!(pickups, [0.0, 0.0]);
+    assert_eq!(board.port_velocity_mps(0), Some(pickups[0]));
+    assert_eq!(board.port_velocity_mps(1), Some(pickups[1]));
+    assert_eq!(board.port_velocity_mps(2), None);
+}

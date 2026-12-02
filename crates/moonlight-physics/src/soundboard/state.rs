@@ -82,12 +82,7 @@ impl<const P: usize, M: AsRef<[Mode<P>]> + AsMut<[Mode<P>]>> BoardState<P, M> {
         if rh == 0.0 {
             return Some(Exchange::default());
         }
-        let board_velocity: f64 = self
-            .modes
-            .as_ref()
-            .iter()
-            .map(|m| m.shape[port] * m.velocity)
-            .sum();
+        let board_velocity: f64 = self.port_velocity_mps(port)?;
         let board_inverse_mass = self.inverse_masses[port];
         let string_velocity = strings.velocity_mps();
         let string_inverse_mass = strings.inverse_mass_per_kg();
@@ -116,6 +111,20 @@ impl<const P: usize, M: AsRef<[Mode<P>]> + AsMut<[Mode<P>]>> BoardState<P, M> {
             loss += self.step_seconds * mode.resistance * mid * mid;
         }
         loss
+    }
+
+    /// Board velocity at the bridge attachment used for reciprocal coupling.
+    pub fn port_velocity_mps(&self, port: usize) -> Option<f64> {
+        if port >= P {
+            return None;
+        }
+        Some(
+            self.modes
+                .as_ref()
+                .iter()
+                .map(|mode| mode.shape[port] * mode.velocity)
+                .sum(),
+        )
     }
 
     pub fn stereo_velocity_mps(&self) -> [f64; 2] {

@@ -251,3 +251,19 @@ Four renders replayed all 14 matched key-down and release events on the playable
 The model's dry second-strike contrast exceeds the recorded one by 47.41 dB using unrounded levels. The dry recording gave 22.63–32.17 dB across ±5 ms window shifts, versus 73.15–73.84 dB for the model. This observation includes the preceding sound floor, release decay, capture space and mechanical timing. At the shortest analyzed inter-onset interval (92 ticks, 95.8 ms), the dry contrasts were 2.43 dB recorded and 7.94 dB modeled. One take per pedal condition and first-attack alignment limit inference about individual hammer reset times.
 
 All 312 shifted contrasts across the 13 restrikes and four pedal settings were verified independently against the recorded PCM24 and rendered float32. [Replay, capture hashes and per-strike results](disklavier-restrikes.zip). Run `python restrikes.py REPEATED_REPORT RAW_SOURCE_DIRECTORY RENDERER PACK OUTPUT` with the #65 registered recordings and the same renderer and pack as above.
+
+### C4 bridge acceleration and stereo decay
+
+The [three measured concert-grand takes](https://github.com/winter-loo/moonlight-piano/blob/b6de1b7/docs/audio/objective-acoustic-reports.md#simultaneous-c4-key-impact-bridge-motion-and-radiated-sound) provide an independent physical observable at the bridge. The probe projects the board's modal velocity onto the struck key's coupling port and takes a first difference at the device rate. Its other two channels are the current digital stereo output. Each modeled C4 stays held for two seconds. Each channel uses its own 0.10–0.25 s level as a reference for the 1.80–2.00 s window.
+
+| Configuration | Bridge acceleration change (dB) | Left change (dB) | Right change (dB) |
+| --- | ---: | ---: | ---: |
+| Three real C4 takes | −21.92 to −21.06 | −24.43 to −24.29 | −26.83 to −26.77 |
+| Current pack | −49.65 | −35.42 | −35.41 |
+| Double all soundboard modal decay times | −39.22 | −35.43 | −35.42 |
+| Double only C4 intrinsic string decay time | −36.82 | −26.11 | −26.11 |
+| Double both | −29.02 | −26.12 | −26.11 |
+
+The modeled rows show MIDI velocity 80 at 44.1 kHz. All four configurations were also run at velocities 24 and 120 and at 48 kHz. Changing the board alone moved the bridge response by 10.43 dB while changing each stereo result by less than 0.01 dB at velocity 80. Lengthening C4 string decay affected both. The three real keyboard impacts have known key-bottom force, with no matching hammer speed, release timing or digital pressure calibration. These are comparisons of windowed decay, and the control settings remain experiments.
+
+[All 24 capture hashes, measured windows and reproduction scripts](bridge-decay-controls.zip). Build `cargo build --release -p moonlight-dsp --example bridge_decay`. Use the native release example as `PROBE` in `python bridge_decay.py RECORDED_REPORT PROBE PACK OUTPUT` and `python bridge_controls.py RECORDED_REPORT PROBE PACK OUTPUT`. The probe writes little-endian float64 triples in board-velocity (m/s), digital-left, digital-right order. All 144 channel RMS levels were recomputed from the source buffers.

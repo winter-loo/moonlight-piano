@@ -500,6 +500,11 @@ impl<const P: usize> KeyboardEngine<P> {
         Some((action.damper_lift, action.diagnostics))
     }
 
+    pub fn board_port_velocity_mps(&self, note: u8) -> Option<f64> {
+        let port = usize::from(note.checked_sub(self.first_note)?);
+        self.board.as_ref()?.model.port_velocity_mps(port)
+    }
+
     pub fn board_mode_energies(&self) -> Option<impl ExactSizeIterator<Item = f64> + '_> {
         Some(self.board.as_ref()?.model.mode_energies_j())
     }
