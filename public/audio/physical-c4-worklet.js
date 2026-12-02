@@ -58,8 +58,14 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
         const ptr = this.exports.moonlight_board_snapshot_ptr();
         if (!ptr) return;
         const count = this.eventView.getFloat64(ptr, true);
+        const key = this.exports.moonlight_key_snapshot_ptr(72);
+        if (!key) return;
         const modes = Array.from(new Float64Array(this.memory.buffer, ptr + 32, count));
-        this.port.postMessage({ type: "board", energy: this.eventView.getFloat64(ptr + 8, true),
+        this.port.postMessage({ type: "board", frame: currentFrame,
+          receiverEnergy: this.eventView.getFloat64(key, true),
+          receiverLift: this.eventView.getFloat64(key + 8, true),
+          receiverHammerInput: this.eventView.getFloat64(key + 16, true),
+          energy: this.eventView.getFloat64(ptr + 8, true),
           active: this.eventView.getFloat64(ptr + 16, true), balance: this.eventView.getFloat64(ptr + 24, true), modes });
       }
       else if (message.type === "reset") {
@@ -111,7 +117,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
     }
     if (this.queueLength >= this.queueCapacity) {
       this.overflowEvents += 1;
-      if (kind === 1) return;
+      if (kind === 1 || kind === 7) return;
       // Never lose a release or reset: silence the instrument at the next
       // quantum when the host has filled the queue with unbounded future work.
       this.sourceIds.fill(null);
@@ -160,7 +166,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       let frame = this.frames[consumed];
       if (frame < blockStart) {
         this.lateEvents += 1;
-        if (this.kinds[consumed] === 1 && !this.immediate[consumed]) {
+        if ((this.kinds[consumed] === 1 || this.kinds[consumed] === 7) && !this.immediate[consumed]) {
           consumed += 1;
           continue;
         }
@@ -173,7 +179,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       if ((this.basic || this.octave) && kind === 3) {
         this.heldSourceIds.fill(null);
         this.pressed.fill(0);
-      } else if ((this.basic || this.octave) && (kind === 1 || kind === 2) && sourceId !== null) {
+      } else if ((this.basic || this.octave) && (kind === 1 || kind === 2 || kind === 7) && sourceId !== null) {
         let held = -1;
         let available = -1;
         for (let slot = 0; slot < this.sourceCapacity; slot += 1) {
@@ -183,7 +189,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
           }
           if (available < 0 && this.heldSourceIds[slot] === null) available = slot;
         }
-        if (kind === 1) {
+        if (kind === 1 || kind === 7) {
           if (held >= 0 || available < 0) {
             if (held < 0) this.overflowEvents += 1;
             consumed += 1;

@@ -117,16 +117,26 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
   await page.getByRole("button", { name: "C 大三和弦", exact: true }).click();
   await page.waitForFunction(() => {
     const field = Array.from(document.querySelectorAll("dt")).find(node => node.textContent === "音板储能");
-    return Number.parseFloat(field?.nextElementSibling?.textContent) > 0 && document.querySelectorAll("meter").length === 9;
+    return Number.parseFloat(field?.nextElementSibling?.textContent) > 0 && document.querySelectorAll("meter").length === 10;
   });
-  assert.equal(await value("振动模态").innerText(), "9 / 9");
+  assert.equal(await value("振动模态").innerText(), "10 / 10");
   await page.getByRole("button", {name: "同一和弦 · 断开琴桥"}).click();
-  await waitValue("振动模态", "0 / 9");
+  await waitValue("振动模态", "0 / 10");
   await waitValue("活动 voice", "6");
   await page.getByRole("button", {name: "同一和弦 · 接通琴桥"}).click();
-  await waitValue("振动模态", "9 / 9");
+  await waitValue("振动模态", "10 / 10");
   assert.equal(await value("queue overflow").innerText(), "0");
 
+  await page.getByRole("button", { name: "静默按住 C5" }).click();
+  await waitValue("C5 制音器抬升", "100%");
+  await page.waitForFunction(() => {
+    const field = Array.from(document.querySelectorAll("dt")).find(node => node.textContent === "C5 琴弦储能");
+    return Number.parseFloat(field?.nextElementSibling?.textContent) > 0;
+  });
+  assert.equal(await value("C5 琴槌输入").innerText(), "0.000e+0 J");
+  await page.getByRole("button", { name: "半踏板共鸣" }).click();
+  await waitValue("C5 制音器抬升", "50%");
+  assert.ok(Number(await value("共鸣观测帧").innerText()) > 0);
   // Switching back preserves the accepted default engine's controls.
   await engineSelector.selectOption("basic-piano");
   await waitValue("就绪", "是");

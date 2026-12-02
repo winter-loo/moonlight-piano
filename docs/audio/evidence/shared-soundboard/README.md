@@ -1,6 +1,6 @@
 # Shared octave soundboard
 
-The C4–C5 prototype uses 33 strings and nine shared board modes. The pack specifies mode frequencies, decay times, masses, 13 bridge input positions and two velocity pickup shapes. Each bridge exchanges equal and opposite impulses between its string group and the board. A previously unstruck key can receive energy. The fixture uses independent synthetic parameters. Model order selection and measured radiation are tracked by #23 and #17.
+The #11 C4–C5 measurements below used 33 strings and nine shared board modes. The #12 [resonance study](../octave-resonance/README.md) adds a tenth mode. The pack specifies mode frequencies, decay times, masses, 13 bridge input positions and two velocity pickup shapes. Each bridge exchanges equal and opposite impulses between its string group and the board. A previously unstruck key can receive energy. The fixture uses independent synthetic parameters. Model order selection and measured radiation are tracked by #23 and #17.
 
 ## Hearing and reproducing the comparison
 

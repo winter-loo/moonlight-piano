@@ -149,6 +149,7 @@ pub struct HammerDiagnostics {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PianoEventKind {
+    SilentKeyDown { note: u8 },
     NoteOn { note: u8, velocity: f32 },
     NoteOff { note: u8, release_velocity: f32 },
     Sustain { position: f32 },
@@ -318,6 +319,13 @@ pub fn process_frames<I: RenderInstrument, T>(
 impl KeyAction {
     pub fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError> {
         let (note, velocity) = match event.kind {
+            PianoEventKind::SilentKeyDown { note } => {
+                return if note == self.note {
+                    Ok(())
+                } else {
+                    Err(RenderError::UnsupportedNote(note))
+                }
+            }
             PianoEventKind::NoteOn { note, velocity } => (note, velocity),
             PianoEventKind::NoteOff {
                 note,
@@ -346,6 +354,9 @@ impl KeyAction {
 
     pub fn apply_event(&mut self, event: PianoEvent, string_position: f64) {
         match event.kind {
+            PianoEventKind::SilentKeyDown { .. } => {
+                self.key_down = true;
+            }
             PianoEventKind::NoteOn { velocity, .. } => {
                 self.strike(f64::from(velocity).clamp(0.0, 1.0), string_position);
             }
@@ -750,7 +761,9 @@ impl KeyboardState {
 impl RenderInstrument for KeyboardState {
     fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError> {
         let key = match event.kind {
-            PianoEventKind::NoteOn { note, .. } | PianoEventKind::NoteOff { note, .. } => self
+            PianoEventKind::SilentKeyDown { note }
+            | PianoEventKind::NoteOn { note, .. }
+            | PianoEventKind::NoteOff { note, .. } => self
                 .index(note)
                 .and_then(|i| self.keys.get(i))
                 .ok_or(RenderError::UnsupportedNote(note))?,
@@ -760,7 +773,9 @@ impl RenderInstrument for KeyboardState {
     }
     fn apply_event(&mut self, event: PianoEvent) {
         match event.kind {
-            PianoEventKind::NoteOn { note, .. } | PianoEventKind::NoteOff { note, .. } => {
+            PianoEventKind::SilentKeyDown { note }
+            | PianoEventKind::NoteOn { note, .. }
+            | PianoEventKind::NoteOff { note, .. } => {
                 if let Some(index) = self.index(note) {
                     self.keys[index].apply_event(event);
                     self.sounded[index] |= self.keys[index].action.hammer_active;

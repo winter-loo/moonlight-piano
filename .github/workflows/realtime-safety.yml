@@ -45,6 +45,8 @@ jobs:
           python3 scripts/check-realtime-report.py work/realtime/octave.json
           cargo run --release -p moonlight-bench -- --mode smoke --scene board-octave-chords-v1 --blocks 2048 --device-id github-hosted --output work/realtime/board.json --trace work/realtime/board.csv
           python3 scripts/check-realtime-report.py work/realtime/board.json
+          cargo run --release -p moonlight-bench -- --mode smoke --scene octave-resonance-pedals-v1 --blocks 2048 --device-id github-hosted --output work/realtime/resonance.json --trace work/realtime/resonance.csv
+          python3 scripts/check-realtime-report.py work/realtime/resonance.json
       - name: Validation must not rewrite tracked source
         run: |
           git diff --exit-code
@@ -58,6 +60,8 @@ jobs:
             work/realtime/octave.json
             work/realtime/board.json
             work/realtime/board.csv
+            work/realtime/resonance.json
+            work/realtime/resonance.csv
             work/realtime/undefined-symbols.txt
             work/realtime/defined-symbols.txt
           if-no-files-found: error

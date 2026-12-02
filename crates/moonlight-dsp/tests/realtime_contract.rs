@@ -211,7 +211,7 @@ fn octave_polyphony_controls_and_rejected_batches_are_allocation_free() {
         (
             include_str!("../../../fixtures/physical-octave/board-octave.mlpiano"),
             33,
-            537,
+            538,
         ),
     ] {
         let pack = moonlight_model::parse_rigid_octave(model, 48_000).unwrap();

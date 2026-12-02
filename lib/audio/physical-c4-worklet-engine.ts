@@ -144,7 +144,8 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
 
     for (const event of batch) {
       validateSoundEngineEvent(event);
-      if (event.type === "note-on" || event.type === "note-off") {
+      if (event.type === "note-on" || event.type === "note-off" || event.type === "silent-key-down") {
+        if (event.type === "silent-key-down" && this.mode !== "board") throw new Error("Silent key depression requires the shared-board octave.");
         if (this.mode === "c4" && event.note !== 60) throw new RangeError("The physical tracer currently supports C4 (MIDI 60) only.");
         if ((this.mode === "board" || this.mode === "octave" || this.mode === "unison") && (event.note < 60 || event.note > 72)) throw new RangeError("The physical octave supports MIDI 60–72.");
         if (this.mode === "basic" && (event.note < 21 || event.note > 108)) throw new RangeError("The basic piano supports MIDI 21–108.");
@@ -171,14 +172,14 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
         if (this.mode === "basic") this.sustain = event.position >= 0.5 ? 1 : 0;
         continue;
       }
-      if (event.type !== "note-on" && event.type !== "note-off") continue;
+      if (event.type !== "note-on" && event.type !== "note-off" && event.type !== "silent-key-down") continue;
       node.port.postMessage({
         type: "event",
         frame,
-        kind: event.type === "note-on" ? 1 : 2,
+        kind: event.type === "silent-key-down" ? 7 : event.type === "note-on" ? 1 : 2,
         note: event.note,
         sourceId: event.sourceId,
-        value: event.type === "note-on" ? event.velocity : event.releaseVelocity,
+        value: event.type === "silent-key-down" ? 0 : event.type === "note-on" ? event.velocity : event.releaseVelocity,
         immediate,
       });
     }

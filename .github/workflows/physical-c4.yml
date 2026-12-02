@@ -16,6 +16,7 @@ on:
       - "scripts/review-unison.py"
       - "scripts/review-soundboard.py"
       - "lib/audio/unison-comparison.json"
+      - "lib/audio/resonance-gestures.json"
       - "fixtures/physical-octave/**"
       - "tools/acoustics/analysis.py"
       - "tools/acoustics/requirements.txt"
@@ -33,6 +34,7 @@ on:
       - "scripts/review-unison.py"
       - "scripts/review-soundboard.py"
       - "lib/audio/unison-comparison.json"
+      - "lib/audio/resonance-gestures.json"
       - "fixtures/physical-octave/**"
       - "tools/acoustics/analysis.py"
       - "tools/acoustics/requirements.txt"
@@ -101,6 +103,8 @@ jobs:
         with:
           name: physical-c4-${{ github.sha }}
           path: |
+            work/board-review/resonance-review.json
+            work/board-review/resonance/48000/*/octave-reference.wav
             work/board-review/board-review.json
             work/board-review/48000/*/octave-reference.wav
             work/octave-review/octave-review.json
