@@ -207,7 +207,7 @@ function validateOrigin(origin, prefix, errors) {
   }
   if (origin?.canonicalUrl && !origin.canonicalUrl.startsWith("https://")) errors.push(`${prefix}: canonicalUrl must use HTTPS`);
   if (origin?.distributionDoi !== undefined) {
-    const zenodo = origin.distributionDoi === DISKLAVIER_DOI;
+    const zenodo = ZENODO_DEPOSITS.has(origin.distributionDoi);
     const known = zenodo ? origin.distributionRepository === "Zenodo" :
       origin.distributionRepository === "Princeton Data Commons" && PRINCETON_DEPOSITS.has(origin.distributionDoi);
     if (!known ||
@@ -641,8 +641,16 @@ const PRINCETON_DEPOSITS = new Map([
   ["10.34770/5d16-w750", "https://g-ef94ef.f0ad1.36fe.data.globus.org/10.34770/5d16-w750/389/"],
 ]);
 
-const DISKLAVIER_DOI = "10.5281/zenodo.3242149";
-const DISKLAVIER_RECORD = "https://zenodo.org/records/3242149/";
+const ZENODO_DEPOSITS = new Map([
+  ["10.5281/zenodo.3242149", {
+    root: "https://zenodo.org/records/3242149/",
+    file: /^files\/(?:isolated-note_(?:no-pedal|pedal)|repeated-note_(?:no-pedal|anticipatory-pedal))\.(mid|aif)(?:\?bytes=\d+-\d+)?$/,
+  }],
+  ["10.5281/zenodo.3271370", {
+    root: "https://zenodo.org/records/3271370/",
+    file: /^files\/Data\.zip\?bytes=\d+-\d+$/,
+  }],
+]);
 
 function distributionIdentity(origin) {
   return origin.distributionDoi ? { distributionDoi: origin.distributionDoi } : { distributionCommit: origin.distributionCommit };
@@ -651,11 +659,12 @@ function distributionIdentity(origin) {
 function validatePinnedAssetUrl(value, origin = {}) {
   const { distributionRepository: repository, distributionCommit: commit, canonicalUrl, distributionDoi } = origin ?? {};
   if (distributionDoi !== undefined) {
-    if (distributionDoi === DISKLAVIER_DOI) {
-      if (value === DISKLAVIER_RECORD + "export/datacite-xml") return null;
-      if (typeof value === "string" && value.startsWith(DISKLAVIER_RECORD) &&
-          /^files\/(?:isolated-note_(?:no-pedal|pedal)|repeated-note_(?:no-pedal|anticipatory-pedal))\.(mid|aif)(?:\?bytes=\d+-\d+)?$/.test(value.slice(DISKLAVIER_RECORD.length))) return null;
-      return "URL must identify a reviewed performance file or license record in the reviewed Disklavier deposit";
+    const deposit = ZENODO_DEPOSITS.get(distributionDoi);
+    if (deposit) {
+      if (value === deposit.root + "export/datacite-xml") return null;
+      if (typeof value === "string" && value.startsWith(deposit.root) &&
+          deposit.file.test(value.slice(deposit.root.length))) return null;
+      return "URL must identify a reviewed file or license record in the declared Zenodo deposit";
     }
     const root = PRINCETON_DEPOSITS.get(distributionDoi);
     if (!root || typeof value !== "string" || !value.startsWith(root) ||

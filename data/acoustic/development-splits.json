@@ -38,7 +38,13 @@
       "qmul-disklavier-repetitions:repeat-wet-header",
       "qmul-disklavier-repetitions:repeat-c4-v96-cc127",
       "qmul-disklavier-repetitions:repeat-c4-v96-cc96",
-      "qmul-disklavier-repetitions:repeat-c4-v96-cc64"
+      "qmul-disklavier-repetitions:repeat-c4-v96-cc64",
+      "plath-concert-grand-c4:c4-0000-csv",
+      "plath-concert-grand-c4:c4-0000-txt",
+      "plath-concert-grand-c4:c4-0001-csv",
+      "plath-concert-grand-c4:c4-0001-txt",
+      "plath-concert-grand-c4:c4-0002-csv",
+      "plath-concert-grand-c4:c4-0002-txt"
     ],
     "developmentValidation": [],
     "crossPianoValidation": [

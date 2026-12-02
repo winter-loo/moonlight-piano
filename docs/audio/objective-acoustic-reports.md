@@ -396,3 +396,17 @@ python -m tools.acoustics.disklavier_repetitions
 ```
 
 The JSON lists the original 15 MIDI attack and release pairs, aligned frames, source byte hashes, levels and window shifts. All four audio excerpts together occupy 8.47 MB.
+
+## Simultaneous C4 key impact, bridge motion and radiated sound
+
+Niko Plath recorded the key/key-bed impact force, acceleration normal to the soundboard at the bridge, and left/right sound pressures at the player-position dummy head on one 50 kHz acquisition clock in an anechoic chamber. The registry contains key 40 (C4), takes M0000–M0002 from the initial PROD07 session. Each take has 262,144 frames. The selected CSVs and instrument headers occupy 15.8 MB of the 4.61 GB archive. All three takes are calibration material. [Original deposit and CC BY 4.0 license](https://doi.org/10.5281/zenodo.3271370)
+
+| Take | Peak absolute key impact (N) | Bridge acceleration change (dB) | Left ear pressure change (dB) | Right ear pressure change (dB) |
+| --- | ---: | ---: | ---: | ---: |
+| M0000 | 24.67 | −21.92 | −24.43 | −26.77 |
+| M0001 | 18.80 | −21.37 | −24.29 | −26.82 |
+| M0002 | 17.26 | −21.06 | −24.43 | −26.83 |
+
+Changes compare RMS levels at 1.80–2.00 s with 0.10–0.25 s on the source trigger clock. Peak absolute force uses ±30 ms around that trigger. The report also retains the background window at −0.27 to −0.15 s and all channel levels in physical units. Across these takes the bridge and ear channels have measurably different decay. The force transducer measures key/key-bed impact. Hammer velocity, string contact force, pedal travel and an audience-position microphone remain unmeasured in these records.
+
+Run `node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-c4`, then `python -m tools.acoustics.plath`. CI publishes `reference-plath-c4.json` with the per-take data and input hashes.
