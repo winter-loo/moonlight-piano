@@ -1,0 +1,242 @@
+{
+  "version": 1,
+  "midiFormat": 0,
+  "ticksPerQuarter": 500,
+  "tempoUsPerQuarter": 500000,
+  "channel": 1,
+  "velocityScale": "MIDI 1.0",
+  "files": [
+    {
+      "file": "gain-anchor.mid",
+      "behavior": "fixed-level calibration",
+      "sha256": "3c8242fa525729c4ac6131d1908994d1ef225b44c6dd7d0c38f0b80c1c702efd",
+      "durationMs": 13300,
+      "events": 17,
+      "sections": []
+    },
+    {
+      "file": "touch.mid",
+      "behavior": "touch-dependent tone",
+      "sha256": "5a88411710c097bb44946ff32774ac6f0c85b7b96d5327de1e834e79f9ad9dd9",
+      "durationMs": 41000,
+      "events": 55,
+      "sections": [
+        {
+          "startMs": 1000,
+          "label": "MIDI 36, ascending velocity"
+        },
+        {
+          "startMs": 13600,
+          "label": "MIDI 60, ascending velocity"
+        },
+        {
+          "startMs": 26200,
+          "label": "MIDI 84, ascending velocity"
+        }
+      ]
+    },
+    {
+      "file": "decay.mid",
+      "behavior": "long-note decay",
+      "sha256": "456424eee40d97c66f2b42df79eb1e834794f24ed91b92ffb7e3c0747bc35786",
+      "durationMs": 82000,
+      "events": 7,
+      "sections": [
+        {
+          "startMs": 1000,
+          "label": "MIDI 21, 22 s key hold"
+        },
+        {
+          "startMs": 29000,
+          "label": "MIDI 60, 22 s key hold"
+        },
+        {
+          "startMs": 57000,
+          "label": "MIDI 96, 22 s key hold"
+        }
+      ]
+    },
+    {
+      "file": "unison.mid",
+      "behavior": "unison beating",
+      "sha256": "a857645dd647c8eb37fca0b8c2ada5c3c9c0f702cc846d06ba64603c9a54043f",
+      "durationMs": 54000,
+      "events": 7,
+      "sections": [
+        {
+          "startMs": 1000,
+          "label": "MIDI 57, 14 s key hold"
+        },
+        {
+          "startMs": 19000,
+          "label": "MIDI 69, 14 s key hold"
+        },
+        {
+          "startMs": 37000,
+          "label": "MIDI 76, 14 s key hold"
+        }
+      ]
+    },
+    {
+      "file": "repetition.mid",
+      "behavior": "repetition",
+      "sha256": "5593f39e45d7606b43e4ff30ed62d14ac40a977d0d35a7fec356b8261aac86b1",
+      "durationMs": 19122,
+      "events": 65,
+      "sections": [
+        {
+          "startMs": 1000,
+          "label": "8 C4 attacks, 500 ms apart"
+        },
+        {
+          "startMs": 7500,
+          "label": "8 C4 attacks, 250 ms apart"
+        },
+        {
+          "startMs": 12000,
+          "label": "8 C4 attacks, 125 ms apart"
+        },
+        {
+          "startMs": 15500,
+          "label": "8 C4 attacks, 83 ms apart"
+        }
+      ]
+    },
+    {
+      "file": "pedal.mid",
+      "behavior": "half-pedal and repedal",
+      "sha256": "690398818488cc86f52cfa90934eec8c50d204f72b7cbe26c94beee1f4b990fd",
+      "durationMs": 77054,
+      "events": 3881,
+      "sections": [
+        {
+          "startMs": 1000,
+          "label": "(60,), depth 0"
+        },
+        {
+          "startMs": 5500,
+          "label": "(60,), depth 32"
+        },
+        {
+          "startMs": 10000,
+          "label": "(60,), depth 64"
+        },
+        {
+          "startMs": 14500,
+          "label": "(60,), depth 96"
+        },
+        {
+          "startMs": 19000,
+          "label": "(60,), depth 127"
+        },
+        {
+          "startMs": 23500,
+          "label": "(60,), stay up"
+        },
+        {
+          "startMs": 28500,
+          "label": "(60,), recapture after 40 ms"
+        },
+        {
+          "startMs": 33500,
+          "label": "(60,), recapture after 160 ms"
+        },
+        {
+          "startMs": 38500,
+          "label": "(48, 55, 64), depth 0"
+        },
+        {
+          "startMs": 43000,
+          "label": "(48, 55, 64), depth 32"
+        },
+        {
+          "startMs": 47500,
+          "label": "(48, 55, 64), depth 64"
+        },
+        {
+          "startMs": 52000,
+          "label": "(48, 55, 64), depth 96"
+        },
+        {
+          "startMs": 56500,
+          "label": "(48, 55, 64), depth 127"
+        },
+        {
+          "startMs": 61000,
+          "label": "(48, 55, 64), stay up"
+        },
+        {
+          "startMs": 66000,
+          "label": "(48, 55, 64), recapture after 40 ms"
+        },
+        {
+          "startMs": 71000,
+          "label": "(48, 55, 64), recapture after 160 ms"
+        }
+      ]
+    },
+    {
+      "file": "resonance-struck-only.mid",
+      "behavior": "sympathetic resonance",
+      "sha256": "9026c72e4d9d8d04bab506b7011efe8973b8b24cf2826f48c5aa13fa6e12c26b",
+      "durationMs": 26000,
+      "events": 7,
+      "sections": [
+        {
+          "startMs": 1000,
+          "label": "exciter 48, receiver 60"
+        },
+        {
+          "startMs": 9000,
+          "label": "exciter 60, receiver 72"
+        },
+        {
+          "startMs": 17000,
+          "label": "exciter 55, receiver 74"
+        }
+      ]
+    },
+    {
+      "file": "resonance-receiver-only.mid",
+      "behavior": "sympathetic resonance",
+      "sha256": "c784474c314d7f8a6d9a4fe9f107bb1496768a5924a1ba2899ddc59e7a4fa272",
+      "durationMs": 26000,
+      "events": 7,
+      "sections": [
+        {
+          "startMs": 1000,
+          "label": "exciter 48, receiver 60"
+        },
+        {
+          "startMs": 9000,
+          "label": "exciter 60, receiver 72"
+        },
+        {
+          "startMs": 17000,
+          "label": "exciter 55, receiver 74"
+        }
+      ]
+    },
+    {
+      "file": "resonance-receiver-and-strike.mid",
+      "behavior": "sympathetic resonance",
+      "sha256": "0445b3c575266f20b81dbf98b1b1e5bf7f729344a17691394dcb14b2da9e7d7b",
+      "durationMs": 26000,
+      "events": 13,
+      "sections": [
+        {
+          "startMs": 1000,
+          "label": "exciter 48, receiver 60"
+        },
+        {
+          "startMs": 9000,
+          "label": "exciter 60, receiver 72"
+        },
+        {
+          "startMs": 17000,
+          "label": "exciter 55, receiver 74"
+        }
+      ]
+    }
+  ]
+}

@@ -34,10 +34,16 @@ def validate(report):
     keys = {(case['sampleRateHz'], case['blockFrames']) for case in cases}
     if keys != MATRIX:
         raise ValueError('matrix incomplete or duplicated')
+    tracing = report.get('threadCycleTrace', False)
+    trace_bytes = report.get('cycleTraceBufferBytes', 0)
+    if type(tracing) is not bool or type(trace_bytes) is not int or (tracing and report['os'] != 'windows'):
+        raise ValueError('invalid thread cycle trace metadata')
     for case in cases:
         for key in ('observations', 'stateBytes', 'outputBytes', 'measurementBufferBytes', 'configuredModes'):
             if type(case.get(key)) is not int or case[key] <= 0:
                 raise ValueError(f'invalid {key}')
+        if trace_bytes != (case['observations'] * 8 if tracing else 0):
+            raise ValueError('thread cycle trace memory mismatch')
         if case['outputBytes'] != case['blockFrames'] * (8 if report['scene'] in ('board-octave-chords-v1', 'octave-resonance-pedals-v1', 'full-keyboard-pedals-v1') else 4):
             raise ValueError('output memory mismatch')
         if case['measurementBufferBytes'] != case['observations']*8:
@@ -70,6 +76,8 @@ def compare(candidate, baseline):
     validate(baseline)
     if candidate['mode'] != 'dedicated' or baseline['mode'] != 'dedicated':
         raise ValueError('hosted smoke observations are not release baselines')
+    if candidate.get('threadCycleTrace', False) != baseline.get('threadCycleTrace', False):
+        raise ValueError('thread cycle instrumentation changed; baselines are incomparable')
     if any(candidate[key] != baseline[key] for key in IDENTITY):
         raise ValueError('hardware/toolchain/scene changed; baselines are incomparable')
     enforce_budget(candidate)
