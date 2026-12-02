@@ -22,7 +22,7 @@ EAR_LAG_LIMIT = .002
 COLUMNS = "Time [s];Kistler 9722A500 [N];PCB 352C23 [m/s^2];HSU 3.2 left [Pa];HSU 3.2 right [Pa]"
 
 
-def measure_take(take, paths):
+def read_take(take, paths):
     stem = f"D1_PROD07_40__0000_M{take}"
     header = read_member(paths[f"c4-{take}-txt"], stem+".txt", 8192).decode("utf8")
     if any(value not in header for value in ("50.0 kHz", "262144 [4 channels each]", "286.72 ms",
@@ -36,6 +36,11 @@ def measure_take(take, paths):
     if (data.shape != (262144, 5) or not np.isfinite(data).all()
             or not np.allclose(data[:, 0], expected, rtol=0, atol=1e-9)):
         raise ValueError("inconsistent samples or time grid")
+    return data
+
+
+def measure_take(take, paths):
+    data = read_take(take, paths)
     times = data[:, 0]
     means = {}
     for name, (start, stop) in WINDOWS.items():
