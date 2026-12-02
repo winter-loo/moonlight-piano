@@ -312,6 +312,108 @@
         "Published loudness layer 8 of 16. Actual MIDI velocity, hammer speed, key release and pedal state are unknown.",
         "Original setup used 18 channels. The edited files lack original take IDs, common-clock attack offsets and calibrated gain."
       ]
+    },
+    {
+      "id": "vcsl-knight-upright-a0-v1",
+      "assetReference": "vcsl-knight-upright:a0-v1",
+      "conditions": {
+        "note": 21,
+        "velocity": null,
+        "velocityLayer": 1,
+        "pedal": null,
+        "microphone": null,
+        "instrument": "Knight upright piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Player_vl1_rr1_A-1.wav is distributed as sustain layer 1 of two, round robin 1. Exact strike speed, MIDI velocity and capture gain are unknown.",
+        "No synchronized pedal, key-off or microphone geometry is documented for this file."
+      ]
+    },
+    {
+      "id": "vcsl-knight-upright-a0-v2",
+      "assetReference": "vcsl-knight-upright:a0-v2",
+      "conditions": {
+        "note": 21,
+        "velocity": null,
+        "velocityLayer": 2,
+        "pedal": null,
+        "microphone": null,
+        "instrument": "Knight upright piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Player_vl2_rr1_A-1.wav is distributed as sustain layer 2 of two, round robin 1. Exact strike speed, MIDI velocity and capture gain are unknown.",
+        "No synchronized pedal, key-off or microphone geometry is documented for this file."
+      ]
+    },
+    {
+      "id": "vcsl-knight-upright-a4-v1",
+      "assetReference": "vcsl-knight-upright:a4-v1",
+      "conditions": {
+        "note": 69,
+        "velocity": null,
+        "velocityLayer": 1,
+        "pedal": null,
+        "microphone": null,
+        "instrument": "Knight upright piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Player_vl1_rr1_A3.wav is distributed as sustain layer 1 of two, round robin 1. Exact strike speed, MIDI velocity and capture gain are unknown.",
+        "No synchronized pedal, key-off or microphone geometry is documented for this file."
+      ]
+    },
+    {
+      "id": "vcsl-knight-upright-a4-v2",
+      "assetReference": "vcsl-knight-upright:a4-v2",
+      "conditions": {
+        "note": 69,
+        "velocity": null,
+        "velocityLayer": 2,
+        "pedal": null,
+        "microphone": null,
+        "instrument": "Knight upright piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Player_vl2_rr1_A3.wav is distributed as sustain layer 2 of two, round robin 1. Exact strike speed, MIDI velocity and capture gain are unknown.",
+        "No synchronized pedal, key-off or microphone geometry is documented for this file."
+      ]
+    },
+    {
+      "id": "vcsl-knight-upright-a7-v1",
+      "assetReference": "vcsl-knight-upright:a7-v1",
+      "conditions": {
+        "note": 105,
+        "velocity": null,
+        "velocityLayer": 1,
+        "pedal": null,
+        "microphone": null,
+        "instrument": "Knight upright piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Player_vl1_rr1_A6.wav is distributed as sustain layer 1 of two, round robin 1. Exact strike speed, MIDI velocity and capture gain are unknown.",
+        "No synchronized pedal, key-off or microphone geometry is documented for this file."
+      ]
+    },
+    {
+      "id": "vcsl-knight-upright-a7-v2",
+      "assetReference": "vcsl-knight-upright:a7-v2",
+      "conditions": {
+        "note": 105,
+        "velocity": null,
+        "velocityLayer": 2,
+        "pedal": null,
+        "microphone": null,
+        "instrument": "Knight upright piano",
+        "noteOffSeconds": null
+      },
+      "limitations": [
+        "Player_vl2_rr1_A6.wav is distributed as sustain layer 2 of two, round robin 1. Exact strike speed, MIDI velocity and capture gain are unknown.",
+        "No synchronized pedal, key-off or microphone geometry is documented for this file."
+      ]
     }
   ]
 }
