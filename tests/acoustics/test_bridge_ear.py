@@ -26,3 +26,15 @@ class BridgeEarTests(unittest.TestCase):
                 self.assertFalse(row["left"]["supported"])
                 self.assertIsNone(row["right"]["phaseRad"])
                 self.assertNotIn("rightMinusLeftDb", row)
+
+    def test_note_selects_the_bass_or_treble_harmonic_grid(self):
+        rate = 48000
+        for ratio in (.25, 4.):
+            frequencies = FREQUENCIES * ratio
+            source = np.cos(2*np.pi*frequencies[0]*np.arange(rate//2)/rate)
+            data = np.column_stack((source, source, -source))
+            for window in bridge_ear_response(data, rate, 0, frequencies):
+                row = window["rows"][0]
+                self.assertEqual(row["hz"], frequencies[0])
+                self.assertTrue(row["right"]["supported"])
+                self.assertAlmostEqual(abs(row["rightMinusLeftPhaseRad"]), np.pi)
