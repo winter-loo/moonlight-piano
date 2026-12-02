@@ -82,7 +82,7 @@ impl<const N: usize> UnisonPartial<N> {
             *axis = Axis {
                 mass,
                 stiffness,
-                resistance,
+                resistance_step: h * resistance,
                 hammer: spec.hammer_weight,
                 bridge: spec.bridge_weight,
                 impulse_velocity_scale: spec.bridge_weight / mass,
@@ -95,6 +95,7 @@ impl<const N: usize> UnisonPartial<N> {
             axes,
             h,
             bridge_factor: 0.0,
+            free_bridge_loss_scale: 0.0,
             contact_compliance: 0.0,
             bridge_resistance: bridge_resistance_ns_per_m,
             position: [0.0; N],

@@ -4,7 +4,7 @@ pub(super) struct Axis {
     pub(super) free_resistance: f64,
     pub(super) mass: f64,
     pub(super) stiffness: f64,
-    pub(super) resistance: f64,
+    pub(super) resistance_step: f64,
     pub(super) hammer: f64,
     pub(super) bridge: f64,
     pub(super) impulse_velocity_scale: f64,
@@ -23,6 +23,7 @@ pub struct UnisonPartial<const N: usize> {
     pub(super) h: f64,
     pub(super) bridge_resistance: f64,
     pub(super) bridge_factor: f64,
+    pub(super) free_bridge_loss_scale: f64,
     pub(super) contact_compliance: f64,
 }
 
@@ -72,8 +73,9 @@ impl<const N: usize> UnisonPartial<N> {
         let mut bridge_admittance = 0.0;
         let mut hammer_response = 0.0;
         for a in &mut self.axes {
-            a.resistance = a.free_resistance + a.mass * rate.clamp(0.0, 1.0e5);
-            let inverse_mass = 1.0 / (a.mass + 0.5 * h * a.resistance + 0.25 * h * h * a.stiffness);
+            let resistance = a.free_resistance + a.mass * rate.clamp(0.0, 1.0e5);
+            a.resistance_step = h * resistance;
+            let inverse_mass = 1.0 / (a.mass + 0.5 * h * resistance + 0.25 * h * h * a.stiffness);
             a.inverse = a.mass * inverse_mass;
             a.position_scale = -0.5 * h * a.stiffness * inverse_mass;
             a.bridge_scale = 0.5 * h * a.bridge * inverse_mass;
@@ -81,8 +83,10 @@ impl<const N: usize> UnisonPartial<N> {
             bridge_admittance += a.bridge * a.bridge_scale;
             hammer_response += a.bridge * a.force_scale;
         }
-        self.bridge_factor =
-            self.bridge_resistance / (1.0 + self.bridge_resistance * bridge_admittance);
+        let load = 1.0 + self.bridge_resistance * bridge_admittance;
+        self.bridge_factor = self.bridge_resistance / load;
+        // Loaded midpoint bridge velocity is the free projection divided by load.
+        self.free_bridge_loss_scale = h * self.bridge_factor / load;
         self.contact_compliance = 0.0;
         for a in &mut self.axes {
             a.force_scale -= a.bridge_scale * self.bridge_factor * hammer_response;
@@ -101,7 +105,6 @@ impl<const N: usize> UnisonPartial<N> {
             projected += a.bridge * *v;
         }
         let force = self.bridge_factor * projected;
-        let mut bridge_velocity = 0.0;
         let mut energy = 0.0;
         let mut loss = 0.0;
         for (i, free) in midpoint.into_iter().enumerate() {
@@ -112,12 +115,11 @@ impl<const N: usize> UnisonPartial<N> {
             energy += 0.5
                 * (a.mass * self.velocity[i] * self.velocity[i]
                     + a.stiffness * self.position[i] * self.position[i]);
-            loss += self.h * a.resistance * v * v;
-            bridge_velocity += a.bridge * v;
+            loss += a.resistance_step * v * v;
         }
         (
             energy,
-            loss + self.h * self.bridge_resistance * bridge_velocity * bridge_velocity,
+            loss + self.free_bridge_loss_scale * projected * projected,
         )
     }
 
@@ -208,7 +210,7 @@ impl<const N: usize> FreeMotion<'_, N> {
                 * (a.mass * self.partial.velocity[i] * self.partial.velocity[i]
                     + a.stiffness * self.partial.position[i] * self.partial.position[i]);
             work.applied_joules += self.partial.h * a.hammer * hammer_force_n * midpoint;
-            work.string_loss_joules += self.partial.h * a.resistance * midpoint * midpoint;
+            work.string_loss_joules += a.resistance_step * midpoint * midpoint;
             bridge_velocity += a.bridge * midpoint;
         }
         work.bridge_loss_joules =
