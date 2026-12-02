@@ -2,6 +2,8 @@
 
 PR #58 extends the octave's independent modal strings, two transverse coordinates per string, nonlinear hammers and shared reciprocal board. The initial full pack at 377748e has 88 key groups and 221 strings. MIDI 21–32 have one string each, 33–51 have two and 52–108 have three. Fourteen board modes have left and right pickups and 88 separate attachment weights. A key's physical coordinates persist across strikes, releases and pedal changes.
 
+The current development pack incorporates the [bass and midrange decay adjustment](#passive-bass-and-midrange-decay-in-the-development-pack). Earlier sweeps on this page identify their model and sampling conditions.
+
 ## Scale and playing conditions
 
 The [generator](../../../../fixtures/physical-keyboard/generate.py) produces the complete pack deterministically. It interpolates speaking length and steel core diameter across the keyboard. The low bass includes a winding contribution to linear mass which tapers continuously to zero at MIDI 50. For a speaking length L, linear density μ and nominal frequency f, the scale uses T = (2fL)²μ − π²EI/L² and B = π²EI/(TL²), with circular-core flexural rigidity EI. The generator uses half the speaking mass for each transverse modal coordinate. This is an independently authored effective model of winding. Hammer mass, contact stiffness, contact damping, strike position and decay vary with register. Damper strength decreases over MIDI 86–90. From MIDI 90 onward, release leaves the string physically undamped. These engineering parameters have no real-piano calibration.
@@ -279,3 +281,21 @@ In the real Yamaha baby-grand passage the first marked full-pedal release occurs
 A C2 or C4 strike at MIDI velocity 96 is released at velocity 85 before the foot lifts. Each key has three renders: the measured gesture, a foot that stays up after the lift, and a foot held down at its pre-lift value. During the 0.99–1.09 s window of the controlled score, repedalling preserves 8.28 dB more level at C2 and 13.74 dB at C4 than staying up. At 1.25–1.45 s those differences reach 21.57 and 30.25 dB. Absolute measured-gesture levels in the latter window are −91.88 and −97.19 dBFS. The two arms match sample for sample before frame 40,131. All 24 window levels were independently recomputed from the six float exports. This replay measures the model's response to a real foot gesture over a controlled note. The original performance contains a changing passage, and the endpoint mapping does not establish damper travel.
 
 [Source hashes, levels, score construction and replay](continuous-foot-gesture.zip). Run `python gesture_replay.py SOURCE_REPORT RENDERER PACK OUTPUT` with the continuous-pedal source report and float renderer above.
+
+### Passive bass and midrange decay in the development pack
+
+The generator lengthens the strings' intrinsic decay times by factors of 3 at A0 and 2 at C4, smoothly returning to 1 at C7. The two passive port resistance multipliers increase from one third at A0 to 1 at C4. Interpolation uses a cubic smoothstep in log ratio, with zero endpoint slopes. These controls came from the isolated A0 and instrumented C4 measurements above. The independent Princeton Steinway D views were evaluated after fixing the control curve. No physical strike velocity is known for the library layers.
+
+| Held-note comparison | Earlier pack, velocities 24 / 96 (dB) | Current pack, velocities 24 / 96 (dB) | Recorded observations (dB) |
+| --- | ---: | ---: | --- |
+| A0 | −18.58 / −18.82 | −6.70 / −6.85 | Princeton near −8.74, house −8.28. Yamaha C5 and Knight layers −6.3 to −7.9. |
+| C4 | −34.81 / −35.06 | −25.66 / −25.85 | Princeton near −14.58, house −13.34. Yamaha C5 layers −13.5 and −25.4. |
+| A4 | −44.24 / −44.03 | −34.99 / −34.24 | Knight layers −22.3 and −20.1. |
+
+These are stereo levels at 1.80–2.00 s relative to 0.10–0.30 s. The matched Disklavier report uses its original windows and MIDI events. With dry C2 held for two seconds, the late level moved from −20.42 to −8.81 dB against −12.03 dB recorded. C4 moved from −35.45 to −26.98 dB against −18.41 dB recorded. Absolute levels across the four C2 and C4 pedal conditions moved closer to these observations, but the half-minus-full contrast worsened by 0.84 dB at C2 and 0.43 dB at C4. Pedal depth remains a separate calibration problem.
+
+The explicit candidate's two 88-key soft sweeps had maximum adjacent steps of 6.57/6.57 dB at 44.1/48 kHz, compared with 6.51/6.52 dB before this adjustment. The compiled pack's normalized SHA-256 is `b8d940e6eaa30741dd668fb8115d3805a7d47e5769167bdfd50b4fcdb5715f0f`. Regeneration from the full-precision scale instead of editing its serialized text changes 54 numeric entries by at most 6.12e−12 relative. All 14 held renders and 12 Disklavier renders were repeated with the compiled pack. The largest differences between the two packs were below 2e−13 dB for held level changes and 8e−11 dB for Disklavier window levels.
+
+The compiled pack's 88-key burst retained all 221 strings, with no callback allocations or frees, and sampled energy errors below 1e−12 J. The actual WebAssembly full-keyboard entry point produced identical scalar and SIMD128 samples at both sample rates and 64- and 512-frame blocks, matching the native PCM16 reference within half a quantization step.
+
+[Preselected comparisons, independent pickup results, candidate and compiled reports, hashes, and WASM comparison](bass-midrange-decay.zip). Reconstruct the explicit control with `python decay_surface.py BASE_PACK CONTROL_PACK` using d3be09d. The isolated decay and Disklavier archives above contain `compare.py` and `replay.py`. Use the former on the calibration sources and alongside `princeton.py RAW_DIRECTORY OUTPUT_JSON` for the independent views. Use the latter on the registered #64 MIDI and audio report. Run `soft_register.py PROBE CONTROL_PACK OUTPUT` from the repository root to reconstruct the two soft sweeps.

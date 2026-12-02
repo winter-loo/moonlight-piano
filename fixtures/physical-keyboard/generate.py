@@ -24,6 +24,12 @@ def hammer_mass(note):
     return 0.011 * (0.0038/0.011)**((note-21)/87)
 
 
+def smooth_ratio(note, low_note, high_note, low_ratio, high_ratio):
+    position = min(1.0, max(0.0, (note-low_note)/(high_note-low_note)))
+    blend = position**2 * (3-2*position)
+    return low_ratio * (high_ratio/low_ratio)**blend
+
+
 def model():
     lines = ["MOONLIGHT_PHYSICAL_KEYBOARD_V1", "instrument_id=development-88-v1",
              "output_gain=0.022", "unison_width=1"]
@@ -53,7 +59,11 @@ def model():
             raise ValueError(f"Invalid scale at {note}")
         modal_mass = linear_mass * length / 2
         mass = hammer_mass(note)
-        lines.append(row("string", note, stretch_cents, dispersion, 1.60*0.28**x,
+        # A0 and C4 held-note measurements anchor the passive decay controls.
+        intrinsic_ratio = (smooth_ratio(note, 21, 60, 3, 2) if note <= 60
+                           else smooth_ratio(note, 60, 96, 2, 1))
+        nominal_decay = 1.60 * 0.28**x
+        lines.append(row("string", note, stretch_cents, dispersion, nominal_decay*intrinsic_ratio,
                          0.145-0.045*x, mass, 4.2-0.6*x))
         stiffness = 5e10 * (pitch/261.6256)**1.25
         if note > 84:
@@ -67,7 +77,8 @@ def model():
         lines.append(row("damper", note, min(1.0, max(0.0, (90-note)/4))))
         # Share the fundamental damping budget across the reciprocal ports.
         # Projection scales by 1/count on each course at its common bridge.
-        modal_drag = 2 * math.log(1000) * modal_mass / (6.0 * 1.60 * 0.28**x)
+        port_ratio = smooth_ratio(note, 21, 60, 1/3, 1)
+        modal_drag = port_ratio * 2 * math.log(1000) * modal_mass / (6.0 * nominal_decay)
         unison_ports.append(0.35 * count * modal_drag)
         board_ports.append(0.25 * count * modal_drag)
         for string in range(count):
