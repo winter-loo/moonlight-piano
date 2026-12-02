@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -333,18 +334,7 @@ async function ingestValidatedSource({ source, outputRoot, fetchImpl }) {
     if (asset.expectedBytes > 256 * 1024 * 1024) {
       throw new RegistryError("asset exceeds the 256 MiB ingestion budget", "ASSET_TOO_LARGE");
     }
-    const response = await fetchRegisteredAsset(source.id, asset, fetchImpl);
-    const chunks = [];
-    let byteCount = 0;
-    for await (const chunk of response.body) {
-      byteCount += chunk.length;
-      if (byteCount > asset.expectedBytes) {
-        throw new RegistryError("download exceeds registered byte count", "INTEGRITY_MISMATCH");
-      }
-      chunks.push(chunk);
-    }
-
-    const buffer = Buffer.concat(chunks, byteCount);
+    const buffer = await downloadRegisteredBytes(source.id, asset, fetchImpl);
     verifyAssetBuffer(source.id, asset, buffer);
     const localPath = confinedPath(rawDirectory, asset.fileName);
     await writeOrVerifyFile(localPath, buffer);
@@ -386,7 +376,10 @@ export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
     signal: AbortSignal.timeout(60_000),
   });
   if (!response.ok) {
-    throw new RegistryError(`${sourceId}:${asset.id} download failed with HTTP ${response.status}`, "DOWNLOAD_FAILED");
+    await response.body?.cancel();
+    const error = new RegistryError(`${sourceId}:${asset.id} download failed with HTTP ${response.status}`, "DOWNLOAD_FAILED");
+    error.status = response.status;
+    throw error;
   }
   if (range && (response.status !== 206 || response.headers.get("content-range") !==
       `bytes ${range.start}-${end}/${range.totalBytes}`)) {
@@ -395,6 +388,32 @@ export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
   }
   if (!response.body) throw new RegistryError("download has no body", "DOWNLOAD_FAILED");
   return response;
+}
+
+export async function downloadRegisteredBytes(sourceId, asset, fetchImpl) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetchRegisteredAsset(sourceId, asset, fetchImpl);
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of response.body) {
+        size += chunk.length;
+        if (size > asset.expectedBytes) {
+          throw new RegistryError("download exceeds registered byte count", "INTEGRITY_MISMATCH");
+        }
+        chunks.push(chunk);
+      }
+      return Buffer.concat(chunks, size);
+    } catch (error) {
+      const transient = error.name === "TimeoutError" || [500, 502, 503, 504].includes(error.status);
+      if (!transient) throw error;
+      if (attempt === 3) {
+        throw new RegistryError(`${sourceId}:${asset.id} download failed after ${attempt} attempts (${error.message})`, "DOWNLOAD_FAILED");
+      }
+      console.warn(`${sourceId}:${asset.id} retrying after attempt ${attempt}: ${error.message}`);
+      await delay(1000 * attempt);
+    }
+  }
 }
 
 export function verifyAssetBuffer(sourceId, asset, buffer) {
