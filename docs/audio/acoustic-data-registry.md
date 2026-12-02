@@ -45,6 +45,8 @@ the tool checks the expected size and Git blob SHA-1. The local receipt also
 records SHA-256. A changed byte count, checksum, license, attribution, or use
 policy fails the command.
 
+For an expanded source, ingestion verifies every registered file before writing the current receipt. If the immutable original receipt covers a verified subset, its bytes stay at the original path and the expanded receipt uses the asset-manifest digest in its filename. The provenance report selects the receipt for the registered asset set. This lets prior checkouts and later calibration runs use the same raw-data directory.
+
 The provenance report is written as Markdown and JSON under
 `work/acoustic-data/`; those reports and receipts can be attached to a model-pack
 or release review. Raw audio remains excluded.
