@@ -205,8 +205,8 @@ export function EngineLab() {
     engine.stopAll(at(0));
     engine.dispatch([
       { type: "parameter", parameterId: "board-coupling", value: Number(connected), time: at(0) },
-      ...[60, 64, 67].map((note, i) => ({ type: "note-on" as const, note, velocity: 0.78, time: at(0.1 + 0.05*i) })),
-      ...[60, 64, 67].map(note => ({ type: "note-off" as const, note, releaseVelocity: 0.5, time: at(1.20) })),
+      ...[60, 64, 67].map((note, i) => ({ type: "note-on" as const, sourceId: "board-ab-" + note, note, velocity: 0.78, time: at(0.1 + 0.05*i) })),
+      ...[60, 64, 67].map(note => ({ type: "note-off" as const, sourceId: "board-ab-" + note, note, releaseVelocity: 0.5, time: at(1.20) })),
     ]);
     setPedals({ sustain: 0, sostenuto: 0, unaCorda: 0 });
   }
