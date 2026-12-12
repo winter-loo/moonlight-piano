@@ -1040,3 +1040,24 @@ The [secondary analysis](https://github.com/winter-loo/moonlight-piano/issues/13
 For delayed half pedal, held-minus-early MAE on the damped notes was 1.267 dB. After key release the error in the first held-relative window was 4.145 dB and grew to 15.818 dB before pedal lift. This points to excessive partial contact loss after release. On the model, CC64=96 and 127 had identical levels in all measured windows and shifts, even though none of the 189 complete WAV digests matched. Both commands move beyond this pack's clearance of 0.75. The three delayed velocity-96 controls had mean absolute errors of 9.608 dB at 64 and 0.069 dB at 96 before pedal lift. Undamped variation and the absence of measured displacement limit any inference about the action.
 
 Extract [the secondary archive](pedal-depth.zip) beside the timing files. Run `python depth.py reference-disklavier-timing.json model.json generated-control.mlpiano fresh-depth.json` there. The report retains individual results, timing flags, extremes, and shifts. The archived calculation uses frozen inputs and does not authorize a parameter change.
+
+### Quadratic damper contact trial
+
+The [registered calibration check](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7661848894) used the V2 pack at d32e98c for both arms. The [archive](overlap-trial.zip) contains the one-line change, exact pack, trial plan, replay, unrounded results and scoring code. The renderer applied an extra factor of overlap to the loss rate on dampers with explicit clearance. No source change from this trial ships in the engine.
+
+With a delayed pedal command, compare CC64=64 with 127 after subtracting the held level at each depth. The table gives mean absolute error in dB for all seven damped key and velocity pairs. No selected recording had an attack flag. The two undamped pairs remain separate in the results.
+
+| Window | Shift (ms) | Control | Trial | Worse pairs / 7 |
+| --- | ---: | ---: | ---: | ---: |
+| After key release | −25 | 4.528 | 7.343 | 5 |
+| After key release | 0 | 4.444 | 7.545 | 5 |
+| After key release | +25 | 4.241 | 7.548 | 5 |
+| Before pedal lift | −25 | 13.655 | 6.578 | 2 |
+| Before pedal lift | 0 | 14.497 | 6.075 | 2 |
+| Before pedal lift | +25 | 15.390 | 5.676 | 1 |
+
+The late window improved at all placements. The early window worsened at all three. Across arms, 21 of 27 pre-pedal prefixes differed, all 27 pre-release prefixes differed, and none of the 18 complete CC64=96 or 127 stereo streams matched. These 66 guard failures overlap. Together with the three early errors they reject this trial. Within each arm all nine pre-pedal prefixes agreed across the three future depths. The loss law runs whenever a damper moves through the contact region, including the initial key opening and movement of other dampers on the coupled board. Equal rates at the endpoints cannot ensure equal sound in transit.
+
+Extract this archive beside `reference-disklavier-timing.json` from [the recorded timing analysis at a1aade4](https://github.com/winter-loo/moonlight-piano/blob/a1aade4/docs/audio/evidence/disklavier-timing.zip). Run `python score_overlap.py reference-disklavier-timing.json trial.json rescored.json` with a fresh output name. Exit 1 after writing 54 contrasts and 69 failed checks is expected. The archive SHA-256 is `914071172c5dc7b65dec109f55c4e8904a8d26a1750e2efa508b26092f254fea`.
+
+For a fresh replay, use a clean copy of d32e98c. Run `cargo build --offline --release -p moonlight-offline --bin moonlight-render`, save the executable as `control`, apply `overlap.patch` with Git, rebuild and save as `candidate` (both with the .exe extension on Windows). Place both beside the scripts in a new directory with the patch and pack, leaving archived JSON files separate. Put the a1aade4 analysis tools on `PYTHONPATH`, install their Python dependencies, and run `python overlap_replay.py` followed by the scorer above. The output pins the new executable hashes. The timing shifts share one recording and cannot establish perceptual equivalence.
