@@ -955,3 +955,18 @@ for scene in dense crossing silent; do
 done
 python pair_summary.py .
 ```
+
+### x86-64 specialization
+
+The [second registration](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7659756388) limits paired motion to x86-64. All other targets, including WebAssembly, keep the existing path. The [second archive](x86-paired-partials.zip) contains the complete patch, driver, summaries and 32 native runs. Pairs alternate order. Each native run rendered half a second with the inside XY pair, block size 128 and seed 17. Both rates used the same event frame numbers.
+
+| Rate | Scene | Original median CPU, s | Paired median CPU, s | Median within-pair ratio |
+| ---: | --- | ---: | ---: | ---: |
+| 44,100 | Silent receiver and struck keys | 7.2109 | 6.5938 | 0.8808 |
+| 44,100 | All keys and sustain | 7.6250 | 6.6484 | 0.8716 |
+| 48,000 | Silent receiver and struck keys | 8.6406 | 7.2734 | 0.8658 |
+| 48,000 | All keys and sustain | 9.0234 | 7.7656 | 0.8414 |
+
+All four ratios passed the 0.95 bound. The stereo float WAV and energy CSV matched byte for byte within each rate and scene. The two WebAssembly checks initially differed by 24 bytes when built from different directories. The binaries embed absolute Rust source paths and those lengths also change memory offsets. After rebuilding in the original source directory with a fresh target directory, both files matched the original bytes, including the code and data sections. The summary retains both sets of hashes. Only the paired CPU comparison passed here. The native CPU times remain far above the realtime target.
+
+To repeat use Rust 1.82 release builds at `bb82a42` before and after `native.patch`, preserving the source directory. Keep a copy of the original model. Run `python compare.py REFERENCE_EXE CANDIDATE_EXE MODEL native-44100.json --rate 44100` and repeat with 48000. Save the original Web builds as `reference-scalar.wasm` and `reference-simd.wasm` and the same-path patched builds as `scalar-matched.wasm` and `simd-matched.wasm`. For the directory diagnostic, rebuild in a second location as `scalar.wasm` and `simd.wasm`. In the directory containing the patch, JSON and all six binaries, run `python native_summary.py . .`.
