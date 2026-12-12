@@ -993,3 +993,50 @@ The differential test passed for 13 and 88 ports at both rates, including a shor
 Native measurements use process CPU per 0.5 s render, four alternating pairs. Web measurements use elapsed time in Node per 8,192 frames at 48 kHz after warmup, six alternating pairs. The paired ratio is computed within each pair before taking the median. Native and dense Web ratios had to fall below 0.95. Other ratios could not exceed 1.05. Additional offline renders were running on the shared laptop. This comparison cannot establish device performance.
 
 Extract the [patch, plan, drivers, observations and scorer](board-projection.zip) and run `python score_board.py` there. It writes `score.json` and exits unsuccessfully on the failed timing condition. For fresh measurements, use 30fd205 and Rust 1.82. Build `moonlight-render` and the scalar and SIMD128 WebAssembly modules in release mode before and after applying `board.patch` at the same source path. Run `cargo test --release -p moonlight-physics --lib port_sweep_matches_each_sequential_exchange_and_board_step` on the candidate. Put the binaries named in `builds.json` beside the archived scripts, plan and patch in a fresh directory, without previous result files. Run `python run_board.py PATH_TO_ORIGINAL_PACK` on Windows with Rust 1.82 active and Node 24, followed by the scorer.
+
+## Sustain command timing on the original 88-key model
+
+The [registered test](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7657070627) used the following inputs. The [frozen replay and independent audit](pedal-timing-replay.zip) compare 290058f against the [measured timing grid at a1aade4](https://github.com/winter-loo/moonlight-piano/blob/a1aade4a0f5d8f161e202df92e7b2ecfc99b48d7/docs/audio/evidence/disklavier-timing.zip). These are calibration observations from Beici Liang, [Dataset for Analysing Effects of Piano Pedalling Techniques](https://doi.org/10.5281/zenodo.3242149), 2019, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The archive contains derived measurements, scripts and the development pack. The gain revision on this branch is later than the tested build.
+
+Each contrast subtracts a pedal command 500 ms before the key from a command at the strike or 500 ms later. All three commands precede key release at +1 s. The key stays down during the delayed command, so these data cannot measure repedalling after release. Both model and recording use four fixed windows. For the last three columns we subtract the corresponding early contrast to remove the initial difference. Entries are mean absolute model-minus-recording errors at the central clock in dB. Each row includes 63 pairs, with all flags retained.
+
+| CC64 | Delay (ms) | Flagged | Early level | Held | After key off | Before pedal up |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 0 | 31 | 0.482 | 1.924 | 3.758 | 4.601 |
+| 64 | 500 | 31 | 0.608 | 1.495 | 4.648 | 5.951 |
+| 96 | 0 | 9 | 0.422 | 0.652 | 0.641 | 1.197 |
+| 96 | 500 | 7 | 1.671 | 3.921 | 3.231 | 3.378 |
+| 127 | 0 | 7 | 0.510 | 0.633 | 0.717 | 1.019 |
+| 127 | 500 | 7 | 1.665 | 3.716 | 3.000 | 3.685 |
+
+At full depth the delayed command had very little effect on the model's early-relative level before pedal lift. Across the 51 keys and velocities with dampers the median measured change was −2.826 dB, versus +0.001 dB in the model. The 12 undamped cases also varied in the recording (median +1.231 dB). Differences between takes, excitation, capture and timing can contribute. The data do not isolate an error in damper travel.
+
+In the registered C2/C4/C7 group at velocity 96, delayed full pedal had 2.319 dB mean absolute error in the same window. C4 alone measured −4.533 dB against +0.004 dB predicted. The largest absolute error for this window and command across the full grid was 12.840 dB at MIDI 100, velocity 49. At CC64=64 the synchronous error reached 33.099 dB at MIDI 100, velocity 80, with an off-clock baseline. All 48 suspect or missing recorded onsets and 92 affected contrasts remain in the source and results. The ±25 ms shifts describe sensitivity within a take. They are not independent repetitions or perceptual tolerances.
+
+The replay checked 567 pedal gestures and 63 dry controls, including the final 15 renders resumed from the verified checkpoint. All 189 delayed cases matched their dry PCM prefix bit for bit. The independent calculation reproduced all 9,072 source contrast values exactly and checked 32,976 comparison fields with a maximum difference of 8.89 × 10⁻¹⁶ dB or less. No tuning or release decision follows from the prefix check.
+
+Extract both archives in a fresh directory. From there run the following commands with Python 3.11 or later. The audit verifies the frozen identities and levels without decoding audio again.
+
+```sh
+python score_timing.py reference-disklavier-timing.json model.json generated-control.mlpiano replay_timing.py rescored.json
+python audit_timing.py reference-disklavier-timing.json model.json --comparison rescored.json --out independent.json
+```
+
+For a new render, build `moonlight-render` in release mode at 290058f. Use the Python analysis tools and dependencies from a1aade4 on `PYTHONPATH`. Run `python replay_timing.py PATH_TO_RENDERER generated-control.mlpiano fresh.json --workers 2` and score the new file instead of `model.json`. The independent frozen-run audit requires the archived Windows executable digest. Keep regenerated identities and reports separate. The replay archive SHA-256 is `bc42c68a96baf620d08c0bc9baea229766b59c6dc3196614dcda3125b8669a27`.
+
+### Pedal depth at a fixed command time
+
+The [secondary analysis](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7661825374) reuses this calibration material. It changes the comparison axis to depth. For each observation subtract the held level at 0.65–0.90 s from that at 1.65–1.90 s, then subtract the full-pedal result from the partial-pedal result. This controls for a level difference already present before the key was released. All 378 comparisons are retained, 49 with at least one recorded timing flag. The overlap with the previous analysis precludes treating them as new evidence from another session.
+
+| CC64 | Command relative to strike (ms) | Flagged damped cases / 51 | Damped recorded median (dB) | Model median (dB) | Damped MAE (dB) | Undamped MAE (dB) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | −500 | 29 | −7.188 | −26.080 | 20.244 | 6.946 |
+| 64 | 0 | 1 | −7.688 | −26.080 | 18.003 | 3.393 |
+| 64 | 500 | 0 | −11.459 | −26.080 | 15.818 | 4.259 |
+| 96 | −500 | 12 | −0.001 | 0.000 | 0.271 | 1.926 |
+| 96 | 0 | 1 | +0.035 | 0.000 | 0.312 | 3.558 |
+| 96 | 500 | 0 | −0.036 | 0.000 | 0.415 | 1.632 |
+
+For delayed half pedal, held-minus-early MAE on the damped notes was 1.267 dB. After key release the error in the first held-relative window was 4.145 dB and grew to 15.818 dB before pedal lift. This points to excessive partial contact loss after release. On the model, CC64=96 and 127 had identical levels in all measured windows and shifts, even though none of the 189 complete WAV digests matched. Both commands move beyond this pack's clearance of 0.75. The three delayed velocity-96 controls had mean absolute errors of 9.608 dB at 64 and 0.069 dB at 96 before pedal lift. Undamped variation and the absence of measured displacement limit any inference about the action.
+
+Extract [the secondary archive](pedal-depth.zip) beside the timing files. Run `python depth.py reference-disklavier-timing.json model.json generated-control.mlpiano fresh-depth.json` there. The report retains individual results, timing flags, extremes, and shifts. The archived calculation uses frozen inputs and does not authorize a parameter change.
