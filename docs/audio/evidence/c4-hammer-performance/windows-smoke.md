@@ -116,3 +116,22 @@ To rescore the archive, extract it into a fresh directory and run `python score_
 The final source keeps one serial loop definition. It expands at the original step on Web and in the fallback on x86-64. With the pinned Rust 1.82 toolchain, all 234,464 scalar WASM bytes and 233,928 SIMD128 bytes matched the original db03e01 builds. The optimized Windows x86-64 code sections matched the measured candidate for both the benchmark (276,480 bytes) and sweep (210,432 bytes). The timing observations above belong to the first build. No new deadline pass is inferred from equal code sections.
 
 `binary-equivalence.json` preserves both whole-file and compared-code digests. To check again build the final source under `FINAL`, including the two native release programs under its normal target directory. Save its scalar release module as `FINAL/scalar-final.wasm`. Repeat both original and final WASM builds with `RUSTFLAGS="-C target-feature=+simd128"` and save the modules as `FINAL/simd-baseline.wasm` and `FINAL/simd-final.wasm`. Use the same source path, compiler and profile in each pair. Run `python verify_portable.py TRIAL FINAL new-equivalence.json` with the first comparison’s two build folders under `TRIAL`. The x86-64 unit test independently compares the selected force bits to serial bisection in 38,550 cases across five sample rates and three felt settings.
+
+## Free-motion pickups after hammer contact
+
+The [registered follow-up](https://github.com/winter-loo/moonlight-piano/issues/7#issuecomment-7661424768) kept e0f2ad2 as the control. The trial accumulated the string position and output as each mode finished its fourth substep. It retained the original reduction orders and energy accounting. All 10,400 projection cases, 280 native files, eight timing checksums and twelve Web comparisons matched. The Web module itself changed.
+
+| Hz | Frames | Strike | Second | Following |
+| ---: | ---: | ---: | ---: | ---: |
+| 44,100 | 64 | 0.9739 | 0.9712 | 1.0227 |
+| 44,100 | 128 | 0.9897 | 0.9936 | 1.0028 |
+| 44,100 | 256 | 1.0092 | 1.0376 | 1.0419 |
+| 44,100 | 512 | 0.9995 | 1.0400 | 1.0269 |
+| 48,000 | 64 | 0.8986 | 0.9058 | 0.8298 |
+| 48,000 | 128 | 0.9641 | 1.0003 | 1.0209 |
+| 48,000 | 256 | 0.9843 | 0.9969 | 1.0106 |
+| 48,000 | 512 | 1.0148 | 1.0351 | 1.0356 |
+
+**Keep the existing kernel.** Only 48 kHz at 64 frames met the required ratio below 0.95 on phases 2–31. The other seven cases used more median paired cycles. Both arms missed one later deadline at 48 kHz / 64 frames on the shared machine, reaching 3.2581 for the control and 1.6201 for the trial. Each arm failed the absolute budget in one of four sweeps. These results provide no reserved-device or Web timing clearance.
+
+[Download the trial](free-pickup.zip) and use the same four-pair procedure and rescore command above with e0f2ad2. The revision digest in the reports uses `pickup.patch` from the Windows CRLF checkout. For an LF checkout apply `pickup-lf.patch` instead. Both reproduce the same candidate bytes. Keep the original patch alongside the scorer. The archive includes the 262,144 callback observations, scripts and identities. Its SHA-256 is `59f3f1bb6cdf7e4750b12f4abdc32988a1b8dbce15487543bf464f2fc5c04886`.
