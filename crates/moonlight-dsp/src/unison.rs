@@ -244,8 +244,30 @@ impl<const N: usize> StringGroup<N> {
     }
 }
 
+/// MIDI-equivalent return travel. Only unheld frames after backcheck count.
+pub(crate) struct KeyReturn {
+    elapsed: u32,
+    full: u32,
+}
+
+impl KeyReturn {
+    pub(crate) fn new(full: u32) -> Self {
+        Self {
+            elapsed: full,
+            full,
+        }
+    }
+
+    fn depress(&mut self) -> f64 {
+        let u = f64::from(self.elapsed) / f64::from(self.full);
+        self.elapsed = 0;
+        u * (2.0 - u)
+    }
+}
+
 pub struct UnisonKey {
     pub action: KeyAction,
+    pub(crate) key_return: Option<KeyReturn>,
     pub group: Courses,
     pub gain: f64,
     pub sounded: bool,
@@ -266,6 +288,9 @@ impl UnisonKey {
     }
     pub fn reset(&mut self) {
         self.action.reset();
+        if let Some(travel) = &mut self.key_return {
+            travel.elapsed = travel.full;
+        }
         self.shift_position = 0.0;
         self.sounded = false;
         self.width = self.default_width;
@@ -276,22 +301,51 @@ impl UnisonKey {
             Courses::Triple(group) => group.reset(self.width),
         }
     }
-    fn event(&mut self, event: PianoEvent) {
-        let position = if matches!(event.kind, PianoEventKind::NoteOn { .. }) {
+    fn event(&mut self, mut event: PianoEvent) {
+        let mut available = 1.0;
+        if let Some(travel) = &mut self.key_return {
+            if let PianoEventKind::NoteOn { note, velocity } = event.kind {
+                if velocity <= 0.0 {
+                    event.kind = PianoEventKind::NoteOff {
+                        note,
+                        release_velocity: 0.0,
+                    };
+                }
+            }
+            match event.kind {
+                PianoEventKind::SilentKeyDown { .. } => travel.elapsed = 0,
+                PianoEventKind::NoteOff { .. } if !self.action.key_down => return,
+                PianoEventKind::NoteOn { .. } => {
+                    available = travel.depress();
+                    if available == 0.0 {
+                        // No new stroke: preserve a flying hammer and its original string weights.
+                        self.action.key_down = true;
+                        return;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if let PianoEventKind::NoteOn { velocity, .. } = event.kind {
             let shift = (self.shift_position != self.applied_shift).then_some(self.shift_position);
             self.applied_shift = self.shift_position;
-            match &mut self.group {
+            let position = match &mut self.group {
                 Courses::Single(group) => group.position(),
                 Courses::Double(group) => group.strike_position(&mut self.action, shift),
                 Courses::Triple(group) => group.strike_position(&mut self.action, shift),
-            }
+            };
+            self.action.strike(velocity, position, available);
         } else {
-            0.0
-        };
-        self.action.apply_event(event, position);
+            self.action.apply_event(event, 0.0);
+        }
         self.sounded |= self.action.hammer_active;
     }
     fn frame<const BOARD: bool>(&mut self) -> f64 {
+        if let Some(travel) = &mut self.key_return {
+            if !self.action.key_down && !self.action.hammer_active && travel.elapsed < travel.full {
+                travel.elapsed += 1;
+            }
+        }
         let changing = self.width != self.target_width;
         if changing {
             let increment = 50.0 * self.action.step_seconds * HAMMER_SUBSTEPS as f64;

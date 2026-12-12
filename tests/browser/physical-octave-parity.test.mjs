@@ -40,6 +40,11 @@ for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison
         // C4 is down at capture; G4 follows it. Sustain overlaps the latch.
         events.push([Math.round(0.13 * rate), "sostenuto", 0, 1],
           [Math.round(0.45 * rate), "sostenuto", 0, 0]);
+        if (pack === "external-keyboard") {
+          // C4 was released at 208 ms. Its key returns even with both pedals engaged.
+          events.push([Math.round(0.25 * rate), "note_on", 60, 0.72],
+            [Math.round(0.32 * rate), "note_off", 60, 0.3]);
+        }
         events.sort((a, b) => a[0] - b[0]);
       }
       if (!full && pack !== "middle-octave") {
@@ -65,7 +70,7 @@ for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison
         const original = await readFile(modelPath, "utf8");
         const candidate = capture
           ? original.replace(/^board_port_stiffness_n_per_m=.+$/m, "board_port_stiffness_n_per_m=25")
-          : original.replace(/^output_gain=.+$/m, "output_gain=0.044");
+          : original.replace(/^output_gain=.+$/m, "output_gain=0.044\nkey_return_ms=120");
         assert.notEqual(candidate, original);
         packBytes = Buffer.from(candidate);
         modelPath = path.join(temporary, "candidate.mlpiano");

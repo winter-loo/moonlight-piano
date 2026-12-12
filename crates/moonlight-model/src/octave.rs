@@ -89,6 +89,7 @@ pub struct PhysicalKeyboard<const P: usize> {
     pub unison_ports: Option<[f64; P]>,
     pub unison_width: f64,
     pub damper_clearance_lift: Option<f64>,
+    key_return_ms: Option<f64>,
     pub board: Option<KeyboardBoard<P>>,
 }
 pub type RigidOctave = PhysicalKeyboard<OCTAVE_PORTS>;
@@ -100,6 +101,10 @@ impl<const P: usize> PhysicalKeyboard<P> {
     }
     pub fn keys(&self) -> &[OctaveKey] {
         &self.keys
+    }
+
+    pub fn key_return_ms(&self) -> Option<f64> {
+        self.key_return_ms
     }
 }
 
@@ -165,6 +170,7 @@ fn parse_keyboard<const P: usize>(
     let mut unison_ports = None;
     let mut width = None;
     let mut damper_clearance_lift = None;
+    let mut key_return_ms = None;
     let mut board_modes = Vec::new();
     let mut board_resistance = None;
     let mut board_stiffness = None;
@@ -309,6 +315,11 @@ fn parse_keyboard<const P: usize>(
                     bridge_angle_degrees: bounded(bridge_angle, -90.0, 90.0)?,
                 });
             }
+            "key_return_ms" if magic == KEYBOARD_MAGIC => set_once(
+                &mut key_return_ms,
+                bounded(value.trim(), 1.0, 1000.0)?,
+                "key_return_ms",
+            )?,
             "damper_clearance_lift" if magic == KEYBOARD_MAGIC => set_once(
                 &mut damper_clearance_lift,
                 bounded(value.trim(), 0.001, 1.0)?,
@@ -504,6 +515,7 @@ fn parse_keyboard<const P: usize>(
         unison_ports,
         unison_width: width.unwrap_or(1.0),
         damper_clearance_lift,
+        key_return_ms,
     })
 }
 
@@ -511,6 +523,29 @@ fn parse_keyboard<const P: usize>(
 mod tests {
     use super::*;
     const MODEL: &str = include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano");
+
+    #[test]
+    fn key_return_time_is_optional_bounded_and_full_keyboard_only() {
+        let base = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let field = "\nkey_return_ms=120\n";
+        assert_eq!(
+            parse_physical_keyboard(base, 48_000).unwrap().key_return_ms,
+            None
+        );
+        assert_eq!(
+            parse_physical_keyboard(&format!("{base}{field}"), 48_000)
+                .unwrap()
+                .key_return_ms,
+            Some(120.0)
+        );
+        assert!(parse_rigid_octave(&format!("{MODEL}{field}"), 48_000).is_err());
+        assert!(parse_physical_keyboard(&format!("{base}{field}{field}"), 48_000).is_err());
+        for value in ["NaN", "inf", "0", "-1", "0.99", "1000.01", "20,80"] {
+            assert!(
+                parse_physical_keyboard(&format!("{base}\nkey_return_ms={value}"), 48_000).is_err()
+            );
+        }
+    }
 
     #[test]
     fn full_keyboard_contact_discretization_is_explicit_and_optional() {

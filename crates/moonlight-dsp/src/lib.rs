@@ -387,6 +387,9 @@ impl<const P: usize> KeyboardEngine<P> {
             .transpose()?;
         let mut coupled = Vec::new();
         let mut keys = Vec::new();
+        let return_frames = octave
+            .key_return_ms()
+            .map(|ms| (ms * f64::from(rate) / 1000.0).round().max(1.0) as u32);
         let first_note = octave
             .keys()
             .first()
@@ -428,6 +431,7 @@ impl<const P: usize> KeyboardEngine<P> {
                 };
                 let mut voice = unison::UnisonKey {
                     action: state.action,
+                    key_return: return_frames.map(unison::KeyReturn::new),
                     group,
                     gain: key.model.output_gain,
                     sounded: false,

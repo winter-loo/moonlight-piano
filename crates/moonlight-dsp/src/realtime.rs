@@ -385,7 +385,7 @@ impl KeyAction {
                 self.key_down = true;
             }
             PianoEventKind::NoteOn { velocity, .. } => {
-                self.strike(f64::from(velocity).clamp(0.0, 1.0), string_position);
+                self.strike(velocity, string_position, 1.0);
             }
             PianoEventKind::NoteOff {
                 release_velocity, ..
@@ -434,12 +434,12 @@ impl KeyAction {
             + 0.5 * self.felt_linear_n_per_m * squared
     }
 
-    fn strike(&mut self, velocity: f64, string_position: f64) {
+    pub(crate) fn strike(&mut self, velocity: f32, string_position: f64, travel: f64) {
         // Replacing a still-flying hammer is an explicit passive backcheck, not
         // an impulse to or reset of the already moving modal string.
         self.catch_hammer(string_position);
         let parameters = self.hammer_parameters;
-        let speed = self.hammer_speed(velocity);
+        let speed = self.hammer_speed(f64::from(velocity).clamp(0.0, 1.0)) * travel;
         self.hammer_velocity = speed;
         self.hammer_position = string_position;
         self.hammer_active = speed > 0.0;
