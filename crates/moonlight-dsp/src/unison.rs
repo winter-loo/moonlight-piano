@@ -4,8 +4,11 @@ use crate::realtime::{
 };
 use moonlight_physics::soundboard::{BoardState, BridgePort, BridgeSpring, Mode};
 
+#[path = "unison/mechanics.rs"]
+mod mechanics;
 #[path = "unison/storage.rs"]
 mod storage;
+pub use mechanics::Mechanism;
 pub use storage::{
     CaptureColumn, CaptureMode, Courses, DryCapture, Partial, Ray, StringGroup, CAPTURE_COLUMNS,
     CAPTURE_ROWS,
@@ -387,6 +390,22 @@ impl UnisonKeyboard<'_> {
             note.checked_sub(self.keys.first()?.action.note)?,
         ))
     }
+
+    fn key_event(&mut self, note: u8, event: PianoEvent, mechanism: Option<&mut Mechanism>) {
+        let Some(key) = self.index(note).and_then(|i| self.keys.get_mut(i)) else {
+            return;
+        };
+        let before = key.action.diagnostics.input_energy_joules;
+        let pressed = key.action.key_down;
+        key.event(event);
+        if let Some(m) = mechanism.filter(|m| m.enabled()) {
+            if key.action.diagnostics.input_energy_joules > before {
+                m.key_motion(note, key.action.diagnostics.initial_velocity_mps, 0.);
+            } else if pressed && !key.action.key_down {
+                m.key_motion(note, 0., key.action.closing_speed / 80.);
+            }
+        }
+    }
 }
 impl RenderInstrument for UnisonKeyboard<'_> {
     fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError> {
@@ -420,9 +439,7 @@ impl RenderInstrument for UnisonKeyboard<'_> {
             PianoEventKind::SilentKeyDown { note }
             | PianoEventKind::NoteOn { note, .. }
             | PianoEventKind::NoteOff { note, .. } => {
-                if let Some(key) = self.index(note).and_then(|i| self.keys.get_mut(i)) {
-                    key.event(event);
-                }
+                self.key_event(note, event, None);
             }
             PianoEventKind::UnisonWidth { width } => {
                 for key in self.keys.iter_mut() {
@@ -434,7 +451,9 @@ impl RenderInstrument for UnisonKeyboard<'_> {
                     key.shift_position = position;
                 }
             }
-            PianoEventKind::BoardCoupling { .. } => {}
+            PianoEventKind::BoardCoupling { .. }
+            | PianoEventKind::MechanicalLevel { .. }
+            | PianoEventKind::MechanicalWear { .. } => {}
             PianoEventKind::Reset => self.reset(),
             PianoEventKind::Sustain { .. } | PianoEventKind::Sostenuto { .. } => {
                 for key in self.keys.iter_mut() {
@@ -464,6 +483,7 @@ pub struct CouplingControl {
 
 pub struct BoardKeyboard<'a, const P: usize = 13> {
     pub capture: Option<&'a mut DryCapture>,
+    pub mechanism: Option<&'a mut Mechanism>,
     pub strings: UnisonKeyboard<'a>,
     pub board: BoardState<P, &'a mut [Mode<P>]>,
     pub springs: Option<&'a mut [BridgeSpring; P]>,
@@ -480,6 +500,7 @@ impl<const P: usize> BoardKeyboard<'_, P> {
         } else if control.amount > control.target {
             control.amount = (control.amount - control.increment).max(control.target);
         }
+        let mut mechanism = self.mechanism.as_deref_mut().filter(|m| m.enabled());
         let mut dry = 0.0;
         for (port, key) in self.strings.keys.iter_mut().enumerate() {
             let spring = self
@@ -496,15 +517,28 @@ impl<const P: usize> BoardKeyboard<'_, P> {
                 key.action.diagnostics.bridge_work_joules += work.string_work_j;
                 *self.dissipated += work.loss_j;
             }
-            dry += key.frame::<true>();
+            if let Some(m) = &mut mechanism {
+                let lift = key.action.damper_lift;
+                let flying = key.action.hammer_active;
+                let speed = key.action.hammer_velocity;
+                dry += key.frame::<true>();
+                m.observe(&key.action, lift, flying, speed);
+            } else {
+                dry += key.frame::<true>();
+            }
         }
         *self.dissipated += self.board.step();
-        if let Some(capture) = &mut self.capture {
-            return capture.pressure(self.board.mode_velocities_mps());
+        let mut audio = if let Some(capture) = &mut self.capture {
+            capture.pressure(self.board.mode_velocities_mps())
+        } else {
+            self.board
+                .stereo_velocity_mps()
+                .map(|v| dry + self.gain * v)
+        };
+        if let Some(m) = mechanism {
+            m.mix(&mut audio);
         }
-        self.board
-            .stereo_velocity_mps()
-            .map(|v| dry + self.gain * v)
+        audio
     }
 
     pub fn process_block(
@@ -541,6 +575,15 @@ impl<const P: usize> BoardKeyboard<'_, P> {
 
 impl<const P: usize> RenderInstrument for BoardKeyboard<'_, P> {
     fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError> {
+        if let PianoEventKind::MechanicalLevel { amount }
+        | PianoEventKind::MechanicalWear { amount } = event.kind
+        {
+            return if self.mechanism.is_some() && (0.0..=1.0).contains(&amount) {
+                Ok(())
+            } else {
+                Err(RenderError::UnsupportedControl)
+            };
+        }
         if let PianoEventKind::BoardCoupling { amount } = event.kind {
             return if (0.0..=1.0).contains(&amount) {
                 Ok(())
@@ -551,12 +594,19 @@ impl<const P: usize> RenderInstrument for BoardKeyboard<'_, P> {
         self.strings.validate_event(event)
     }
     fn apply_event(&mut self, event: PianoEvent) {
-        if let PianoEventKind::BoardCoupling { amount } = event.kind {
-            self.coupling.target = f64::from(amount);
-        } else if matches!(event.kind, PianoEventKind::Reset) {
-            self.reset();
-        } else {
-            self.strings.apply_event(event);
+        match event.kind {
+            PianoEventKind::BoardCoupling { amount } => self.coupling.target = f64::from(amount),
+            PianoEventKind::Reset => self.reset(),
+            PianoEventKind::NoteOn { note, .. } | PianoEventKind::NoteOff { note, .. } => {
+                self.strings
+                    .key_event(note, event, self.mechanism.as_deref_mut());
+            }
+            _ => {
+                if let Some(m) = &mut self.mechanism {
+                    m.control(event.kind);
+                }
+                self.strings.apply_event(event);
+            }
         }
     }
     fn render_frame(&mut self) -> f64 {
@@ -569,6 +619,9 @@ impl<const P: usize> RenderInstrument for BoardKeyboard<'_, P> {
     fn reset(&mut self) {
         self.strings.reset();
         self.board.reset();
+        if let Some(m) = &mut self.mechanism {
+            m.reset();
+        }
         if let Some(capture) = &mut self.capture {
             capture.reset();
         }

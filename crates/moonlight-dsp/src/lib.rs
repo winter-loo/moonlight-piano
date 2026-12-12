@@ -231,6 +231,7 @@ pub struct KeyboardEngine<const P: usize> {
 
 struct InstalledBoard<const P: usize> {
     capture: Option<unison::DryCapture>,
+    mechanism: Option<Box<unison::Mechanism>>,
     model: moonlight_physics::soundboard::Soundboard<P>,
     springs: Option<Box<[moonlight_physics::soundboard::BridgeSpring; P]>>,
     gain: f64,
@@ -257,6 +258,7 @@ impl<const P: usize> InstalledBoard<P> {
     ) -> unison::BoardKeyboard<'a, P> {
         unison::BoardKeyboard {
             capture: self.capture.as_mut(),
+            mechanism: self.mechanism.as_deref_mut(),
             strings: unison::UnisonKeyboard { keys },
             board: self.model.borrow_mut(),
             springs: self.springs.as_deref_mut(),
@@ -485,6 +487,13 @@ impl<const P: usize> KeyboardEngine<P> {
                     .map(|model| {
                         Box::new(InstalledBoard {
                             capture,
+                            mechanism: (P == KEYBOARD_PORTS).then(|| {
+                                Box::new(unison::Mechanism::new(
+                                    rate,
+                                    seed,
+                                    octave.damper_clearance_lift.unwrap_or(0.0),
+                                ))
+                            }),
                             model,
                             springs,
                             gain: spec.output_gain,
@@ -683,6 +692,9 @@ impl<const P: usize> KeyboardEngine<P> {
                 std::mem::size_of_val(board.as_ref()) + board.model.mode_storage_bytes();
             if let Some(capture) = &board.capture {
                 counts.state_bytes += capture.storage_bytes();
+            }
+            if let Some(mechanism) = &board.mechanism {
+                counts.state_bytes += std::mem::size_of_val(mechanism.as_ref());
             }
             if let Some(springs) = &board.springs {
                 counts.state_bytes += std::mem::size_of_val(springs.as_ref());

@@ -222,6 +222,8 @@ impl BasicPianoEngine {
                 PianoEventKind::SilentKeyDown { .. }
                     | PianoEventKind::Sostenuto { .. }
                     | PianoEventKind::UnaCorda { .. }
+                    | PianoEventKind::MechanicalLevel { .. }
+                    | PianoEventKind::MechanicalWear { .. }
                     | PianoEventKind::UnisonWidth { .. }
                     | PianoEventKind::BoardCoupling { .. }
             ) {
@@ -326,6 +328,8 @@ impl BasicPianoEngine {
             PianoEventKind::SilentKeyDown { .. }
             | PianoEventKind::Sostenuto { .. }
             | PianoEventKind::UnaCorda { .. }
+            | PianoEventKind::MechanicalLevel { .. }
+            | PianoEventKind::MechanicalWear { .. }
             | PianoEventKind::UnisonWidth { .. }
             | PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),
