@@ -884,6 +884,23 @@ python replay_transitions.py PROBE
 
 The 63-strike comparison can be regenerated with `dry-scale/compare_scale_model.py` and `dry-scale/score_scale_model.py` following the earlier dry-scale study. The archive contains derived features and hashes only for the recording. The archived paths in its acquisition command document the original run.
 
+### Recorded scale after moving the transition to C2–C4
+
+The [lower transition check](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7657996316) repeats the 63 dry calibration performances from [Liang’s Disklavier dataset](https://doi.org/10.5281/zenodo.3242149) (CC BY 4.0). The first and second trials move the transition from MIDI 60–84 to MIDI 36–60. All 63 score hashes matched. The 30 strikes outside the affected interval matched in audio too. C4 now changes, so both the original +13.108292 dB common gain and a fresh C4/80 early-hold match (+13.215730 dB for the lower trial) are reported.
+
+Central mean absolute errors for the 33 affected performances follow. The step error compares the recorded and modeled change from 49 to 80 or from 80 to 96 at the same key. The first trial uses the same gain under both conventions.
+
+| Time after attack | First level (dB) | Lower, common gain (dB) | Lower, matched gain (dB) | Relative to early hold (dB) | Step error (dB) | Median centroid ratio |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 20–100 ms | 5.198 | 5.148 | 5.067 | 1.275 → 1.275 | 1.343 → 1.324 | 0.453 → 0.453 |
+| 100–250 ms | 4.594 | 4.543 | 4.462 | Anchor | 1.485 → 1.463 | 0.526 → 0.525 |
+| 540–720 ms | 3.792 | 3.834 | 3.837 | 4.549 → 4.556 | 1.475 → 1.491 | 0.571 → 0.570 |
+| 1,250–1,400 ms | 3.756 | 3.785 | 3.821 | 6.055 → 6.062 | 1.876 → 1.707 | 0.502 → 0.502 |
+
+With the common gain, the 63-strike errors changed from 6.022 to 5.996, 5.763 to 5.736, 6.345 to 6.367 and 5.418 to 5.434 dB in the same order. Both gain conventions and the pooled nine landmark/shift choices retain the two early improvements and two late regressions. At velocity 96, the signed tail errors at MIDI 48, 52, 68 and 72 were +0.136, +3.063, +6.755 and +1.986 dB. The largest affected tail excess grew from +19.760 to +19.833 dB at MIDI 80/96. The MIDI 96/96 late-hold excess remained +21.286 dB. No step reversed direction in this three-velocity comparison. The weak-note continuity improvement alone does not justify changing the default pack.
+
+Extract [the lower recordings comparison](lower-recordings.zip) and [the earlier grids](felt-transition-scan.zip) into the same directory. Run `python low/score_lower_dry.py . recheck.json` there. Compare with `low/dry-summary.json`. The earlier replay command also applies to this trial using `low/low-felt.mlpiano` with `dry-scale/compare_scale_model.py`. These outputs contain measurements and digests only for the recorded piano.
+
 ## Digital headroom for the microphone pair
 
 The original microphone output reached 2.720 at the inside position on a full-keyboard strike. Changing the two line gains left the microphone path unchanged. The [geometry study](https://github.com/winter-loo/moonlight-piano/issues/17#issuecomment-7657852898) extended that control to the performer and audience positions and three close pairs 5 cm above the strip, at x = −0.4, 0 and +0.4 m. Each position used spaced omnis and XY cardioids. The 88 keys sounded at maximum velocity with sustain down, simultaneously or spread across eight frames. An inside three-strike gesture, the lab score and a move from inside towards the performer completed 30 cases per rate.
