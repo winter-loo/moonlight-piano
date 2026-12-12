@@ -539,3 +539,29 @@ Six additional PROD07 takes from the same concert grand cover C2 and C6. Each ha
 Level change compares RMS at 1.80–2.00 s with RMS at 0.10–0.25 s after the acquisition trigger. The early interaural column uses the central 0.10–0.35 s window. C6 lost substantially more ear pressure than local bridge acceleration across these windows. The complete reports retain the background RMS, both ear/bridge complex transfer estimates, coherence and three shifted windows for each take.
 
 Run `node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-registers`, then `python -m tools.acoustics.plath --note c2` and `python -m tools.acoustics.plath --note c6`. The outputs are `work/acoustic-analysis/reference-plath-c2.json` and `reference-plath-c6.json`. With no note argument the analyzer continues to emit the original C4 report.
+
+## Unstruck receiver and the observation interval
+
+[Registered estimator checks](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7661295074) use generated signals. **There is still no controlled piano recording in this comparison.** An unstruck target can also be present in the driver's partials, microphone spill or the room.
+
+The existing `rmsDbfs` and `baselineDifferenceDb` fields apply a forward and reverse third-order Butterworth bandpass to channel one of the full file. Read those as historical diagnostics. The filter can smear an event across a time boundary. In a 3 s test at 24 and 48 kHz, two versions shared an identical 1–2 s interval and the same low 392 Hz component. Adding more 392 Hz energy only after that interval increased the older reading by 13.11 dB. The new central-window difference stayed at zero.
+
+Use `windowAnalysis` to inspect the requested interval at its original sample positions and shifted by ±5 ms. The end frame is exclusive. Intervals outside the recording are unavailable. A declared release is checked against the start of each interval. These placements overlap and are a sensitivity analysis. They provide no estimate of variability between takes.
+
+- Subtract each segment's mean, use a periodic Hann taper and sum one-sided power within ±5 Hz of the declared frequency. Divide the doubled squared bin magnitudes by the segment length times the sum of squared taper values. Average segment powers per channel and channel powers before computing dBFS. A full-scale sine measures approximately −3.01 dBFS. Each segment is at most one second. Starts are evenly spaced between the first and last full segment with at least half overlap up to frame rounding.
+- Reject the window reading if its Hann main lobe cannot fit in 10 Hz or if the band reaches the common guarded Nyquist limit. To screen numerical residue, use the larger of 10⁻³⁰ and the square of the product of peak amplitude, segment length and float64 machine epsilon. Apply this per channel and average floors when pooling power. Report raw pooled power and the floor, with a null level at or below that floor. A missing reference yields no dB difference. This conservative screen does not quantify microphone noise.
+- The case pair still requires matched excitation, pedal, instrument, microphone and observation shape, and `targetWasStruck: false`. The historical jobs without receiver metadata remain `band-only`. For a declared pair, use separate recordings in one evidence role with the same channel selection and `noteOffSeconds`. Set `conditions.receiver` to `{"note":67,"state":"resting","struck":false}` in the reference and change the state to `silently-held` in the other take. The driver must be a different key. The target frequency must be within half a semitone of the stated key on the A4=440 Hz grid. The declared key-off time is a command. Physical damper contact needs separate instrumentation.
+
+Use the same controller scale on both takes. Velocity and pedal accept normalized values or MIDI codes through 127. The driver velocity must be positive. An onset difference larger than one envelope analysis step is marked `timing-mismatch`. Inspect the signed onset and hold differences and all `afterDriverRelease` flags. A mismatched or undocumented pair can describe observed band energy only.
+
+### Reproduce the checks
+
+Use the acoustic Python environment. Generate the stereo pair separately so the original fixture suite stays intact.
+
+```sh
+python -m tools.acoustics.fixtures --receiver-pair --output work/acoustic-analysis/receiver-fixtures
+python -m tools.acoustics.cli --manifest work/acoustic-analysis/receiver-fixtures/job.json --output work/acoustic-analysis/receiver-pair
+python -m unittest discover -s tests/acoustics -p test_receiver.py -v
+```
+
+Extract the [reference and current results, standalone oracle, plan and generated report](evidence/silent-receiver-windows.zip). With the project root on `PYTHONPATH`, run `python -B DIRECTORY/receiver_audit.py --check-windows fresh.json`. The independent integer-cycle projection verifies the analytic signals. All 22 central comparisons passed, including missing targets and changes confined to the preceding or following second. Left-only and right-only targets both measured −24.0824 dBFS after channel pooling. In the separate quantized fixture, opposite-polarity targets with twofold amplitude change yielded 6.0206 dB at all three placements. These results establish estimator behavior only.

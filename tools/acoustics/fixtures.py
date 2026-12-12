@@ -11,7 +11,7 @@ from scipy import signal
 from . import __version__
 
 
-def make_job(directory):
+def make_job(directory, *, receiver_pair=False):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     rate = 24000
@@ -65,9 +65,22 @@ def make_job(directory):
     dry = tone(48)
     # Target near G4 is explicitly not struck: this fixture supplies intent.
     response = .01*np.sin(2*np.pi*392*t)*np.where(t >= 1, 10**(-np.maximum(t-1, 0)/3), 0)
-    for name, samples in [('resonance-baseline', dry), ('resonance-open-target', dry+response)]:
-        add(name, samples, {'note': 48, 'velocity': .6, 'pedal': 1., 'microphone': 'fixture',
-                           'instrument': 'analytic-stiff-partials'}, {'unstruckTargetHz': 392., 'windowSeconds': [1.5, 3.5]})
+    for name, held in [('resonance-baseline', False), ('resonance-open-target', True)]:
+        conditions = {'note': 48, 'velocity': .6, 'pedal': 1., 'microphone': 'fixture',
+                      'instrument': 'analytic-stiff-partials'}
+        truth = {'unstruckTargetHz': 392., 'windowSeconds': [1.5, 3.5]}
+        samples = dry + response if held else dry
+        if receiver_pair:
+            state = 'silently-held' if held else 'resting'
+            conditions.update(pedal=0., noteOffSeconds=1.,
+                              receiver={'note': 67, 'state': state, 'struck': False})
+            # Stop the driver before the receiver window. Invert the right
+            # channel's target to distinguish power pooling from a mono sum.
+            driver = dry * np.clip((1.25 - t) / .25, 0., 1.)
+            target = response if held else .5 * response
+            samples = np.column_stack((driver + target, driver - target))
+            truth.update(amplitudeRatio=2., rightPolarity=-1)
+        add(name, samples, conditions, truth)
     # An actual high sample-rate signal, not upsampling of a low-rate recording.
     high_rate = 96000
     ht = np.arange(high_rate*2)/high_rate
@@ -90,7 +103,10 @@ def make_job(directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=Path('work/acoustic-analysis/fixtures'))
-    print(make_job(parser.parse_args().output))
+    parser.add_argument('--receiver-pair', action='store_true',
+                        help='use the stereo unstruck-key control in place of the original band-only case')
+    options = parser.parse_args()
+    print(make_job(options.output, receiver_pair=options.receiver_pair))
 
 
 if __name__ == '__main__':
