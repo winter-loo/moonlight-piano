@@ -21,7 +21,8 @@ if actual != expected:
 # and travel update at most MODE_CAPACITY preallocated coefficient sets. Independent no_std/object + allocation
 # tests cover the changed production closure; this digest records that review.
 expected_wrapper_sha256 = '57e439b725e96a55d1337ef84e9b942543d139760ee4a8338ea376e61f371a5a'
-if hashlib.sha256((source/'lib.rs').read_bytes()).hexdigest() != expected_wrapper_sha256:
+wrapper = (source / 'lib.rs').read_bytes().replace(b'\r\n', b'\n')
+if hashlib.sha256(wrapper).hexdigest() != expected_wrapper_sha256:
     raise SystemExit('Public render wrapper changed: re-audit call closure and allocation/error paths')
 for filename in ('realtime.rs', 'basic.rs'):
     text = (source / filename).read_text()

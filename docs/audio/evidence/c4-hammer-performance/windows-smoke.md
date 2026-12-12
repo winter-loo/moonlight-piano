@@ -60,3 +60,30 @@ On the same shared laptop, revision 9a23d6b added an optional host-side trace of
 All four short runs passed the absolute checker and produced identical per-case DSP checksums. The 800,000-callback run failed. Eight of its nine misses occurred on tail blocks, one on the attack/reset block. Compared with on-time callbacks in the same rate, block size and 32-block scene phase, two misses had cycle counts at or below the on-time 99th percentile. The largest wall miss (44.1 kHz, 64 frames) took 83.62 times its phase median in wall time but counted 1.51 times the phase median in CPU cycles. Cycle counts cannot establish the duration or cause of an interruption. The earlier 1,006-miss observation also remains part of the device history.
 
 [Ordered traces, reports, checker results, device conditions and analysis](windows-thread-cycle-traces.zip). To reproduce the long run, use `moonlight-bench --mode smoke --blocks 100000 --device-id DEVICE --output report.json --windows-cycle-trace trace.csv` with the benchmark revision in `MOONLIGHT_SOURCE_REVISION`. The checker keeps instrumented and ordinary dedicated comparisons separate. Run `python summarize.py DIRECTORY` on the extracted files to check all percentiles against ordered wall times and compare missed blocks with on-time peers at the same scene phase.
+
+## Free vibration after the hammer is caught
+
+On 2026-12-13 the same shared Windows laptop ran two experiments against 740461f while full-keyboard renders were active. Both kept the four midpoint substeps and the existing contact solver. Both produced byte-identical native files for the two 127-velocity sweeps, diagnostics, listening sequences and six offset/restrike/reset checks (280 files, including 7,460,100 physical C4 float samples). The production WASM and native parity sequences matched at 44.1 and 48 kHz with 64, 128 and 512 frames. The WASM heap stayed fixed.
+
+Each experiment used four pairs in AB, BA, BA, AB order. A is the original binary. Each run covered eight cases with 256 warmup and 4,096 measured callbacks per case. The benchmark resets and strikes on block 0 of each 32-block cycle. The following 31 blocks can include the end of an impact. Only frames that start with the hammer caught take the free path.
+
+The [first trial](https://github.com/winter-loo/moonlight-piano/pull/47#issuecomment-7655756441) split out the passive integration loop while still visiting all modes once per substep. Following-block median cycles increased in 32 of 32 pairs. Case ratios ranged from 1.169 to 1.233. The control had 15 misses and the trial had 39 across 131,072 callbacks each. Three control runs and all four trial runs failed the absolute checker. This version was discarded.
+
+The [second trial](https://github.com/winter-loo/moonlight-piano/pull/47#issuecomment-7655870220) advanced each free mode for four steps before visiting the next. A fixed 4 × 16 array of losses and four energy totals use 544 bytes of local storage. Loss additions still follow the original substep and mode order. The engine state remains 1,648 bytes. Each cell below gives the median of four per-run medians for the following blocks.
+
+| Rate | Block | Control cycles | Four steps per mode | Ratio |
+| ---: | ---: | ---: | ---: | ---: |
+| 44,100 | 64 | 89,165 | 57,600 | 0.646 |
+| 44,100 | 128 | 174,758.5 | 115,833.5 | 0.663 |
+| 44,100 | 256 | 351,936.25 | 233,510.5 | 0.664 |
+| 44,100 | 512 | 684,403 | 460,972.75 | 0.674 |
+| 48,000 | 64 | 90,317 | 59,213.5 | 0.656 |
+| 48,000 | 128 | 170,956.5 | 117,158.5 | 0.685 |
+| 48,000 | 256 | 343,871.5 | 231,955 | 0.675 |
+| 48,000 | 512 | 681,062.5 | 461,318.25 | 0.677 |
+
+Following-block cycles decreased in all 32 pairs. The median paired reset/strike cycle ratio was 0.971 against the 1.05 engineering limit. The control missed 17 deadlines and the retained version missed four. All four control runs and three of four candidate runs failed the absolute checker. The largest wall-time ratio rose from 2.053 to 2.208. A separate uninstrumented smoke run of the retained version missed 55 of 800,000 deadlines, including 43 at 48 kHz and 64 frames. The absolute realtime gate remains open.
+
+Extract the [paired traces, patches, file hashes, WASM checks, long report and scripts](ordered-c4-frames.zip). For each of `c4-tail` and `c4-ordered`, run `python DIRECTORY/score_c4.py DIRECTORY scripts/check-realtime-report.py result.json` at the repository root. Compare with the corresponding `rescored.json`. Run `python scripts/check-realtime-report.py DIRECTORY/extended.json --enforce-budget` for the second trial only. The latter is expected to fail.
+
+For fresh observations, build the release `moonlight-bench`, `hammer_sweep` example and `moonlight-wasm` for wasm32-unknown-unknown from 740461f, then again with the corresponding `free-frame.patch`. Put the Windows executables and WASM into `control` and `candidate` in a new trial directory alongside the patch. For each arm and rate, use `hammer_sweep.exe ARM/RATE RATE` and `hammer_sweep.exe --parity ARM/RATE/parity-BLOCK.f32le RATE BLOCK` for the three block sizes. Run `node check_c4.mjs TRIAL` and `python run_c4.py TRIAL` using the supplied scripts. The runner records this laptop's device identifier. On other machines set the appropriate identifier before collecting new timings.

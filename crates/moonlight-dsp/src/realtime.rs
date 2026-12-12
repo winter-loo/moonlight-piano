@@ -110,6 +110,19 @@ pub struct ModeState {
     pub midpoint_velocity: f64,
 }
 
+impl ModeState {
+    fn free_midpoint(&self) -> f64 {
+        self.velocity_scale * self.velocity + self.position_scale * self.position
+    }
+
+    fn advance(&mut self, h: f64, midpoint: f64) -> f64 {
+        self.position += h * midpoint;
+        self.velocity = 2.0 * midpoint - self.velocity;
+        0.5 * (self.mass * self.velocity * self.velocity
+            + self.stiffness * self.position * self.position)
+    }
+}
+
 pub struct RealtimeState {
     pub note: u8,
     pub output_gain: f64,
@@ -181,8 +194,12 @@ impl RealtimeState {
                 }
             }
             self.move_damper();
-            for _ in 0..HAMMER_SUBSTEPS {
-                self.step();
+            if self.hammer_active {
+                for _ in 0..HAMMER_SUBSTEPS {
+                    self.step();
+                }
+            } else {
+                self.free_frame();
             }
             let mut sum = 0.0;
             for mode in self.modes.iter().take(self.mode_count) {
@@ -376,6 +393,31 @@ impl RealtimeState {
         self.diagnostics.in_contact = false;
     }
 
+    /// With the hammer caught, each mode can advance independently until the
+    /// next event. Reduce losses in substep order to preserve the contact path's
+    /// rounding and the per-substep energy residuals.
+    fn free_frame(&mut self) {
+        let h = self.step_seconds;
+        let mut energies = [0.0; HAMMER_SUBSTEPS];
+        let mut losses = [[0.0; MODE_CAPACITY]; HAMMER_SUBSTEPS];
+        let count = self.mode_count.min(MODE_CAPACITY);
+        for i in 0..count {
+            let mode = &mut self.modes[i];
+            for step in 0..HAMMER_SUBSTEPS {
+                let midpoint = mode.free_midpoint();
+                energies[step] += mode.advance(h, midpoint);
+                losses[step][i] = h * mode.damping * midpoint * midpoint;
+            }
+        }
+        for (energy, step) in energies.into_iter().zip(losses.iter()) {
+            for loss in step.iter().take(count) {
+                self.diagnostics.dissipated_energy_joules += loss;
+            }
+            self.record_energy(energy);
+        }
+        self.hammer_position = self.string_position();
+    }
+
     /// Coupled implicit-midpoint mechanical step, with a discrete gradient for
     /// the one-sided quartic felt potential. The modal free motion and force
     /// compliance are affine, so only one scalar nonnegative force is solved.
@@ -386,8 +428,7 @@ impl RealtimeState {
         let compression_before = self.hammer_position - string_before;
         let mut free_string_after = 0.0;
         for mode in self.modes.iter_mut().take(self.mode_count) {
-            mode.midpoint_velocity =
-                mode.velocity_scale * mode.velocity + mode.position_scale * mode.position;
+            mode.midpoint_velocity = mode.free_midpoint();
             free_string_after += mode.strike_weight * (mode.position + h * mode.midpoint_velocity);
         }
 
@@ -424,12 +465,8 @@ impl RealtimeState {
         let mut string_energy = 0.0;
         for mode in self.modes.iter_mut().take(self.mode_count) {
             let midpoint = mode.midpoint_velocity + mode.force_scale * force;
-            mode.position += h * midpoint;
-            mode.velocity = 2.0 * midpoint - mode.velocity;
+            string_energy += mode.advance(h, midpoint);
             string_after += mode.strike_weight * mode.position;
-            string_energy += 0.5
-                * (mode.mass * mode.velocity * mode.velocity
-                    + mode.stiffness * mode.position * mode.position);
             self.diagnostics.dissipated_energy_joules += h * mode.damping * midpoint * midpoint;
         }
 
@@ -474,9 +511,13 @@ impl RealtimeState {
             self.hammer_position = string_after;
         }
 
+        self.record_energy(string_energy);
+    }
+
+    fn record_energy(&mut self, string_energy: f64) {
         self.diagnostics.hammer_velocity_mps = self.hammer_velocity;
         self.diagnostics.hammer_energy_joules =
-            0.5 * parameters.mass_kg * self.hammer_velocity * self.hammer_velocity;
+            0.5 * self.hammer_parameters.mass_kg * self.hammer_velocity * self.hammer_velocity;
         self.diagnostics.string_energy_joules = string_energy;
         self.diagnostics.total_energy_joules = string_energy
             + self.diagnostics.hammer_energy_joules
