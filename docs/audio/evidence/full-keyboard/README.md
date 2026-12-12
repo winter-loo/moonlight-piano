@@ -970,3 +970,26 @@ The [second registration](https://github.com/winter-loo/moonlight-piano/issues/1
 All four ratios passed the 0.95 bound. The stereo float WAV and energy CSV matched byte for byte within each rate and scene. The two WebAssembly checks initially differed by 24 bytes when built from different directories. The binaries embed absolute Rust source paths and those lengths also change memory offsets. After rebuilding in the original source directory with a fresh target directory, both files matched the original bytes, including the code and data sections. The summary retains both sets of hashes. Only the paired CPU comparison passed here. The native CPU times remain far above the realtime target.
 
 To repeat use Rust 1.82 release builds at `bb82a42` before and after `native.patch`, preserving the source directory. Keep a copy of the original model. Run `python compare.py REFERENCE_EXE CANDIDATE_EXE MODEL native-44100.json --rate 44100` and repeat with 48000. Save the original Web builds as `reference-scalar.wasm` and `reference-simd.wasm` and the same-path patched builds as `scalar-matched.wasm` and `simd-matched.wasm`. For the directory diagnostic, rebuild in a second location as `scalar.wasm` and `simd.wasm`. In the directory containing the patch, JSON and all six binaries, run `python native_summary.py . .`.
+
+## Next-port projection during a bridge impulse
+
+The [registered experiment](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7661162479) **failed the timing comparison**. Keep the original board traversal. After updating each board mode for one port, the trial used its new velocity immediately to compute the next port's projection in the original summation order. Only the 88-port path reused the projection.
+
+The differential test passed for 13 and 88 ports at both rates, including a short sweep, reset, detached ports, zero impulse and an unstruck receiver. All 32 native runs reproduced the same stereo float and energy files within each setting. The six Web comparisons matched stereo bytes within each build and scene.
+
+| Host and scene | Control median | Trial median | Median paired ratio | Timing condition |
+| --- | ---: | ---: | ---: | --- |
+| Native 44.1 kHz, silent and struck | 6.156 s | 6.016 s | 0.9425 | Passed |
+| Native 44.1 kHz, all keys | 6.273 s | 6.211 s | 0.9754 | Failed |
+| Native 48 kHz, silent and struck | 5.688 s | 6.055 s | 1.0579 | Failed |
+| Native 48 kHz, all keys | 7.391 s | 7.203 s | 0.9534 | Failed |
+| Web scalar, dense | 5.108 s | 5.163 s | 0.9896 | Failed |
+| Web SIMD128, dense | 4.243 s | 4.396 s | 1.0609 | Failed |
+| Web scalar, silent | 0.101 s | 0.099 s | 0.9800 | Passed |
+| Web SIMD128, silent | 0.094 s | 0.098 s | 1.0121 | Passed |
+| Web scalar, crossing | 4.815 s | 4.487 s | 0.9466 | Passed |
+| Web SIMD128, crossing | 4.411 s | 4.454 s | 1.0418 | Passed |
+
+Native measurements use process CPU per 0.5 s render, four alternating pairs. Web measurements use elapsed time in Node per 8,192 frames at 48 kHz after warmup, six alternating pairs. The paired ratio is computed within each pair before taking the median. Native and dense Web ratios had to fall below 0.95. Other ratios could not exceed 1.05. Additional offline renders were running on the shared laptop. This comparison cannot establish device performance.
+
+Extract the [patch, plan, drivers, observations and scorer](board-projection.zip) and run `python score_board.py` there. It writes `score.json` and exits unsuccessfully on the failed timing condition. For fresh measurements, use 30fd205 and Rust 1.82. Build `moonlight-render` and the scalar and SIMD128 WebAssembly modules in release mode before and after applying `board.patch` at the same source path. Run `cargo test --release -p moonlight-physics --lib port_sweep_matches_each_sequential_exchange_and_board_step` on the candidate. Put the binaries named in `builds.json` beside the archived scripts, plan and patch in a fresh directory, without previous result files. Run `python run_board.py PATH_TO_ORIGINAL_PACK` on Windows with Rust 1.82 active and Node 24, followed by the scorer.
