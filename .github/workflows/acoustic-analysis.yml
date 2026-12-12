@@ -62,6 +62,21 @@ jobs:
             work/acoustic-analysis/source-revision.txt
             work/acoustic-analysis/reference-disklavier-repetitions*.json
           if-no-files-found: error
+      - name: Check the complete pedalled AIFF and compare sustain command timing
+        run: |
+          python3 -m tools.acoustics.disklavier_timing
+          test -s work/acoustic-analysis/reference-disklavier-timing.json
+          test -s work/acoustic-analysis/reference-disklavier-timing.md
+          git diff --exit-code
+          git diff --cached --exit-code
+      - uses: actions/upload-artifact@v4
+        with:
+          name: disklavier-timing-${{ github.sha }}
+          path: |
+            work/acoustic-analysis/source-revision.txt
+            work/acoustic-analysis/reference-disklavier-timing.json
+            work/acoustic-analysis/reference-disklavier-timing.md
+          if-no-files-found: error
       - name: Registered source and license bytes must pass before decoding
         run: |
           node scripts/prepare-acoustic-analysis.mjs --case salamander-c4-reference --output work/acoustic-analysis/reference-job.json

@@ -1,3 +1,4 @@
+import hashlib
 import math
 from itertools import product
 from pathlib import Path
@@ -27,6 +28,22 @@ def gesture(offset=0):
 
 
 class PedalTiming(unittest.TestCase):
+    def test_parent_hashes_cover_the_reassembled_stream_in_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            a, b = (Path(directory) / name for name in ("first", "second"))
+            a.write_bytes(b"abcd")
+            b.write_bytes(b"ef")
+            master = Segments([(0, 4, a), (4, 2, b)], 6)
+            md5 = hashlib.md5(b"abcdef").hexdigest()
+            sha = hashlib.sha256(b"abcdef").hexdigest()
+            master.verify(md5, sha)
+            for first, second in ((md5, "0"*64), ("0"*32, sha)):
+                with self.assertRaisesRegex(ValueError, "Zenodo"):
+                    master.verify(first, second)
+            b.write_bytes(b"fe")
+            with self.assertRaisesRegex(ValueError, "Zenodo"):
+                master.verify(md5, sha)
+
     def test_both_event_orders_and_the_synchronous_controller(self):
         for offset in (-.5, 0, .5):
             row, = parse_events(gesture(offset))

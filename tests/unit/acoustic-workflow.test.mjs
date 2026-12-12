@@ -8,8 +8,8 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 test("a later license failure cannot discard or certify the Disklavier measurements", async () => {
   const workflow = await readFile(path.join(ROOT, ".github/workflows/acoustic-analysis.yml"), "utf8");
   const uploads = workflow.split("      - uses: actions/upload-artifact@v4");
-  assert.equal(uploads.length, 3);
-  const [before, partial, complete] = uploads;
+  assert.equal(uploads.length, 4);
+  const [before, partial, timing, complete] = uploads;
   for (const source of ["qmul-disklavier-pedalling", "qmul-disklavier-repetitions"]) {
     assert.ok(before.includes(`acoustic-data-registry.mjs ingest --source ${source}`));
   }
@@ -25,9 +25,19 @@ test("a later license failure cannot discard or certify the Disklavier measureme
     "work/acoustic-analysis/reference-disklavier-repetitions*.json",
   ]);
   assert.match(scoped, /if-no-files-found: error/);
-  assert.match(partial, /ingest --source ishizaka-teldex-microphones/);
-  assert.match(partial, /python3 -m tools\.acoustics\.teldex/);
+  assert.match(partial, /python3 -m tools\.acoustics\.disklavier_timing/);
   assert.match(partial, /git diff --exit-code/);
+  const timingUpload = timing.split("      - name:")[0];
+  assert.ok(timingUpload.includes("disklavier-timing-${{ github.sha }}"));
+  assert.deepEqual(timingUpload.split("path: |")[1].split("if-no-files-found:")[0].trim().split(/\s+/), [
+    "work/acoustic-analysis/source-revision.txt",
+    "work/acoustic-analysis/reference-disklavier-timing.json",
+    "work/acoustic-analysis/reference-disklavier-timing.md",
+  ]);
+  assert.match(timingUpload, /if-no-files-found: error/);
+  assert.match(timing, /ingest --source ishizaka-teldex-microphones/);
+  assert.match(timing, /python3 -m tools\.acoustics\.teldex/);
+  assert.match(timing, /git diff --exit-code/);
   assert.ok(complete.includes("acoustic-analysis-${{ github.sha }}"));
   assert.doesNotMatch(workflow, /continue-on-error:|always\(\)/);
 });

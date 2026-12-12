@@ -304,12 +304,12 @@ export async function loadAndValidateRegistry(options = {}) {
   return validateRegistryDocument(registry, policy, splits, holdout, clearances);
 }
 
-export async function ingestSource({ sourceId, outputRoot, fetchImpl = fetch, registryOptions = {} }) {
+export async function ingestSource({ sourceId, outputRoot, fetchImpl = fetch, registryOptions = {}, localOnly = false }) {
   const validated = await loadAndValidateRegistry(registryOptions);
   const source = validated.registry.sources.find((candidate) => candidate.id === sourceId);
   if (!source) throw new RegistryError(`unknown source: ${sourceId}`, "SOURCE_NOT_FOUND");
   if (source.status === "blocked") throw new RegistryError(`blocked source cannot be ingested: ${sourceId}`, "SOURCE_BLOCKED");
-  return ingestValidatedSource({ source, outputRoot, fetchImpl });
+  return ingestValidatedSource({ source, outputRoot, fetchImpl, localOnly });
 }
 
 export async function ingestAllSources({ outputRoot, fetchImpl = fetch, registryOptions = {} }) {
@@ -322,7 +322,7 @@ export async function ingestAllSources({ outputRoot, fetchImpl = fetch, registry
   return results;
 }
 
-async function ingestValidatedSource({ source, outputRoot, fetchImpl }) {
+async function ingestValidatedSource({ source, outputRoot, fetchImpl, localOnly = false }) {
   await mkdir(outputRoot, { recursive: true });
   const outputDirectory = await realpath(outputRoot);
   const rawDirectory = path.join(outputDirectory, "raw", source.id);
@@ -339,10 +339,12 @@ async function ingestValidatedSource({ source, outputRoot, fetchImpl }) {
     if (asset.expectedBytes > 256 * 1024 * 1024) {
       throw new RegistryError("asset exceeds the 256 MiB ingestion budget", "ASSET_TOO_LARGE");
     }
-    const buffer = await downloadRegisteredBytes(source.id, asset, fetchImpl);
-    verifyAssetBuffer(source.id, asset, buffer);
     const localPath = confinedPath(rawDirectory, asset.fileName);
-    await writeOrVerifyFile(localPath, buffer);
+    const buffer = localOnly
+      ? await readExistingFile(localPath, asset.expectedBytes)
+      : await downloadRegisteredBytes(source.id, asset, fetchImpl);
+    verifyAssetBuffer(source.id, asset, buffer);
+    if (!localOnly) await writeOrVerifyFile(localPath, buffer);
     receipts.push({
       assetId: asset.id,
       role: asset.role,
@@ -652,16 +654,20 @@ export function provenanceReportMarkdown(report) {
   return `${lines.join("\n")}\n`;
 }
 
+async function readExistingFile(filePath, length) {
+  const info = await lstat(filePath);
+  if (!info.isFile() || info.isSymbolicLink() || info.size !== length) {
+    throw new RegistryError("existing ingestion file is unsafe or changed", "INTEGRITY_MISMATCH");
+  }
+  return readFile(filePath);
+}
+
 async function writeOrVerifyFile(filePath, bytes) {
   try {
     await writeFile(filePath, bytes, { flag: "wx" });
   } catch (error) {
     if (error.code !== "EEXIST") throw error;
-    const info = await lstat(filePath);
-    if (!info.isFile() || info.isSymbolicLink() || info.size !== bytes.length) {
-      throw new RegistryError("existing ingestion file is unsafe or changed", "INTEGRITY_MISMATCH");
-    }
-    if (!(await readFile(filePath)).equals(bytes)) {
+    if (!(await readExistingFile(filePath, bytes.length)).equals(bytes)) {
       throw new RegistryError("existing ingestion bytes changed", "INTEGRITY_MISMATCH");
     }
   }
@@ -825,11 +831,12 @@ async function cli() {
     console.log(`validated ${result.registry.sources.length} acoustic source(s)`);
     return;
   }
-  if (command === "ingest") {
+  if (command === "ingest" || command === "verify-local") {
     if (!options.source) throw new RegistryError("--source is required", "CLI_INVALID");
     const outputRoot = path.resolve(options.output ?? path.join(ROOT, "work/acoustic-data"));
-    const { receiptPath } = await ingestSource({ sourceId: options.source, outputRoot });
-    console.log(`ingested ${options.source}; receipt=${receiptPath}`);
+    const localOnly = command === "verify-local";
+    const { receiptPath } = await ingestSource({ sourceId: options.source, outputRoot, localOnly });
+    console.log(`${localOnly ? "verified" : "ingested"} ${options.source} receipt=${receiptPath}`);
     return;
   }
   if (command === "ingest-all") {
@@ -864,7 +871,7 @@ async function cli() {
     console.log(`sealed holdout commitment ${receipt.manifestCommitmentSha256}`);
     return;
   }
-  throw new RegistryError("usage: acoustic-data-registry.mjs <validate|ingest|ingest-all|report|seal-holdout> [options]", "CLI_INVALID");
+  throw new RegistryError("usage: acoustic-data-registry.mjs <validate|ingest|ingest-all|verify-local|report|seal-holdout> [options]", "CLI_INVALID");
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

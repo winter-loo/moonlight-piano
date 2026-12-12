@@ -24,6 +24,8 @@ OFFSETS = (-.5, 0., .5)
 WET_DEPTHS = DEPTHS[1:]
 FRAME_BYTES = 6
 MASTER_MD5 = "1bf4be47db45ff2ba56aaa0c6bf8e0c8"
+MASTER_SHA256 = "379348e5681db0c5bab95264cdef85b724200afa7dd634109565cf8454d81695"
+MIDI_MD5 = "b7d632a66e1eeeccfcb416b2f877b1b9"
 
 
 def parse_events(events):
@@ -91,6 +93,16 @@ class Segments:
             end += length
         if end != size:
             raise ValueError("incomplete AIFF master")
+
+    def verify(self, expected_md5, expected_sha256):
+        md5, sha = hashlib.md5(), hashlib.sha256()
+        for _, _, path in self.parts:
+            with path.open("rb") as stream:
+                while block := stream.read(1024**2):
+                    md5.update(block)
+                    sha.update(block)
+        if md5.hexdigest() != expected_md5 or sha.hexdigest() != expected_sha256:
+            raise ValueError("assembled recording differs from the Zenodo deposit")
 
     def read(self, offset, length):
         if offset < 0 or length < 0 or offset+length > self.size:
@@ -186,14 +198,9 @@ def verified_recording(raw):
             raise ValueError("unexpected wet master range")
         parts.append((start, asset["expectedBytes"], paths[name]))
     master = Segments(parts, size)
-    md5, sha = hashlib.md5(), hashlib.sha256()
-    for _, _, path in parts:
-        with path.open("rb") as stream:
-            while block := stream.read(1024**2):
-                md5.update(block)
-                sha.update(block)
-    if md5.hexdigest() != MASTER_MD5:
-        raise ValueError("assembled recording differs from the Zenodo deposit")
+    master.verify(MASTER_MD5, MASTER_SHA256)
+    if hashlib.md5(paths["wet-events"].read_bytes()).hexdigest() != MIDI_MD5:
+        raise ValueError("MIDI differs from the Zenodo deposit")
     for name in sorted(existing | {"wet-header"}):
         asset = assets[name]
         extent = asset["byteRange"]
@@ -205,7 +212,8 @@ def verified_recording(raw):
     strikes = parse_events(mido.MidiFile(paths["wet-events"]))
     metadata = dict(source=SOURCE, sourceUrl=source["origin"]["canonicalUrl"],
                     attribution=source["license"]["attribution"], role="calibration",
-                    master=dict(url=url, bytes=size, md5=MASTER_MD5, sha256=sha.hexdigest(),
+                    midiMd5=MIDI_MD5,
+                    master=dict(url=url, bytes=size, md5=MASTER_MD5, sha256=MASTER_SHA256,
                                 matchedEarlierClips=sorted(existing)),
                     inputSha256={name: asset["integrity"]["sha256"] for name, asset in assets.items()})
     return master, offset, strikes, metadata

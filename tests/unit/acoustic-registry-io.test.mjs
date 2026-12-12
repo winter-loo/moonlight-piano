@@ -53,6 +53,25 @@ test("ingestion is repeatable but does not silently repair tampered cached bytes
   assert.deepEqual(await readFile(raw), changed);
 });
 
+test("local verification checks every registered byte without downloading or repairing files", async t => {
+  const f = await setup(t);
+  const options = { ...f, sourceId: "fixture-0" };
+  const original = await ingestSource({ ...options, fetchImpl: async () => new Response(f.bytes) });
+  await rm(original.receiptPath);
+  const local = { ...options, localOnly: true, fetchImpl: async () => assert.fail("unexpected download") };
+  const raw = path.join(f.outputRoot, "raw/fixture-0/C4.mp3");
+  for (const wrong of [f.bytes.subarray(1), Buffer.alloc(f.bytes.length)]) {
+    await writeFile(raw, wrong);
+    await assert.rejects(ingestSource(local), { code: "INTEGRITY_MISMATCH" });
+    await assert.rejects(readFile(original.receiptPath), { code: "ENOENT" });
+    assert.deepEqual(await readFile(raw), wrong);
+  }
+  await rm(raw);
+  await assert.rejects(ingestSource(local), { code: "ENOENT" });
+  await writeFile(raw, f.bytes);
+  assert.deepEqual(await ingestSource(local), original);
+});
+
 test("an expanded source preserves its prior receipt and reports the complete new asset set", async t => {
   const f = await setup(t);
   const options = { ...f, fetchImpl: async () => new Response(f.bytes) };
