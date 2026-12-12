@@ -539,3 +539,32 @@ Six additional PROD07 takes from the same concert grand cover C2 and C6. Each ha
 Level change compares RMS at 1.80–2.00 s with RMS at 0.10–0.25 s after the acquisition trigger. The early interaural column uses the central 0.10–0.35 s window. C6 lost substantially more ear pressure than local bridge acceleration across these windows. The complete reports retain the background RMS, both ear/bridge complex transfer estimates, coherence and three shifted windows for each take.
 
 Run `node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-registers`, then `python -m tools.acoustics.plath --note c2` and `python -m tools.acoustics.plath --note c6`. The outputs are `work/acoustic-analysis/reference-plath-c2.json` and `reference-plath-c6.json`. With no note argument the analyzer continues to emit the original C4 report.
+
+## All 88 dry key excerpts on the Disklavier
+
+The [registered coverage study](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7660668122) uses [Beici Liang’s Disklavier deposit](https://doi.org/10.5281/zenodo.3242149), Zenodo 2019, CC BY 4.0. The 88 WAVs cover A0–C8. Each has 176,400 mono PCM16 samples at 44.1 kHz. The archive name contains v96, the description calls the playing mezzo-forte and labels that dynamic 84, while the separate isolated-scale MIDI uses 80 for its middle layer. There is no corresponding 88-event clock. Keep all excerpts in calibration with unknown key-off, pickup and full-set velocity.
+
+```sh
+node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling
+node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-88
+python -m tools.acoustics.disklavier_keys
+```
+
+The [study archive](evidence/disklavier-88-keys.zip) contains the plan, per-key Markdown and JSON, and an independent integer cross-check. Extract it into an empty directory. Run `python PATH/probe.py` from the repository root after ingestion. No reference audio is in the archive.
+
+### Repeated material
+
+Twenty-one WAVs reproduce the isolated master exactly. For MIDI 24–104 every fourth key, start at the velocity-96 MIDI command frame and take four seconds. Average the left and right PCM24 channels and quantize to PCM16 with nearest-even rounding. All 3,704,400 samples match. The independent check searched every integer offset within one second on either side and compared each channel and the mean for velocities 49, 80 and 96. Only the velocity-96 means at offset zero matched. These excerpts cannot add independent observations. The remaining 67 pitches add coverage on this same piano. Their velocities are unresolved.
+
+### Spectral support
+
+For each note, inspect up to twelve harmonic neighborhoods at file-relative times 0.60–1.40, 0.56–0.96 and 0.95–1.75 s. Use a Hann window and the shared interpolated FFT peak estimator. The search stops below 98% of Nyquist. Retain peaks within 55 dB of the window maximum and at least 12 dB above the same band in the 0.05–0.35 s background. Mark a second qualifying peak within 6 dB and at least one inverse window duration away as ambiguous. Report signed offsets only for an unambiguous fundamental within half a semitone of the labeled key. These are signal quality checks. They do not establish perceptual tolerances or identify individual unison strings.
+
+| MIDI range | Clips | Fundamental resolved in primary window | Resolved in all three |
+| --- | ---: | ---: | ---: |
+| 21–47 | 27 | 23 | 23 |
+| 48–83 | 36 | 33 | 30 |
+| 84–108 | 25 | 15 | 8 |
+| Total | 88 | 71 | 61 |
+
+No sample reached either PCM rail. The maximum absolute sample was 0.40625 FS at MIDI 46. The primary window had two weak or missing fundamentals (21, 22), one outside the labeled key’s range (30) and fourteen ambiguous peaks. Coverage in the short and later windows was 76 and 70 keys respectively. The marked cases remain in the reports. In particular, the dense treble peaks cannot justify a tuning correction from one FFT maximum.
