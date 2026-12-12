@@ -161,3 +161,20 @@ The optional ABI 8 export `moonlight_keyboard_switch_blockers_ptr()` returns a r
 An invalid event batch leaves the previous reading intact. An internal nonfinite-output reset clears the discarded state. A zero word describes the key, pedal and automation conditions only. The native host also checks its queue, fade and recovery state. The Web display reads a delayed sample on the existing telemetry schedule. It does not initiate a switch. Browser replacement still requires a new graph and its processor still constructs DSP state during startup.
 
 The [two-rate ABI comparison](evidence/full-keyboard/switch-boundary.zip) uses the original 29544b1 module and this change. All 19,456 successful stereo channel samples and 192,104 bytes of prior diagnostics matched bit for bit. Fourteen invalid batches retained their rejection behavior. Extract the archive, build each revision with `cargo build --release -p moonlight-wasm --target wasm32-unknown-unknown` under Rust 1.82.0 and save each `moonlight_wasm.wasm` under a distinct name. Run `node check_boundary.mjs before.wasm after.wasm fresh.json` with Node 24. The check includes identical buffer contents after rejection without counting those buffers as rendered audio.
+
+### Offline WebAssembly switch comparison
+
+[This Node 24 probe](evidence/full-keyboard/wasm-switch.zip) prepares two isolated ABI 8 instances before rendering. It recomputes the fixed gains from the four 500 ms Moonlight anchors, applies them to the individual float streams, and checks the mixed result against those anchors and the previous Rust and C11 hashes. The first run splits the block at 50 ms as in the native probe. The complementary cubic fade covers both endpoints and lasts floor(sample rate / 40) frames.
+
+| Hz | Outgoing gain | Incoming gain | First and last fade frames | Matched channel samples | Wrong denominator changes |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 44,100 | 0.920249045 | 1 | 2,205–3,306 | 44,100 | 2,188 |
+| 48,000 | 0.920249224 | 1 | 2,400–3,599 | 48,000 | 2,379 |
+
+Dividing by the number of frames instead of the last frame index gives the differences above. Rounding the length to the nearest frame also changes 2,188 samples at 44.1 kHz.
+
+The second run keeps every block at 128 frames. With automation, silent and sounding keys, and three pedals in the event sequence, the first eligible frame is 1,152. The outgoing instrument still reports 221 active strings. The incoming instrument is silent. The fade retains 2,202 and 2,398 nonzero channel samples respectively. A corrupt candidate is rejected at each rate. Retrying three rejected batches before and during the fade at each rate leaves the complete stream identical to a clean run.
+
+To repeat, extract `keyboard-decay-playback.zip`, `native-switch.zip`, `c-switch.zip` and `wasm-switch.zip` together under `work/switch`. Use the scalar release module built at f3fb4d6 with the command above. Run `node work/switch/check_crossfade.mjs work/switch target/wasm32-unknown-unknown/release/moonlight_wasm.wasm fresh.json` and compare with `work/switch/result.json`. The verifier records both the checker and module digests. A second local run reproduced the complete JSON byte for byte.
+
+This test exercises an offline JavaScript host. It does not transfer an engine into a running AudioWorklet, recover from an internal DSP fault or measure callback deadlines. The Web lab still requires explicit restart.
