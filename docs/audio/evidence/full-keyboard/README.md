@@ -883,3 +883,27 @@ python replay_transitions.py PROBE
 ```
 
 The 63-strike comparison can be regenerated with `dry-scale/compare_scale_model.py` and `dry-scale/score_scale_model.py` following the earlier dry-scale study. The archive contains derived features and hashes only for the recording. The archived paths in its acquisition command document the original run.
+
+## Digital headroom for the microphone pair
+
+The original microphone output reached 2.720 at the inside position on a full-keyboard strike. Changing the two line gains left the microphone path unchanged. The [geometry study](https://github.com/winter-loo/moonlight-piano/issues/17#issuecomment-7657852898) extended that control to the performer and audience positions and three close pairs 5 cm above the strip, at x = −0.4, 0 and +0.4 m. Each position used spaced omnis and XY cardioids. The 88 keys sounded at maximum velocity with sustain down, simultaneously or spread across eight frames. An inside three-strike gesture, the lab score and a move from inside towards the performer completed 30 cases per rate.
+
+The loudest condition was the simultaneous strike with spaced omnis at x = −0.4 m. A common factor of 1/8 left four cases at or above the 0.98 ceiling. A factor of 1/16 reduced the outside-pack XY control (25 N/m) to 0.007319 and 0.007313, below the existing 0.01 signal check. Both failures remain in the archive. The [follow-up](https://github.com/winter-loo/moonlight-piano/issues/17#issuecomment-7657989071) fixed one sensitivity of 3/32 for both channels at every position. The engine multiplies the float32 pressure reading once, after propagation and pickup. The digital output has no dynamic gain or limiter. Earlier pressure-domain comparisons in this file use the original units.
+
+| Rate | Original peak | Samples over full scale, both channels | New peak | 4× interpolated peak | New samples over full scale |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 44.1 kHz | 8.856797 | 195,302 | 0.830325 | 0.830534 | 0 |
+| 48 kHz | 8.858724 | 212,518 | 0.830505 | 0.830596 | 0 |
+
+All 60 new stereo files equal the old float32 samples multiplied by 3/32 and rounded to float32. First arrivals matched throughout. Compared with the unscaled controls, rounding changed the mono fold by at most 1.477 × 10⁻⁹ dB and correlation by at most 5.397 × 10⁻¹⁰. The inside XY comparison peaked at 0.010978 and 0.010970. Native, scalar WASM and SIMD128 passed the existing bundled, external and microphone checks at both rates and 64- and 512-frame blocks. Both WASM paths agreed exactly. These are finite stress cases. Coverage of lid diffraction, cabinet radiation, independent spatial measurements and real-time operation is still open.
+
+Extract the [measurements, failures, scores, packs and scripts](microphone-headroom.zip) into a clean directory. Use release builds of `moonlight-render` at 16e6a79 (ORIGINAL, optional action disabled), 9209c5a (LINE) and 01d2c45 (UPDATED). Run with NumPy, SciPy and SoundFile. Use fresh file names so the resumable scripts cannot reuse earlier rows.
+
+```sh
+python pressure_compare.py ORIGINAL generated-control.mlpiano gestures.events.csv original-run.json
+python pressure_lab.py LINE full-keyboard.mlpiano gestures.events.csv lab-run.json
+python verify_pressure.py ORIGINAL generated-control.mlpiano gestures.events.csv original-run.json scales-run.json
+python verify_pressure.py UPDATED generated-control.mlpiano gestures.events.csv original-run.json comparison-run.json --scaled-reference scales-run.json
+```
+
+The last command checks every sample hash, both arrival times, both stereo statistics and both peak estimates. Executable hashes depend on the build. The previous line pack stays fixed throughout the 60-case comparison to isolate the microphone conversion.
