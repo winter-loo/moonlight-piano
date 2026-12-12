@@ -20,7 +20,8 @@ if actual != expected:
 # error mapping and borrowed buffers. Independent no_std/object + allocation
 # tests cover the changed production closure; this digest records that review.
 expected_wrapper_sha256 = '120fe9db15d9291a2a2ecf4d08e74c364639a0e1efe2788435a94bb2e5bc4039'
-if hashlib.sha256((source/'lib.rs').read_bytes()).hexdigest() != expected_wrapper_sha256:
+wrapper = (source / 'lib.rs').read_bytes().replace(b'\r\n', b'\n')
+if hashlib.sha256(wrapper).hexdigest() != expected_wrapper_sha256:
     raise SystemExit('Public render wrapper changed: re-audit call closure and allocation/error paths')
 for filename in ('realtime.rs', 'basic.rs'):
     text = (source / filename).read_text()
