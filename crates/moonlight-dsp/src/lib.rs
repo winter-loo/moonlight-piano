@@ -64,6 +64,7 @@ pub struct StateCounts {
     pub configured_modes: usize,
     pub active_modes: usize,
     pub active_strings: usize,
+    /// Engine value plus its owned heap payloads. Excludes allocator overhead and host buffers.
     pub state_bytes: usize,
 }
 
@@ -235,6 +236,18 @@ struct InstalledBoard<const P: usize> {
     gain: f64,
     dissipated: f64,
     coupling: unison::CouplingControl,
+}
+
+impl unison::DryCapture {
+    fn storage_bytes(&self) -> usize {
+        std::mem::size_of_val(self.modes.as_ref())
+            + std::mem::size_of_val(self.columns.as_ref())
+            + self
+                .columns
+                .iter()
+                .map(|column| std::mem::size_of_val(column.history.as_ref()))
+                .sum::<usize>()
+    }
 }
 
 impl<const P: usize> InstalledBoard<P> {
@@ -602,14 +615,7 @@ impl<const P: usize> KeyboardEngine<P> {
             .flat_map(|column| column.rays.iter().flatten())
             .map(|ray| ray.delay as usize)
             .min()?;
-        let bytes = std::mem::size_of_val(capture.modes.as_ref())
-            + std::mem::size_of_val(capture.columns.as_ref())
-            + capture
-                .columns
-                .iter()
-                .map(|column| std::mem::size_of_val(column.history.as_ref()))
-                .sum::<usize>();
-        Some((first, bytes))
+        Some((first, capture.storage_bytes()))
     }
 
     /// Slew each source-to-capsule propagation path to the next receiver control point.
@@ -675,6 +681,9 @@ impl<const P: usize> KeyboardEngine<P> {
             counts.active_modes += board.model.mode_energies_j().filter(|v| *v > 0.0).count();
             counts.state_bytes +=
                 std::mem::size_of_val(board.as_ref()) + board.model.mode_storage_bytes();
+            if let Some(capture) = &board.capture {
+                counts.state_bytes += capture.storage_bytes();
+            }
             if let Some(springs) = &board.springs {
                 counts.state_bytes += std::mem::size_of_val(springs.as_ref());
             }
@@ -687,6 +696,11 @@ impl<const P: usize> KeyboardEngine<P> {
             OctaveState::Unison(keys) => {
                 counts.state_bytes += std::mem::size_of_val(keys.as_ref());
                 for key in keys.iter() {
+                    counts.state_bytes += match &key.group {
+                        unison::Courses::Single(g) => std::mem::size_of_val(g.partials.as_ref()),
+                        unison::Courses::Double(g) => std::mem::size_of_val(g.partials.as_ref()),
+                        unison::Courses::Triple(g) => std::mem::size_of_val(g.partials.as_ref()),
+                    };
                     let (configured, active, strings) = key.counts();
                     counts.configured_modes += configured;
                     counts.active_modes += active;
