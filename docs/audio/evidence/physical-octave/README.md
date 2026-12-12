@@ -40,3 +40,7 @@ Pass `--trace TRACE.csv` to the same command for ordered post-warmup timings. Th
 | Mode-first free tails / previous tails / previous tails / mode-first free tails | d279642, 4ff267a, 4ff267a, d279642 | 4,404, 5,258, 1,336, 152 | 361, 347, 136, 15 |
 
 The two four-run series used the same shared Windows laptop, release build and logical processor 6. Run order strongly affected timing, including repeated builds of the same revision. The first experiment gave no repeatable advantage for the contact predictor, and d279642 restored the bounded endpoint solve. The second retained identical output checksums across all eight rate/buffer cases. Its regression compares the uncoupled tail to the scalar four-substep reference through damping, restrike and reset. Absolute deadline qualification remains open.
+
+## Scope of the C4 contact measurements
+
+The [isolated hammer](../c4-hammer-performance/windows-smoke.md) and [damper](../c4-damper/README.md) comparisons cover the serial 32-decision solver and its paired implementation in the C4 branches only. The octave still uses the endpoint enclosures and resolution check from c71fa9c. Its source, tests and compiled-object audit inputs were preserved when integrating those measurements. No timing or bit-identity result from the paired solver transfers to the octave.
