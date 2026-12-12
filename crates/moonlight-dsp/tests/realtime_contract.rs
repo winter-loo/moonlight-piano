@@ -11,6 +11,7 @@ thread_local! {
     static WATCH: Cell<bool> = const { Cell::new(false) };
     static ALLOCS: Cell<usize> = const { Cell::new(0) };
     static FREES: Cell<usize> = const { Cell::new(0) };
+    static DROPPED_BYTES: Cell<usize> = const { Cell::new(0) };
 }
 
 fn record(counter: &'static std::thread::LocalKey<Cell<usize>>) {
@@ -32,6 +33,9 @@ unsafe impl GlobalAlloc for ObservedAllocator {
     }
     unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
         record(&FREES);
+        if WATCH.try_with(Cell::get).unwrap_or(false) {
+            let _ = DROPPED_BYTES.try_with(|n| n.set(n.get().wrapping_add(layout.size())));
+        }
         unsafe { System.dealloc(pointer, layout) }
     }
     unsafe fn realloc(&self, pointer: *mut u8, layout: Layout, size: usize) -> *mut u8 {
@@ -49,6 +53,7 @@ impl Watch {
     fn start() -> Self {
         ALLOCS.with(|value| value.set(0));
         FREES.with(|value| value.set(0));
+        DROPPED_BYTES.with(|value| value.set(0));
         WATCH.with(|value| value.set(true));
         Self
     }
@@ -92,6 +97,50 @@ fn observer_detects_allocation_and_deallocation_negative_control() {
     }
     let counts = watch.finish();
     assert!(counts.0 > 0 && counts.1 > 0, "observer did not see control");
+}
+
+#[test]
+fn state_bytes_cover_the_engine_and_all_owned_allocations() {
+    use moonlight_dsp::{
+        CaptureLayout, CapturePose, FullKeyboardEngine, KeyboardEngine, OctaveEngine,
+    };
+    use moonlight_model::{parse_physical_keyboard, parse_rigid_octave};
+
+    fn observe<const P: usize>(engine: KeyboardEngine<P>) -> (usize, usize) {
+        let bytes = std::mem::size_of_val(&engine);
+        let reported = engine.state_counts().state_bytes;
+        let watch = Watch::start();
+        drop(black_box(engine));
+        let (allocated, freed) = watch.finish();
+        assert_eq!(allocated, 0);
+        assert!(freed > 0);
+        (reported, bytes + DROPPED_BYTES.with(Cell::get))
+    }
+
+    let mut measurements = Vec::new();
+    for name in [
+        include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano"),
+        include_str!("../../../fixtures/physical-octave/unison-octave.mlpiano"),
+        include_str!("../../../fixtures/physical-octave/board-octave.mlpiano"),
+    ] {
+        let pack = parse_rigid_octave(name, 48_000).unwrap();
+        measurements.push(observe(OctaveEngine::new(&pack, 48_000, 17).unwrap()));
+    }
+    for rate in [44_100, 48_000] {
+        let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let pack = parse_physical_keyboard(text, rate).unwrap();
+        let base = observe(FullKeyboardEngine::new(&pack, rate, 17).unwrap());
+        let pose = CapturePose::named("audience", CaptureLayout::SpacedOmni);
+        let capture = FullKeyboardEngine::new_with_capture(&pack, rate, 17, pose).unwrap();
+        let filter = capture.capture_info().unwrap().1;
+        let with_capture = observe(capture);
+        assert_eq!(with_capture.1 - base.1, filter);
+        measurements.extend([base, with_capture]);
+    }
+    println!("(reported, observed) bytes = {measurements:?}");
+    for (reported, observed) in measurements {
+        assert_eq!(reported, observed);
+    }
 }
 
 #[test]
