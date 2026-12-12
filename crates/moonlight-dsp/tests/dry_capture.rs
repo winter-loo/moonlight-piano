@@ -3,6 +3,38 @@ use moonlight_model::parse_rigid_octave;
 
 const BOARD: &str = include_str!("../../../fixtures/physical-octave/board-octave.mlpiano");
 
+#[test]
+fn the_near_bass_pair_keeps_the_sustained_chord_below_full_scale() {
+    let rate = 48_000;
+    let model = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+    let pack = moonlight_model::parse_physical_keyboard(model, rate).unwrap();
+    let pose = CapturePose {
+        center_m: [-0.4, 0., 0.05],
+        layout: CaptureLayout::SpacedOmni,
+    };
+    let mut keys =
+        moonlight_dsp::FullKeyboardEngine::new_with_capture(&pack, rate, 17, Some(pose)).unwrap();
+    let mut chord = vec![PianoEvent {
+        frame: 0,
+        kind: PianoEventKind::Sustain { position: 1. },
+    }];
+    chord.extend((21..=108).map(|note| PianoEvent {
+        frame: 0,
+        kind: PianoEventKind::NoteOn { note, velocity: 1. },
+    }));
+    // The largest observed peak occurs 236 ms after the strike.
+    let mut left = vec![0.; 12_000];
+    let mut right = left.clone();
+    keys.process_stereo_block(0, &chord, &mut left, &mut right)
+        .unwrap();
+    for channel in [&left, &right] {
+        assert_eq!(channel.iter().position(|&s| s != 0.), Some(8));
+        assert!(channel.iter().all(|s| s.is_finite()));
+        let peak = channel.iter().copied().map(f32::abs).fold(0., f32::max);
+        assert!(peak > 0.01 && peak < 0.98, "peak={peak}");
+    }
+}
+
 fn strike(frame: u64) -> PianoEvent {
     PianoEvent {
         frame,
