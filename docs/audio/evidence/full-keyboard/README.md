@@ -924,3 +924,34 @@ python verify_pressure.py UPDATED generated-control.mlpiano gestures.events.csv 
 ```
 
 The last command checks every sample hash, both arrival times, both stereo statistics and both peak estimates. Executable hashes depend on the build. The previous line pack stays fixed throughout the 60-case comparison to isolate the microphone conversion.
+
+## Two free partials per solver pass
+
+The [registered trial](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7659566216) failed on scalar WebAssembly. It keeps all four substeps. Each of two adjacent partials occupies a separate lane. Polarization sums within a partial and partial sums for energy, loss, hammer position, pickup and bridge velocity stay in the original order. The odd tail follows the ordinary free path. The hammer contact path stays unchanged.
+
+The [reproduction archive](paired-partials.zip) includes the patch against `bb82a42`, registration, native and Web drivers, hashes, raw pairs and summary. On the shared Windows i7-10510U using Rust 1.82 release builds and Node 24.14, all 16 native renders agreed within scene on stereo float WAV and energy CSV bytes. The six Web comparisons each agreed across both arms on their complete stereo stream. The physics test checks exact final states and all four energies and losses at 44.1 and 48 kHz over two, four and six polarizations.
+
+| Scene at 48 kHz | Build | Median paired CPU ratio | Median paired elapsed ratio |
+| --- | --- | ---: | ---: |
+| Silent receiver and struck keys | Native | 0.8660 | — |
+| Full keyboard and sustain | Native | 0.8519 | — |
+| Dense strikes | WASM scalar | 1.0758 | 1.0940 |
+| Dense strikes | WASM SIMD128 | 0.9557 | 0.8633 |
+| Damper and width changes | WASM scalar | 1.0527 | 1.1828 |
+| Damper and width changes | WASM SIMD128 | 1.0125 | 1.0497 |
+| Silent | WASM scalar | 0.9358 | 1.0168 |
+| Silent | WASM SIMD128 | 0.9312 | 0.9927 |
+
+Ratios are candidate divided by control within alternating pairs. Native process CPU and Web elapsed time were the registered decision variables. Each native row had four pairs, each Web row six after warmup. CPU on Web measures the current thread. The scalar dense and control-change elapsed medians missed their limits. Keep the portable solver. On native the candidate still needed at least 6.89 s of process CPU to render 0.50 s of sound. These comparisons do not certify callback deadlines.
+
+To repeat, build `moonlight-offline` and `moonlight-wasm` from the pinned source and then with the archived patch. Use `--release` and the `wasm32-unknown-unknown` target for Web, first with default flags and then with `RUSTFLAGS="-C target-feature=+simd128"`. In the archive directory use the following filenames. The model path must refer to the pinned development keyboard.
+
+```sh
+python check_resting.py reference.exe paired.exe /path/to/full-keyboard.mlpiano native.json
+for scene in dense crossing silent; do
+  for build in scalar simd; do
+    node interleave.mjs reference-$build.wasm paired-$build.wasm "$scene" > "$scene-$build.json"
+  done
+done
+python pair_summary.py .
+```
