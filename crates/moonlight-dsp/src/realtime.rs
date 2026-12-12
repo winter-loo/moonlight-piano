@@ -12,6 +12,10 @@ const CONTACT_ITERATIONS: usize = 32;
 #[path = "../tests/support/contact_identity.rs"]
 mod contact_identity;
 
+#[cfg(all(test, target_arch = "x86_64"))]
+#[path = "../tests/support/free_projection.rs"]
+mod free_projection;
+
 /// Prototype physical parameters. These are independently chosen, not measured
 /// piano parameters. Exponents are fixed at p=3 and q=2 in this solver.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -367,12 +371,36 @@ impl RealtimeState {
     /// With the hammer caught, each mode can advance independently until the
     /// next event. Reduce losses in substep order to preserve the contact path's
     /// rounding and the per-substep energy residuals.
+    #[cfg_attr(target_arch = "x86_64", inline(never))]
     fn free_frame(&mut self) {
         let h = self.step_seconds;
         let mut energies = [0.0; HAMMER_SUBSTEPS];
         let mut losses = [[0.0; MODE_CAPACITY]; HAMMER_SUBSTEPS];
         let count = self.mode_count.min(MODE_CAPACITY);
-        for i in 0..count {
+        #[cfg(target_arch = "x86_64")]
+        let first_scalar = {
+            // Keep both recurrences independent and add their energies in modal order.
+            for pair_index in 0..count / 2 {
+                let i = 2 * pair_index;
+                let [left, right] = &mut self.modes[i..i + 2] else {
+                    continue;
+                };
+                for step in 0..HAMMER_SUBSTEPS {
+                    let a = left.free_midpoint();
+                    let b = right.free_midpoint();
+                    let left_energy = left.advance(h, a);
+                    let right_energy = right.advance(h, b);
+                    energies[step] += left_energy;
+                    energies[step] += right_energy;
+                    losses[step][i] = h * left.damping * a * a;
+                    losses[step][i + 1] = h * right.damping * b * b;
+                }
+            }
+            count - count % 2
+        };
+        #[cfg(not(target_arch = "x86_64"))]
+        let first_scalar = 0;
+        for i in first_scalar..count {
             let mode = &mut self.modes[i];
             for step in 0..HAMMER_SUBSTEPS {
                 let midpoint = mode.free_midpoint();
