@@ -15,6 +15,7 @@ pub use realtime::{
     MAX_BLOCK_FRAMES, MAX_EVENTS_PER_BLOCK,
 };
 use realtime::{ModalBank, RealtimeState, RenderError, MODE_CAPACITY};
+pub use unison::PCM_PER_PRESSURE_UNIT;
 
 #[derive(Debug)]
 pub enum ProcessError {
@@ -316,13 +317,7 @@ fn compile_group<const N: usize>(
             let theta = course.bridge_angle_degrees.to_radians();
             Polarization {
                 frequency_hz: course.frequency_hz(mode.frequency_hz, secondary),
-                t60_seconds: mode.t60_seconds
-                    * course.decay_ratio
-                    * if secondary {
-                        course.secondary_decay_ratio
-                    } else {
-                        1.0
-                    },
+                t60_seconds: course.t60_seconds(mode.t60_seconds, secondary),
                 mass_kg: course.modal_mass_kg,
                 hammer_weight: shape * if secondary { phi.sin() } else { phi.cos() }
                     / key.courses.len() as f64,

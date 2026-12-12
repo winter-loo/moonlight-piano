@@ -3,7 +3,7 @@
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 use std::fs;
-use std::io::{BufWriter, Write};
+use std::io::{BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -13,7 +13,7 @@ use moonlight_dsp::{
 };
 use moonlight_model::{
     parse_model_pack, parse_physical_keyboard, parse_rigid_octave, ModelError, PhysicalKeyboard,
-    KEYBOARD_MAGIC, OCTAVE_MAGIC,
+    KEYBOARD_MAGIC, KEYBOARD_PACKAGE_MAGIC, KEYBOARD_PACK_MAX_BYTES, OCTAVE_MAGIC,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -238,7 +238,13 @@ pub fn render_capture_motion(
     motion: Option<CaptureMotion>,
 ) -> Result<RenderMetrics, OfflineError> {
     validate_config(config)?;
-    let model_text = fs::read_to_string(&config.model_path)?;
+    let mut model_text = String::new();
+    fs::File::open(&config.model_path)?
+        .take(KEYBOARD_PACK_MAX_BYTES as u64 + 1)
+        .read_to_string(&mut model_text)?;
+    if model_text.len() > KEYBOARD_PACK_MAX_BYTES {
+        return Err(OfflineError::InvalidArgument("model exceeds 1 MiB".into()));
+    }
     let total_frames = (config.duration_seconds * config.sample_rate_hz as f64).round() as usize;
     if total_frames == 0 {
         return Err(OfflineError::InvalidArgument(
@@ -265,7 +271,7 @@ pub fn render_capture_motion(
         .map(str::trim)
         .find(|line| !line.is_empty() && !line.starts_with('#'));
     let mut channels = 1;
-    let (id, prefix, elapsed) = if header == Some(OCTAVE_MAGIC) {
+    let (id, manifest, prefix, elapsed) = if header == Some(OCTAVE_MAGIC) {
         let pack = parse_rigid_octave(&model_text, config.sample_rate_hz)?;
         let elapsed = render_keyboard(
             &pack,
@@ -276,8 +282,8 @@ pub fn render_capture_motion(
             capture,
             &knots,
         )?;
-        (pack.instrument_id().to_owned(), "octave", elapsed)
-    } else if header == Some(KEYBOARD_MAGIC) {
+        (pack.instrument_id().to_owned(), None, "octave", elapsed)
+    } else if matches!(header, Some(KEYBOARD_MAGIC | KEYBOARD_PACKAGE_MAGIC)) {
         let pack = parse_physical_keyboard(&model_text, config.sample_rate_hz)?;
         let elapsed = render_keyboard(
             &pack,
@@ -288,7 +294,12 @@ pub fn render_capture_motion(
             capture,
             &knots,
         )?;
-        (pack.instrument_id().to_owned(), "keyboard", elapsed)
+        (
+            pack.instrument_id().to_owned(),
+            pack.manifest,
+            "keyboard",
+            elapsed,
+        )
     } else {
         if capture.is_some() {
             return Err(OfflineError::Process(ProcessError::UnsupportedControl));
@@ -303,7 +314,7 @@ pub fn render_capture_motion(
             &mut samples,
             |start, events, output| engine.process_block(start, events, output),
         )?;
-        (pack.instrument_id, "c4", started.elapsed())
+        (pack.instrument_id, None, "c4", started.elapsed())
     };
 
     fs::create_dir_all(&config.output_dir)?;
@@ -319,7 +330,7 @@ pub fn render_capture_motion(
     write_report(
         &config.output_dir.join(format!("{prefix}-report.json")),
         config,
-        &id,
+        (&id, manifest.as_ref()),
         &metrics,
         output,
         capture,
@@ -561,12 +572,18 @@ fn calculate_metrics(
 fn write_report(
     path: &Path,
     config: &RenderConfig,
-    instrument_id: &str,
+    (instrument_id, manifest): (&str, Option<&moonlight_model::KeyboardManifest>),
     metrics: &RenderMetrics,
     output: ReferenceOutput,
     capture: Option<CapturePose>,
     motion: Option<CaptureMotion>,
 ) -> Result<(), OfflineError> {
+    let package = manifest.map_or_else(String::new, |pack| {
+        format!(
+            "  \"package\":{{\"schema\":2,\"sha256\":\"{}\",\"provenanceSha256\":\"{}\"}},\n",
+            pack.sha256, pack.origin.provenance_sha256
+        )
+    });
     let metadata = capture.map_or_else(String::new, |pose| {
         let layout = match pose.layout {
             CaptureLayout::SpacedOmni => String::from("\"layout\":\"spaced-omni\""),
@@ -575,8 +592,8 @@ fn write_report(
             }
         };
         format!(
-            "  \"capture\":{{{layout},\"centerM\":{:?},\"units\":\"Pa\"}},\n",
-            pose.center_m
+            "  \"capture\":{{{layout},\"centerM\":{:?},\"units\":\"FS\",\"pcmPerModeledPa\":{}}},\n",
+            pose.center_m, moonlight_dsp::PCM_PER_PRESSURE_UNIT
         )
     });
     let motion_metadata = motion.map_or_else(String::new, |m| {
@@ -600,7 +617,7 @@ fn write_report(
             "  \"peak\": {:.12},\n",
             "  \"rms\": {:.12},\n",
             "  \"floatReferenceWritten\": {},\n",
-            "{}{}",
+            "{}{}{}",
             "  \"pcmFnv1a64\": \"{:016x}\"\n",
             "}}\n"
         ),
@@ -614,6 +631,7 @@ fn write_report(
         metrics.peak,
         metrics.rms,
         output == ReferenceOutput::Pcm16AndFloat32,
+        package,
         metadata,
         motion_metadata,
         metrics.pcm_fnv1a64,

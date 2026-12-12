@@ -47,7 +47,7 @@ thread_local! {
 
 #[no_mangle]
 pub extern "C" fn moonlight_engine_abi_version() -> u32 {
-    8
+    moonlight_model::WASM_ENGINE_ABI
 }
 
 #[no_mangle]
@@ -192,8 +192,12 @@ fn load_keyboard(
         include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano")
     };
     let seed = (u64::from(seed_hi) << 32) | u64::from(seed_lo);
-    let Ok(pack) = parse_physical_keyboard(text, rate) else {
-        return 1;
+    let pack = match parse_physical_keyboard(text, rate) {
+        Ok(pack) => pack,
+        Err(moonlight_model::ModelError::PackageChecksumMismatch) => return 3,
+        Err(moonlight_model::ModelError::IncompatibleKeyboardAbi) => return 4,
+        Err(moonlight_model::ModelError::InvalidPackageManifest) => return 5,
+        Err(_) => return 1,
     };
     let Ok(engine) = FullKeyboardEngine::new_with_capture(&pack, rate, seed, pose) else {
         return 2;
@@ -529,6 +533,64 @@ pub extern "C" fn moonlight_process_block(
 mod tests {
     use super::*;
     use moonlight_model::parse_model_pack;
+
+    #[test]
+    fn failed_package_replacement_preserves_sounding_keyboard_sample_for_sample() {
+        use moonlight_model::{encode_keyboard_package, KeyboardOrigin, KEYBOARD_PACK_MAX_BYTES};
+
+        let input = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let origin = KeyboardOrigin {
+            voicing_id: "test".into(),
+            capture_id: "dry".into(),
+            generator: "test-v1".into(),
+            source_license: "test-fixture".into(),
+            provenance_sha256: "0".repeat(64),
+        };
+        let package =
+            encode_keyboard_package(&input.replace("\r\n", "\n"), 48_000, &origin).unwrap();
+        let load = |bytes: &[u8]| {
+            KEYBOARD_PACK.with(|slot| *slot.borrow_mut() = bytes.to_vec());
+            moonlight_keyboard_init_pack(48_000, 17, 0)
+        };
+        let render = |bytes: &[u8], interrupt: bool| {
+            assert_eq!(load(bytes), 0);
+            ENGINE.with(|slot| {
+                slot.borrow_mut().as_mut().unwrap().events[0] = WasmEvent {
+                    frame_offset: 0,
+                    kind: 1,
+                    note: 60,
+                    value: 0.8,
+                };
+            });
+            assert_eq!(moonlight_process_block(0, 0, 128, 1), 0);
+            if interrupt {
+                let changed = package.replacen("capture_id=dry", "capture_id=wet", 1);
+                assert_eq!(load(changed.as_bytes()), 3);
+                assert_eq!(load(b"MOONLIGHT_PHYSICAL_KEYBOARD_V2\n"), 5);
+                assert_eq!(load(&[0xff]), 1);
+                assert!(
+                    moonlight_keyboard_pack_buffer(KEYBOARD_PACK_MAX_BYTES as u32 + 1).is_null()
+                );
+                assert_eq!(moonlight_keyboard_init_pack(48_000, 17, 0), 1);
+                assert_eq!(moonlight_keyboard_init_capture(48_000, 17, 0, 0, 3, 0), 1);
+            }
+            assert_eq!(moonlight_process_block(128, 0, 128, 0), 0);
+            ENGINE.with(|slot| {
+                let state = slot.borrow();
+                let out = &state.as_ref().unwrap().output;
+                let mut samples = Vec::new();
+                for start in [0, MAX_BLOCK_FRAMES] {
+                    let channel = &out[start..start + 128];
+                    assert!(channel.iter().any(|&s| s != 0.0));
+                    samples.extend(channel.iter().map(|x| x.to_bits()));
+                }
+                samples
+            })
+        };
+        let control = render(input.as_bytes(), false);
+        assert_eq!(render(package.as_bytes(), false), control);
+        assert_eq!(render(package.as_bytes(), true), control);
+    }
 
     #[test]
     fn wasm_block_path_matches_direct_core_exactly() {

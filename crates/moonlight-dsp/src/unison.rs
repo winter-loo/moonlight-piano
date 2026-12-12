@@ -11,6 +11,9 @@ pub use storage::{
     CAPTURE_ROWS,
 };
 
+/// Fixed digital sensitivity after the modeled pressure is rounded to float32.
+pub const PCM_PER_PRESSURE_UNIT: f32 = 3. / 32.;
+
 impl DryCapture {
     fn microphone_output(&mut self, velocities: impl Iterator<Item = f64>) -> [f64; 2] {
         let mut sources = [0.; CAPTURE_COLUMNS];
@@ -58,7 +61,6 @@ impl DryCapture {
         self.remaining = self.remaining.saturating_sub(1);
         self.cursor = (self.cursor + 1) & self.mask;
         // Retain the original float32 pressure readout, then apply a fixed digital trim.
-        const PCM_PER_PRESSURE_UNIT: f32 = 3. / 32.;
         pressure.map(|sample| f64::from(sample as f32 * PCM_PER_PRESSURE_UNIT))
     }
 

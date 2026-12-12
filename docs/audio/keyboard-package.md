@@ -1,0 +1,79 @@
+# Portable keyboard packages
+
+The 88-key lab and `moonlight-render` accept legacy V1 keyboard text and an optional V2 envelope. The default instrument stays on its existing V1 bytes. A V2 package carries the V1 model, the identity of its calibration record and the compatibility requirements of both hosts. [Experiment registration](https://github.com/winter-loo/moonlight-piano/issues/24#issuecomment-7659178151)
+
+## Make a package
+
+From the repository root, create an output directory and run the following command. Replace the output path on a second run. The tool refuses to overwrite a file.
+
+```sh
+mkdir -p work/package
+cargo run --release -p moonlight-model --example package_keyboard -- \
+  fixtures/physical-keyboard/full-keyboard.mlpiano work/package/development.mlpiano \
+  48000 development dry-line keyboard-test-v1 test-fixture \
+  fixtures/physical-keyboard/elastic-calibration.json
+```
+
+The arguments after the two paths are the check rate in Hz, voicing ID, capture ID, versioned generator ID, source license ID and provenance file. The example labels an engineering fixture. Use the actual source license and retain the calibration record alongside distributed research instruments. For a [decay trial](keyboard-decay-compiler.md), the corresponding record is `fit.json`. Packaging does not establish rights or authenticate the author. Anyone can generate a new checksum. The record stays outside the package. Compare its SHA-256 separately before relying on the stated origin.
+
+The CLI converts CRLF in incoming **V1 parameters** to LF. The provenance digest covers the file as supplied. Do not normalize, reformat or append bytes to a finished package. Git checks out `.mlpiano` files with LF endings.
+
+## Wire format
+
+Use ASCII with one LF after each line, one blank line between declaration and payload, no byte-order mark, comments or other whitespace. The example below uses placeholders in angle brackets. Numeric fields use unsigned decimal without leading zeros. The two digests use 64 lowercase hexadecimal characters.
+
+```text
+MOONLIGHT_PHYSICAL_KEYBOARD_V2
+sha256=<package digest>
+schema=2
+native_abi=1
+wasm_abi=8
+voicing_id=development
+capture_id=dry-line
+generator=keyboard-test-v1
+source_license=test-fixture
+provenance_sha256=<record digest>
+asset=keyboard-parameters-v1
+range_profile=physical-keyboard-v1
+limits=24,3,512
+instrument_id=development-88-v2
+key_count=88
+string_count=221
+board_modes=<board row count>
+payload_bytes=<payload length>
+
+MOONLIGHT_PHYSICAL_KEYBOARD_V1
+<complete V1 parameter rows including final LF>
+```
+
+Hash the magic line including its LF, then all bytes from `schema=` through the final LF. Omit the entire `sha256=` line including its LF. The whole file hash used in a release manifest is a separate value. The decoder checks the digest and ABIs, parses the parameter payload through the shared V1 model compiler and reconstructs the declaration from the result. Unsupported schemas, unexpected assets, extra fields, changed field order, discrepancies in length or topology, and nested packages fail. Metadata identifiers accept 1–64 ASCII letters, digits, dots, underscores and hyphens.
+
+The range profile refers to the closed [physical keyboard parameter grammar](../../crates/moonlight-model/src/octave.rs). The limits give the maximum partial count per string, strings per key and total board modes. The file cannot raise them. The 24-partial ceiling requires explicit counts above the V1 default of 16. Each of MIDI 21–108 requires a string row, one to three courses, felt and damper mappings. Each course contributes two polarizations. Effective T60 for both must be 0.001–1,000 s, including modes used only during contact. The parser applies the 0.98 Nyquist guard at the requested playback and solver rates. Full-keyboard validation allows 8–384 kHz subject to these guards. A microphone route additionally limits the rate to 192 kHz. Engine construction can still reject an unsupported route or physical configuration.
+
+## Host behavior and rollback
+
+- All model files in the offline host now have a 1 MiB input limit, including C4 and octave files. Legacy full keyboards now enforce the 64-byte instrument name limit before copying the name into each key. V1 keeps its ordinary comment and whitespace rules and has no integrity claim.
+- Pass the package using `moonlight-render --model` as for V1. For V2, the JSON report includes `package.schema`, `package.sha256` and `package.provenanceSha256`. Microphone reports give digital full-scale units and the fixed sensitivity of 0.09375 per modeled pascal. The capture ID in the manifest records the calibration, while the selected microphone route controls playback.
+- The Web lab checks a selection in a worker. A failed selection keeps the current audio node and prior accepted file. The next explicit start uses the accepted file. Reselect a known-good pack or clear the selection to restore the bundled keyboard. Keep the original V1 for older hosts, which cannot read V2. A future incompatible ABI or range profile requires a package rebuilt and checked for that host.
+- WASM status 1 means invalid data or parameters, 2 means engine construction failed, 3 means checksum mismatch, 4 means incompatible ABI, and 5 means invalid manifest. The initialization API installs a new engine only after successful preparation. A caller using WASM memory directly must refresh views after allocations. Use a separate instance for validation.
+
+The current worklet still builds its engine at startup. Do not call the pack loader from a render callback. A fully prepared handoff, state transfer, bounded level-matched transitions, and live native and Web switching remain open in [#24](https://github.com/winter-loo/moonlight-piano/issues/24).
+
+## Checks
+
+Run `cargo test -p moonlight-model --test keyboard_package` and `cargo test -p moonlight-wasm failed_package_replacement`. The former includes truncation, byte mutation, overlong IDs, rehashed bad metadata and rehashed invalid physics. The latter checks both channels during a sustained strike across failed replacements. The browser test in `tests/browser/c4-hammer-lab.test.mjs` also checks the retained selection and the bytes sent to the worklet on restart.
+
+### Recorded playback checks
+
+The [Windows reproduction bundle](evidence/full-keyboard/keyboard-package-v2.zip) contains the two scripts, example package, input scores, sample hashes and microphone reports. Archive SHA-256 is `833bdbf09d2b5ca86b6e74c89b2c5110fad80ec007923d43d3111cb785c0bd70`. Extract it to `work/package-review`. With the acoustic Python environment and Node installed, use a fresh output folder and substitute your own isolated build output if needed.
+
+```sh
+cargo build --release -p moonlight-model --example package_keyboard
+cargo build --release -p moonlight-offline
+cargo build --release -p moonlight-wasm --target wasm32-unknown-unknown
+RUSTFLAGS="-C target-feature=+simd128" cargo build --release -p moonlight-wasm --target wasm32-unknown-unknown --target-dir target-simd
+python work/package-review/package_probe.py target/release/examples/package_keyboard target/release/moonlight-render work/package-output
+node work/package-review/check_hosts.mjs work/package-output/development.mlpiano work/package-output target/wasm32-unknown-unknown/release/moonlight_wasm.wasm target-simd/wasm32-unknown-unknown/release/moonlight_wasm.wasm
+```
+
+The 51,987-byte V2 instrument matched the V1 stereo float WAV byte for byte at 44.1 and 48 kHz. MIDI 60–72 sounded together for 300 ms with seed 17. The scalar and SIMD128 WASM builds at 64 and 512 frames all matched the native 128-frame output exactly, including the samples at release. The encoder also rejected oversized input and refused to overwrite an existing model. Corrupt packages produced no render files. To repeat the separate capture check, render each model at 48 kHz with `--events work/package-review/mic.csv --capture inside/xy-cardioid --duration 0.1 --seed 17 --block-size 128 --float-reference`. Both float WAV files matched, peaking at 0.011330 FS. These are engineering comparisons of the same parameters.

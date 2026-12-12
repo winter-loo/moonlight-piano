@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -7,6 +9,26 @@ import test from "node:test";
 import { chromium } from "playwright";
 
 const root = path.resolve(import.meta.dirname, "../..");
+
+async function keyboardPackage() {
+  const fixture = path.join(root, "fixtures/physical-keyboard");
+  const payload = (await readFile(path.join(fixture, "full-keyboard.mlpiano"), "utf8")).replaceAll("\r\n", "\n");
+  const provenance = await readFile(path.join(fixture, "elastic-calibration.json"));
+  const magic = "MOONLIGHT_PHYSICAL_KEYBOARD_V2\n";
+  return ({ abi = 8, keys = 88 } = {}) => {
+    const body = [
+      "schema=2", "native_abi=1", `wasm_abi=${abi}`,
+      "voicing_id=development", "capture_id=dry-line", "generator=browser-test-v1", "source_license=test-fixture",
+      `provenance_sha256=${createHash("sha256").update(provenance).digest("hex")}`,
+      "asset=keyboard-parameters-v1", "range_profile=physical-keyboard-v1", "limits=24,3,512",
+      payload.match(/^instrument_id=.+$/m)[0], `key_count=${keys}`,
+      `string_count=${payload.match(/^course=/gm).length}`, `board_modes=${payload.match(/^board_mode=/gm).length}`,
+      `payload_bytes=${Buffer.byteLength(payload)}`, "", payload,
+    ].join("\n");
+    const digest = createHash("sha256").update(magic).update(body).digest("hex");
+    return Buffer.from(`${magic}sha256=${digest}\n${body}`);
+  };
+}
 
 async function openLab(t, engineId, capture) {
   let origin = process.env.PIANO_LAB_URL;
@@ -52,6 +74,59 @@ async function openLab(t, engineId, capture) {
   await waitValue("就绪", "是");
   return { page, pageErrors, value, waitValue };
 }
+
+async function monitorKeyboardLoads(page) {
+  await page.evaluate(() => {
+    const disconnect = AudioWorkletNode.prototype.disconnect;
+    window.packDisconnects = 0;
+    AudioWorkletNode.prototype.disconnect = function (...args) {
+      window.packDisconnects++;
+      return disconnect.apply(this, args);
+    };
+    window.AudioWorkletNode = new Proxy(AudioWorkletNode, {
+      construct(target, args) {
+        const options = args[2]?.processorOptions;
+        if (options?.mode === "keyboard") window.startedPack = new TextDecoder().decode(options.keyboardPack);
+        return Reflect.construct(target, args);
+      },
+    });
+  });
+}
+
+test("the lab retains a validated V2 keyboard across checksum, ABI and topology failures", { timeout: 60000 }, async t => {
+  const { page, pageErrors, waitValue } = await openLab(t, "physical-keyboard");
+  const makePack = await keyboardPackage();
+  const accepted = makePack();
+  const corrupt = Buffer.from(accepted);
+  corrupt[corrupt.length - 2] ^= 1;
+  const input = page.getByLabel("全键盘模型文件（可选）");
+  const select = (name, buffer) => input.setInputFiles({ name, mimeType: "application/octet-stream", buffer });
+  const selected = page.getByText("下次启动模型：accepted.mlpiano", { exact: true });
+  await monitorKeyboardLoads(page);
+  await select("accepted.mlpiano", accepted);
+  await selected.waitFor();
+  await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
+  await page.waitForFunction(() => Array.from(document.querySelectorAll("dt")).some(node =>
+    node.textContent === "活动 voice" && Number(node.nextElementSibling?.textContent) > 0));
+  for (const [name, bytes, message] of [
+    ["corrupt.mlpiano", corrupt, "模型包的 SHA-256 校验失败，请重新获取原始文件。"],
+    ["future.mlpiano", makePack({ abi: 9 }), "模型包与当前引擎版本不兼容，请选择兼容版本。"],
+    ["wrong-count.mlpiano", makePack({ keys: 87 }), "模型包清单与内容不符，请检查格式和乐器参数。"],
+  ]) {
+    await select(name, bytes);
+    await waitValue("最后错误", message);
+    await selected.waitFor();
+    await waitValue("就绪", "是");
+    assert.equal(await page.evaluate(() => window.packDisconnects), 0);
+    assert.equal(await page.evaluate(() => window.startedPack), undefined);
+  }
+  await page.getByRole("button", { name: "启动", exact: true }).click();
+  await page.waitForFunction(() => window.packDisconnects > 0 && window.startedPack !== undefined);
+  await waitValue("就绪", "是");
+  assert.equal(await page.evaluate(() => window.startedPack), accepted.toString());
+  await waitValue("最后错误", "—");
+  assert.deepEqual(pageErrors, []);
+});
 
 test("the full-keyboard lab meters stereo pressure from the configured microphones", { timeout: 60000 }, async t => {
   const { page, pageErrors, value } = await openLab(t, "physical-keyboard", "inside/xy-cardioid");
@@ -227,14 +302,7 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
   await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
   await waitValue("queue overflow", "0");
   const file = page.getByLabel("全键盘模型文件（可选）");
-  await page.evaluate(() => {
-    const disconnect = AudioWorkletNode.prototype.disconnect;
-    window.packDisconnects = 0;
-    AudioWorkletNode.prototype.disconnect = function (...args) {
-      window.packDisconnects++;
-      return disconnect.apply(this, args);
-    };
-  });
+  await monitorKeyboardLoads(page);
   await file.setInputFiles({ name: "invalid.mlpiano", mimeType: "text/plain", buffer: Buffer.from("invalid") });
   await page.waitForFunction(() => document.body.textContent.includes("请检查 .mlpiano 文件"));
   await waitValue("就绪", "是");

@@ -1,10 +1,15 @@
 //! Validated, sample-free instrument model data shared by every host.
 
 mod octave;
+mod package;
 pub use octave::{
     parse_physical_keyboard, parse_rigid_octave, OctaveBoard, OctaveKey, PhysicalKeyboard,
     RigidOctave, StringCourse, KEYBOARD_FIRST, KEYBOARD_MAGIC, KEYBOARD_PORTS, OCTAVE_FIRST,
     OCTAVE_LAST, OCTAVE_MAGIC, OCTAVE_PORTS,
+};
+pub use package::{
+    encode_keyboard_package, KeyboardManifest, KeyboardOrigin, KEYBOARD_PACKAGE_MAGIC,
+    NATIVE_ENGINE_ABI, WASM_ENGINE_ABI,
 };
 
 use std::error::Error;
@@ -13,7 +18,7 @@ use std::fmt::{Display, Formatter};
 use moonlight_physics::modal_coefficients;
 
 pub const MODEL_MAGIC: &str = "MOONLIGHT_MODEL_V1";
-/// Maximum encoded size of a V1 full-keyboard text pack, including comments.
+/// Maximum encoded size, including any versioned manifest or legacy comments.
 pub const KEYBOARD_PACK_MAX_BYTES: usize = 1024 * 1024;
 pub const MODEL_SCHEMA_VERSION: u32 = 1;
 const V1_DEFAULT_MODE_LIMIT: usize = 16;
@@ -50,6 +55,9 @@ pub struct ModelPack {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModelError {
     KeyboardPackTooLarge,
+    InvalidPackageManifest,
+    PackageChecksumMismatch,
+    IncompatibleKeyboardAbi,
     MissingMagic,
     DuplicateField(String),
     MissingField(&'static str),

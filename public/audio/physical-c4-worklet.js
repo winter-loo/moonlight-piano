@@ -148,7 +148,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       if (!api.moonlight_keyboard_pack_buffer || !api.moonlight_keyboard_init_pack) {
         throw new Error("Rebuild the audio WASM to load a keyboard model file.");
       }
-      if (!pack.byteLength || pack.byteLength > 0xffffffff) throw new Error("Invalid keyboard model size.");
+      if (!pack.byteLength || pack.byteLength > 1024 * 1024) throw new Error("模型文件为空或超过 1 MiB。");
       const pointer = api.moonlight_keyboard_pack_buffer(pack.byteLength) >>> 0;
       if (!pointer) throw new Error("Could not allocate memory for the keyboard model.");
       new Uint8Array(api.memory.buffer, pointer, pack.byteLength).set(new Uint8Array(pack));
@@ -164,6 +164,9 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       status = init(sampleRate, 0x243f6a88, 0x85a308d3);
     }
     if (status === 1) throw new Error("无法读取全键盘模型包，请检查 .mlpiano 文件的格式和参数。");
+    if (status === 3) throw new Error("模型包的 SHA-256 校验失败，请重新获取原始文件。");
+    if (status === 4) throw new Error("模型包与当前引擎版本不兼容，请选择兼容版本。");
+    if (status === 5) throw new Error("模型包清单与内容不符，请检查格式和乐器参数。");
     return status;
   }
 

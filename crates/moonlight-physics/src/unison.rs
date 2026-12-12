@@ -8,6 +8,8 @@ pub struct Polarization {
     pub bridge_weight: f64,
 }
 
+pub const POLARIZATION_T60_SECONDS: std::ops::RangeInclusive<f64> = 0.001..=1000.0;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UnisonError {
     InvalidTopology,
@@ -92,7 +94,7 @@ impl<const N: usize> UnisonPartial<N> {
         for (axis, spec) in axes.iter_mut().zip(strings) {
             if !(1e-5..=10.0).contains(&spec.mass_kg)
                 || !(0.1..0.5 / h).contains(&spec.frequency_hz)
-                || !(0.001..=1000.0).contains(&spec.t60_seconds)
+                || !POLARIZATION_T60_SECONDS.contains(&spec.t60_seconds)
                 || !(-1.0..=1.0).contains(&spec.hammer_weight)
                 || !(-1.0..=1.0).contains(&spec.bridge_weight)
             {

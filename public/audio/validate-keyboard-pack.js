@@ -12,6 +12,9 @@ self.onmessage = async ({ data: { file, sampleRate } }) => {
     new Uint8Array(api.memory.buffer, pointer, bytes.byteLength).set(new Uint8Array(bytes));
     const status = api.moonlight_keyboard_init_pack(sampleRate, 0x243f6a88, 0x85a308d3);
     if (status === 1) throw new Error("无法读取全键盘模型包，请检查 .mlpiano 文件的格式和参数。");
+    if (status === 3) throw new Error("模型包的 SHA-256 校验失败，请重新获取原始文件。");
+    if (status === 4) throw new Error("模型包与当前引擎版本不兼容，请选择兼容版本。");
+    if (status === 5) throw new Error("模型包清单与内容不符，请检查格式和乐器参数。");
     if (status !== 0) throw new Error(`无法在 ${sampleRate} Hz 下构建全键盘模型（${status}）。`);
     self.postMessage({ ok: true });
   } catch (error) {

@@ -5,5 +5,5 @@ pub use moonlight_model::{ModelPack, MODEL_SCHEMA_VERSION};
 
 #[no_mangle]
 pub extern "C" fn moonlight_engine_abi_version() -> u32 {
-    1
+    moonlight_model::NATIVE_ENGINE_ABI
 }
