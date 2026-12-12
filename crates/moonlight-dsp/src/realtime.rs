@@ -616,7 +616,7 @@ impl RealtimeState {
     ) -> Result<BlockReport, RenderError> {
         process_block(self, start, events, output)
     }
-    fn step_string(&mut self) -> f64 {
+    pub(super) fn step_string(&mut self) -> f64 {
         self.move_damper();
         for _ in 0..HAMMER_SUBSTEPS {
             self.step();
@@ -631,15 +631,17 @@ impl RealtimeState {
     /// Without a hammer force the modes are independent for the entire frame.
     /// Keep each mode in registers for the same four midpoint steps and retain
     /// the individual substep energy checks used by the coupled solver.
-    fn free_frame(&mut self) -> f64 {
+    fn free_frame<const ORDERED_LOSS: bool>(&mut self) -> f64 {
         self.move_damper();
         let h = self.action.step_seconds;
         let mass = self.action.hammer_parameters.modal_mass_kg;
         let mut energies = [0.0; HAMMER_SUBSTEPS];
         let mut losses = [0.0; HAMMER_SUBSTEPS];
+        let mut modal_losses = [[0.0; MODE_CAPACITY]; HAMMER_SUBSTEPS];
+        let count = self.mode_count.min(MODE_CAPACITY);
         let mut string_position = 0.0;
         let mut output = 0.0;
-        for i in 0..self.mode_count.min(MODE_CAPACITY) {
+        for i in 0..count {
             let mut position = self.modes.position[i];
             let mut velocity = self.modes.velocity[i];
             for step in 0..HAMMER_SUBSTEPS {
@@ -649,7 +651,12 @@ impl RealtimeState {
                 velocity = 2.0 * midpoint - velocity;
                 energies[step] += 0.5
                     * (mass * velocity * velocity + self.modes.stiffness[i] * position * position);
-                losses[step] += h * self.modes.damping[i] * midpoint * midpoint;
+                let loss = h * self.modes.damping[i] * midpoint * midpoint;
+                if ORDERED_LOSS {
+                    modal_losses[step][i] = loss;
+                } else {
+                    losses[step] += loss;
+                }
             }
             self.modes.position[i] = position;
             self.modes.velocity[i] = velocity;
@@ -658,8 +665,16 @@ impl RealtimeState {
         }
         self.action.hammer_position = string_position;
         let diagnostics = &mut self.action.diagnostics;
-        for (energy, loss) in energies.into_iter().zip(losses) {
-            diagnostics.dissipated_energy_joules += loss;
+        for (step, energy) in energies.into_iter().enumerate() {
+            // The C4 tracer accumulates each mode into its running total.
+            // The octave's diagnostics have always reduced each substep first.
+            if ORDERED_LOSS {
+                for loss in modal_losses[step].iter().take(count) {
+                    diagnostics.dissipated_energy_joules += loss;
+                }
+            } else {
+                diagnostics.dissipated_energy_joules += losses[step];
+            }
             let residual =
                 energy + diagnostics.dissipated_energy_joules - diagnostics.input_energy_joules;
             let magnitude = if residual < 0.0 { -residual } else { residual };
@@ -780,7 +795,11 @@ impl RenderInstrument for RealtimeState {
         self.apply_event(event)
     }
     fn render_frame(&mut self) -> f64 {
-        self.step_string()
+        if self.action.hammer_active {
+            self.step_string()
+        } else {
+            self.free_frame::<true>()
+        }
     }
     fn key_down(&self) -> bool {
         self.action.key_down
@@ -853,7 +872,7 @@ impl RenderInstrument for KeyboardState {
                 sum += if key.action.hammer_active {
                     key.step_string()
                 } else {
-                    key.free_frame()
+                    key.free_frame::<false>()
                 };
             } else {
                 key.move_damper();
