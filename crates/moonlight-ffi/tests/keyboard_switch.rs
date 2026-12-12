@@ -359,3 +359,232 @@ fn cancellation_and_callback_claim_have_one_owner() {
         }
     }
 }
+
+#[test]
+fn c_keyboard_v1_matches_the_rust_switch_with_full_event_capacity() {
+    use moonlight_ffi::keyboard_v1::*;
+    let rate = 44100;
+    let mut route = route(rate);
+    route.capture = CapturePose::named("inside", CaptureLayout::XyCardioid { aim_m: [0.; 3] });
+    let (mut control, mut audio) = KeyboardControl::open(route, PACK, 0.9).unwrap();
+    let text = different_pack();
+    assert!(control.prepare_and_queue(&text, 1.).unwrap());
+    let mut session = std::ptr::null_mut();
+    // SAFETY: session is uniquely owned, all ranges are live and disjoint.
+    unsafe {
+        assert_eq!(
+            moonlight_keyboard_v1_open(rate, SEED, 5, PACK.as_ptr(), PACK.len(), 0.9, &mut session),
+            Status::Ok
+        );
+        assert_eq!(
+            moonlight_keyboard_v1_prepare(session, text.as_ptr(), text.len(), 1.),
+            Status::Ok
+        );
+    }
+    drop(text);
+
+    let silent = Event {
+        frame_offset: 0,
+        kind: 7,
+        note: 72,
+        value: 0.,
+    };
+    let mut raw = vec![silent; 247];
+    let mut native = vec![event(START, Kind::SilentKeyDown { note: 72 }); 247];
+    for (offset, kind, note, value, expected) in [
+        (0, 3, 60, 0., Kind::Reset),
+        (2, 4, 0, 0.3, Kind::Sustain { position: 0.3 }),
+        (2, 7, 64, 0., Kind::SilentKeyDown { note: 64 }),
+        (3, 8, 0, 1., Kind::Sostenuto { position: 1. }),
+        (4, 9, 0, 0.8, Kind::UnaCorda { position: 0.8 }),
+        (
+            4,
+            1,
+            60,
+            0.8,
+            Kind::NoteOn {
+                note: 60,
+                velocity: 0.8,
+            },
+        ),
+        (6, 5, 0, 1.6, Kind::UnisonWidth { width: 1.6 }),
+        (8, 6, 0, 0.7, Kind::BoardCoupling { amount: 0.7 }),
+        (
+            63,
+            2,
+            60,
+            0.4,
+            Kind::NoteOff {
+                note: 60,
+                release_velocity: 0.4,
+            },
+        ),
+    ] {
+        raw.push(Event {
+            frame_offset: offset,
+            kind,
+            note,
+            value,
+        });
+        native.push(event(START + u64::from(offset), expected));
+    }
+    assert_eq!(raw.len(), moonlight_dsp::MAX_EVENTS_PER_BLOCK);
+    let mut time = START;
+    let mut audible = false;
+    for frames in [64, 512, 512, 64] {
+        let mut l = vec![0.; frames];
+        let mut r = vec![0.; frames];
+        let reference = render(&mut audio, time, &native, frames);
+        // SAFETY: one live session, independent initialized events and writable channels.
+        let (status, heap) = measure(|| unsafe {
+            moonlight_keyboard_v1_render(
+                session,
+                time,
+                frames as u32,
+                raw.as_ptr(),
+                raw.len() as u32,
+                l.as_mut_ptr(),
+                r.as_mut_ptr(),
+            )
+        });
+        assert_eq!((status, heap), (Status::Ok, (0, 0)));
+        audible |= l.iter().any(|x| x.abs() > 0.);
+        assert_eq!([l, r], reference);
+        time += frames as u64;
+        raw.clear();
+        native.clear();
+    }
+    assert!(audible);
+    // SAFETY: the callback is stopped and the unique owner closes once.
+    unsafe {
+        assert_eq!(moonlight_keyboard_v1_collect(session), Status::Ok);
+        assert_eq!(moonlight_keyboard_v1_close(session), Status::Ok);
+    }
+}
+
+#[test]
+fn c_keyboard_v1_rejects_bad_ranges_and_events_without_advancing() {
+    use moonlight_ffi::keyboard_v1::*;
+    let mut session = std::ptr::null_mut();
+    let mut l = [1.; 8];
+    let mut r = [1.; 8];
+    // SAFETY: address checks reject invalid ranges before borrowing them.
+    // Valid calls use one live handle and two writable, exclusive channels.
+    unsafe {
+        assert_eq!(
+            moonlight_keyboard_v1_open(48000, SEED, 0, PACK.as_ptr(), PACK.len(), 1., &mut session),
+            Status::Ok
+        );
+        let event_ptr = Event {
+            frame_offset: 0,
+            kind: 3,
+            note: 0,
+            value: 0.,
+        };
+        let misaligned = l.as_mut_ptr().cast::<u8>().wrapping_add(1).cast::<f32>();
+        for bad in [misaligned, session.cast::<f32>(), r.as_mut_ptr()] {
+            assert_eq!(
+                moonlight_keyboard_v1_render(session, START, 4, &event_ptr, 1, bad, r.as_mut_ptr()),
+                Status::Pointer
+            );
+        }
+        let input = l.as_ptr().cast::<Event>();
+        assert_eq!(
+            moonlight_keyboard_v1_render(
+                session,
+                START,
+                4,
+                input,
+                1,
+                l.as_mut_ptr(),
+                r.as_mut_ptr()
+            ),
+            Status::Pointer
+        );
+        assert_eq!([l, r], [[1.; 8]; 2]);
+        for (kind, note, value, expected) in [
+            (0, 0, 0., Status::Kind),
+            (10, 0, 0., Status::Kind),
+            (1, 316, 0.5, Status::Note),
+            (2, 20, 0.5, Status::Note),
+            (7, 109, 0., Status::Note),
+            (3, 61, 0., Status::Note),
+            (3, 0, 0.1, Status::Value),
+            (7, 72, 1., Status::Value),
+            (4, 0, f32::NAN, Status::Value),
+            (5, 0, 2.01, Status::Value),
+            (6, 0, -0.01, Status::Value),
+            (8, 0, f32::INFINITY, Status::Value),
+            (9, 1, 0., Status::Note),
+        ] {
+            let batch = [
+                Event {
+                    frame_offset: 0,
+                    kind: 1,
+                    note: 60,
+                    value: 0.9,
+                },
+                Event {
+                    frame_offset: 7,
+                    kind,
+                    note,
+                    value,
+                },
+            ];
+            l.fill(1.);
+            r.fill(1.);
+            let (status, heap) = measure(|| {
+                moonlight_keyboard_v1_render(
+                    session,
+                    START,
+                    8,
+                    batch.as_ptr(),
+                    2,
+                    l.as_mut_ptr(),
+                    r.as_mut_ptr(),
+                )
+            });
+            assert_eq!((status, heap), (expected, (0, 0)));
+            assert_eq!([l, r], [[0.; 8]; 2]);
+        }
+        assert_eq!(
+            moonlight_keyboard_v1_render(
+                session,
+                START,
+                8,
+                std::ptr::null(),
+                0,
+                l.as_mut_ptr(),
+                r.as_mut_ptr()
+            ),
+            Status::Ok
+        );
+        assert_eq!([l, r], [[0.; 8]; 2]);
+        let (_, mut reference) = KeyboardControl::open(route(48000), PACK, 1.).unwrap();
+        render(&mut reference, START, &[], 8);
+        let note = Event {
+            frame_offset: 2,
+            kind: 1,
+            note: 64,
+            value: 0.8,
+        };
+        let mut left = vec![0.; 256];
+        let mut right = vec![0.; 256];
+        assert_eq!(
+            moonlight_keyboard_v1_render(
+                session,
+                START + 8,
+                256,
+                &note,
+                1,
+                left.as_mut_ptr(),
+                right.as_mut_ptr()
+            ),
+            Status::Ok
+        );
+        let expected = render(&mut reference, START + 8, &[strike(START + 10, 64)], 256);
+        assert!(expected[0].iter().any(|s| *s != 0.));
+        assert_eq!([left, right], expected);
+        assert_eq!(moonlight_keyboard_v1_close(session), Status::Ok);
+    }
+}

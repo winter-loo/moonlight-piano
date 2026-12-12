@@ -57,7 +57,7 @@ The range profile refers to the closed [physical keyboard parameter grammar](../
 - The Web lab checks a selection in a worker. A failed selection keeps the current audio node and prior accepted file. The next explicit start uses the accepted file. Reselect a known-good pack or clear the selection to restore the bundled keyboard. Keep the original V1 for older hosts, which cannot read V2. A future incompatible ABI or range profile requires a package rebuilt and checked for that host.
 - WASM status 1 means invalid data or parameters, 2 means engine construction failed, 3 means checksum mismatch, 4 means incompatible ABI, and 5 means invalid manifest. The initialization API installs a new engine only after successful preparation. A caller using WASM memory directly must refresh views after allocations. Use a separate instance for validation.
 
-The current worklet still builds its engine at startup. Do not call the pack loader from a render callback. A fully prepared handoff, state transfer, bounded level-matched transitions, and live native and Web switching remain open in [#24](https://github.com/winter-loo/moonlight-piano/issues/24).
+The worklet still builds its engine at startup. Do not call the pack loader from a render callback. [#24](https://github.com/winter-loo/moonlight-piano/issues/24) still needs live Web handoff, device timing, listening and host integration. The opt-in native interface below supports prepared replacement of whole instruments.
 
 ## Checks
 
@@ -89,7 +89,7 @@ The 51,987-byte V2 instrument matched the V1 stereo float WAV byte for byte at 4
 - An invalid event block cannot advance the fade. If the active DSP resets after nonfinite output, discard the stale candidate too. If the candidate fails during a fade, reconnect the previous output sample to the still-running original over approximately 1 ms. The recovery tests exercise the failure handlers directly. A real DSP fault can be audible.
 - Poll `state()` on the controller. Collect the retired instrument with `collect()` after `Applied` or `Rejected`. The returned result preserves the processing error on rejection. New preparation returns `Busy` until collection or successful cancellation. The callback never frees either whole instrument.
 
-One atomic state and one atomic pointer transfer exclusive ownership of the slot. Successful claim and cancellation are mutually exclusive. The accepted state budget is 8 MiB per engine, two engines maximum, plus 128 KiB for a stereo scratch block, two source texts of at most 1 MiB each, identifiers and bookkeeping. These are bounds on retained payloads. Allocator overhead, temporary preparation memory and platform buffers are separate. The transition temporarily renders two instruments. Callback deadline, platform integration, listening, C API and Web switching remain open.
+One atomic state and one atomic pointer transfer exclusive ownership of the slot. Successful claim and cancellation are mutually exclusive. The accepted state budget is 8 MiB per engine, two engines maximum, plus 128 KiB for a stereo scratch block, two source texts of at most 1 MiB each, identifiers and bookkeeping. These are bounds on retained payloads. Allocator overhead, temporary preparation memory and platform buffers are separate. The transition temporarily renders two instruments.
 
 ### Reproduce the native comparison
 
@@ -114,3 +114,28 @@ The switch starts at the attack of the 13-note chord, 50 ms into the 0.5 s rende
 | 48,000 | 0.920249224 | 1 | −37.038523 LUFS | 1,200 | 0 |
 
 The two unblended signals during the fade differed by up to 0.00488 FS. Release tests observed zero callback allocations or deallocations across the monitored transitions, errors and cancellations. The existing compiled-object audit covers the DSP kernels. These observations do not extend that static audit to the entire host.
+
+## C11 host
+
+The [public header](../../crates/moonlight-ffi/include/moonlight_keyboard_v1.h) defines seven versioned functions. The legacy ABI query still returns 1. The symbol suffix identifies the interface, independent of the V1 or V2 package that it accepts.
+
+1. Use one control thread for `open`, `prepare`, `state`, `cancel`, `collect` and `close`. Supply the actual package byte count, excluding any terminator. The host owns its input storage and can reuse it when the function returns.
+2. Use one audio callback owner for `render`. Supply a 64-bit absolute start frame, two disjoint planar buffers and up to 256 events with 32-bit block-relative offsets. The C wrapper reserves 256 Rust events per session. Caller buffers must each fit within a live allocation. Address checks cannot validate their actual capacity or lifetime.
+3. Check `state` even when `render` succeeds. An incoming engine can fail while the old one continues. After `APPLIED` or `REJECTED`, call `collect` to free the retired slot and obtain its result. Stop and join the callback before closing the session once.
+
+The [C11 smoke client](../../crates/moonlight-ffi/tests/keyboard_v1_smoke.c) covers corruption, the queue, cancellation, a held key, an invalid block, a transition and shutdown. The Rust integration tests also compare a capacity-sized mixed event batch against Rust at a clock above 2³² on the inside XY route. No allocation or free was observed in the monitored render calls. A bad second event silences the block and leaves subsequent PCM identical to a fresh control.
+
+### Reproduce the C comparison
+
+Extract both native comparison archives above and [the additional checker and results](evidence/full-keyboard/c-switch.zip) into one **fresh** `work/switch` directory. Keep the original Rust `review.json`. The checker reuses its package and mixer digests. In a Visual Studio x64 developer shell run the following from the repository root with the acoustic Python environment.
+
+```powershell
+cargo build --release -p moonlight-ffi
+cl /nologo /TC /std:c11 /MD /W4 /WX /Fotarget/release/keyboard_v1_smoke.obj /Fetarget/release/keyboard_v1_smoke.exe crates/moonlight-ffi/tests/keyboard_v1_smoke.c /link target/release/moonlight_ffi.dll.lib
+target/release/keyboard_v1_smoke.exe fixtures/physical-keyboard/full-keyboard.mlpiano
+cl /nologo /TC /std:c11 /MD /W4 /WX /Fotarget/release/keyboard_v1_switch.obj /Fetarget/release/keyboard_v1_switch.exe crates/moonlight-ffi/examples/keyboard_v1_switch.c /link target/release/moonlight_ffi.dll.lib
+$env:PYTHONPATH = (Get-Location).Path
+python work/switch/c_transition.py target/release/keyboard_v1_switch.exe target/release/moonlight_ffi.dll
+```
+
+The [registered comparison](https://github.com/winter-loo/moonlight-piano/issues/24#issuecomment-7660952944) passed on Windows x64. The independent [C client](../../crates/moonlight-ffi/examples/keyboard_v1_switch.c) matched both archived Rust transition hashes and all 92,100 channel samples from the mixer. The two peaks were 0.0568314 and 0.0568209 FS. The same 0.01 LU tolerance and fade clocks apply. This exercises the shared library offline. The audio-device callback still needs its own deadline test.

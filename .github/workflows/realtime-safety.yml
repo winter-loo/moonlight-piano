@@ -26,6 +26,14 @@ jobs:
       - run: cargo test --workspace
       - run: cargo test --release -p moonlight-dsp --test realtime_contract
       - run: cargo test --release -p moonlight-ffi --test keyboard_switch
+      - name: Link and run the native C11 keyboard host
+        run: |
+          cargo build --release -p moonlight-ffi
+          cc -std=c11 -Wall -Wextra -Werror crates/moonlight-ffi/tests/keyboard_v1_smoke.c \
+            -Ltarget/release -lmoonlight_ffi -o target/release/keyboard_v1_smoke
+          cc -std=c11 -Wall -Wextra -Werror crates/moonlight-ffi/examples/keyboard_v1_switch.c \
+            -Ltarget/release -lmoonlight_ffi -o target/release/keyboard_v1_switch
+          LD_LIBRARY_PATH="$PWD/target/release" target/release/keyboard_v1_smoke fixtures/physical-keyboard/full-keyboard.mlpiano
       - run: cargo build -p moonlight-wasm --target wasm32-unknown-unknown
       - run: sh scripts/check-realtime-boundary.sh
       - name: Deterministic render
