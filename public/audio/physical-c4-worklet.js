@@ -93,11 +93,18 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
     };
 
     const bytes = options.processorOptions && options.processorOptions.wasmBytes;
-    if (!(bytes instanceof ArrayBuffer)) {
+    const compiled = this.keyboard && options.processorOptions.wasmModule;
+    const route = this.keyboard && options.processorOptions.keyboardRoute;
+    if (route && (route.sampleRate !== sampleRate || route.capture !== this.keyboardCapture)) {
+      this.fail("音频设备或拾音设置发生变化，请重新启动。");
+      return;
+    }
+    if (!compiled && !(bytes instanceof ArrayBuffer)) {
       this.fail("WASM bytes were not provided to AudioWorklet.");
       return;
     }
-    WebAssembly.instantiate(bytes, {}).then(({ instance }) => {
+    WebAssembly.instantiate(compiled || bytes, {}).then(result => {
+      const instance = compiled ? result : result.instance;
       this.instance = instance;
       this.exports = instance.exports;
       this.memory = instance.exports.memory;
@@ -107,7 +114,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       }
       const status = this.basic
         ? this.exports.moonlight_basic_init(sampleRate)
-        : this.keyboard ? this.initializeKeyboard(options.processorOptions.keyboardPack)
+        : this.keyboard ? this.initializeKeyboard(options.processorOptions.keyboardPack, route)
         : this.board ? this.exports.moonlight_board_init(sampleRate, 0x243f6a88, 0x85a308d3)
         : this.unison ? this.exports.moonlight_unison_init(sampleRate, 0x243f6a88, 0x85a308d3)
         : this.octave ? this.exports.moonlight_octave_init(sampleRate, 0x243f6a88, 0x85a308d3)
@@ -142,8 +149,9 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
     }).catch((error) => this.fail(error instanceof Error ? error.message : String(error)));
   }
 
-  initializeKeyboard(pack) {
+  initializeKeyboard(pack, route) {
     const api = this.exports;
+    const { seedLo = 0x243f6a88, seedHi = 0x85a308d3 } = route ?? {};
     if (pack !== undefined) {
       if (!api.moonlight_keyboard_pack_buffer || !api.moonlight_keyboard_init_pack) {
         throw new Error("Rebuild the audio WASM to load a keyboard model file.");
@@ -157,11 +165,11 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
     if (this.keyboardCapture) {
       if (!api.moonlight_keyboard_init_capture || !api.moonlight_capture_move) throw new Error("请重新构建音频引擎以启用可移动麦克风。");
       const [placement, layout] = this.keyboardCapture.split("/");
-      status = api.moonlight_keyboard_init_capture(sampleRate, 0x243f6a88, 0x85a308d3, Number(pack !== undefined),
+      status = api.moonlight_keyboard_init_capture(sampleRate, seedLo, seedHi, Number(pack !== undefined),
         ["performer", "inside", "audience"].indexOf(placement), ["spaced-omni", "xy-cardioid"].indexOf(layout));
     } else {
       const init = pack === undefined ? api.moonlight_keyboard_init : api.moonlight_keyboard_init_pack;
-      status = init(sampleRate, 0x243f6a88, 0x85a308d3);
+      status = init(sampleRate, seedLo, seedHi);
     }
     if (status === 1) throw new Error("无法读取全键盘模型包，请检查 .mlpiano 文件的格式和参数。");
     if (status === 3) throw new Error("模型包的 SHA-256 校验失败，请重新获取原始文件。");

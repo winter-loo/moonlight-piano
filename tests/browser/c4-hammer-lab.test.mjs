@@ -79,6 +79,22 @@ async function monitorKeyboardLoads(page) {
   await page.evaluate(() => {
     const disconnect = AudioWorkletNode.prototype.disconnect;
     window.packDisconnects = 0;
+    window.acceptedReads = 0;
+    window.packChecks = 0;
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = function (...args) {
+      if (this.name === "accepted.mlpiano") window.acceptedReads++;
+      return read.apply(this, args);
+    };
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args) {
+      if (message?.route && message?.bytes) {
+        window.packChecks++;
+        window.checkModule = message.wasmModule;
+        window.checkRoute = message.route;
+      }
+      return post.call(this, message, ...args);
+    };
     AudioWorkletNode.prototype.disconnect = function (...args) {
       window.packDisconnects++;
       return disconnect.apply(this, args);
@@ -86,8 +102,13 @@ async function monitorKeyboardLoads(page) {
     window.AudioWorkletNode = new Proxy(AudioWorkletNode, {
       construct(target, args) {
         const options = args[2]?.processorOptions;
-        if (options?.mode === "keyboard") window.startedPack = new TextDecoder().decode(options.keyboardPack);
-        return Reflect.construct(target, args);
+        const node = Reflect.construct(target, args);
+        if (options?.mode === "keyboard") {
+          window.startedPack = new TextDecoder().decode(options.keyboardPack);
+          window.reusedModule = options.wasmModule instanceof WebAssembly.Module && options.wasmModule === window.approvedModule;
+          window.startedRoute = options.keyboardRoute;
+        }
+        return node;
       },
     });
   });
@@ -120,11 +141,64 @@ test("the lab retains a validated V2 keyboard across checksum, ABI and topology 
     assert.equal(await page.evaluate(() => window.packDisconnects), 0);
     assert.equal(await page.evaluate(() => window.startedPack), undefined);
   }
+  await page.getByLabel("下次启动的拾音机位").selectOption("inside/xy-cardioid");
+  await page.waitForFunction(() => window.checkRoute?.capture === "inside/xy-cardioid");
+  await selected.waitFor();
+  assert.equal(await page.evaluate(() => window.packDisconnects), 0);
+  const approved = await page.evaluate(() => {
+    window.approvedModule = window.checkModule;
+    return { checks: window.packChecks, route: window.checkRoute };
+  });
   await page.getByRole("button", { name: "启动", exact: true }).click();
   await page.waitForFunction(() => window.packDisconnects > 0 && window.startedPack !== undefined);
   await waitValue("就绪", "是");
   assert.equal(await page.evaluate(() => window.startedPack), accepted.toString());
+  const seen = await page.evaluate(() => ({
+    reads: window.acceptedReads, reused: window.reusedModule, checks: window.packChecks, started: window.startedRoute,
+  }));
+  assert.equal(seen.reads, 1);
+  assert.equal(seen.reused, true);
+  assert.equal(seen.started.capture, "inside/xy-cardioid");
+  assert.equal(seen.checks, approved.checks);
+  assert.deepEqual(approved.route, seen.started);
   await waitValue("最后错误", "—");
+  assert.deepEqual(pageErrors, []);
+});
+
+test("a failed device-rate recheck keeps the original keyboard playable", { timeout: 60000 }, async t => {
+  const { page, pageErrors, waitValue } = await openLab(t, "physical-keyboard");
+  await monitorKeyboardLoads(page);
+  await page.getByLabel("全键盘模型文件（可选）").setInputFiles({
+    name: "accepted.mlpiano", mimeType: "application/octet-stream", buffer: (await keyboardPackage())(),
+  });
+  await page.getByText("下次启动模型：accepted.mlpiano", { exact: true }).waitFor();
+  const rate = await page.evaluate(() => {
+    const sampleRate = window.checkRoute.sampleRate === 48000 ? 44100 : 48000;
+    window.AudioContext = new Proxy(AudioContext, {
+      construct(target, [options]) {
+        return Reflect.construct(target, [{ ...options, sampleRate }]);
+      },
+    });
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args) {
+      if (message?.route?.sampleRate === sampleRate) {
+        const bytes = message.bytes.slice(0);
+        new Uint8Array(bytes)[bytes.byteLength - 2] ^= 1;
+        message = { ...message, bytes };
+      }
+      return post.call(this, message, ...args);
+    };
+    return sampleRate;
+  });
+  await page.getByRole("button", { name: "启动", exact: true }).click();
+  await waitValue("最后错误", "模型包的 SHA-256 校验失败，请重新获取原始文件。");
+  await waitValue("就绪", "是");
+  assert.deepEqual(await page.evaluate(() => [
+    window.checkRoute.sampleRate, window.acceptedReads, window.packDisconnects, window.startedPack,
+  ]), [rate, 1, 0, undefined]);
+  await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
+  await page.waitForFunction(() => Array.from(document.querySelectorAll("dt")).some(node =>
+    node.textContent === "活动 voice" && Number(node.nextElementSibling?.textContent) > 0));
   assert.deepEqual(pageErrors, []);
 });
 

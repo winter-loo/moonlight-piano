@@ -22,6 +22,163 @@ export const WORKLET_MODELS = {
 
 type WorkletMode = keyof typeof WORKLET_MODELS;
 
+const DEFAULT_WASM = "/audio/moonlight_wasm.wasm";
+
+type KeyboardCode = { wasmModule: WebAssembly.Module; wasmBytes: ArrayBuffer };
+type KeyboardPayload = { wasmModule: WebAssembly.Module } | { wasmBytes: ArrayBuffer };
+type KeyboardRoute = { sampleRate: number; capture?: KeyboardCapture; seedLo: number; seedHi: number };
+type KeyboardSource = { bytes: Promise<ArrayBuffer>; approved?: { module: WebAssembly.Module; route: KeyboardRoute } };
+
+// Keep the exact checked bytes private. Worker and processor receive structured
+// clones, so neither can detach or mutate the snapshot used by a later start.
+const keyboardSources = new WeakMap<Blob, KeyboardSource>();
+let keyboardCode: { url: string; pending: Promise<KeyboardCode> } | undefined;
+
+function setupTimer(stage: string, expire: (error: Error) => void) {
+  return setTimeout(() => expire(new Error(`${stage}超时，请重试。`)), 30_000);
+}
+
+// A caller can leave a shared read or compile without canceling another start.
+async function waitForShared<T>(operation: Promise<T>, signal: AbortSignal) {
+  let abort!: () => void;
+  const cancellation = new Promise<never>((_, reject) => {
+    abort = () => reject(signal.reason);
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort);
+  });
+  try {
+    return await Promise.race([operation, cancellation]);
+  } finally {
+    signal.removeEventListener("abort", abort);
+  }
+}
+
+async function sharedSetup<T>(stage: string, load: (signal: AbortSignal) => Promise<T>) {
+  const controller = new AbortController();
+  const timer = setupTimer(stage, error => controller.abort(error));
+  try {
+    return await waitForShared(load(controller.signal), controller.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchWasm(url: string, assertCurrent?: () => void, signal?: AbortSignal) {
+  const response = await fetch(url, { cache: "no-store", signal });
+  signal?.throwIfAborted();
+  assertCurrent?.();
+  if (!response.ok) {
+    throw new Error(`Rust WASM unavailable (HTTP ${response.status}). Run npm run audio:wasm first.`);
+  }
+  return response.arrayBuffer();
+}
+
+function compiledKeyboard(url: string) {
+  if (keyboardCode?.url === url) return keyboardCode.pending;
+  const pending = sharedSetup("下载或编译音频引擎", async signal => {
+    const wasmBytes = await fetchWasm(url, undefined, signal);
+    signal.throwIfAborted();
+    return { wasmBytes, wasmModule: await WebAssembly.compile(wasmBytes) };
+  });
+  keyboardCode = { url, pending };
+  pending.catch(() => {
+    if (keyboardCode?.pending === pending) keyboardCode = undefined;
+  });
+  return pending;
+}
+
+// Some hosts can compile WebAssembly but cannot clone a Module into a worklet.
+// Only retry a clone failure, with the same binary the verifier instantiated.
+function sendCode<T>(code: KeyboardCode, send: (wasm: KeyboardPayload) => T) {
+  try {
+    return send({ wasmModule: code.wasmModule });
+  } catch (error) {
+    if (!(error instanceof DOMException) || error.name !== "DataCloneError") throw error;
+    return send({ wasmBytes: code.wasmBytes });
+  }
+}
+
+function sameRoute(a: KeyboardRoute | undefined, b: KeyboardRoute) {
+  return !!a && a.sampleRate === b.sampleRate && a.capture === b.capture && a.seedLo === b.seedLo && a.seedHi === b.seedHi;
+}
+
+function checkKeyboard(code: KeyboardCode, bytes: ArrayBuffer, route: KeyboardRoute, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const worker = new Worker("/audio/validate-keyboard-pack.js");
+    let sentModule = false;
+    const post = (wasm: KeyboardPayload) => {
+      sentModule = "wasmModule" in wasm;
+      worker.postMessage({ ...wasm, bytes, route });
+    };
+    const stop = () => {
+      sentModule = false;
+      clearTimeout(timer);
+      signal.removeEventListener("abort", abort);
+      worker.terminate();
+    };
+    const fail = (error: unknown) => {
+      stop();
+      reject(error);
+    };
+    const abort = () => fail(signal.reason);
+    const timer = setupTimer("校验全键盘模型", fail);
+    signal.addEventListener("abort", abort, { once: true });
+    const failure = () => fail(new Error("无法运行模型校验器，请刷新后重试。"));
+    worker.onerror = failure;
+    worker.onmessageerror = failure;
+    worker.onmessage = ({ data }) => {
+      if (data?.ok === false && data.code === "input-clone-error") {
+        if (!sentModule) return failure();
+        try {
+          post({ wasmBytes: code.wasmBytes });
+        } catch (error) {
+          fail(error);
+        }
+        return;
+      }
+      if (data?.ok === false && typeof data.message === "string") return fail(new Error(data.message));
+      if (data?.ok !== true || data.size !== bytes.byteLength || !sameRoute(data.route, route)) return failure();
+      stop();
+      resolve();
+    };
+    try {
+      sendCode(code, post);
+    } catch (error) {
+      fail(error);
+    }
+  });
+}
+
+async function keyboardInputs(url: string, file: Blob | undefined, sampleRate: number, capture: KeyboardCapture | undefined, signal: AbortSignal) {
+  signal.throwIfAborted();
+  const route = { sampleRate, capture, seedLo: 0x243f6a88, seedHi: 0x85a308d3 };
+  if (!file) return { code: await waitForShared(compiledKeyboard(url), signal), route, pack: undefined };
+  if (!file.size || file.size > 1024 * 1024) throw new Error("模型文件为空或超过 1 MiB。");
+  let source = keyboardSources.get(file);
+  if (!source) {
+    const bytes = sharedSetup("读取模型文件", async () => {
+      const pack = await file.arrayBuffer();
+      if (pack.byteLength !== file.size) throw new Error("读取模型文件失败，请重新选择。");
+      return pack;
+    });
+    source = { bytes };
+    keyboardSources.set(file, source);
+    bytes.catch(() => keyboardSources.delete(file));
+  }
+  const [code, pack] = await waitForShared(Promise.all([compiledKeyboard(url), source.bytes]), signal);
+  signal.throwIfAborted();
+  if (source.approved?.module !== code.wasmModule || !sameRoute(source.approved.route, route)) {
+    await checkKeyboard(code, pack, route, signal);
+    signal.throwIfAborted();
+    source.approved = { module: code.wasmModule, route };
+  }
+  return { code, route, pack };
+}
+
+export async function preflightKeyboardPack(file: Blob, sampleRate: number, capture: KeyboardCapture | undefined, signal: AbortSignal) {
+  await keyboardInputs(DEFAULT_WASM, file, sampleRate, capture, signal);
+}
+
 type Options = {
   context?: AudioContext;
   ownsContext?: boolean;
@@ -100,7 +257,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
     this.hasBoard = this.mode === "board" || this.mode === "keyboard";
     this.outputGain = options.outputGain ?? 1;
     if (!Number.isFinite(this.outputGain) || this.outputGain < 0) throw new RangeError("Invalid output gain.");
-    this.wasmUrl = options.wasmUrl ?? "/audio/moonlight_wasm.wasm";
+    this.wasmUrl = options.wasmUrl ?? DEFAULT_WASM;
     this.workletUrl = options.workletUrl ?? "/audio/physical-c4-worklet.js";
     this.id = WORKLET_MODELS[this.mode].id;
     this.label = WORKLET_MODELS[this.mode].label;
@@ -355,10 +512,12 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
     const cancellation = new Promise<never>((_resolve, reject) => {
       rejectCancellation = reject;
     });
+    const preflight = this.mode === "keyboard" ? new AbortController() : null;
     const cancelInitialization = (error: Error) => {
       if (cancelled) return;
       cancelled = true;
       rejectCancellation?.(error);
+      preflight?.abort(error);
     };
     const waitFor = <T>(operation: Promise<T>) => Promise.race([operation, cancellation]);
     const assertCurrent = () => {
@@ -371,32 +530,29 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
 
     let node: AudioWorkletNode | null = null;
     let master: GainNode | null = null;
+    let startupTimer: ReturnType<typeof setTimeout> | undefined;
 
     try {
-      const response = await waitFor(fetch(this.wasmUrl, { cache: "no-store" }));
-      assertCurrent();
-      if (!response.ok) {
-        throw new Error(`Rust WASM unavailable (HTTP ${response.status}). Run npm run audio:wasm first.`);
-      }
-
-      const wasmBytes = await waitFor(response.arrayBuffer());
-      assertCurrent();
-      if (this.mode === "keyboard" && this.keyboardPack && this.keyboardPack.size > 1024 * 1024) {
-        throw new Error("全键盘模型文件超过 1 MiB。");
-      }
-      const keyboardPack = this.mode === "keyboard" && this.keyboardPack
-        ? await waitFor(this.keyboardPack.arrayBuffer()) : undefined;
+      const input = preflight ? await waitFor(keyboardInputs(
+        this.wasmUrl, this.keyboardPack, context.sampleRate, this.keyboardCapture, preflight.signal,
+      )) : { code: { wasmBytes: await waitFor(fetchWasm(this.wasmUrl, assertCurrent)) }, pack: undefined, route: undefined };
       assertCurrent();
 
+      if (preflight) startupTimer = setupTimer("启动全键盘 AudioWorklet", cancelInitialization);
       await waitFor(context.audioWorklet.addModule(this.workletUrl));
       assertCurrent();
 
-      const createdNode = new AudioWorkletNode(context, this.mode === "basic" ? "moonlight-basic-piano" : "moonlight-physical-c4", {
-        numberOfInputs: 0,
-        numberOfOutputs: 1,
-        outputChannelCount: [this.mode === "basic" || this.hasBoard ? 2 : 1],
-        processorOptions: { wasmBytes, mode: this.mode, keyboardPack, keyboardCapture: this.keyboardCapture },
-      });
+      const makeNode = (wasm: KeyboardPayload) =>
+        new AudioWorkletNode(context, this.mode === "basic" ? "moonlight-basic-piano" : "moonlight-physical-c4", {
+          numberOfInputs: 0,
+          numberOfOutputs: 1,
+          outputChannelCount: [this.mode === "basic" || this.hasBoard ? 2 : 1],
+          processorOptions: {
+            ...wasm, mode: this.mode, keyboardPack: input.pack, keyboardCapture: this.keyboardCapture,
+            ...(input.route ? { keyboardRoute: input.route } : {}),
+          },
+        });
+      const createdNode = "wasmModule" in input.code ? sendCode(input.code, makeNode) : makeNode(input.code);
       const createdMaster = context.createGain();
       node = createdNode;
       master = createdMaster;
@@ -491,6 +647,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       this.ready = false;
       throw error;
     } finally {
+      if (startupTimer !== undefined) clearTimeout(startupTimer);
       if (this.rejectPendingInitialization === cancelInitialization) {
         this.rejectPendingInitialization = null;
       }
