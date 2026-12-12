@@ -140,7 +140,33 @@ impl<const N: usize> StringGroup<N> {
         let mut position = 0.0;
         let mut output = 0.0;
         self.bridge_velocity = 0.0;
-        for p in self.partials.iter_mut() {
+        #[cfg(target_arch = "x86_64")]
+        let tail = {
+            let mut pairs = self.partials.chunks_exact_mut(2);
+            for pair in pairs.by_ref() {
+                if let [a, b] = pair {
+                    let work = a.model.free_pair_frame(&mut b.model);
+                    for (step, (energy, loss)) in work.into_iter().enumerate() {
+                        energies[step] += energy[0];
+                        energies[step] += energy[1];
+                        losses[step] += loss[0];
+                        losses[step] += loss[1];
+                    }
+                    for p in [a, b] {
+                        position += p.model.contact_position_m();
+                        let velocity = p.model.bridge_velocity_mps();
+                        output += p.radiation * velocity;
+                        if BOARD {
+                            self.bridge_velocity += p.bridge_shape * velocity;
+                        }
+                    }
+                }
+            }
+            pairs.into_remainder()
+        };
+        #[cfg(not(target_arch = "x86_64"))]
+        let tail = self.partials.as_mut();
+        for p in tail {
             for step in 0..HAMMER_SUBSTEPS {
                 let (energy, loss) = p.model.free_step();
                 energies[step] += energy;
