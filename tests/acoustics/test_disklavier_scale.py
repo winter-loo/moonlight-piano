@@ -28,3 +28,15 @@ class DryScaleLandmarks(unittest.TestCase):
         self.assertAlmostEqual(readings["tail"][0]["centroidHz"], 55, delta=1)
         self.assertEqual(readings["tail"][1:], [None, None])
         self.assertEqual(held_windows(audio, None, RATE), {})
+
+    def test_extra_offsets_reuse_the_original_landmark_without_cropping(self):
+        audio = np.full((2 * RATE, 2), .25)
+        onset = round(.03 * RATE)
+        audio[:onset] = .5
+        control = held_windows(audio, onset, round(1.45 * RATE))
+        wider = held_windows(audio, onset, round(1.45 * RATE),
+                             shifts=(-.025, -.005, 0., .005, .025))
+        for name in control:
+            self.assertEqual(wider[name][1:4], control[name])
+        self.assertGreater(wider["attackBody"][0]["rmsDbfs"], control["attackBody"][0]["rmsDbfs"])
+        self.assertIsNone(wider["tail"][-1])
