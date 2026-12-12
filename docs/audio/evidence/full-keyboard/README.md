@@ -850,3 +850,83 @@ On the last six repeats, dry C4/96 error relative to the preceding sound fell fr
 Each rate contributes 280 central and 280 earlier comparisons per measure. Only 265 later comparisons are eligible because the 15 final pedalled holds end before the shifted window does. Each recording supplies one take, and the engine and microphones have their own decay and room responses. These observations do not identify actual hammer travel. A universal 120 ms setting did not improve both measures consistently. The [playable action](../../web-physical-c4.md#key-return-and-fast-repetition) remains opt-in.
 
 Extract [all 80 renders' measurements, five reference reports, packs, hashes and scripts](key-return-replay.zip). Run `python score_action.py . rescored.json` in that folder and compare with `action-summary.json`. For fresh audio, build `cargo build --release -p moonlight-offline --bin moonlight-render` at 290058f for the control and at 16e6a79 for the optional action. With the analysis dependencies and the `tools` directory from e28feb7 on the Python import path (its parent on `PYTHONPATH`), run `python replay_action.py . CONTROL_RENDERER control.mlpiano fresh-control.json` and `python replay_action.py . ACTION_RENDERER return-120.mlpiano fresh-return.json`. Compare the rows and PCM hashes separately from executable identities. Original acquisition paths describe the measurement machine. The rerender reads only the extracted reports and packs.
+
+## Fixed line gain for full-velocity chords
+
+A simultaneous full-velocity chord exposed clipping in the original development pack. The older allocator test plays velocity 0.65 for 256 frames. That case remains covered. A new test plays velocity 1 at both rates, with the 88 key events simultaneous or spread over eight frames under sustain. The original simultaneous 44.1 kHz run failed at 1.423516 in the first block.
+
+The [registered comparison](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7657737041) also includes a same-frame pedal flood, the lab score and three full chords spaced 120 ms apart. The two rates each contribute seven line files. An overload counts each channel sample outside [−1, 1]. The interpolated peak uses 4× polyphase interpolation with a Kaiser window (β = 8.6) and is a diagnostic estimate.
+
+| Rate | Original overloaded samples | Original max sample | Original interpolated peak | v2 interpolated peak | v2 overloads |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 44.1 kHz | 348 | 1.89735 | 1.89895 | 0.94947 | 0 |
+| 48 kHz | 383 | 1.86052 | 1.86054 | 0.93027 | 0 |
+
+The eight-frame spread set both maxima. `development-88-v2` halves both linear readout gains, from 0.022 to 0.011 for strings and 1.2 to 0.6 for the board. Every measured float in the 14 line renders equals **one half** of the original. The shipped generator replayed all 14 candidate PCM hashes exactly. Five pack variants changed only their identifier and these two readout fields. The treble tuning correction still requires an exact base-pack hash. Its measured input and three offsets are unchanged.
+
+The 0.98 bound reserves 0.02 for the optional mechanical pickup in these scenes. Arbitrary packs and unrestricted repeated input still require independent checks. Virtual microphones have a separate signal path. Four of the 12 original full-chord microphone files exceeded unity. The untrimmed inside spaced pair reached 2.71959 at 48 kHz.
+
+Extract [the two packs, scripts, scores and signal measurements](line-headroom.zip). With NumPy, SciPy and SoundFile installed, run `python headroom.py ORIGINAL_RENDERER generated-control.mlpiano gestures.events.csv repeat` using the release renderer at 16e6a79. Then run `python verify_line.py CURRENT_RENDERER full-keyboard.mlpiano gestures.events.csv headroom.json checked.json` with the updated renderer. Compare the per-file hashes with `verified.json`. The pack and event inputs use LF endings. The four-times interpolated peaks and float hashes precede PCM16 conversion.
+
+## Distributed hammer stiffness and the weak midrange
+
+The [first trial](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7655148288) broadens the earlier parallel spring transition from MIDI 96–106 to 60–84. The [second trial](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7656486681) moves the same two-octave transition down to 36–60. Both use the archived static-compliance pack with the original line gains. The added spring has stiffness `x² (3 − 2x) m (π f)²` for normalized progress `x` clamped to [0, 1], authored hammer mass `m` and target frequency `f`. This is an engineering trial. The shipped hammer law remains unchanged.
+
+Both grids use 44.1 and 48 kHz and MIDI velocities 1, 12, 24, 48, 64, 80, 96, 120 and 127. Each has 882 freshly rendered one-second strikes. The 60–84 trial agrees on all 36 unchanged PCM controls from the earlier study. For the second trial, all 18 repeated MIDI 84 hashes agree. Its combined 36–108 report uses 882 new rows and 432 existing rows from MIDI 85–108, whose hammer coefficients were checked for equality.
+
+| Comparison | Pitch estimates within one cent | Non-increasing velocity steps | Neighboring-key held RMS change |
+| --- | ---: | ---: | ---: |
+| Original 96–106 transition on the earlier six-velocity treble grid | 154/156 | 5/130 | −10.135 to +17.176 dB |
+| 60–84 transition on those same cases | 156/156 | 0/130 | −1.050 to +0.734 dB |
+| 60–84 transition on C4–C6 | 450/450 | 0/400 | −3.711 to +2.913 dB |
+| 36–60 transition on C4–C6 | 450/450 | 0/400 | −0.676 to +0.108 dB |
+| 36–60 transition on C2–C8 | 1,314/1,314 | 0/1,168 | −1.281 to +1.214 dB |
+
+At 48 kHz and velocity 1, MIDI 70 went from 20.826 dB below C4 to 2.310 dB below it. The largest remaining step in the combined grid is the drop from MIDI 49 to 50 at velocity 1. Every strike in the combined grid had one contact. Peak force reached 137.29 N, the largest absolute balance residual was 5.28 × 10⁻¹³ J or less and the largest measured pitch error was 0.748 cents or less. These sparse velocity checks cannot certify adjacent MIDI velocity continuity or alias rejection.
+
+### Matched recordings for the first transition
+
+The [recording comparison](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7655537182) uses 63 dry calibration events from Beici Liang's [QMUL Disklavier dataset](https://doi.org/10.5281/zenodo.3242149), CC BY 4.0. All score hashes and all 30 unchanged waveforms through C4 matched. The same +13.1082923 dB model gain anchored C4/80 early hold throughout. The following central readings use the other 33 strikes. Decay is relative to each strike's own early hold. Step error compares the two velocity increments at each pitch against the recording. Each pair of values gives the original 96–106 transition followed by 60–84.
+
+| Window from attack | Mean absolute level error (dB) | Mean absolute decay error (dB) | Median centroid ratio | Mean absolute velocity-step error (dB) |
+| --- | ---: | ---: | ---: | ---: |
+| 20–100 ms | 5.589 → 5.094 | 2.954 → 2.866 | 0.989 → 0.992 | 2.692 → 3.438 |
+| 100–250 ms | 5.210 → 4.808 | 0 → 0 | 0.993 → 0.995 | 2.717 → 3.306 |
+| 540–720 ms | 7.600 → 7.826 | 8.730 → 8.813 | 0.985 → 0.985 | 4.650 → 2.882 |
+| 1,250–1,400 ms | 7.978 → 6.961 | 8.557 → 8.457 | 0.996 → 0.996 | 6.483 → 4.299 |
+
+Across three attack detectors and three shifts the same level-error directions remained. For MIDI 104/49, the central attack error improved from −3.87 to −0.60 dB, while the late hold went from +4.06 to +7.57 dB. MIDI 96/96 remained +21.29 dB high in late hold. The level and velocity-step regressions remain open.
+
+Extract [the two grids, packs, original controls, derived measurements and scoring scripts](felt-transition-scan.zip). In the extracted directory run the following commands. Compare the outputs with `broad/summary.json` and `low/summary.json`. The replay command checks seven selected audio hashes using the release `full_keyboard_probe` example built at 290058f. Add `--all` for all 1,764 renders.
+
+```sh
+python broad/score_broad.py broad treble broad-check.json --dry reference-disklavier-scale.json dry-scale
+python low/score_low.py low broad treble low-check.json
+python replay_transitions.py PROBE
+```
+
+The 63-strike comparison can be regenerated with `dry-scale/compare_scale_model.py` and `dry-scale/score_scale_model.py` following the earlier dry-scale study. The archive contains derived features and hashes only for the recording. The archived paths in its acquisition command document the original run.
+
+## Digital headroom for the microphone pair
+
+The original microphone output reached 2.720 at the inside position on a full-keyboard strike. Changing the two line gains left the microphone path unchanged. The [geometry study](https://github.com/winter-loo/moonlight-piano/issues/17#issuecomment-7657852898) extended that control to the performer and audience positions and three close pairs 5 cm above the strip, at x = −0.4, 0 and +0.4 m. Each position used spaced omnis and XY cardioids. The 88 keys sounded at maximum velocity with sustain down, simultaneously or spread across eight frames. An inside three-strike gesture, the lab score and a move from inside towards the performer completed 30 cases per rate.
+
+The loudest condition was the simultaneous strike with spaced omnis at x = −0.4 m. A common factor of 1/8 left four cases at or above the 0.98 ceiling. A factor of 1/16 reduced the outside-pack XY control (25 N/m) to 0.007319 and 0.007313, below the existing 0.01 signal check. Both failures remain in the archive. The [follow-up](https://github.com/winter-loo/moonlight-piano/issues/17#issuecomment-7657989071) fixed one sensitivity of 3/32 for both channels at every position. The engine multiplies the float32 pressure reading once, after propagation and pickup. The digital output has no dynamic gain or limiter. Earlier pressure-domain comparisons in this file use the original units.
+
+| Rate | Original peak | Samples over full scale, both channels | New peak | 4× interpolated peak | New samples over full scale |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 44.1 kHz | 8.856797 | 195,302 | 0.830325 | 0.830534 | 0 |
+| 48 kHz | 8.858724 | 212,518 | 0.830505 | 0.830596 | 0 |
+
+All 60 new stereo files equal the old float32 samples multiplied by 3/32 and rounded to float32. First arrivals matched throughout. Compared with the unscaled controls, rounding changed the mono fold by at most 1.477 × 10⁻⁹ dB and correlation by at most 5.397 × 10⁻¹⁰. The inside XY comparison peaked at 0.010978 and 0.010970. Native, scalar WASM and SIMD128 passed the existing bundled, external and microphone checks at both rates and 64- and 512-frame blocks. Both WASM paths agreed exactly. These are finite stress cases. Coverage of lid diffraction, cabinet radiation, independent spatial measurements and real-time operation is still open.
+
+Extract the [measurements, failures, scores, packs and scripts](microphone-headroom.zip) into a clean directory. Use release builds of `moonlight-render` at 16e6a79 (ORIGINAL, optional action disabled), 9209c5a (LINE) and 01d2c45 (UPDATED). Run with NumPy, SciPy and SoundFile. Use fresh file names so the resumable scripts cannot reuse earlier rows.
+
+```sh
+python pressure_compare.py ORIGINAL generated-control.mlpiano gestures.events.csv original-run.json
+python pressure_lab.py LINE full-keyboard.mlpiano gestures.events.csv lab-run.json
+python verify_pressure.py ORIGINAL generated-control.mlpiano gestures.events.csv original-run.json scales-run.json
+python verify_pressure.py UPDATED generated-control.mlpiano gestures.events.csv original-run.json comparison-run.json --scaled-reference scales-run.json
+```
+
+The last command checks every sample hash, both arrival times, both stereo statistics and both peak estimates. Executable hashes depend on the build. The previous line pack stays fixed throughout the 60-case comparison to isolate the microphone conversion.

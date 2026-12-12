@@ -15,7 +15,7 @@ pub use storage::{
 };
 
 impl DryCapture {
-    fn pressure(&mut self, velocities: impl Iterator<Item = f64>) -> [f64; 2] {
+    fn microphone_output(&mut self, velocities: impl Iterator<Item = f64>) -> [f64; 2] {
         let mut sources = [0.; CAPTURE_COLUMNS];
         for (mode, velocity) in self.modes.iter_mut().zip(velocities) {
             let difference = velocity - mode.previous_velocity;
@@ -60,7 +60,9 @@ impl DryCapture {
         }
         self.remaining = self.remaining.saturating_sub(1);
         self.cursor = (self.cursor + 1) & self.mask;
-        pressure
+        // Retain the original float32 pressure readout, then apply a fixed digital trim.
+        const PCM_PER_PRESSURE_UNIT: f32 = 3. / 32.;
+        pressure.map(|sample| f64::from(sample as f32 * PCM_PER_PRESSURE_UNIT))
     }
 
     fn reset(&mut self) {
@@ -529,7 +531,7 @@ impl<const P: usize> BoardKeyboard<'_, P> {
         }
         *self.dissipated += self.board.step();
         let mut audio = if let Some(capture) = &mut self.capture {
-            capture.pressure(self.board.mode_velocities_mps())
+            capture.microphone_output(self.board.mode_velocities_mps())
         } else {
             self.board
                 .stereo_velocity_mps()
