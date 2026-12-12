@@ -296,8 +296,10 @@ mod octave_tail_tests {
         for rate in [8_000, 44_100, 48_000, 96_000] {
             let pack = parse_rigid_octave(model, rate).unwrap();
             let mut octave = OctaveEngine::new(&pack, rate, 17).unwrap();
+            let mut ordered = OctaveEngine::new(&pack, rate, 17).unwrap();
             let mut reference = OctaveEngine::new(&pack, rate, 17).unwrap();
             let index = 12;
+            let single = &mut ordered.realtime.keys[index];
             let string = &mut reference.realtime.keys[index];
             let note = string.note;
             let on = PianoEventKind::NoteOn {
@@ -332,7 +334,13 @@ mod octave_tail_tests {
                 let mut packed = [0.0];
                 let mut scalar = [0.0];
                 octave.process_block(frame, events, &mut packed).unwrap();
-                string.process_block(frame, events, &mut scalar).unwrap();
+                single.process_block(frame, events, &mut scalar).unwrap();
+                for event in events {
+                    realtime::RenderInstrument::apply_event(string, *event);
+                }
+                let coupled = string.step_string() as f32;
+                assert_eq!(scalar[0], coupled, "rate {rate} frame {frame}");
+                assert_eq!(single.diagnostics, string.diagnostics);
                 assert_eq!(packed, scalar, "rate {rate} frame {frame}");
                 let observed = octave.realtime.keys[index].diagnostics;
                 assert_eq!(
