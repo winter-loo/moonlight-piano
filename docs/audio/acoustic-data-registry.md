@@ -45,6 +45,15 @@ the tool checks the expected size and Git blob SHA-1. The local receipt also
 records SHA-256. A changed byte count, checksum, license, attribution, or use
 policy fails the command.
 
+Registry ingestion and analysis preparation share a three-attempt limit per asset.
+HTTP 429 permits one retry within that limit. The downloader honors `Retry-After`
+in whole seconds or as a GMT HTTP date, waits at least one second, and waits
+one minute if the header is absent. An invalid value or a wait longer than two
+minutes stops the download. Wait for the publisher to lift the limit before
+running the command again. Each retry starts at the registered URL and repeats
+the same range and redirect checks. A second 429 fails the command. Timeouts
+and HTTP 500, 502, 503 and 504 retain the one- and two-second retry delays.
+
 For an expanded source, ingestion verifies every registered file before writing the current receipt. If the immutable original receipt covers a verified subset, its bytes stay at the original path and the expanded receipt uses the asset-manifest digest in its filename. The provenance report selects the receipt for the registered asset set. This lets prior checkouts and later calibration runs use the same raw-data directory.
 
 The provenance report is written as Markdown and JSON under

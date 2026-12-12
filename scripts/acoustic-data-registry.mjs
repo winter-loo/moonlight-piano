@@ -404,6 +404,21 @@ async function optionalReceipt(file) {
   }
 }
 
+const MAX_RATE_LIMIT_WAIT_MS = 120_000;
+
+function rateLimitWait(headers) {
+  const retryAfter = headers.get("retry-after");
+  if (retryAfter === null) return 60_000;
+  if (/^\d+$/.test(retryAfter)) return Math.max(1000, Number(retryAfter) * 1000);
+
+  // Date.parse alone also accepts signed numbers, fractions and local dates.
+  const until = Date.parse(retryAfter);
+  if (!Number.isFinite(until) || new Date(until).toUTCString() !== retryAfter) return null;
+  const serverTime = Date.parse(headers.get("date"));
+  const now = Date.now();
+  return Math.max(1000, until - now, Number.isFinite(serverTime) ? until - serverTime : 0);
+}
+
 export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
   const range = asset.byteRange;
   const end = range && range.start + asset.expectedBytes - 1;
@@ -430,9 +445,11 @@ export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
     response = await fetchImpl(mirror.href, { ...options, redirect: "error" });
   }
   if (!response.ok) {
-    await response.body?.cancel();
     const error = new RegistryError(`${sourceId}:${asset.id} download failed with HTTP ${response.status}`, "DOWNLOAD_FAILED");
     error.status = response.status;
+    if (response.status === 429) error.retryAfterMs = rateLimitWait(response.headers);
+    // A failure cancelling the error body must not turn a rate limit into a short timeout retry.
+    await response.body?.cancel().catch(() => {});
     throw error;
   }
   if (range && (response.status !== 206 || response.headers.get("content-range") !==
@@ -444,7 +461,8 @@ export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
   return response;
 }
 
-export async function downloadRegisteredBytes(sourceId, asset, fetchImpl) {
+export async function downloadRegisteredBytes(sourceId, asset, fetchImpl, sleep = delay) {
+  let retriedRateLimit = false;
   for (let attempt = 1; ; attempt++) {
     try {
       const response = await fetchRegisteredAsset(sourceId, asset, fetchImpl);
@@ -459,13 +477,23 @@ export async function downloadRegisteredBytes(sourceId, asset, fetchImpl) {
       }
       return Buffer.concat(chunks, size);
     } catch (error) {
-      const transient = error.name === "TimeoutError" || [500, 502, 503, 504].includes(error.status);
-      if (!transient) throw error;
-      if (attempt === 3) {
-        throw new RegistryError(`${sourceId}:${asset.id} download failed after ${attempt} attempts (${error.message})`, "DOWNLOAD_FAILED");
+      const limited = error.status === 429;
+      if (!limited && error.name !== "TimeoutError" && ![500, 502, 503, 504].includes(error.status)) throw error;
+      const reason = error.name === "TimeoutError" ? "request timeout" : `HTTP ${error.status}`;
+      if (attempt === 3 || (limited && retriedRateLimit)) {
+        throw new RegistryError(`${sourceId}:${asset.id} download failed after ${attempt} attempts (${reason})`, "DOWNLOAD_FAILED");
       }
-      console.warn(`${sourceId}:${asset.id} retrying after attempt ${attempt}: ${error.message}`);
-      await delay(1000 * attempt);
+      let wait = 1000 * attempt;
+      if (limited) {
+        wait = error.retryAfterMs;
+        if (!Number.isFinite(wait) || wait > MAX_RATE_LIMIT_WAIT_MS) {
+          const problem = wait > MAX_RATE_LIMIT_WAIT_MS ? `exceeds ${MAX_RATE_LIMIT_WAIT_MS / 1000} seconds` : "is invalid";
+          throw new RegistryError(`${sourceId}:${asset.id} HTTP 429 Retry-After ${problem}, stopping download`, "DOWNLOAD_FAILED");
+        }
+        retriedRateLimit = true;
+      }
+      console.warn(`${sourceId}:${asset.id} ${reason} on attempt ${attempt}, retrying in ${wait} ms`);
+      await sleep(wait);
     }
   }
 }
