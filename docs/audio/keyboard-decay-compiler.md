@@ -106,3 +106,22 @@ The original renderer from 01d2c45 has SHA-256 `c64a754f0e135a8e82349e1f36e45822
 For a separate, exploratory check of the recording, use the [dry chord clock audit](evidence/full-keyboard/dry-triad-clock.zip). After generating the registered reference, run `python -B DIRECTORY/chord_clock.py` from the project root and compare with `chord_clock.json`. Neither alignment nor chord identity was changed.
 
 The last recording ends 39,530 samples before the last MIDI release. In the available 0.55–1.05 s interval after its MIDI strike, the level fell 1.42 dB relative to the pre-strike window. The other 83 intervals rose by 20.58–58.81 dB. Cross-velocity spectral matching returned the same nominal chord in 164 of 168 directed comparisons. All four mismatches involved the last chord. A separate note-band check disagreed with six nominal intervals. Overlapping harmonic bands limit that test. These observations cannot distinguish a missed strike from an edit or a take mismatch. The original missing case and every timing flag still count.
+
+### Frozen triad transfer result
+
+The [registered development test](https://github.com/winter-loo/moonlight-piano/issues/21#issuecomment-7659874796) **failed 25 checks**. Keep the original pack. Both arms completed all 84 triads without missing readings or timing flags. There are 83 paired observations after the missing recorded attack at index 83. Every recording timing flag remains visible. Use the results below for diagnosis only. The frozen gain from the isolated control applies to both arms.
+
+| Chords at central alignment | Paired | Early level MAE, dB | Late decay MAE, dB | Tail decay MAE, dB | Tail log centroid MAE |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Major, minor and diminished | 63/63 | 3.9080 → 3.7834 | 3.6486 → 3.1295 | 3.8246 → 3.5437 | 0.7644 → 0.7919 |
+| Augmented | 20/21 | 3.4088 → 3.2185 | 3.6491 → 2.4013 | 4.6041 → 3.1920 | 0.7092 → 0.7271 |
+
+Early level and both decay errors decreased in both groups under all three alignment summaries. Neither model reversed an adjacent velocity step. The absolute log centroid error **increased in every window** under every alignment summary for both groups. Those 24 regressions and the incomplete recording all count. The timing variations overlap. These chords share a session and instrument with the dry scale and remain excluded from fitting.
+
+Extract [the transfer archive](evidence/full-keyboard/dry-triad-transfer.zip) to an empty `chords` directory. Extract [the isolated measurements](evidence/full-keyboard/keyboard-decay-measurements.zip) to a separate `fit` directory. The files named `control.json` are different. Run the independent standard-library audit before any new scoring.
+
+```sh
+python -B chords/audit_transfer.py --fit-dir fit --reference chords/reference.json --render-dir chords --comparison chords/comparison.json --out audit-new.json
+```
+
+The audit checks the frozen inputs, event identities, 1,992 signed case errors and 204 extreme regressions. Across 5,295 fields compared, the largest absolute numeric difference was below 1.78 × 10⁻¹⁵. It reads the archived features without regenerating PCM. A clean extraction reproduced `transfer-audit.json` byte for byte. To reproduce the primary report on a second copy, run `python -m tools.acoustics.validate_keyboard_chords --fit-dir fit --reference chords/reference.json --render-dir chords` from the repository root. The two comparison files reproduce exactly, with exit code 1. Transfer archive SHA-256 is `4a72cd081c544c8bb291432cbc5190132e4c73c805ed194285a5a234da0b3594`.
