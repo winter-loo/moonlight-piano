@@ -459,6 +459,23 @@ Full pedal raised the first-gap level relative to dry by 10.07 dB at C2 and by 2
 
 After ingesting `qmul-disklavier-repetitions`, run `python -m tools.acoustics.disklavier_repetitions --case CASE` with `c2-v96`, `c4-v49`, `c4-v80`, `c4-v96` or `c7-v96`. The original C4/96 command and output filename remain supported.
 
+### How much does a repeated strike rise above the preceding sound?
+
+The same five commands also report `rows[].repeatedAttacks` for every pedal depth in the [QMUL recordings](https://doi.org/10.5281/zenodo.3242149). The [measurement plan](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7362124126) fixes the first detected attack as the time origin. Each subsequent frame is predicted from the original MIDI ticks relative to that origin. There is no local peak search or gain correction.
+
+For strikes 2–15, `attackMinusResidual` subtracts the stereo RMS level 30–10 ms before the predicted attack from the level 10–30 ms after it. `attackMinusFirst` compares the post-attack level with the same window of strike 1. Both differences are in dB. The JSON retains the levels, source frames, key-up and hold times, velocities and differences for shifts of −5, 0 and +5 ms. Paired ranges use a common shift. Independent ranges allow the two windows to shift separately.
+
+| CC64 | C4/96 at 804.17 ms | At 95.83 ms | At 87.50 ms |
+| ---: | ---: | ---: | ---: |
+| 0 | 31.33 | 2.62 | 0.97 |
+| 64 | 23.14 | 1.95 | 0.33 |
+| 96 | 10.15 | 3.72 | 0.92 |
+| 127 | 9.88 | 4.56 | 0.57 |
+
+The columns show unshifted `attackMinusResidual` at three onset intervals. Across 20 sequences, all 280 repeated strikes have a central reading and 265 have all three shifts (825 of 840 pairs). The last key hold in the 15 pedalled sequences is 31.25 ms. Its +5 ms window would extend to 35 ms, so that reading and both ranges are null. The other two shifts remain available. Eligibility flags distinguish a key-state crossing from zero power. The unequal final release remains excluded from paired release measurements.
+
+Each condition has a single take. Timing sensitivity cannot quantify take-to-take variation. These levels combine the new strike with residual strings, pedal response and room sound. A small difference cannot establish whether the hammer reset, its speed or the exact time of a later acoustic onset.
+
 ## Free decay across the upper register
 
 Six isolated Yamaha Disklavier strikes have MIDI velocity 96, release velocity 85, CC64=0 and a two-second key hold. The late window (0.54–0.72 s after observed attack) and the early window (0.10–0.25 s) both precede key-off. The table compares the change in full-band stereo RMS with that of a Hann-windowed power band extending 4% to either side of the equal-tempered fundamental. Stereo channel powers are summed before conversion to dB. The last column compares late band power with the same band during preroll.
