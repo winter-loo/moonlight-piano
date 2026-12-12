@@ -8,6 +8,7 @@ import unittest
 
 import numpy as np
 
+from tools.acoustics.analysis import analyze_note
 from tools.acoustics.cli import create_report, markdown
 from tools.acoustics.comparison import measure_sympathetic_resonance
 from tools.acoustics.fixtures import make_job
@@ -91,6 +92,30 @@ class ReceiverBand(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'channel mismatch'):
             measure(x, np.column_stack((x, x)), rate)
 
+    def test_shared_quiet_transient_cannot_hide_different_driver_attacks(self):
+        rate = 8000
+        t = np.arange(2 * rate) / rate
+        with tempfile.TemporaryDirectory() as root:
+            job = json.loads(make_job(Path(root), receiver_pair=True).read_bytes())
+        reference, changed = [c for c in job['cases'] if c['id'].startswith('resonance-')]
+        item = job['comparisons'][-1]
+        attacks = []
+        for case, start in ((reference, .05), (changed, .55)):
+            case['conditions']['noteOffSeconds'] = .8
+            driver = .1 * np.sin(2 * np.pi * 130.81 * t) * ((t >= start) & (t < .8))
+            transient = .002 * np.sin(2 * np.pi * 800 * t) * ((t >= .02) & (t < .03))
+            receiver = .01 * np.sin(2 * np.pi * 392 * t) * (t >= .8)
+            attacks.append(analyze_note(driver + transient + receiver, rate, case['conditions'])['attack'])
+        control = receiver_conditions(reference, changed, item, attacks=attacks)
+        self.assertEqual(control['onsetChangeSeconds'], 0)
+        self.assertEqual(control['status'], 'timing-mismatch')
+        self.assertAlmostEqual(control['crossing10ChangeSeconds'], .5)
+        attacks[1]['crossing10Seconds'] = attacks[0]['crossing10Seconds'] + attacks[0]['resolutionSeconds']
+        self.assertEqual(receiver_conditions(reference, changed, item, attacks=attacks)['status'], 'declared-pair')
+        for attack in attacks:
+            attack['crossing10Seconds'] = .8
+        self.assertEqual(receiver_conditions(reference, changed, item, attacks=attacks)['status'], 'timing-mismatch')
+
     def test_silent_key_evidence_is_explicit_and_paired(self):
         with tempfile.TemporaryDirectory() as root:
             path = make_job(Path(root), receiver_pair=True)
@@ -110,7 +135,8 @@ class ReceiverBand(unittest.TestCase):
             self.assertEqual(report['evidenceKind'], 'synthetic-validation')
             reference, changed = job['cases']
             item = job['comparisons'][0]
-            attacks = [{'onsetSeconds': onset, 'resolutionSeconds': .005} for onset in (.05, .55)]
+            attacks = [{'onsetSeconds': onset, 'crossing10Seconds': .56,
+                        'resolutionSeconds': .005} for onset in (.05, .55)]
             control = receiver_conditions(reference, changed, item, attacks=attacks)
             self.assertEqual(control['status'], 'timing-mismatch')
             self.assertAlmostEqual(control['holdChangeSeconds'], -.5)

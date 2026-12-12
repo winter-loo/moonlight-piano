@@ -52,9 +52,15 @@ def receiver_conditions(reference, changed, item, *, attacks=None):
         first, second = attacks
         resolution = max(first['resolutionSeconds'], second['resolutionSeconds'])
         delta = second['onsetSeconds'] - first['onsetSeconds']
-        result.update(onsetChangeSeconds=delta, holdChangeSeconds=-delta, resolutionSeconds=resolution)
-        if abs(delta) > resolution and not math.isclose(abs(delta), resolution):
-            result.update(status='timing-mismatch', reason='driver onsets differ by more than one analysis step')
+        crossing = second['crossing10Seconds'] - first['crossing10Seconds']
+        result.update(onsetChangeSeconds=delta, holdChangeSeconds=-delta,
+                      crossing10ChangeSeconds=crossing, resolutionSeconds=resolution)
+        largest = max(abs(delta), abs(crossing))
+        if largest > resolution and not math.isclose(largest, resolution):
+            result.update(status='timing-mismatch',
+                          reason='driver 1% or 10% crossings differ by more than one analysis step')
+        elif max(first['crossing10Seconds'], second['crossing10Seconds']) >= off:
+            result.update(status='timing-mismatch', reason='10% crossing is not before driver release')
     return result
 
 
