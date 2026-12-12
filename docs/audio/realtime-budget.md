@@ -139,6 +139,20 @@ Run `cargo test --release -p moonlight-dsp --test realtime_contract state_bytes_
 The assertion compares the two measurements on the current build so that
 changes in representation and target pointer width are visible.
 
+The 88-key action in 40a3298 adds 704 bytes of return state to the corrected
+keyboard. The mechanical pickup in 10e543d adds 680 more bytes, whether muted
+or active. On Windows x86-64 the allocator check and the reported counts agree.
+
+| Device rate | With key return | With key return and mechanical pickup | Also with audience microphones |
+| ---: | ---: | ---: | ---: |
+| 44.1 kHz | 1,104,120 | 1,104,800 | 1,476,624 |
+| 48 kHz | 1,106,760 | 1,107,440 | 1,479,264 |
+
+The maximum-size callback batch contains two controls, 88 strikes and 166
+pedal events. Both rates retained all 221 strings without allocating or
+freeing memory on the callback. The [timing and signal comparisons](evidence/full-keyboard/README.md#mechanical-sound-under-isolated-and-combined-gestures)
+include the CPU overruns. These memory figures do not establish deadline compliance.
+
 ## Recorded local evidence and cleanup status
 
 On 2026-09-18 the owner validated commit

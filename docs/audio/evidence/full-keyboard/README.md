@@ -930,3 +930,64 @@ python verify_pressure.py UPDATED generated-control.mlpiano gestures.events.csv 
 ```
 
 The last command checks every sample hash, both arrival times, both stereo statistics and both peak estimates. Executable hashes depend on the build. The previous line pack stays fixed throughout the 60-case comparison to isolate the microphone conversion.
+
+## Mechanical sound under isolated and combined gestures
+
+The [first trial](https://github.com/winter-loo/moonlight-piano/issues/16#issuecomment-7657195025) compares the earlier instrument, the new muted keyboard and both endpoints of the wear control at full mechanical level. Each gesture is 140 ms at 44.1 and 48 kHz. The 14 gestures cover two strengths each of key launch, catch, key release and actual damper landing, one step of each pedal, a gradual shift, a gesture with all three pedals, and a single-frame burst of 88 strikes and 166 pedal events. Two mechanical controls bring the last batch to 256. Seed 17 and all event frames are retained.
+
+For isolated catches and rail landings, the pickup opens one sample after the key event. The preceding strike or release then contributes no key-bed impulse. Subtract the muted stereo output sample by sample before computing pickup peaks, changes between adjacent samples and mono fold. Physical energy accounting excludes this separate signal. Tests also compare string and soundboard state, repeatability after reset, duplicate pedal targets, a cancelled level change, silent holds, key return, release speed and clearance crossings. The lab and event files are described [here](../../web-physical-c4.md#key-backcheck-damper-and-pedal-sound).
+
+| Native comparison | Original development pack | Development v2 |
+| --- | ---: | ---: |
+| Unchanged muted controls | 28/28 | 28/28 |
+| Enabled variants | 56 | 56 |
+| Largest absolute contribution | 0.019431114 | 0.019431055 |
+| Largest adjacent change of contribution | 0.015883178 | 0.015883178 |
+| Lowest mono fold of contribution | −0.467 dB | −0.467 dB |
+| Largest mixed sample | 1.449720 | 0.734411 |
+
+The original line signal alone reached 1.430617. The v2 line gain removes that overload. The [combined trial](https://github.com/winter-loo/moonlight-piano/issues/16#issuecomment-7658700134) adds the two loudest #58 strikes at each rate and a 30 ms level pre-roll. All 36 line, inside XY and near-bass spaced captures had zero overloads. The worst sample and 4× interpolated peaks were 0.967707 and 0.968512. For the active pickup the maximum difference between the mechanical contributions measured on the line and microphone paths was 5.961 × 10⁻⁸. All 24 contributions started on the strike frame. This confirms the current direct pickup behavior. It leaves the physical distance, radiation and loudness of a real mechanism uncalibrated.
+
+The extra storage is 680 bytes in the Windows x86-64 engine. The maximum-size event test observed all 221 strings and no callback allocations or frees. See the [complete memory counts](../../realtime-budget.md#engine-memory-after-moving-partials-into-boxed-slices).
+
+### Cross-host comparisons
+
+The original strict hash check failed. Four of the 224 enabled WASM results differed from native, all for the 44.1 kHz burst at full wear. Scalar and SIMD128 agreed at both block sizes. Frame 5,727 in the left channel was the only different sample. The absolute discrepancy was 5.6844 × 10⁻¹⁴ and relative RMS was 1.670 × 10⁻¹⁵, within the existing 2 × 10⁻⁶ and 10⁻⁵ limits. The archive keeps the failure and the numerical replay. All 84 original muted controls were exact. The v2 run matched all 224 enabled native hashes. The 84 v2 muted checks also matched the corresponding native hashes.
+
+At 48 kHz and maximum wear, the slow and fast releases sounded at frame 1,440 with differential peaks of 0.000685 and 0.002486. The isolated damper responses started at frames 2,040 and 1,589 respectively. The two isolated catches started at 1,627 and 1,544. Driving the shift pedal in one step gave a 0.004872 peak. Spreading the same travel over 25 steps gave 0.000150.
+
+### CPU measurement
+
+The table reports median thread CPU milliseconds for **140 ms of sound** with all three pedals on an Intel i7-10510U, Windows x86-64, Node 24.14.0. The v2 runs include the JavaScript event and audio copies. For each block and rate, warm the five paths then run four times in forward, reverse, reverse and forward order. The earlier module is the v2 instrument before adding the mechanical pickup. The same scores and seed are used in every active arm.
+
+| Rate | Frames | Earlier | Muted scalar | Active scalar | Muted SIMD128 | Active SIMD128 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 44.1 kHz | 64 | 2,805 | 2,859 | 2,835.5 | 2,180 | 2,140.5 |
+| 44.1 kHz | 512 | 2,570.5 | 2,492 | 2,297.5 | 1,992 | 2,055 |
+| 48 kHz | 64 | 2,703 | 2,828 | 2,898 | 2,359 | 2,327.5 |
+| 48 kHz | 512 | 2,633 | 2,688 | 2,765.5 | 2,359.5 | 2,414.5 |
+
+Every configuration missed real time by a wide margin. Concurrent offline work, changing clocks and the short measurement limit attribution of incremental cost to the pickup. The measurements cannot support a speedup or a dedicated-device pass.
+
+### Replay
+
+Extract [the source, packs, scores, hashes, CPU timings and discrepancies](mechanical-pickup.zip). The `mechanics` folder uses 16e6a79 for BEFORE, e0278e0 for PREVIOUS_WASM and c17d9e7 for AFTER, SCALAR and SIMD. The `mech-v2` folder uses 01d2c45 for BEFORE and PREVIOUS_WASM and 10e543d for the three new builds. Use release builds of `moonlight-render` and `moonlight-wasm` for `wasm32-unknown-unknown`, adding `-C target-feature=+simd128` only to the SIMD build. The Python scripts need NumPy, SoundFile and SciPy. Node 24 supplies thread CPU time.
+
+In `mechanics`, use the following commands. The second command saves the full report before its strict final assertion. Run the audit even when that assertion fails.
+
+```sh
+python measure_pickup.py BEFORE AFTER generated-control.mlpiano native-run.json
+node measure_wasm.mjs native-run.json generated-control.mlpiano PREVIOUS_WASM SCALAR SIMD wasm-run.json
+node measure_wasm.mjs native-run.json generated-control.mlpiano PREVIOUS_WASM SCALAR SIMD wasm-run.json --audit AFTER audit-run.json
+```
+
+In `mech-v2`, run the updated comparison and the combined stress test.
+
+```sh
+python measure_current.py BEFORE AFTER bundled.mlpiano native-run.json
+node measure_wasm.mjs native-run.json bundled.mlpiano PREVIOUS_WASM SCALAR SIMD wasm-run.json
+node measure_wasm.mjs native-run.json bundled.mlpiano PREVIOUS_WASM SCALAR SIMD wasm-run.json --audit AFTER audit-run.json
+python combined_peaks.py AFTER bundled.mlpiano combined-run.json
+```
+
+Compare the PCM and event digests, grouped by rate, gesture, wear, pickup and block where applicable. Timing and executable hashes depend on the host and compiler.
