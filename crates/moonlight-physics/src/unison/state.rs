@@ -140,6 +140,57 @@ impl<const N: usize> UnisonPartial<N> {
         )
     }
 
+    /// Each lane advances one independent partial. Within each lane all polarizations
+    /// stay in scalar solve order, including their bridge and work reductions.
+    #[cfg(target_arch = "x86_64")]
+    pub fn free_pair_frame(&mut self, other: &mut Self) -> [([f64; 2], [f64; 2]); HAMMER_SUBSTEPS] {
+        let partials = [&*self, &*other];
+        let mut position: [[f64; 2]; N] =
+            core::array::from_fn(|i| [self.position[i], other.position[i]]);
+        let mut velocity: [[f64; 2]; N] =
+            core::array::from_fn(|i| [self.velocity[i], other.velocity[i]]);
+        let mut steps = [([0.0; 2], [0.0; 2]); HAMMER_SUBSTEPS];
+        for (energy, loss) in &mut steps {
+            let mut midpoint = [[0.0; 2]; N];
+            let mut force = [0.0; 2];
+            for (i, free) in midpoint.iter_mut().enumerate() {
+                for (lane, p) in partials.iter().enumerate() {
+                    free[lane] =
+                        p.inverse[i] * velocity[i][lane] + p.position_scale[i] * position[i][lane];
+                    force[lane] += p.bridge[i] * free[lane];
+                }
+            }
+            for (lane, p) in partials.iter().enumerate() {
+                force[lane] *= p.bridge_factor;
+            }
+            let mut bridge_velocity = [0.0; 2];
+            for (i, free) in midpoint.into_iter().enumerate() {
+                for (lane, p) in partials.iter().enumerate() {
+                    let a = &p.axes[i];
+                    let v = free[lane] - p.bridge_scale[i] * force[lane];
+                    let q = position[i][lane] + p.h * v;
+                    let u = 2.0 * v - velocity[i][lane];
+                    position[i][lane] = q;
+                    velocity[i][lane] = u;
+                    energy[lane] += 0.5 * (a.mass * u * u + a.stiffness * q * q);
+                    loss[lane] += p.h * a.resistance * v * v;
+                    bridge_velocity[lane] += p.bridge[i] * v;
+                }
+            }
+            for (lane, p) in partials.iter().enumerate() {
+                loss[lane] +=
+                    p.h * p.bridge_resistance * bridge_velocity[lane] * bridge_velocity[lane];
+            }
+        }
+        for (i, [q0, q1]) in position.into_iter().enumerate() {
+            self.position[i] = q0;
+            other.position[i] = q1;
+            self.velocity[i] = velocity[i][0];
+            other.velocity[i] = velocity[i][1];
+        }
+        steps
+    }
+
     pub fn reset(&mut self) {
         self.position.fill(0.0);
         self.velocity.fill(0.0);

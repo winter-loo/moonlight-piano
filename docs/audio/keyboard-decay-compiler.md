@@ -44,3 +44,43 @@ The central detector uses a 12 dB margin above background and a 40 dB margin bel
 A single gain matches the original model to MIDI 60/80 in early hold. Keep it unchanged for both modeled arms and every key. Level errors use that gain. Decay errors compare the change relative to early hold, and spectral errors use the absolute natural log of the model-to-recording centroid ratio in the 20 Hz–10 kHz band. The step count flags non-increasing modeled RMS. The check group includes both 49→80 and 80→96 at each of the 16 notes, since every interval involves the excluded velocity. The fit group compares its endpoints 49→96.
 
 For the 32 checks, both late-window mean absolute decay errors must fall. Early-hold level error must not rise. Each of the four windows must avoid an increase in mean absolute log centroid error or velocity reversals. Apply the same requirements at the central reading and across each nine-setting group. Individual signed outliers remain visible even when a group improves.
+
+## Playback and renderer controls
+
+The [playback bundle](evidence/full-keyboard/keyboard-decay-playback.zip) contains the original and fitted Moonlight instruments, the 12.50 s FLACs, event lists, conversion and host checks, fit and metering reports. For each pack the [registered five-note excerpt](https://github.com/winter-loo/moonlight-piano/issues/21#issuecomment-7659049807) uses one gain across the whole sequence. Listen at a fixed playback level.
+
+| Instrument | Gain in dB | Decoded LUFS | 4× peak |
+| --- | ---: | ---: | ---: |
+| Original | +23.77943 | −28.00000 | 0.193629 |
+| Loss trial | +23.84847 | −28.00000 | 0.194936 |
+
+The separate 13-note chord matched native samples exactly in all 16 comparisons across both packs, scalar and SIMD128 WebAssembly, 44.1 and 48 kHz, and blocks of 64 and 512. These offline checks give no evidence of deadline compliance. The FLACs contain only Moonlight audio. Their gains are for listening only. The objective comparison always uses the original dry C4/80 gain for both arms.
+
+## Transfer to untrained dry chords
+
+The [predeclared experiment](https://github.com/winter-loo/moonlight-piano/issues/21#issuecomment-7659874796) uses two additional files from [Beici Liang’s 2019 deposit](https://doi.org/10.5281/zenodo.3242149), CC BY 4.0. Both the event list and the stereo master are reserved for development validation. They share the calibration piano and session. They can test a new gesture on that instrument. They cannot establish generalization to another piano or serve as sealed evidence. No adjustment to the fitted parameters uses these measurements.
+
+```sh
+node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-chords
+python -m tools.acoustics.disklavier_chords --raw work/acoustic-data/raw/qmul-disklavier-chords --output work/acoustic-analysis/reference-dry-triads.json
+```
+
+The MIDI commands 84 triads with seven octave roots (24–96), velocities 96, 80 and 49, two-second holds and CC64 at zero. The three release velocities are 85, strike velocity and strike velocity in ascending pitch order. The 63 major, minor and diminished cases contain pitches outside the calibration grid. The 21 augmented triads use only pitches on that grid. Keep the two groups separate. All three notes share one recorded stereo observation.
+
+The [reference audit](evidence/full-keyboard/dry-triad-reference.zip) includes the measured features, the registration and an independent integer PCM24 verifier. Run `python verify_chords.py RAW/chord_no-pedal.mid RAW/chord_no-pedal.aif reference.json` with the registered files. The verifier matched 252 note commands, 249 onset estimates and 4,980 measured RMS windows exactly. It confirmed three missing landmarks and 60 unavailable windows, all at index 83 (root 96 augmented, velocity 49). The master ends at 501.104 s, before the last commanded release at 502 s. No silence was appended.
+
+All 84 central landmarks are flagged. Of the 83 detected, the median offset from the MIDI clock is +488.32 ms, with a range of +248.87 to +508.28 ms. The origin of these offsets is unresolved. Each window is anchored to its measured attack, subject to the original key-off and available recording limits. No timing offset was fitted or subtracted. **The incomplete grid already fails the registered transfer guard.** Keep the remaining diagnostics for error analysis.
+
+### Reproduce the model comparison
+
+Use the same renderer binary and fitting directory for the isolated notes and both chord arms. The playback samples above were made with the pre-optimization #58 renderer from `01d2c45`. If the binary differs, regenerate the isolated controls and fitted pack before proceeding. Even when the isolated guard fails, keep its outputs and continue the transfer test without a refit.
+
+```sh
+fit=work/acoustic-analysis/keyboard-decay
+chords=work/acoustic-analysis/keyboard-triads
+python -m tools.acoustics.keyboard_chords --renderer target/release/moonlight-render --pack "$fit/bundled.mlpiano" --output "$chords/control.json"
+python -m tools.acoustics.keyboard_chords --renderer target/release/moonlight-render --pack "$fit/development-88-decay-v1.mlpiano" --output "$chords/candidate.json"
+python -m tools.acoustics.validate_keyboard_chords --fit-dir "$fit" --reference work/acoustic-analysis/reference-dry-triads.json --render-dir "$chords"
+```
+
+The scorer reconstructs the isolated-note pack, verifies its hashes and applies one gain from the isolated control (+19.128892 dB in this trial). It compares each group at the central landmark and the two registered sensitivity ranges. Late and tail decay MAE must each decrease. Early level MAE, each log centroid MAE and each adjacent velocity reversal count must not rise. The program writes `comparison.json` and `comparison.md` before returning a failure status. The JSON retains signed errors per chord, root and chord-type summaries and the worst regression at each window. If a chord is incomplete on either arm or the recording, omit that paired case from descriptive means, record its index and fail the gate. Measure steps only between adjacent velocities with both cases available.

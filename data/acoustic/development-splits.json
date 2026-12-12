@@ -90,7 +90,10 @@
       "ishizaka-teldex-microphones:mic-11",
       "qmul-disklavier-pedalling:dry-master"
     ],
-    "developmentValidation": [],
+    "developmentValidation": [
+      "qmul-disklavier-chords:chord-events",
+      "qmul-disklavier-chords:chord-master"
+    ],
     "crossPianoValidation": [
       "vcsl-steinway-b-pedal:c4-pedal-up",
       "vcsl-steinway-b-pedal:c4-pedal-down",

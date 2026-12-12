@@ -189,6 +189,66 @@ mod tests {
         }
     }
 
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn paired_motion_matches_every_scalar_substep_and_state() {
+        fn compare<const N: usize>(rate: f64) {
+            let make = |index: usize| {
+                let center = if index == 0 { 428.0 } else { 1637.0 };
+                let h = 1.0 / (rate * HAMMER_SUBSTEPS as f64);
+                let axes = core::array::from_fn(|i| Polarization {
+                    mass_kg: 0.004 + 0.001 * (index + i) as f64,
+                    frequency_hz: center + 0.5 * i as f64,
+                    t60_seconds: 2.0 + 0.3 * (index + i) as f64,
+                    hammer_weight: 0.8 / (i + 1) as f64,
+                    bridge_weight: 0.3 - 0.12 * i as f64,
+                });
+                if index == 0 {
+                    UnisonPartial::<N>::with_width_range(axes, center, h, 0.013).unwrap()
+                } else {
+                    UnisonPartial::<N>::with_contact_static_compliance(axes, center, h, 0.8)
+                        .unwrap()
+                }
+            };
+            let mut paired = [make(0), make(1)];
+            let mut scalar = [make(0), make(1)];
+            for frame in 0..512 {
+                for states in [&mut paired, &mut scalar] {
+                    for (lane, p) in states.iter_mut().enumerate() {
+                        if frame == 1 || frame == 400 {
+                            p.set_grand_shift(0.25 * (lane + 1) as f64);
+                            p.free_motion().advance(9.1 - lane as f64);
+                        }
+                        let width = (frame % 65) as f64 / 32.0;
+                        let damper = if frame % 15 < 8 { 0.0 } else { 25.5 };
+                        p.set_width_and_damper(width, damper);
+                        if frame % 31 == 3 {
+                            p.apply_bridge_impulse(1e-5 * (1.0 - 2.0 * lane as f64));
+                        }
+                    }
+                }
+                let [a, b] = &mut paired;
+                for (energy, loss) in a.free_pair_frame(b) {
+                    for (lane, p) in scalar.iter_mut().enumerate() {
+                        let (expected_energy, expected_loss) = p.free_step();
+                        assert_eq!(energy[lane].to_bits(), expected_energy.to_bits());
+                        assert_eq!(loss[lane].to_bits(), expected_loss.to_bits());
+                    }
+                }
+                for (a, b) in paired.iter().zip(&scalar) {
+                    assert_eq!(a.position.map(f64::to_bits), b.position.map(f64::to_bits));
+                    assert_eq!(a.velocity.map(f64::to_bits), b.velocity.map(f64::to_bits));
+                }
+            }
+        }
+
+        for rate in [44100.0, 48000.0] {
+            compare::<2>(rate);
+            compare::<4>(rate);
+            compare::<6>(rate);
+        }
+    }
+
     #[test]
     fn passive_frame_matches_the_loaded_solve_through_damping_and_retuning() {
         let mut fast = UnisonPartial::with_width_range(string_pair(), 440.0, H, 0.8).unwrap();
