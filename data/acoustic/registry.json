@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "registryId": "moonlight-acoustic-evidence-v1",
-  "updatedAt": "2026-12-03",
+  "updatedAt": "2026-12-13",
   "sources": [
     {
       "id": "salamander-tonejs-c4",
@@ -1301,7 +1301,7 @@
       "processing": [
         "Register the original MIDI, AIFF headers, and eight-second stereo windows around repeated strikes at C2/C4/C7 (velocity 96) and C4 (velocities 49 and 80) under all four pedal conditions.",
         "Check note-on, release velocities, inter-onset times and key durations against the MIDI before contrasting the dry and three pedalled arms.",
-        "Assign all recordings from this piano to calibration, including the isolated-note selection."
+        "Keep these repeated strikes and the isolated-note selection in calibration. Separate gestures on this piano cannot establish cross-piano transfer."
       ],
       "assets": [
         {
@@ -2389,6 +2389,80 @@
             "start": 1692657453,
             "totalBytes": 4611115433
           }
+        }
+      ]
+    },
+    {
+      "id": "qmul-disklavier-chords",
+      "title": "QMUL dry triads on the same Yamaha Disklavier grand",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Beici Liang",
+        "instrument": "Yamaha Disklavier grand piano, Yamaha recording studio, Milton Keynes",
+        "canonicalUrl": "https://doi.org/10.5281/zenodo.3242149",
+        "distributionRepository": "Zenodo",
+        "distributionDoi": "10.5281/zenodo.3242149"
+      },
+      "retrievedAt": "2026-12-13",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license",
+        "attribution": "Beici Liang, Dataset for Analysing Effects of Piano Pedalling Techniques, Zenodo (2019), DOI 10.5281/zenodo.3242149, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Reserve the complete dry chord MIDI and stereo AIFF for development validation of the frozen isolated-note trial. Exclude both from fitting and from cross-piano or sealed tests.",
+        "Use all 84 three-note commands in the original MIDI including velocity 80 and root 24. Compare four windows before release at the native 44100 Hz rate.",
+        "Zenodo MD5 for chord_no-pedal.mid is 477fe48f765f9e3bed82a204c1f99f9d and for chord_no-pedal.aif is 63206f4ca08a561deb77865c290b06fa."
+      ],
+      "assets": [
+        {
+          "id": "license",
+          "kind": "text",
+          "role": "license-evidence",
+          "fileName": "deposit.xml",
+          "url": "https://zenodo.org/records/3242149/export/datacite-xml",
+          "expectedBytes": 4639,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0b2f11e8031ee08026e77114ff34180dcddfb3be",
+            "sha256": "92229ee512af5bbdde89b2a82f41f5d8105c1fef490be514f48ba240be19576a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "chord-events",
+          "kind": "midi",
+          "role": "development-validation",
+          "fileName": "chord_no-pedal.mid",
+          "url": "https://zenodo.org/records/3242149/files/chord_no-pedal.mid",
+          "expectedBytes": 1879,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "798a9f507402d7d4a6fa1fd70b3ea68336ea1c0f",
+            "sha256": "f030335c7c02f26023ea7b23f029f3e100f1d97a7c72f56b4f6481c8979bbc99"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "chord-master",
+          "kind": "audio",
+          "role": "development-validation",
+          "fileName": "chord_no-pedal.aif",
+          "url": "https://zenodo.org/records/3242149/files/chord_no-pedal.aif",
+          "expectedBytes": 132765252,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "5993a01837f2ba31fb8688ce4eedc8b367de09f8",
+            "sha256": "63d07ca8f831cc5c9ea10f7f61dfcfa9e0e113d0aab07553c043aec6ce0cb3e6"
+          },
+          "commitPolicy": "never-commit"
         }
       ]
     }

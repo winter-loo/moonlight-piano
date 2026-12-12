@@ -76,6 +76,22 @@ test("Teldex master ranges and license records stay bound to the reviewed archiv
   assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /reviewed publisher and mirror/);
 });
 
+test("dry triads use the complete reserved MIDI and master only", async () => {
+  const [registry, policy, splits, holdout] = await fixtureDocuments();
+  const source = registry.sources.find(item => item.id === "qmul-disklavier-chords");
+  for (const asset of source.assets.filter(item => item.kind !== "text")) {
+    assert.ok(splits.roles.developmentValidation.includes(source.id + ":" + asset.id));
+    assert.equal(asset.role, "development-validation");
+    assert.equal(asset.byteRange, undefined);
+    const url = asset.url;
+    for (const invalid of [url + "?bytes=1-20", url.replace("no-pedal", "pedal"), url + ".zip"]) {
+      asset.url = invalid;
+      assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /declared Zenodo deposit/);
+    }
+    asset.url = url;
+  }
+});
+
 test("Zenodo ranges stay within the reviewed file for their own deposit", async () => {
   const [registry, policy, splits, holdout] = await fixtureDocuments();
   const source = registry.sources.find(item => item.id === "plath-concert-grand-c4");
