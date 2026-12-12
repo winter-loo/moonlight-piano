@@ -806,3 +806,24 @@ A separate performance trial skipped the integration of never-struck contact-onl
 A headless Edge session also loaded the corrected pack through the production browser engine and its actual AudioWorklet. A C8 strike at velocity 120 produced nonzero output at both device rates. The archive records the browser version, WASM and pack hashes, readiness and observed output peak.
 
 The 48 kHz listening pair plays MIDI 106, 107 and 108 in that order, each at velocities 24 and 120. Each note is held for 0.60 s; the next attack starts 1 s after the last. Both six-second native renders use the same pickup, seed and one shared playback gain. The 24-bit stereo files preserve the measured differences between the two development packs. [Paired FLAC audio and replay](treble-compliance-audio.zip)
+
+### Treble compliance across the register
+
+The [registered scan](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7361892071) used both packs on every MIDI key from 96 through 108 at velocities 24, 48, 64, 80, 96 and 120, at 44.1 and 48 kHz. All 312 strikes produced a pitch reading and a single contact. The 36 previously measured centered strikes and 12 independent compliance-prototype strikes reproduced their PCM hashes. Held levels use stereo RMS from 0.10 to 0.70 seconds after note-on.
+
+| Measurement | Centered felt | Static compliance |
+| --- | ---: | ---: |
+| Pitch within one cent | 156/156 | 154/156 |
+| Increasing adjacent velocity steps | 126/130 | 125/130 |
+| Largest decrease, MIDI 99 at 44.1 kHz, velocity 24 to 48 | −1.970 dB | −1.644 dB |
+| Largest adjacent key rise, MIDI 98 to 99 at 44.1 kHz, velocity 24 | +17.197 dB | +17.176 dB |
+| MIDI 96 to 97 at 44.1 kHz, velocity 24 | −10.385 dB | −10.135 dB |
+| Maximum hammer input work | 0.02040 J | 0.02040 J |
+| Maximum contact force | 112.93 N | 112.21 N |
+| Maximum absolute system energy residual | 2.02 × 10⁻¹³ J or less | 1.45 × 10⁻¹³ J or less |
+
+At velocity 24, MIDI 105 fell 1.112 and 1.110 cents below target with the correction. In both packs, MIDI 99 and 100 declined from velocity 24 to 48 at both rates. The correction also produced a 0.0093 dB decline at MIDI 100 from 48 to 64 at 48 kHz. The experiment therefore retains the two pitch failures and all five decreases.
+
+The [oversampled follow-up](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7361967947) used each pack's **own** four-times-rate reference for MIDI 106–108 at velocities 24 and 120. Common-band relative RMS error decreased on all 12 pairs with both choices of bandwidth. The maximum fell from 29.40% to 14.60% with the full high-rate model and from 25.19% to 11.80% with the device modal bandwidth. The latter differs from the earlier 10.80% against a shared reference. Full high-rate reference power above device Nyquist reached 1.0812% and 1.0794% respectively. Those fractions describe the reference spectra and do not certify alias rejection at the device rate. The correction remains experimental.
+
+Extract the [two model packs, 312 strikes, high-rate results and scoring scripts](treble-register-compliance.zip) and run `python score_treble.py . rescored.json` in the extracted directory. Compare with `summary.json` for all extrema, missing readings and failures. For independent PCM replay, build `cargo build --release -p moonlight-dsp --example full_keyboard_probe` at 290058f and run `python replay_treble.py PROBE --arm corrected --note 105 --rate 44100 --velocity 24`. Omit the selectors to check every device and high-rate PCM hash. The replay prints the local executable hash and reports differences without replacing the archived evidence.
