@@ -37,6 +37,45 @@ fn rms(samples: &[f32]) -> f64 {
 }
 
 #[test]
+fn caught_hammer_leaves_the_single_mode_poles_intact_until_restrike() {
+    for rate in [44_100, 48_000] {
+        let mut pack = parse_model_pack(MODEL, rate).unwrap();
+        pack.mode_count = 1;
+        let mut core = PianoEngine::new(&pack, rate, 17).unwrap();
+        let mode = &pack.modes[0];
+        let radius = 10.0_f64.powf(-3.0 / (f64::from(rate) * mode.t60_seconds));
+        let phase = std::f64::consts::TAU * mode.frequency_hz / f64::from(rate);
+        let mut start = 0;
+        for (strike, velocity) in [0.8, 0.3, 0.95].into_iter().enumerate() {
+            let mut attack = [0.0; 2048];
+            core.process_block(start, &[note(start, velocity)], &mut attack)
+                .unwrap();
+            start += attack.len() as u64;
+            let before = core.hammer_diagnostics();
+            assert_eq!(before.contact_count, strike as u32 + 1);
+            assert_eq!(before.hammer_energy_joules, 0.0);
+            let mut tail = [0.0; 4093];
+            core.process_block(start, &[], &mut tail).unwrap();
+            start += tail.len() as u64;
+            let peak = tail.iter().copied().map(f32::abs).fold(0.0, f32::max);
+            assert!(peak > 0.0);
+            // The two damped conjugate poles specify a recurrence at the output rate.
+            for samples in tail.windows(3) {
+                let predicted = 2.0 * radius * phase.cos() * f64::from(samples[1])
+                    - radius * radius * f64::from(samples[0]);
+                assert!((predicted - f64::from(samples[2])).abs() < 4e-7 * f64::from(peak));
+            }
+            let after = core.hammer_diagnostics();
+            assert_eq!(after.contact_count, before.contact_count);
+            assert_eq!(after.input_energy_joules, before.input_energy_joules);
+            assert!(after.dissipated_energy_joules > before.dissipated_energy_joules);
+            assert!(after.total_energy_joules < before.total_energy_joules);
+            assert!(after.max_energy_error_joules < 2e-9 * after.input_energy_joules);
+        }
+    }
+}
+
+#[test]
 fn contact_is_compressive_and_passive_through_separation_at_all_rates() {
     for rate in [8_000, 44_100, 48_000, 96_000, 384_000] {
         for velocity in [1.0 / 127.0, 0.25, 1.0] {
