@@ -9,6 +9,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
     this.eventPtr = 0;
     this.outputPtr = 0;
     this.activeVoicePtr = 0;
+    this.keyboardSwitchBlockersPtr = 0;
     this.hammerPtr = 0;
     this.ready = false;
     this.failed = false;
@@ -54,6 +55,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
     this.telemetryMessage = {
       type: "telemetry", blockSize: 0, deadlineRatio: 0, memoryBytes: 0,
       underruns: 0, lateEvents: 0, overflowEvents: 0, activeVoices: 0,
+      keyboardSwitchBlockers: undefined,
       hammer: this.hammerTelemetry,
     };
 
@@ -127,6 +129,10 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       this.outputPtr = this.exports.moonlight_output_buffer_ptr();
       this.activeVoicePtr = this.exports.moonlight_active_voices_ptr();
       this.hammerPtr = this.exports.moonlight_hammer_diagnostics_ptr();
+      if (this.keyboard && typeof this.exports.moonlight_keyboard_switch_blockers_ptr === "function") {
+        const ptr = this.exports.moonlight_keyboard_switch_blockers_ptr() >>> 0;
+        if (ptr && ptr % 4 === 0 && ptr + 4 <= this.memory.buffer.byteLength) this.keyboardSwitchBlockersPtr = ptr;
+      }
       this.eventView = new DataView(this.memory.buffer);
       this.outputView = new Float32Array(this.memory.buffer, this.outputPtr, 32768);
       if (this.keyboard && this.keyboardCapture) {
@@ -359,6 +365,9 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       message.lateEvents = this.lateEvents;
       message.overflowEvents = this.overflowEvents;
       message.activeVoices = this.eventView.getUint32(this.activeVoicePtr, true);
+      if (this.keyboardSwitchBlockersPtr) {
+        message.keyboardSwitchBlockers = this.eventView.getUint32(this.keyboardSwitchBlockersPtr, true);
+      }
       const hammer = this.hammerTelemetry;
       hammer.forceNewtons = this.eventView.getFloat64(this.hammerPtr, true);
       hammer.peakForceNewtons = this.eventView.getFloat64(this.hammerPtr + 8, true);

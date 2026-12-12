@@ -35,6 +35,19 @@ const EMPTY_SNAPSHOT: TransportSnapshot = { state: "idle", beat: -1, audioTime: 
 
 const comparisonGains: Readonly<Record<string, Readonly<Record<string, number>>>> = comparison.gains;
 
+function keyboardSwitchStatus(mask?: number) {
+  if (mask === undefined || !Number.isInteger(mask) || mask < 0 || mask > 31) return "换琴条件未知。";
+  if (mask === 0) return "上次检测时没有按住琴键、踩住踏板或持续调整参数。";
+  const reasons = [
+    (mask & 1) && "琴键按下（含静默按键）",
+    (mask & 2) && "延音踏板",
+    (mask & 4) && "选择延音踏板",
+    (mask & 8) && "弱音踏板",
+    (mask & 16) && "同音弦宽度或音板耦合自动化（重置后解除）",
+  ].filter(Boolean).join("、");
+  return `上次检测到${reasons}，需要延后换琴。`;
+}
+
 export function EngineLab() {
   const transportRef = useRef<PracticeTransport | null>(null);
   const comparisonRef = useRef<PhysicalC4WorkletEngine | null>(null);
@@ -574,6 +587,7 @@ export function EngineLab() {
               }} />
             </label>
             <p role="status">{checkingPack ? "正在校验模型文件…" : `下次启动模型：${keyboardPack?.name ?? "内置模型"}`}</p>
+            <p>{keyboardSwitchStatus(engineSnapshot?.keyboardSwitchBlockers)}更换模型仍需重新启动。</p>
             {(keyboardPack || checkingPack) && <button type="button" onClick={() => void selectKeyboardPack(undefined, keyboardCapture)}>恢复内置模型</button>}
           </>}
           <dl>

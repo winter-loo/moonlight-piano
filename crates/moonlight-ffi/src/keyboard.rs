@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicPtr, AtomicU8, Ordering};
 use std::sync::Arc;
 
 use moonlight_dsp::{
-    BlockReport, CapturePose, FullKeyboardEngine, PianoEvent, PianoEventKind, ProcessError,
+    BlockReport, CapturePose, FullKeyboardEngine, KeyboardSwitchBlockers, PianoEvent, ProcessError,
     MAX_BLOCK_FRAMES,
 };
 use moonlight_model::{parse_physical_keyboard, ModelError, KEYBOARD_PACK_MAX_BYTES};
@@ -212,8 +212,7 @@ impl KeyboardControl {
             scratch: vec![0.0; MAX_BLOCK_FRAMES * 2].into_boxed_slice(),
             fade_frames: (route.sample_rate_hz / 40).max(2),
             progress: 0,
-            at_boundary: true,
-            automated: false,
+            blockers: KeyboardSwitchBlockers::default(),
             last: [0.; 2],
             recovery: None,
         };
@@ -283,8 +282,7 @@ pub struct KeyboardRenderer {
     scratch: Box<[f32]>,
     fade_frames: u32,
     progress: u32,
-    at_boundary: bool,
-    automated: bool,
+    blockers: KeyboardSwitchBlockers,
     last: [f32; 2],
     recovery: Option<([f32; 2], u32)>,
 }
@@ -324,8 +322,7 @@ impl KeyboardRenderer {
         if matches!(error, ProcessError::NonFiniteOutput) {
             // DSP reset invalidates events accumulated by the other engine.
             self.reject(ProcessError::NonFiniteOutput);
-            self.automated = false;
-            self.at_boundary = true;
+            self.blockers = KeyboardSwitchBlockers::default();
             self.recovery = None;
         } else if claimed {
             if let Some(waiting) = self.incoming.take() {
@@ -353,7 +350,7 @@ impl KeyboardRenderer {
         right: &mut [f32],
     ) -> Result<BlockReport, ProcessError> {
         let mut claimed = false;
-        if self.at_boundary
+        if self.blockers.mask() == 0
             && self.incoming.is_none()
             && self.recovery.is_none()
             && self.exchange.state() == SwitchState::Queued
@@ -368,20 +365,7 @@ impl KeyboardRenderer {
                 return Err(error);
             }
         };
-        for event in events {
-            match event.kind {
-                PianoEventKind::UnisonWidth { .. } | PianoEventKind::BoardCoupling { .. } => {
-                    self.automated = true
-                }
-                PianoEventKind::Reset => self.automated = false,
-                _ => {}
-            }
-        }
-        self.at_boundary = !report.key_down
-            && !self.automated
-            && self.current.engine.sustain_position() == 0.0
-            && self.current.engine.sostenuto_position() == 0.0
-            && self.current.engine.grand_shift_position() == 0.0;
+        self.blockers.observe(&self.current.engine, &report, events);
         let Some(incoming) = self.incoming.as_mut() else {
             self.recover(left, right);
             return Ok(report);
@@ -460,10 +444,17 @@ mod tests {
         audio.active_error(&ProcessError::EmptyOutput, false);
         assert_eq!(audio.progress, 32);
         assert!(audio.incoming.is_some());
-        audio.automated = true;
-        audio.at_boundary = false;
+        let event = PianoEvent {
+            frame: 32,
+            kind: moonlight_dsp::PianoEventKind::UnisonWidth { width: 1.2 },
+        };
+        audio
+            .process_stereo_block(32, &[event], &mut [0.; 1], &mut [0.; 1])
+            .unwrap();
+        assert_eq!(audio.blockers.mask(), KeyboardSwitchBlockers::AUTOMATION);
         audio.active_error(&ProcessError::NonFiniteOutput, false);
-        assert!(audio.incoming.is_none() && audio.at_boundary && !audio.automated);
+        assert!(audio.incoming.is_none());
+        assert_eq!(audio.blockers.mask(), 0);
         assert_eq!(audio.progress, 0);
         assert_eq!(ctl.state(), SwitchState::Rejected);
         assert!(matches!(

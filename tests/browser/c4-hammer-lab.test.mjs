@@ -222,6 +222,18 @@ test("the full-keyboard lab meters stereo pressure from the configured microphon
   assert.deepEqual(pageErrors, []);
 });
 
+test("keyboard switch diagnostics follow the last rendered pedal state", { timeout: 60000 }, async t => {
+  const { page, pageErrors } = await openLab(t, "physical-keyboard");
+  const clear = page.getByText(/上次检测时没有按住琴键/);
+  await clear.waitFor();
+  const toggle = page.getByRole("button", { name: "切换延音", exact: true });
+  await toggle.click();
+  await page.getByText(/上次检测到延音踏板，需要延后换琴/).waitFor();
+  await toggle.click();
+  await clear.waitFor();
+  assert.deepEqual(pageErrors, []);
+});
+
 test("the full physical keyboard plays and releases the overlapping three-pedal gesture", { timeout: 60000 }, async t => {
   const { page, pageErrors, waitValue } = await openLab(t, "physical-keyboard");
   await page.getByRole("button", { name: /三踏板交叠/ }).click();

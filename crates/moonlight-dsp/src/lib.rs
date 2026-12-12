@@ -224,6 +224,56 @@ impl PianoEngine {
 pub type OctaveEngine = KeyboardEngine<OCTAVE_PORTS>;
 pub type FullKeyboardEngine = KeyboardEngine<KEYBOARD_PORTS>;
 
+/// Phrase state for hosts that replace whole instruments at block boundaries.
+/// A silent held key blocks replacement. A ringing release alone does not.
+#[repr(transparent)]
+#[derive(Default)]
+pub struct KeyboardSwitchBlockers(u32);
+
+impl KeyboardSwitchBlockers {
+    pub const KEY: u32 = 1;
+    pub const SUSTAIN: u32 = 2;
+    pub const SOSTENUTO: u32 = 4;
+    pub const GRAND_SHIFT: u32 = 8;
+    pub const AUTOMATION: u32 = 16;
+
+    pub fn mask(&self) -> u32 {
+        self.0
+    }
+
+    /// Only observe successfully applied batches. Width and coupling persist
+    /// across blocks, so their order relative to the last reset matters.
+    pub fn observe(
+        &mut self,
+        engine: &FullKeyboardEngine,
+        report: &BlockReport,
+        events: &[PianoEvent],
+    ) {
+        self.0 &= Self::AUTOMATION;
+        for event in events {
+            match event.kind {
+                PianoEventKind::UnisonWidth { .. } | PianoEventKind::BoardCoupling { .. } => {
+                    self.0 = Self::AUTOMATION;
+                }
+                PianoEventKind::Reset => self.0 = 0,
+                _ => {}
+            }
+        }
+        if report.key_down {
+            self.0 |= Self::KEY;
+        }
+        if engine.sustain_position() != 0.0 {
+            self.0 |= Self::SUSTAIN;
+        }
+        if engine.sostenuto_position() != 0.0 {
+            self.0 |= Self::SOSTENUTO;
+        }
+        if engine.grand_shift_position() != 0.0 {
+            self.0 |= Self::GRAND_SHIFT;
+        }
+    }
+}
+
 pub struct KeyboardEngine<const P: usize> {
     first_note: u8,
     realtime: OctaveState,

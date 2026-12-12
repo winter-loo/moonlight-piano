@@ -22,9 +22,10 @@ if actual != expected:
 # module contains type declarations only. Render methods borrow the elements.
 # capture.rs allocates fixed column histories at startup. Control points use fixed-size stack geometry.
 # StringCourse::t60_seconds runs in compile_group only. The PCM trim is a shared constant.
+# KeyboardSwitchBlockers folds the accepted event slice and three pedal values into one u32.
 audited_setup = {
     'capture.rs': 'd3a4cd6f0fe2cab34906660f456794148fef0db170d4b0d646d4ec46fe127680',
-    'lib.rs': '374ebc42a71d73a5f8aa95649e1ccd22ad7e0d10a8d9ceb3da3d53ffedd3dc50',
+    'lib.rs': '9fe9cf89d33af9775ece2365de6efc7012f8cf61129839b7cedd5296955d18ac',
     'unison/storage.rs': '1a8318fcd25878e86ee43bfe87d48a0da8d2ecaacdf5fd5d8aa085c251698386',
 }
 for filename, expected_hash in audited_setup.items():

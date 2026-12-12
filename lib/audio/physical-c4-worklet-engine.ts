@@ -215,7 +215,7 @@ type HammerTelemetry = {
 
 type WorkletMessage =
   | { type: "ready"; memoryBytes: number }
-  | { type: "telemetry"; blockSize: number; deadlineRatio: number; memoryBytes: number; underruns: number; lateEvents: number; overflowEvents: number; activeVoices: number; hammer: HammerTelemetry; capture?: SoundEngineSnapshot["capture"] }
+  | { type: "telemetry"; blockSize: number; deadlineRatio: number; memoryBytes: number; underruns: number; lateEvents: number; overflowEvents: number; activeVoices: number; keyboardSwitchBlockers?: number; hammer: HammerTelemetry; capture?: SoundEngineSnapshot["capture"] }
   | ({ type: "board" } & NonNullable<SoundEngineSnapshot["board"]>)
   | { type: "error"; message: string };
 
@@ -245,6 +245,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
   private initializationPromise: Promise<void> | null = null;
   private rejectPendingInitialization: ((error: Error) => void) | null = null;
   private activeVoices = 0;
+  private keyboardSwitchBlockers?: number;
   private board?: SoundEngineSnapshot["board"];
   private nextBoardRead = 0;
   private hammer: HammerTelemetry | null = null;
@@ -441,6 +442,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       ready: this.ready,
       profile: WORKLET_MODELS[this.mode].profile,
       activeVoices: this.activeVoices,
+      keyboardSwitchBlockers: this.ready ? this.keyboardSwitchBlockers : undefined,
       board: this.board,
       capture: this.capture,
       pedals: { sustain: this.sustain, sostenuto: this.hammer?.sostenutoPosition ?? 0, unaCorda: this.hammer?.unaCordaPosition ?? 0 },
@@ -606,6 +608,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
               return;
             }
             this.ready = true;
+            this.keyboardSwitchBlockers = undefined;
             this.telemetry.memoryBytes = message.memoryBytes;
             this.stateValue = context.state === "running" ? "running" : "suspended";
             this.lastError = null;
@@ -630,6 +633,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
             this.capture = message.capture;
             if (this.mode !== "basic") this.sustain = message.hammer.sustainPosition;
             this.activeVoices = message.activeVoices;
+            if (this.mode === "keyboard") this.keyboardSwitchBlockers = message.keyboardSwitchBlockers;
             this.emit();
             return;
           }

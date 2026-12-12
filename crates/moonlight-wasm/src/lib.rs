@@ -5,8 +5,9 @@
 use std::cell::RefCell;
 
 use moonlight_dsp::{
-    BasicPianoEngine, CaptureLayout, CapturePose, FullKeyboardEngine, KeyboardEngine, OctaveEngine,
-    PianoEngine, PianoEvent, PianoEventKind, MAX_BLOCK_FRAMES, MAX_EVENTS_PER_BLOCK,
+    BasicPianoEngine, CaptureLayout, CapturePose, FullKeyboardEngine, KeyboardEngine,
+    KeyboardSwitchBlockers, OctaveEngine, PianoEngine, PianoEvent, PianoEventKind, ProcessError,
+    MAX_BLOCK_FRAMES, MAX_EVENTS_PER_BLOCK,
 };
 use moonlight_model::{parse_model_pack, parse_physical_keyboard, parse_rigid_octave};
 
@@ -24,6 +25,7 @@ pub struct WasmEvent {
 struct WasmEngine {
     engine: Core,
     active_voices: u32,
+    blockers: KeyboardSwitchBlockers,
     // ABI 8 appends the current grand hammer shift position.
     // All fields describe the last rendered block. Basic mode leaves them zeroed.
     hammer_diagnostics: [f64; 19],
@@ -76,6 +78,7 @@ fn install(engine: Core) -> i32 {
             key_snapshot: [0.0; 3],
             board_snapshot: vec![0.0; snapshot_len],
             active_voices: 0,
+            blockers: KeyboardSwitchBlockers::default(),
             hammer_diagnostics: [0.0; 19],
             events: [WasmEvent::default(); MAX_EVENTS_PER_BLOCK],
             output: [0.0; MAX_BLOCK_FRAMES * 2],
@@ -301,6 +304,21 @@ pub extern "C" fn moonlight_active_voices_ptr() -> *const u32 {
     })
 }
 
+/// Optional ABI 8 diagnostic. Read the u32 after rendering and reacquire after
+/// successful initialization. Null for engines without whole-keyboard state.
+#[no_mangle]
+pub extern "C" fn moonlight_keyboard_switch_blockers_ptr() -> *const u32 {
+    ENGINE.with(|slot| {
+        let slot = slot.borrow();
+        match slot.as_ref() {
+            Some(state) if matches!(state.engine, Core::Full(_)) => {
+                std::ptr::from_ref(&state.blockers).cast()
+            }
+            _ => std::ptr::null(),
+        }
+    })
+}
+
 /// Read-only shared diagnostic block. Obtain once after initialization; reading
 /// it does not require another JS/WASM call in the realtime render path.
 #[no_mangle]
@@ -459,14 +477,23 @@ pub extern "C" fn moonlight_process_block(
                     &mut remaining[..frame_count as usize],
                 )
                 .is_ok(),
-            Core::Full(engine) => engine
-                .process_stereo_block(
+            Core::Full(engine) => {
+                let batch = &events[..event_count as usize];
+                let result = engine.process_stereo_block(
                     block_start,
-                    &events[..event_count as usize],
+                    batch,
                     output,
                     &mut remaining[..frame_count as usize],
-                )
-                .is_ok(),
+                );
+                match &result {
+                    Ok(report) => state.blockers.observe(engine, report, batch),
+                    Err(ProcessError::NonFiniteOutput) => {
+                        state.blockers = KeyboardSwitchBlockers::default();
+                    }
+                    Err(_) => {}
+                }
+                result.is_ok()
+            }
             Core::Basic(engine) => engine
                 .process_stereo_block(
                     block_start,
@@ -533,6 +560,46 @@ pub extern "C" fn moonlight_process_block(
 mod tests {
     use super::*;
     use moonlight_model::parse_model_pack;
+
+    #[test]
+    fn keyboard_switch_diagnostic_tracks_applied_events_and_preserves_the_last_valid_block() {
+        assert_eq!(moonlight_basic_init(48_000), 0);
+        assert!(moonlight_keyboard_switch_blockers_ptr().is_null());
+        assert_eq!(moonlight_keyboard_init(48_000, 17, 0), 0);
+        let pointer = moonlight_keyboard_switch_blockers_ptr();
+        assert!(!pointer.is_null());
+        let event = |kind, note, value| WasmEvent {
+            frame_offset: 0,
+            kind,
+            note,
+            value,
+        };
+        let reset = event(3, 0, 0.);
+        let mut start = 0;
+        let mut check = |batch: &[WasmEvent], accepted: bool, expected| {
+            ENGINE.with(|slot| {
+                slot.borrow_mut().as_mut().unwrap().events[..batch.len()].copy_from_slice(batch);
+            });
+            let status = moonlight_process_block(start, 0, 8, batch.len() as u32);
+            assert_eq!(status == 0, accepted);
+            assert_eq!(moonlight_keyboard_switch_blockers_ptr(), pointer);
+            ENGINE.with(|slot| {
+                assert_eq!(slot.borrow().as_ref().unwrap().blockers.mask(), expected);
+            });
+            start += 8;
+        };
+        check(&[], true, 0);
+        check(&[event(7, 60, 0.), event(7, 64, 0.)], true, 1);
+        check(&[event(2, 60, 0.), event(4, 0, 0.01)], true, 3);
+        check(&[event(8, 0, 1.), event(9, 0, 0.5)], true, 15);
+        check(&[reset, event(1, 0, 0.5)], false, 15);
+        check(&[event(6, 0, 0.5)], true, 31);
+        check(&[reset, event(5, 0, 1.)], true, 16);
+        check(&[], true, 16);
+        check(&[event(5, 0, 1.), reset], true, 0);
+        check(&[event(1, 60, 0.9)], true, 1);
+        check(&[event(2, 60, 0.5)], true, 0);
+    }
 
     #[test]
     fn failed_package_replacement_preserves_sounding_keyboard_sample_for_sample() {

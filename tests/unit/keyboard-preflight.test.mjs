@@ -70,6 +70,8 @@ async function setup(t, name) {
           moonlight_output_buffer_ptr: () => 1024,
           moonlight_active_voices_ptr: () => 8,
           moonlight_hammer_diagnostics_ptr: () => 256,
+          moonlight_keyboard_switch_blockers_ptr: injections.blockersPtr,
+          moonlight_process_block: () => 0,
         } };
         return compiled ? instance : { instance };
       },
@@ -110,12 +112,12 @@ async function setup(t, name) {
         port = { postMessage(data) { queueMicrotask(() => port.onmessage({ data })); } };
       }
       runInNewContext(processorSource, {
-        AudioWorkletProcessor, ArrayBuffer,
+        AudioWorkletProcessor, ArrayBuffer, currentFrame: 0,
         sampleRate: injections.deviceRate ?? context.sampleRate,
         WebAssembly: runtime("worklet"),
         registerProcessor(_id, type) { Processor = type; },
       });
-      new Processor({ processorOptions });
+      this.processor = new Processor({ processorOptions });
     }
     connect() { return this; }
     disconnect() { this.disconnected = true; }
@@ -132,6 +134,29 @@ async function setup(t, name) {
   });
   return { check, engine, calls, workers, nodes, injections, compile, fetch, reads };
 }
+
+test("keyboard switch diagnostics sample the latest block and distinguish absent data from zero", async t => {
+  const { engine, nodes, injections } = await setup(t, "keyboard-switch-blockers");
+  const outputs = [[new Float32Array(128), new Float32Array(128)]];
+  for (const pointer of [undefined, 0, 10, 196608, 12]) {
+    injections.blockersPtr = pointer === undefined ? undefined : t.mock.fn(() => pointer);
+    const piano = engine(48000);
+    await piano.start();
+    const { processor } = nodes.at(-1);
+    assert.equal(piano.snapshot().keyboardSwitchBlockers, undefined);
+    const view = new DataView(processor.memory.buffer);
+    for (const mask of [1, 6, 24, 31, 0]) {
+      for (let block = 0; block < 7; block++) assert.equal(processor.process([], outputs), true);
+      view.setUint32(12, mask, true);
+      assert.equal(processor.process([], outputs), true);
+      await tick();
+      assert.equal(piano.snapshot().keyboardSwitchBlockers, pointer === 12 ? mask : undefined);
+    }
+    if (injections.blockersPtr) assert.equal(injections.blockersPtr.mock.callCount(), 1);
+    await piano.dispose();
+    assert.equal(piano.snapshot().keyboardSwitchBlockers, undefined);
+  }
+});
 
 test("verified bytes and compiled module follow the actual playback rate and pickup", async t => {
   const { check, engine, calls, workers, injections, compile, fetch, reads } = await setup(t, "reuse");

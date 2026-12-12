@@ -143,3 +143,21 @@ python work/switch/c_transition.py target/release/keyboard_v1_switch.exe target/
 ```
 
 The [registered comparison](https://github.com/winter-loo/moonlight-piano/issues/24#issuecomment-7660952944) passed on Windows x64. The independent [C client](../../crates/moonlight-ffi/examples/keyboard_v1_switch.c) matched both archived Rust transition hashes and all 92,100 channel samples from the mixer. The two peaks were 0.0568314 and 0.0568209 FS. The same 0.01 LU tolerance and fade clocks apply. This exercises the shared library offline. The audio-device callback still needs its own deadline test.
+
+## Shared phrase-boundary diagnostics
+
+Native switching and the full keyboard in WebAssembly use the same block-end conditions. A silently depressed key counts as held even if no string is sounding. A ringing release can have 221 active strings with every key up. The switch decision therefore uses the accepted block report and pedal positions. It never infers key state from an amplitude threshold.
+
+The optional ABI 8 export `moonlight_keyboard_switch_blockers_ptr()` returns a read-only, little-endian u32 address. Request it once after successful full-keyboard initialization and reacquire it after replacing the engine. A missing export or null pointer means unavailable. Older modules and other instruments have no such reading. Interpret a valid word as the bitwise union below.
+
+| Bit value | Condition at the end of the last accepted block |
+| ---: | --- |
+| 1 | One or more held keys, including silent keys |
+| 2 | Sustain above zero |
+| 4 | Sostenuto above zero |
+| 8 | Grand hammer shift above zero |
+| 16 | Width or coupling automation since the last reset |
+
+An invalid event batch leaves the previous reading intact. An internal nonfinite-output reset clears the discarded state. A zero word describes the key, pedal and automation conditions only. The native host also checks its queue, fade and recovery state. The Web display reads a delayed sample on the existing telemetry schedule. It does not initiate a switch. Browser replacement still requires a new graph and its processor still constructs DSP state during startup.
+
+The [two-rate ABI comparison](evidence/full-keyboard/switch-boundary.zip) uses the original 29544b1 module and this change. All 19,456 successful stereo channel samples and 192,104 bytes of prior diagnostics matched bit for bit. Fourteen invalid batches retained their rejection behavior. Extract the archive, build each revision with `cargo build --release -p moonlight-wasm --target wasm32-unknown-unknown` under Rust 1.82.0 and save each `moonlight_wasm.wasm` under a distinct name. Run `node check_boundary.mjs before.wasm after.wasm fresh.json` with Node 24. The check includes identical buffer contents after rejection without counting those buffers as rendered audio.
