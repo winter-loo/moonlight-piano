@@ -827,3 +827,26 @@ At velocity 24, MIDI 105 fell 1.112 and 1.110 cents below target with the correc
 The [oversampled follow-up](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7361967947) used each pack's **own** four-times-rate reference for MIDI 106–108 at velocities 24 and 120. Common-band relative RMS error decreased on all 12 pairs with both choices of bandwidth. The maximum fell from 29.40% to 14.60% with the full high-rate model and from 25.19% to 11.80% with the device modal bandwidth. The latter differs from the earlier 10.80% against a shared reference. Full high-rate reference power above device Nyquist reached 1.0812% and 1.0794% respectively. Those fractions describe the reference spectra and do not certify alias rejection at the device rate. The correction remains experimental.
 
 Extract the [two model packs, 312 strikes, high-rate results and scoring scripts](treble-register-compliance.zip) and run `python score_treble.py . rescored.json` in the extracted directory. Compare with `summary.json` for all extrema, missing readings and failures. For independent PCM replay, build `cargo build --release -p moonlight-dsp --example full_keyboard_probe` at 290058f and run `python replay_treble.py PROBE --arm corrected --note 105 --rate 44100 --velocity 24`. Omit the selectors to check every device and high-rate PCM hash. The replay prints the local executable hash and reports differences without replacing the archived evidence.
+
+### Per-key return across twenty recorded performances
+
+The [follow-up](https://github.com/winter-loo/moonlight-piano/issues/15#issuecomment-7652994604) replayed all 15 strikes from each [QMUL Disklavier](https://doi.org/10.5281/zenodo.3242149) sequence. C2/96, C4/49, C4/80, C4/96 and C7/96 each used CC64 0, 64, 96 and 127. The two packs differ only by the optional `key_return_ms=120` field after line-ending normalization. At both rates all 40 paired scores, first onset frames and PCM prefixes before the first incomplete return matched exactly. Every pair differed after that point.
+
+For each take, measure the absolute difference between rendered and recorded level changes, then take the median across the indicated repeated strikes. The two error columns below give the median of those 20 take scores at the central alignment. “Improved” counts strictly lower errors at that alignment. “All shifts” counts takes with a lower median at each of −5, 0 and +5 ms. The two counts can increase while the overall median error rises.
+
+| Rate | Level relative to | Repeats | Immediate (dB) | 120 ms (dB) | Improved | All shifts |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 44.1 kHz | Preceding sound | All 14 | 3.687 | 3.841 | 11/20 | 4/20 |
+| 44.1 kHz | Preceding sound | Last 6 | 3.324 | 3.569 | 12/20 | 4/20 |
+| 48 kHz | Preceding sound | All 14 | 4.333 | 4.426 | 12/20 | 2/20 |
+| 48 kHz | Preceding sound | Last 6 | 3.299 | 3.615 | 13/20 | 4/20 |
+| 44.1 kHz | First strike | All 14 | 1.185 | 1.139 | 5/20 | 2/20 |
+| 44.1 kHz | First strike | Last 6 | 2.199 | 1.947 | 10/20 | 3/20 |
+| 48 kHz | First strike | All 14 | 1.295 | 1.353 | 5/20 | 3/20 |
+| 48 kHz | First strike | Last 6 | 1.959 | 2.290 | 5/20 | 2/20 |
+
+On the last six repeats, dry C4/96 error relative to the preceding sound fell from 3.283 to 2.761 dB at 44.1 kHz and from 3.286 to 2.814 dB at 48 kHz. C4/80 at CC64 64 worsened from 3.108 to 3.832 dB and from 3.076 to 3.790 dB. Dry C2/96 worsened from 1.813 to 1.932 dB at 44.1 kHz but improved from 3.311 to 3.188 dB at 48 kHz. The weaker C4/49 full-pedal take regressed most on this measure, by 1.917 and 2.012 dB.
+
+Each rate contributes 280 central and 280 earlier comparisons per measure. Only 265 later comparisons are eligible because the 15 final pedalled holds end before the shifted window does. Each recording supplies one take, and the engine and microphones have their own decay and room responses. These observations do not identify actual hammer travel. A universal 120 ms setting did not improve both measures consistently. The [playable action](../../web-physical-c4.md#key-return-and-fast-repetition) remains opt-in.
+
+Extract [all 80 renders' measurements, five reference reports, packs, hashes and scripts](key-return-replay.zip). Run `python score_action.py . rescored.json` in that folder and compare with `action-summary.json`. For fresh audio, build `cargo build --release -p moonlight-offline --bin moonlight-render` at 290058f for the control and at 16e6a79 for the optional action. With the analysis dependencies and the `tools` directory from e28feb7 on the Python import path (its parent on `PYTHONPATH`), run `python replay_action.py . CONTROL_RENDERER control.mlpiano fresh-control.json` and `python replay_action.py . ACTION_RENDERER return-120.mlpiano fresh-return.json`. Compare the rows and PCM hashes separately from executable identities. Original acquisition paths describe the measurement machine. The rerender reads only the extracted reports and packs.
