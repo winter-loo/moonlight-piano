@@ -25,6 +25,7 @@ jobs:
       - run: python3 -m unittest discover -s tests/realtime -v
       - run: cargo test --workspace
       - run: cargo test --release -p moonlight-dsp --test realtime_contract
+      - run: cargo test --release -p moonlight-ffi --test keyboard_switch
       - run: cargo build -p moonlight-wasm --target wasm32-unknown-unknown
       - run: sh scripts/check-realtime-boundary.sh
       - name: Deterministic render

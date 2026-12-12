@@ -1,5 +1,7 @@
 //! Stable native-host boundary. Platform callbacks are added by later tickets.
 
+pub mod keyboard;
+
 pub use moonlight_dsp::{PianoEngine, PianoEvent, PianoEventKind};
 pub use moonlight_model::{ModelPack, MODEL_SCHEMA_VERSION};
 

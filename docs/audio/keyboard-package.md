@@ -77,3 +77,40 @@ node work/package-review/check_hosts.mjs work/package-output/development.mlpiano
 ```
 
 The 51,987-byte V2 instrument matched the V1 stereo float WAV byte for byte at 44.1 and 48 kHz. MIDI 60–72 sounded together for 300 ms with seed 17. The scalar and SIMD128 WASM builds at 64 and 512 frames all matched the native 128-frame output exactly, including the samples at release. The encoder also rejected oversized input and refused to overwrite an existing model. Corrupt packages produced no render files. To repeat the separate capture check, render each model at 48 kHz with `--events work/package-review/mic.csv --capture inside/xy-cardioid --duration 0.1 --seed 17 --block-size 128 --float-reference`. Both float WAV files matched, peaking at 0.011330 FS. These are engineering comparisons of the same parameters.
+
+## Prepared replacement for a native Rust host
+
+`moonlight_ffi::keyboard::KeyboardControl::open(route, text, gain)` returns a controller and a renderer. Own the controller on a non-audio thread. Move the renderer to a single callback owner and call only `process_stereo_block` there. Return both endpoints to non-audio code for destruction after stopping the stream. Keep the sample rate, seed and pickup fixed for the session.
+
+- Measure a calibration gesture per instrument and route before staging. Supply a constant amplitude trim in (0, 1]. A valid trim alone cannot establish a loudness match.
+- Use `prepare_and_queue` on the controller. The control thread parses the pack, checks compatibility, builds the coefficients and engine, and publishes one candidate. A rejected load leaves the active instrument sounding. Repeating identical text and trim is a no-op. A changed trim or parameter set under the active instrument ID returns `InPlaceUpdateRequired` to protect vibrating strings. This API is for whole instruments with distinct identities. It does not implement in-place parameter changes.
+- The first eligible block after keys and pedals are up claims the prepared instrument. Unison width and coupling automation defer the switch until an explicit reset. A held or silent key can keep it queued indefinitely. `cancel` wins only if the callback has yet to claim the slot.
+- Both engines process the same incoming events during a transition. With N = floor(sample rate / 40), the replacement weight on frame i is `t²(3 − 2t)`, where `t = i / (N − 1)`. The old weight is its complement. A release tail may still be present when a different instrument takes over. Subsequent frames use only the new output.
+- An invalid event block cannot advance the fade. If the active DSP resets after nonfinite output, discard the stale candidate too. If the candidate fails during a fade, reconnect the previous output sample to the still-running original over approximately 1 ms. The recovery tests exercise the failure handlers directly. A real DSP fault can be audible.
+- Poll `state()` on the controller. Collect the retired instrument with `collect()` after `Applied` or `Rejected`. The returned result preserves the processing error on rejection. New preparation returns `Busy` until collection or successful cancellation. The callback never frees either whole instrument.
+
+One atomic state and one atomic pointer transfer exclusive ownership of the slot. Successful claim and cancellation are mutually exclusive. The accepted state budget is 8 MiB per engine, two engines maximum, plus 128 KiB for a stereo scratch block, two source texts of at most 1 MiB each, identifiers and bookkeeping. These are bounds on retained payloads. Allocator overhead, temporary preparation memory and platform buffers are separate. The transition temporarily renders two instruments. Callback deadline, platform integration, listening, C API and Web switching remain open.
+
+### Reproduce the native comparison
+
+Extract the [two keyboard packs and playback metadata](evidence/full-keyboard/keyboard-decay-playback.zip) and the [native switch probe and four Moonlight float anchors](evidence/full-keyboard/native-switch.zip) into the same empty `work/switch` directory. Use the acoustic analysis Python environment and the repository toolchain. Windows executables have an additional `.exe` suffix.
+
+```sh
+cargo test --release -p moonlight-ffi
+cargo build --release -p moonlight-ffi
+rustc --edition 2021 -C panic=abort -C opt-level=3 work/switch/host_transition.rs \
+  --extern moonlight_ffi=target/release/libmoonlight_ffi.rlib \
+  -L dependency=target/release/deps -o work/switch/host_transition
+PYTHONPATH=. python work/switch/check_transition.py work/switch work/switch/host_transition
+```
+
+The [registered test](https://github.com/winter-loo/moonlight-piano/issues/24#issuecomment-7660434005) used the original V1 and a V2 envelope around the separate decay trial. Its provenance digest covers the supplied `fit.json`. The CC BY 4.0 source label refers to [Beici Liang’s Disklavier data](https://doi.org/10.5281/zenodo.3242149). The trial is an engineering fixture and fails the complete chord validation requirement. Neither instrument is a release candidate.
+
+The switch starts at the attack of the 13-note chord, 50 ms into the 0.5 s render. Measure both anchors first and attenuate the louder arm to the quieter one. The level tolerance is 0.01 LU. An independent calculation on the original Moonlight stereo anchors reproduced the complete output including the fade endpoints and all subsequent frames.
+
+| Rate | Original trim | Trial trim | Both matched levels | Fade frames | Differing stereo samples |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 44,100 | 0.920249045 | 1 | −37.034582 LUFS | 1,102 | 0 |
+| 48,000 | 0.920249224 | 1 | −37.038523 LUFS | 1,200 | 0 |
+
+The two unblended signals during the fade differed by up to 0.00488 FS. Release tests observed zero callback allocations or deallocations across the monitored transitions, errors and cancellations. The existing compiled-object audit covers the DSP kernels. These observations do not extend that static audit to the entire host.
