@@ -40,3 +40,13 @@ Pass `--trace TRACE.csv` to the same command for ordered post-warmup timings. Th
 | Mode-first free tails / previous tails / previous tails / mode-first free tails | d279642, 4ff267a, 4ff267a, d279642 | 4,404, 5,258, 1,336, 152 | 361, 347, 136, 15 |
 
 The two four-run series used the same shared Windows laptop, release build and logical processor 6. Run order strongly affected timing, including repeated builds of the same revision. The first experiment gave no repeatable advantage for the contact predictor, and d279642 restored the bounded endpoint solve. The second retained identical output checksums across all eight rate/buffer cases. Its regression compares the uncoupled tail to the scalar four-substep reference through damping, restrike and reset. Absolute deadline qualification remains open.
+
+## Scope of the C4 contact measurements
+
+The [isolated hammer](../c4-hammer-performance/windows-smoke.md) and [damper](../c4-damper/README.md) comparisons cover the serial 32-decision solver and its paired implementation in the C4 branches only. The octave still uses the endpoint enclosures and resolution check from c71fa9c. Its source, tests and compiled-object audit inputs were preserved when integrating those measurements. No timing or bit-identity result from the paired solver transfers to the octave.
+
+## Octave free-motion regression
+
+Run `cargo test --release -p moonlight-dsp --lib octave_free_identity` to compare the octave's mode-first implementation to a scalar loop that advances the whole bank at each substep. The two existing loss orders have separate expectations. The single-key tracer adds individual losses in order. The octave adds each substep's subtotal. The test checks complete modal position and velocity arrays, updated coefficients, output, hammer position, damper travel and energy diagnostics. The reference shares the damper update and the hammer-contact solver with the engine.
+
+The two tests cover 46,320 free frames across all 13 keys at 8, 44.1, 48, 96 and 384 kHz. The extended test pack exercises every mode count through 16 where Nyquist permits. The three initial lifts include silence, signed zeros, nonzero states and damper travel. A second run applies half pedal before any note and strikes the whole octave at frame 32. The summed output and 13,312 per-key states agreed over 1,024 frames at 44.1 and 48 kHz combined. In separate test-only controls, reversing the reference's loss-order choice or omitting its damper update made both tests fail. Neither fault is present in the checked-in reference. These are arithmetic and routing checks. They provide no evidence about callback timing or audible equivalence.
