@@ -135,3 +135,22 @@ The [registered follow-up](https://github.com/winter-loo/moonlight-piano/issues/
 **Keep the existing kernel.** Only 48 kHz at 64 frames met the required ratio below 0.95 on phases 2–31. The other seven cases used more median paired cycles. Both arms missed one later deadline at 48 kHz / 64 frames on the shared machine, reaching 3.2581 for the control and 1.6201 for the trial. Each arm failed the absolute budget in one of four sweeps. These results provide no reserved-device or Web timing clearance.
 
 [Download the trial](free-pickup.zip) and use the same four-pair procedure and rescore command above with e0f2ad2. The revision digest in the reports uses `pickup.patch` from the Windows CRLF checkout. For an LF checkout apply `pickup-lf.patch` instead. Both reproduce the same candidate bytes. Keep the original patch alongside the scorer. The archive includes the 262,144 callback observations, scripts and identities. Its SHA-256 is `59f3f1bb6cdf7e4750b12f4abdc32988a1b8dbce15487543bf464f2fc5c04886`.
+
+## Interleave neighboring free modes on x86-64
+
+The [registered comparison](https://github.com/winter-loo/moonlight-piano/issues/7#issuecomment-7661719907) tested two independent recurrences in each substep while preserving the energy and loss reduction order. At e0c050c the pair iterator initially left a bounds panic reference in the optimized standalone Windows object. Replacing it with an explicitly bounded index removed that reference before timing. The [archive](modal-pair.zip) retains both source forms and the object audit. Only the bounded form was timed.
+
+| Hz | Frames | Strike | Second | Following |
+| ---: | ---: | ---: | ---: | ---: |
+| 44,100 | 64 | 1.0000 | 1.0076 | 0.7597 |
+| 44,100 | 128 | 1.0773 | 0.8217 | 0.8199 |
+| 44,100 | 256 | 1.0492 | 0.8088 | 0.8075 |
+| 44,100 | 512 | 0.9490 | 0.7625 | 0.7615 |
+| 48,000 | 64 | 1.0741 | 1.0750 | 0.8100 |
+| 48,000 | 128 | 1.0757 | 0.8148 | 0.8012 |
+| 48,000 | 256 | 0.9417 | 0.7227 | 0.7195 |
+| 48,000 | 512 | 0.9296 | 0.7420 | 0.7397 |
+
+**Keep e0c050c's kernel.** Following blocks improved on 26 of 32 pairs and met the 0.95 limit in all eight median comparisons. Three strike medians and one second-block median exceeded 1.05. Both arms failed the absolute policy on three sweeps. Control missed three deadlines with a peak elapsed ratio of 2.259. The trial missed eight with a peak of 2.965. Shared-machine results cannot attribute elapsed misses to a particular instruction.
+
+All 280 native files, eight timing checksums and twelve Web PCM and diagnostic comparisons matched. The two scalar Web modules were identical. The optimized test suite checked force identity and free motion for 1–16 modes at five rates. Use the reproduction procedure above with e0c050c and the archive's LF `pickup.patch`. To reproduce the Windows object audit on Rust 1.82.0 x86-64 MSVC, run `python check_symbols.py REPO FRESH --dumpbin PATH_TO_DUMPBIN`. Rescoring the 262,144 callback measurements reproduces `scores.json` byte for byte. Archive SHA-256 is `2e499fa3c8caa3395de118ba9996e191abb94d3e19db9e39d5ce913dbb38967d`.
