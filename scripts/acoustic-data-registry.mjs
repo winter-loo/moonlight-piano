@@ -433,6 +433,7 @@ export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
     await response.body?.cancel();
     const error = new RegistryError(`${sourceId}:${asset.id} download failed with HTTP ${response.status}`, "DOWNLOAD_FAILED");
     error.status = response.status;
+    error.retryAfter = response.headers.get("retry-after");
     throw error;
   }
   if (range && (response.status !== 206 || response.headers.get("content-range") !==
@@ -444,7 +445,21 @@ export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
   return response;
 }
 
-export async function downloadRegisteredBytes(sourceId, asset, fetchImpl) {
+function retryDelay(error, attempt) {
+  const transient = error.name === "TimeoutError" || error.cause?.code === "ECONNRESET" ||
+    [429, 500, 502, 503, 504].includes(error.status);
+  if (!transient) return null;
+  const fallback = (error.status === 429 ? 15_000 : 1000) * attempt;
+  if (!error.retryAfter) return fallback;
+  const requested = /^\d+$/.test(error.retryAfter)
+    ? Number(error.retryAfter) * 1000
+    : Date.parse(error.retryAfter) - Date.now();
+  // Never shorten a server's deadline to fit the workflow's time budget.
+  if (requested > 120_000) return null;
+  return requested > 0 ? requested : fallback;
+}
+
+export async function downloadRegisteredBytes(sourceId, asset, fetchImpl, wait = delay) {
   for (let attempt = 1; ; attempt++) {
     try {
       const response = await fetchRegisteredAsset(sourceId, asset, fetchImpl);
@@ -459,13 +474,13 @@ export async function downloadRegisteredBytes(sourceId, asset, fetchImpl) {
       }
       return Buffer.concat(chunks, size);
     } catch (error) {
-      const transient = error.name === "TimeoutError" || [500, 502, 503, 504].includes(error.status);
-      if (!transient) throw error;
+      const ms = retryDelay(error, attempt);
+      if (ms === null) throw error;
       if (attempt === 3) {
         throw new RegistryError(`${sourceId}:${asset.id} download failed after ${attempt} attempts (${error.message})`, "DOWNLOAD_FAILED");
       }
-      console.warn(`${sourceId}:${asset.id} retrying after attempt ${attempt}: ${error.message}`);
-      await delay(1000 * attempt);
+      console.warn(`${sourceId}:${asset.id} retrying in ${ms} ms after attempt ${attempt}: ${error.message}`);
+      await wait(ms);
     }
   }
 }
