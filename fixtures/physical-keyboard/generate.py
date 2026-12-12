@@ -6,6 +6,10 @@ import math
 from pathlib import Path
 
 
+# A single linear readout trim preserves the balance between strings and board.
+LINE_GAIN = 0.5
+
+
 def interpolate(note, anchors):
     for (left, a), (right, b) in zip(anchors, anchors[1:]):
         if note <= right:
@@ -84,8 +88,8 @@ def model(dispersion_anchors=None, treble_felt=False, tuning_correction=None, ba
     unloaded_tuning = calibration["unloadedTuningCents"]
     if len(unloaded_tuning) != 88 or not all(math.isfinite(value) for value in unloaded_tuning):
         raise ValueError("expected 88 finite unloaded tuning values in MIDI order")
-    lines = ["MOONLIGHT_PHYSICAL_KEYBOARD_V1", "instrument_id=development-88-v1",
-             "output_gain=0.022", "unison_width=1", "damper_clearance_lift=0.75"]
+    lines = ["MOONLIGHT_PHYSICAL_KEYBOARD_V1", "instrument_id=development-88-v2",
+             row("output_gain", 0.022 * LINE_GAIN), "unison_width=1", "damper_clearance_lift=0.75"]
     if key_return_ms is not None:
         if not 1 <= key_return_ms <= 1000:
             raise ValueError("key return must be between 1 and 1000 ms")
@@ -154,7 +158,7 @@ def model(dispersion_anchors=None, treble_felt=False, tuning_correction=None, ba
     coordinates = [(n-21)/87 for n in range(21, 109)]
     lines.append(row("board_ports", *board_ports))
     lines.append(row("unison_ports", *unison_ports))
-    lines.append("board_output_gain=1.2")
+    lines.append(row("board_output_gain", 1.2 * LINE_GAIN))
     for k, freq in enumerate([52, 89, 148, 205, 259, 327, 392, 489, 523, 657, 812, 1081, 1377, 1910]):
         shape = [math.sin(math.pi*((k+1)*0.26+0.8)*(0.08+0.84*x)) for x in coordinates]
         left = math.cos((k+1)*0.61)*0.8

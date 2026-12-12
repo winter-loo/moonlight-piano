@@ -379,6 +379,46 @@ fn returning_keyboard_bounds_extreme_repetitions_without_allocating() {
 }
 
 #[test]
+fn full_velocity_pedal_chord_leaves_room_for_the_mechanical_pickup() {
+    let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+    for rate in [44_100, 48_000] {
+        let pack = moonlight_model::parse_physical_keyboard(text, rate).unwrap();
+        for spread in [0, 8] {
+            let mut engine = moonlight_dsp::FullKeyboardEngine::new(&pack, rate, 17).unwrap();
+            let mut chord = vec![PianoEvent {
+                frame: 0,
+                kind: PianoEventKind::Sustain { position: 1.0 },
+            }];
+            chord.extend((21..=108).map(|note| PianoEvent {
+                frame: u64::from(note - 21) * spread / 88,
+                kind: PianoEventKind::NoteOn {
+                    note,
+                    velocity: 1.0,
+                },
+            }));
+            let mut left = [0.; 256];
+            let mut right = left;
+            let watch = Watch::start();
+            let strike = engine.process_stereo_block(0, &chord, &mut left, &mut right);
+            let counters = watch.finish();
+            assert_eq!(strike.unwrap().applied_events, chord.len());
+            assert_eq!(counters, (0, 0));
+            assert_eq!(engine.state_counts().active_strings, 221);
+            assert!(left.iter().chain(&right).all(|sample| sample.is_finite()));
+            let peak = left
+                .into_iter()
+                .chain(right)
+                .map(f32::abs)
+                .fold(0., f32::max);
+            assert!(
+                peak > 0. && peak < 0.98,
+                "rate={rate} spread={spread} peak={peak}"
+            );
+        }
+    }
+}
+
+#[test]
 fn eighty_eight_key_pedal_burst_retains_every_string_without_callback_allocations() {
     let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
     let resistive = text
