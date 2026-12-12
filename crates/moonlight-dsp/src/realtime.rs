@@ -8,6 +8,10 @@ pub const MAX_EVENTS_PER_BLOCK: usize = 256;
 pub const HAMMER_SUBSTEPS: usize = 4;
 const CONTACT_ITERATIONS: usize = 32;
 
+#[cfg(test)]
+#[path = "../tests/support/octave_free_identity.rs"]
+mod octave_free_identity;
+
 /// Prototype physical parameters. These are independently chosen, not measured
 /// piano parameters. Exponents are fixed at p=3 and q=2 in this solver.
 #[derive(Debug, Clone, Copy, PartialEq)]
