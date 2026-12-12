@@ -99,7 +99,7 @@ available. The lab shows the accepted model for the next explicit start.
 Select **恢复内置模型** to stage the bundled instrument. Startup currently
 builds the selected model again in the new worklet.
 
-The external-pack parity test doubles the pack's output gain and compares
+The external-pack parity test sets the string readout gain to `0.044` and compares
 the rendered samples with native PCM16 at 44.1 and 48 kHz, using 64- and
 512-frame blocks. Scalar and SIMD128 WASM produced identical samples in
 these runs. Both stayed within half a PCM16 step of the native render.

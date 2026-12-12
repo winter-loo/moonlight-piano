@@ -827,3 +827,20 @@ At velocity 24, MIDI 105 fell 1.112 and 1.110 cents below target with the correc
 The [oversampled follow-up](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7361967947) used each pack's **own** four-times-rate reference for MIDI 106–108 at velocities 24 and 120. Common-band relative RMS error decreased on all 12 pairs with both choices of bandwidth. The maximum fell from 29.40% to 14.60% with the full high-rate model and from 25.19% to 11.80% with the device modal bandwidth. The latter differs from the earlier 10.80% against a shared reference. Full high-rate reference power above device Nyquist reached 1.0812% and 1.0794% respectively. Those fractions describe the reference spectra and do not certify alias rejection at the device rate. The correction remains experimental.
 
 Extract the [two model packs, 312 strikes, high-rate results and scoring scripts](treble-register-compliance.zip) and run `python score_treble.py . rescored.json` in the extracted directory. Compare with `summary.json` for all extrema, missing readings and failures. For independent PCM replay, build `cargo build --release -p moonlight-dsp --example full_keyboard_probe` at 290058f and run `python replay_treble.py PROBE --arm corrected --note 105 --rate 44100 --velocity 24`. Omit the selectors to check every device and high-rate PCM hash. The replay prints the local executable hash and reports differences without replacing the archived evidence.
+
+## Fixed line gain for full-velocity chords
+
+A simultaneous full-velocity chord exposed clipping in the original development pack. The older allocator test plays velocity 0.65 for 256 frames. That case remains covered. A new test plays velocity 1 at both rates, with the 88 key events simultaneous or spread over eight frames under sustain. The original simultaneous 44.1 kHz run failed at 1.423516 in the first block.
+
+The [registered comparison](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7657737041) also includes a same-frame pedal flood, the lab score and three full chords spaced 120 ms apart. The two rates each contribute seven line files. An overload counts each channel sample outside [−1, 1]. The interpolated peak uses 4× polyphase interpolation with a Kaiser window (β = 8.6) and is a diagnostic estimate.
+
+| Rate | Original overloaded samples | Original max sample | Original interpolated peak | v2 interpolated peak | v2 overloads |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 44.1 kHz | 348 | 1.89735 | 1.89895 | 0.94947 | 0 |
+| 48 kHz | 383 | 1.86052 | 1.86054 | 0.93027 | 0 |
+
+The eight-frame spread set both maxima. `development-88-v2` halves both linear readout gains, from 0.022 to 0.011 for strings and 1.2 to 0.6 for the board. Every measured float in the 14 line renders equals **one half** of the original. The shipped generator replayed all 14 candidate PCM hashes exactly. Five pack variants changed only their identifier and these two readout fields. The treble tuning correction still requires an exact base-pack hash. Its measured input and three offsets are unchanged.
+
+The 0.98 bound reserves 0.02 for the optional mechanical pickup in these scenes. Arbitrary packs and unrestricted repeated input still require independent checks. Virtual microphones have a separate signal path. Four of the 12 original full-chord microphone files exceeded unity. The untrimmed inside spaced pair reached 2.71959 at 48 kHz.
+
+Extract [the two packs, scripts, scores and signal measurements](line-headroom.zip). With NumPy, SciPy and SoundFile installed, run `python headroom.py ORIGINAL_RENDERER generated-control.mlpiano gestures.events.csv repeat` using the release renderer at 16e6a79. Then run `python verify_line.py CURRENT_RENDERER full-keyboard.mlpiano gestures.events.csv headroom.json checked.json` with the updated renderer. Compare the per-file hashes with `verified.json`. The pack and event inputs use LF endings. The four-times interpolated peaks and float hashes precede PCM16 conversion.
