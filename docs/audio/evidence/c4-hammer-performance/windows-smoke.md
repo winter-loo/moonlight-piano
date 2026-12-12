@@ -87,3 +87,32 @@ Following-block cycles decreased in all 32 pairs. The median paired reset/strike
 Extract the [paired traces, patches, file hashes, WASM checks, long report and scripts](ordered-c4-frames.zip). For each of `c4-tail` and `c4-ordered`, run `python DIRECTORY/score_c4.py DIRECTORY scripts/check-realtime-report.py result.json` at the repository root. Compare with the corresponding `rescored.json`. Run `python scripts/check-realtime-report.py DIRECTORY/extended.json --enforce-budget` for the second trial only. The latter is expected to fail.
 
 For fresh observations, build the release `moonlight-bench`, `hammer_sweep` example and `moonlight-wasm` for wasm32-unknown-unknown from 740461f, then again with the corresponding `free-frame.patch`. Put the Windows executables and WASM into `control` and `candidate` in a new trial directory alongside the patch. For each arm and rate, use `hammer_sweep.exe ARM/RATE RATE` and `hammer_sweep.exe --parity ARM/RATE/parity-BLOCK.f32le RATE BLOCK` for the three block sizes. Run `node check_c4.mjs TRIAL` and `python run_c4.py TRIAL` using the supplied scripts. The runner records this laptop's device identifier. On other machines set the appropriate identifier before collecting new timings.
+
+## Paired contact decisions on x86-64
+
+In the [registered comparison](https://github.com/winter-loo/moonlight-piano/pull/47#issuecomment-7660366292), the first callback of each 32-block gesture includes the strike. With 64 frames, contact also occupies much of the second callback. The original 32 bisections each waited for the previous force comparison. When both endpoints keep the felt compressed, the experiment evaluates the midpoint of each possible next interval as well. It selects the same two comparisons as the serial solve, including their rounding. Every crossing still uses the general law.
+
+The [first experiment](measured-contact.zip) compares db03e01 with the included patch. It contains the original reports, 262,144 callback measurements, build identities, both velocity sweeps as hashes, Web checks and the scorer. All 280 native files matched exactly, including the hammer force and energy diagnostics. Each of the twelve Web comparisons matched its native PCM and diagnostics. The first portable build reduced the code section by nine bytes (70,545 to 70,536). Extracting the serial loop from its original site changed the generated Web code.
+
+Four pairs ran in AB BA BA AB order on the shared i7-10510U while background piano measurement jobs continued. Each cell below is the median of four paired candidate/control thread-cycle ratios. Each pair uses the median cycles at the stated phase within each run. The following blocks use phases 2–31. The ratios measure CPU work and omit time spent off the processor.
+
+| Hz | Frames | Strike | Second | Following |
+| ---: | ---: | ---: | ---: | ---: |
+| 44,100 | 64 | 0.6543 | 0.6556 | 1.0000 |
+| 44,100 | 128 | 0.6625 | 1.0016 | 0.9990 |
+| 44,100 | 256 | 0.6865 | 1.0065 | 1.0031 |
+| 44,100 | 512 | 0.7369 | 1.0053 | 1.0099 |
+| 48,000 | 64 | 0.6823 | 0.6856 | 1.0395 |
+| 48,000 | 128 | 0.6735 | 1.0219 | 1.0361 |
+| 48,000 | 256 | 0.6840 | 0.9852 | 0.9965 |
+| 48,000 | 512 | 0.7259 | 1.0054 | 1.0086 |
+
+The paired CPU criterion passed. **Three of four sweeps per arm failed the absolute policy.** The original missed two deadlines at the strike. The experiment missed five, one in the second block and four later. Its largest elapsed ratio was 3.204 at 44.1 kHz / 64 frames. These runs cannot establish improved deadline reliability. Keep the reserved-device and listening gates open.
+
+To rescore the archive, extract it into a fresh directory and run `python score_c4.py . REPO/scripts/check-realtime-report.py rescored.json` there. To measure again use a new directory with the plan, patch and scripts only. Build db03e01 and its patched version separately at the same source path with the pinned toolchain. In each Windows build use `cargo build --release -p moonlight-bench`, `cargo build --release -p moonlight-dsp --example hammer_sweep` and `cargo build --release -p moonlight-wasm --target wasm32-unknown-unknown`. Copy the three resulting files to `control` then `candidate`. In each arm run `hammer_sweep.exe RATE RATE` and `hammer_sweep.exe --parity RATE/parity-BLOCK.f32le RATE BLOCK` for rates 44100 and 48000 and parity blocks 64, 128 and 512. From the new directory run `node check_c4.mjs .` followed by `python run_c4.py .` and the rescore command. Retain the original failed traces.
+
+### Final build identity
+
+The final source keeps one serial loop definition. It expands at the original step on Web and in the fallback on x86-64. With the pinned Rust 1.82 toolchain, all 234,464 scalar WASM bytes and 233,928 SIMD128 bytes matched the original db03e01 builds. The optimized Windows x86-64 code sections matched the measured candidate for both the benchmark (276,480 bytes) and sweep (210,432 bytes). The timing observations above belong to the first build. No new deadline pass is inferred from equal code sections.
+
+`binary-equivalence.json` preserves both whole-file and compared-code digests. To check again build the final source under `FINAL`, including the two native release programs under its normal target directory. Save its scalar release module as `FINAL/scalar-final.wasm`. Repeat both original and final WASM builds with `RUSTFLAGS="-C target-feature=+simd128"` and save the modules as `FINAL/simd-baseline.wasm` and `FINAL/simd-final.wasm`. Use the same source path, compiler and profile in each pair. Run `python verify_portable.py TRIAL FINAL new-equivalence.json` with the first comparison’s two build folders under `TRIAL`. The x86-64 unit test independently compares the selected force bits to serial bisection in 38,550 cases across five sample rates and three felt settings.

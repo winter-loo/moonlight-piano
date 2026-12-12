@@ -8,6 +8,10 @@ pub const MAX_EVENTS_PER_BLOCK: usize = 256;
 pub const HAMMER_SUBSTEPS: usize = 4;
 const CONTACT_ITERATIONS: usize = 32;
 
+#[cfg(all(test, target_arch = "x86_64"))]
+#[path = "../tests/support/contact_identity.rs"]
+mod contact_identity;
+
 /// Prototype physical parameters. These are independently chosen, not measured
 /// piano parameters. Exponents are fixed at p=3 and q=2 in this solver.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -142,6 +146,25 @@ pub struct RealtimeState {
     pub contacted: bool,
     pub flight_seconds: f64,
     pub diagnostics: HammerDiagnostics,
+}
+
+// Keep the portable bisection in step and the x86-64 fallback in solve_contact.
+// Moving both into the same helper changes the generated WebAssembly loop.
+macro_rules! serial_contact {
+    ($state:ident, $before:ident, $free:ident, $high:ident) => {{
+        let mut low = 0.0;
+        let mut high = $high;
+        for _ in 0..CONTACT_ITERATIONS {
+            let middle = 0.5 * (low + high);
+            let after = $free - $state.compliance * middle;
+            if middle < $state.contact_force($before, after).max(0.0) {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        0.5 * (low + high)
+    }};
 }
 
 impl RealtimeState {
@@ -435,26 +458,19 @@ impl RealtimeState {
         let mut force = 0.0;
         let free_compression = self.hammer_position + h * self.hammer_velocity - free_string_after;
         if self.hammer_active {
-            // H(delta) is monotone. Since delta(F)=a-bF with b>0, the
-            // residual F-max(0,H(a-bF)) is strictly increasing. This bracket
-            // follows directly; no unbounded search or convergence loop.
-            let mut low = 0.0;
-            let mut high = self
-                .contact_force(compression_before, free_compression)
-                .max(0.0);
-            for _ in 0..CONTACT_ITERATIONS {
-                let middle = 0.5 * (low + high);
-                let compression_after = free_compression - self.compliance * middle;
-                let candidate = self
-                    .contact_force(compression_before, compression_after)
-                    .max(0.0);
-                if middle < candidate {
-                    low = middle;
-                } else {
-                    high = middle;
-                }
+            // Compression decreases with force, so the free-motion force
+            // bounds the root and gives the least compression to test.
+            #[cfg(target_arch = "x86_64")]
+            {
+                force = self.solve_contact(compression_before, free_compression);
             }
-            force = 0.5 * (low + high);
+            #[cfg(not(target_arch = "x86_64"))]
+            {
+                let high = self
+                    .contact_force(compression_before, free_compression)
+                    .max(0.0);
+                force = serial_contact!(self, compression_before, free_compression, high);
+            }
             let midpoint_velocity = self.hammer_velocity - h * force / (2.0 * parameters.mass_kg);
             self.hammer_position += h * midpoint_velocity;
             self.hammer_velocity = 2.0 * midpoint_velocity - self.hammer_velocity;
@@ -530,6 +546,48 @@ impl RealtimeState {
             self.diagnostics.max_energy_error_joules.max(absolute_error);
     }
 
+    #[cfg(target_arch = "x86_64")]
+    fn solve_contact(&self, before: f64, free: f64) -> f64 {
+        let high = self.contact_force(before, free).max(0.0);
+        if CONTACT_ITERATIONS % 2 == 0 && before >= 0.0 && free - self.compliance * high >= 0.0 {
+            return self.solve_compressed(before, free, high);
+        }
+        serial_contact!(self, before, free, high)
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    fn solve_compressed(&self, before: f64, free: f64, mut high: f64) -> f64 {
+        let mut low = 0.0;
+        let higher = |force: f64| {
+            let after = free - self.compliance * force;
+            let elastic = self.compressed_gradient(before, after);
+            let damping = self.compressed_damping(before, after);
+            // A negative candidate cannot raise a nonnegative lower bound.
+            force < elastic + damping
+        };
+        for _ in 0..CONTACT_ITERATIONS / 2 {
+            // Evaluate both possible second comparisons while the first is
+            // pending. Form each midpoint from the same rounded endpoints.
+            let middle = 0.5 * (low + high);
+            let left = 0.5 * (low + middle);
+            let right = 0.5 * (middle + high);
+            let first = higher(middle);
+            let second = (!first & higher(left)) | (first & higher(right));
+            let split = if first { right } else { left };
+            if first {
+                low = middle;
+            } else {
+                high = middle;
+            }
+            if second {
+                low = split;
+            } else {
+                high = split;
+            }
+        }
+        0.5 * (low + high)
+    }
+
     fn contact_force(&self, before: f64, after: f64) -> f64 {
         self.elastic_gradient(before, after) + self.damping_force(before, after)
     }
@@ -539,8 +597,7 @@ impl RealtimeState {
         let b = after.max(0.0);
         let coefficient = 0.25 * self.hammer_parameters.stiffness_newtons_per_cubic_meter;
         if before >= 0.0 && after >= 0.0 {
-            // Factored quartic divided difference, also valid when a == b.
-            coefficient * (a + b) * (a * a + b * b)
+            self.compressed_gradient(a, b)
         } else if a > 0.0 {
             coefficient * a * a * a * (a / (before - after))
         } else if b > 0.0 {
@@ -550,9 +607,17 @@ impl RealtimeState {
         }
     }
 
+    fn compressed_gradient(&self, a: f64, b: f64) -> f64 {
+        // Factored quartic divided difference, also valid when a == b.
+        let coefficient = 0.25 * self.hammer_parameters.stiffness_newtons_per_cubic_meter;
+        coefficient * (a + b) * (a * a + b * b)
+    }
+
     fn damping_force(&self, before: f64, after: f64) -> f64 {
-        let a = before.max(0.0);
-        let b = after.max(0.0);
+        self.compressed_damping(before.max(0.0), after.max(0.0))
+    }
+
+    fn compressed_damping(&self, a: f64, b: f64) -> f64 {
         // Integral mean of C*delta^2 over the compression change. This is a
         // nonnegative secant times relative velocity, and is monotone in b.
         self.hammer_parameters
