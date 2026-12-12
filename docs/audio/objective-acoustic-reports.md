@@ -476,6 +476,8 @@ The columns show unshifted `attackMinusResidual` at three onset intervals. Acros
 
 Each condition has a single take. Timing sensitivity cannot quantify take-to-take variation. These levels combine the new strike with residual strings, pedal response and room sound. A small difference cannot establish whether the hammer reset, its speed or the exact time of a later acoustic onset.
 
+The analysis workflow verifies the two QMUL deposits and saves these five derived JSON reports and the checkout revision in `disklavier-repetitions-<sha>`. This limited artifact remains available if a later source fails verification. Only the complete run can produce `acoustic-analysis-<sha>`. Both workflows still require every applicable registered source to pass.
+
 ## Free decay across the upper register
 
 Six isolated Yamaha Disklavier strikes have MIDI velocity 96, release velocity 85, CC64=0 and a two-second key hold. The late window (0.54–0.72 s after observed attack) and the early window (0.10–0.25 s) both precede key-off. The table compares the change in full-band stereo RMS with that of a Hann-windowed power band extending 4% to either side of the equal-tempered fundamental. Stereo channel powers are summed before conversion to dB. The last column compares late band power with the same band during preroll.
