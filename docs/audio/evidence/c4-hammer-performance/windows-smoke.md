@@ -116,3 +116,62 @@ To rescore the archive, extract it into a fresh directory and run `python score_
 The final source keeps one serial loop definition. It expands at the original step on Web and in the fallback on x86-64. With the pinned Rust 1.82 toolchain, all 234,464 scalar WASM bytes and 233,928 SIMD128 bytes matched the original db03e01 builds. The optimized Windows x86-64 code sections matched the measured candidate for both the benchmark (276,480 bytes) and sweep (210,432 bytes). The timing observations above belong to the first build. No new deadline pass is inferred from equal code sections.
 
 `binary-equivalence.json` preserves both whole-file and compared-code digests. To check again build the final source under `FINAL`, including the two native release programs under its normal target directory. Save its scalar release module as `FINAL/scalar-final.wasm`. Repeat both original and final WASM builds with `RUSTFLAGS="-C target-feature=+simd128"` and save the modules as `FINAL/simd-baseline.wasm` and `FINAL/simd-final.wasm`. Use the same source path, compiler and profile in each pair. Run `python verify_portable.py TRIAL FINAL new-equivalence.json` with the first comparison’s two build folders under `TRIAL`. The x86-64 unit test independently compares the selected force bits to serial bisection in 38,550 cases across five sample rates and three felt settings.
+
+## Free-motion pickups after hammer contact
+
+The [registered follow-up](https://github.com/winter-loo/moonlight-piano/issues/7#issuecomment-7661424768) kept e0f2ad2 as the control. The trial accumulated the string position and output as each mode finished its fourth substep. It retained the original reduction orders and energy accounting. All 10,400 projection cases, 280 native files, eight timing checksums and twelve Web comparisons matched. The Web module itself changed.
+
+| Hz | Frames | Strike | Second | Following |
+| ---: | ---: | ---: | ---: | ---: |
+| 44,100 | 64 | 0.9739 | 0.9712 | 1.0227 |
+| 44,100 | 128 | 0.9897 | 0.9936 | 1.0028 |
+| 44,100 | 256 | 1.0092 | 1.0376 | 1.0419 |
+| 44,100 | 512 | 0.9995 | 1.0400 | 1.0269 |
+| 48,000 | 64 | 0.8986 | 0.9058 | 0.8298 |
+| 48,000 | 128 | 0.9641 | 1.0003 | 1.0209 |
+| 48,000 | 256 | 0.9843 | 0.9969 | 1.0106 |
+| 48,000 | 512 | 1.0148 | 1.0351 | 1.0356 |
+
+**Keep the existing kernel.** Only 48 kHz at 64 frames met the required ratio below 0.95 on phases 2–31. The other seven cases used more median paired cycles. Both arms missed one later deadline at 48 kHz / 64 frames on the shared machine, reaching 3.2581 for the control and 1.6201 for the trial. Each arm failed the absolute budget in one of four sweeps. These results provide no reserved-device or Web timing clearance.
+
+[Download the trial](free-pickup.zip) and use the same four-pair procedure and rescore command above with e0f2ad2. The revision digest in the reports uses `pickup.patch` from the Windows CRLF checkout. For an LF checkout apply `pickup-lf.patch` instead. Both reproduce the same candidate bytes. Keep the original patch alongside the scorer. The archive includes the 262,144 callback observations, scripts and identities. Its SHA-256 is `59f3f1bb6cdf7e4750b12f4abdc32988a1b8dbce15487543bf464f2fc5c04886`.
+
+## Interleave neighboring free modes on x86-64
+
+The [registered comparison](https://github.com/winter-loo/moonlight-piano/issues/7#issuecomment-7661719907) tested two independent recurrences in each substep while preserving the energy and loss reduction order. At e0c050c the pair iterator initially left a bounds panic reference in the optimized standalone Windows object. Replacing it with an explicitly bounded index removed that reference before timing. The [archive](modal-pair.zip) retains both source forms and the object audit. Only the bounded form was timed.
+
+| Hz | Frames | Strike | Second | Following |
+| ---: | ---: | ---: | ---: | ---: |
+| 44,100 | 64 | 1.0000 | 1.0076 | 0.7597 |
+| 44,100 | 128 | 1.0773 | 0.8217 | 0.8199 |
+| 44,100 | 256 | 1.0492 | 0.8088 | 0.8075 |
+| 44,100 | 512 | 0.9490 | 0.7625 | 0.7615 |
+| 48,000 | 64 | 1.0741 | 1.0750 | 0.8100 |
+| 48,000 | 128 | 1.0757 | 0.8148 | 0.8012 |
+| 48,000 | 256 | 0.9417 | 0.7227 | 0.7195 |
+| 48,000 | 512 | 0.9296 | 0.7420 | 0.7397 |
+
+**Keep e0c050c's kernel.** Following blocks improved on 26 of 32 pairs and met the 0.95 limit in all eight median comparisons. Three strike medians and one second-block median exceeded 1.05. Both arms failed the absolute policy on three sweeps. Control missed three deadlines with a peak elapsed ratio of 2.259. The trial missed eight with a peak of 2.965. Shared-machine results cannot attribute elapsed misses to a particular instruction.
+
+All 280 native files, eight timing checksums and twelve Web PCM and diagnostic comparisons matched. The two scalar Web modules were identical. The optimized test suite checked force identity and free motion for 1–16 modes at five rates. Use the reproduction procedure above with e0c050c and the archive's LF `pickup.patch`. To reproduce the Windows object audit on Rust 1.82.0 x86-64 MSVC, run `python check_symbols.py REPO FRESH --dumpbin PATH_TO_DUMPBIN`. Rescoring the 262,144 callback measurements reproduces `scores.json` byte for byte. Archive SHA-256 is `2e499fa3c8caa3395de118ba9996e191abb94d3e19db9e39d5ce913dbb38967d`.
+
+## Keep the paired free step outside the strike loop on x86-64
+
+In the [follow-up](https://github.com/winter-loo/moonlight-piano/issues/7#issuecomment-7661941030), e2749f8 remained the control. The candidate performs the same paired updates as the previous bounded experiment but keeps `free_frame` out of line on x86-64. It advances odd tails individually. The measured Windows executable now contains a separate call. The order of the 105 instruction mnemonics and associated constants in the compressed-contact loop matched, although register assignment and layout elsewhere changed. These observations cannot identify the cause of the previous regression.
+
+| Hz | Frames | Strike | Second | Following |
+| ---: | ---: | ---: | ---: | ---: |
+| 44,100 | 64 | 0.9991 | 0.9990 | 0.7626 |
+| 44,100 | 128 | 0.9959 | 0.7676 | 0.7625 |
+| 44,100 | 256 | 0.9575 | 0.7526 | 0.7555 |
+| 44,100 | 512 | 0.9435 | 0.7627 | 0.7645 |
+| 48,000 | 64 | 1.0162 | 1.0136 | 0.7734 |
+| 48,000 | 128 | 0.9971 | 0.7689 | 0.7566 |
+| 48,000 | 256 | 0.9860 | 0.7623 | 0.7635 |
+| 48,000 | 512 | 0.9213 | 0.7434 | 0.7434 |
+
+All 24 paired CPU comparisons passed. Later blocks improved in all 32 pairs. The 10,400 modal states and diagnostics, 38,550 force cases, 280 output files, 8 timing checksums, 12 native/Web PCM and diagnostics checks and scalar WASM bytes agreed. The x86-64 development implementation uses this version.
+
+**Absolute timing failed.** Control missed five deadlines (two strikes, one second block, two later blocks) and failed three of four sweeps. The candidate missed nine (two strikes, two second blocks, five later blocks) and failed all four sweeps. Peak elapsed ratios were 3.4531 and 2.7135 respectively on the shared machine. Lower CPU work does not establish lower deadline risk. A reserved-device run is still required.
+
+Use the [28-file archive](isolated-pair.zip) with the reproduction procedure above at e2749f8. The LF source patch is the measured implementation and the scorer reproduces the result from 262,144 observations. For the optional Windows static inspection, generate the object audit in `symbol-checks` with `check_symbols.py`. The executable-specific `check_layout.py TRIAL FRESH.json` uses Capstone 5.0.7 and pefile 2024.8.26, the original timed executables and matching object files. Executables are excluded from the archive. Rebuilt code can have different addresses. Use the recorded hashes and layout observations for that comparison. Archive SHA-256 is `953c694e1d7552386af396e7659f0e0649c23e2f0a19988dbe8a5e418f23e2fb`.

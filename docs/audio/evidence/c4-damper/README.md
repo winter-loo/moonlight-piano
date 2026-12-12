@@ -31,3 +31,20 @@ The [prespecified trial](https://github.com/winter-loo/moonlight-piano/pull/52#i
 | Control | 2 | 1 | 2.744 | Failed |
 
 The repeated candidate missed the deadline twice. Keep the absolute gate open. To reproduce the 65,536 observations' scores, extract [the plan, patch, reports, traces and drivers](paired-contact.zip) and run `python DIRECTORY/score_damper.py DIRECTORY scripts/check-realtime-report.py result.json`. Compare with `scores.json`. To rerender, follow the build and sweep instructions above with control 28a0bc5 and `damper-contact.patch`. Use a fresh directory for each series. The raw native sweep files can be checked against `runs/manifest.json`.
+
+## Paired free motion with moving dampers
+
+The [integration plan](https://github.com/winter-loo/moonlight-piano/pull/52#issuecomment-7662099003) compares 5ac409a to the isolated x86-64 free-motion kernel from 6329604. The test exercises damper lifts 0, 0.5 and 1 across 1–16 modes and five sample rates. All 31,200 free frames and 115,650 force comparisons matched their ordered scalar references. The 280 native output files, eight callback checksums and twelve Web PCM and diagnostic comparisons matched. The two scalar Web binaries were identical. The merged tree and the test-only extension are recorded in `merge.json`. All 47 measured input files match the integrated checkout after LF normalization.
+
+Across 65,536 callback observations the median of the 16 paired strike-cycle ratios was 0.7613. For each setting, take the ratio of the two arms' median following-block cycle counts and the median of the two paired ratios. The former ranged from 0.4428 to 0.7197 and the latter from 0.4482 to 0.8242. Both stayed below 1 for all eight settings. **Keep the change for the C4 damper.** Three individual following comparisons slowed down in the second 44.1 kHz pair (64, 256 and 512 frames, ratios 1.0361, 1.2146 and 1.2285). The worst individual strike ratio was 1.2682.
+
+| Run | Misses | Worst wall time / period | Rate / frames at worst case | Absolute checker |
+| --- | ---: | ---: | --- | --- |
+| Control | 1 | 1.0335 | 48,000 / 128 | Failed |
+| Candidate | 0 | 0.7431 | 48,000 / 64 | Failed |
+| Candidate | 0 | 0.3270 | 44,100 / 64 | Passed |
+| Control | 0 | 0.2959 | 48,000 / 256 | Passed |
+
+The first candidate exceeded the 0.70 budget despite finishing within its period. Both arms failed one sweep on the shared laptop. The relative engineering check cannot certify a device.
+
+Extract [the traces and drivers](isolated-pair.zip) and run `python DIRECTORY/score_damper.py DIRECTORY scripts/check-realtime-report.py fresh.json` from the repository root. The result should reproduce `scores.json` (SHA-256 `3021f6f3e6cb74e8f2b2db6caced357c95dbda12abbb0017b40c1f152ba25930`). For fresh measurements follow the damper steps above with 5ac409a and this archive's `damper-contact.patch`. The patch already includes the three-lift test.
