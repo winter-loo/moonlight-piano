@@ -84,3 +84,44 @@ python -m tools.acoustics.validate_keyboard_chords --fit-dir "$fit" --reference 
 ```
 
 The scorer reconstructs the isolated-note pack, verifies its hashes and applies one gain from the isolated control (+19.128892 dB in this trial). It compares each group at the central landmark and the two registered sensitivity ranges. Late and tail decay MAE must each decrease. Early level MAE, each log centroid MAE and each adjacent velocity reversal count must not rise. The program writes `comparison.json` and `comparison.md` before returning a failure status. The JSON retains signed errors per chord, root and chord-type summaries and the worst regression at each window. If a chord is incomplete on either arm or the recording, omit that paired case from descriptive means, record its index and fail the gate. Measure steps only between adjacent velocities with both cases available.
+
+## Frozen isolated-note result
+
+The [registered loss adjustment](https://github.com/winter-loo/moonlight-piano/issues/21#issuecomment-7658779698) **failed**. Keep the original development pack. The two packs and fitting record are byte-identical to those in the playback archive above. All 63 calibration recordings had already been inspected. The 32 checks below exclude the 16 fitting strikes and 15 upper controls. A single +19.128892 dB gain from the original C4/80 applies to both arms.
+
+| Alignment | Late decay MAE, dB | Tail decay MAE, dB | Early level MAE, dB | Early log centroid MAE |
+| --- | ---: | ---: | ---: | ---: |
+| Central | 4.3206 → 2.6295 | 6.3025 → 2.8699 | 6.1900 → 6.7692 | 0.8457 → 0.8515 |
+| Three detectors with ±5 ms | 4.3111 → 2.6089 | 6.3181 → 2.8697 | 6.2107 → 6.7862 | 0.8460 → 0.8517 |
+| Three detectors with ±25 ms | 4.3017 → 2.6018 | 6.2885 → 2.8702 | 6.1897 → 6.7644 | 0.8473 → 0.8531 |
+
+Both later decay errors decreased. The early level error and the absolute log centroid error in **all four windows** increased for every alignment group. These are 15 failed checks on overlapping observations. Both packs' rendered velocity steps remained ordered across the 63 strikes at all 15 detector/shift combinations. Four reference steps reversed in at least one setting. The 15 upper controls have unchanged local loss coefficients. Their waveform hashes still differ on the shared instrument. The largest difference between upper-group decay MAEs is less than 0.000000012 dB.
+
+Extract [all declared features, paired results, timing plans and independent scorer](evidence/full-keyboard/keyboard-decay-measurements.zip) into an empty directory. Run `python DIRECTORY/audit_decay.py DIRECTORY` and compare the JSON with `audit.json`. The standalone scorer uses only the Python standard library and seven frozen JSON files. It reconstructed all 88 multipliers, 144 extreme regressions and the 15 failed checks. The largest absolute differences in the fit and summary calculations were below 6 × 10⁻¹⁵. The earlier narrow replay and the combined control agree on 63 render hashes, 189 landmarks and 2,268 shared windows. The repeated alignments do not increase the number of independent recordings.
+
+The original renderer from 01d2c45 has SHA-256 `c64a754f0e135a8e82349e1f36e458222ec3e5cc291fd463ca3788ded73fb17b`. The archive includes the original Windows baseline preparation scripts for provenance. The independent scorer does not require that binary or its original paths. Use the ingestion and render commands above for a fresh source-to-model run.
+
+### Chord clock cross-check
+
+For a separate, exploratory check of the recording, use the [dry chord clock audit](evidence/full-keyboard/dry-triad-clock.zip). After generating the registered reference, run `python -B DIRECTORY/chord_clock.py` from the project root and compare with `chord_clock.json`. Neither alignment nor chord identity was changed.
+
+The last recording ends 39,530 samples before the last MIDI release. In the available 0.55–1.05 s interval after its MIDI strike, the level fell 1.42 dB relative to the pre-strike window. The other 83 intervals rose by 20.58–58.81 dB. Cross-velocity spectral matching returned the same nominal chord in 164 of 168 directed comparisons. All four mismatches involved the last chord. A separate note-band check disagreed with six nominal intervals. Overlapping harmonic bands limit that test. These observations cannot distinguish a missed strike from an edit or a take mismatch. The original missing case and every timing flag still count.
+
+### Frozen triad transfer result
+
+The [registered development test](https://github.com/winter-loo/moonlight-piano/issues/21#issuecomment-7659874796) **failed 25 checks**. Keep the original pack. Both arms completed all 84 triads without missing readings or timing flags. There are 83 paired observations after the missing recorded attack at index 83. Every recording timing flag remains visible. Use the results below for diagnosis only. The frozen gain from the isolated control applies to both arms.
+
+| Chords at central alignment | Paired | Early level MAE, dB | Late decay MAE, dB | Tail decay MAE, dB | Tail log centroid MAE |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Major, minor and diminished | 63/63 | 3.9080 → 3.7834 | 3.6486 → 3.1295 | 3.8246 → 3.5437 | 0.7644 → 0.7919 |
+| Augmented | 20/21 | 3.4088 → 3.2185 | 3.6491 → 2.4013 | 4.6041 → 3.1920 | 0.7092 → 0.7271 |
+
+Early level and both decay errors decreased in both groups under all three alignment summaries. Neither model reversed an adjacent velocity step. The absolute log centroid error **increased in every window** under every alignment summary for both groups. Those 24 regressions and the incomplete recording all count. The timing variations overlap. These chords share a session and instrument with the dry scale and remain excluded from fitting.
+
+Extract [the transfer archive](evidence/full-keyboard/dry-triad-transfer.zip) to an empty `chords` directory. Extract [the isolated measurements](evidence/full-keyboard/keyboard-decay-measurements.zip) to a separate `fit` directory. The files named `control.json` are different. Run the independent standard-library audit before any new scoring.
+
+```sh
+python -B chords/audit_transfer.py --fit-dir fit --reference chords/reference.json --render-dir chords --comparison chords/comparison.json --out audit-new.json
+```
+
+The audit checks the frozen inputs, event identities, 1,992 signed case errors and 204 extreme regressions. Across 5,295 fields compared, the largest absolute numeric difference was below 1.78 × 10⁻¹⁵. It reads the archived features without regenerating PCM. A clean extraction reproduced `transfer-audit.json` byte for byte. To reproduce the primary report on a second copy, run `python -m tools.acoustics.validate_keyboard_chords --fit-dir fit --reference chords/reference.json --render-dir chords` from the repository root. The two comparison files reproduce exactly, with exit code 1. Transfer archive SHA-256 is `4a72cd081c544c8bb291432cbc5190132e4c73c805ed194285a5a234da0b3594`.

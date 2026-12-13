@@ -970,3 +970,94 @@ The [second registration](https://github.com/winter-loo/moonlight-piano/issues/1
 All four ratios passed the 0.95 bound. The stereo float WAV and energy CSV matched byte for byte within each rate and scene. The two WebAssembly checks initially differed by 24 bytes when built from different directories. The binaries embed absolute Rust source paths and those lengths also change memory offsets. After rebuilding in the original source directory with a fresh target directory, both files matched the original bytes, including the code and data sections. The summary retains both sets of hashes. Only the paired CPU comparison passed here. The native CPU times remain far above the realtime target.
 
 To repeat use Rust 1.82 release builds at `bb82a42` before and after `native.patch`, preserving the source directory. Keep a copy of the original model. Run `python compare.py REFERENCE_EXE CANDIDATE_EXE MODEL native-44100.json --rate 44100` and repeat with 48000. Save the original Web builds as `reference-scalar.wasm` and `reference-simd.wasm` and the same-path patched builds as `scalar-matched.wasm` and `simd-matched.wasm`. For the directory diagnostic, rebuild in a second location as `scalar.wasm` and `simd.wasm`. In the directory containing the patch, JSON and all six binaries, run `python native_summary.py . .`.
+
+## Next-port projection during a bridge impulse
+
+The [registered experiment](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7661162479) **failed the timing comparison**. Keep the original board traversal. After updating each board mode for one port, the trial used its new velocity immediately to compute the next port's projection in the original summation order. Only the 88-port path reused the projection.
+
+The differential test passed for 13 and 88 ports at both rates, including a short sweep, reset, detached ports, zero impulse and an unstruck receiver. All 32 native runs reproduced the same stereo float and energy files within each setting. The six Web comparisons matched stereo bytes within each build and scene.
+
+| Host and scene | Control median | Trial median | Median paired ratio | Timing condition |
+| --- | ---: | ---: | ---: | --- |
+| Native 44.1 kHz, silent and struck | 6.156 s | 6.016 s | 0.9425 | Passed |
+| Native 44.1 kHz, all keys | 6.273 s | 6.211 s | 0.9754 | Failed |
+| Native 48 kHz, silent and struck | 5.688 s | 6.055 s | 1.0579 | Failed |
+| Native 48 kHz, all keys | 7.391 s | 7.203 s | 0.9534 | Failed |
+| Web scalar, dense | 5.108 s | 5.163 s | 0.9896 | Failed |
+| Web SIMD128, dense | 4.243 s | 4.396 s | 1.0609 | Failed |
+| Web scalar, silent | 0.101 s | 0.099 s | 0.9800 | Passed |
+| Web SIMD128, silent | 0.094 s | 0.098 s | 1.0121 | Passed |
+| Web scalar, crossing | 4.815 s | 4.487 s | 0.9466 | Passed |
+| Web SIMD128, crossing | 4.411 s | 4.454 s | 1.0418 | Passed |
+
+Native measurements use process CPU per 0.5 s render, four alternating pairs. Web measurements use elapsed time in Node per 8,192 frames at 48 kHz after warmup, six alternating pairs. The paired ratio is computed within each pair before taking the median. Native and dense Web ratios had to fall below 0.95. Other ratios could not exceed 1.05. Additional offline renders were running on the shared laptop. This comparison cannot establish device performance.
+
+Extract the [patch, plan, drivers, observations and scorer](board-projection.zip) and run `python score_board.py` there. It writes `score.json` and exits unsuccessfully on the failed timing condition. For fresh measurements, use 30fd205 and Rust 1.82. Build `moonlight-render` and the scalar and SIMD128 WebAssembly modules in release mode before and after applying `board.patch` at the same source path. Run `cargo test --release -p moonlight-physics --lib port_sweep_matches_each_sequential_exchange_and_board_step` on the candidate. Put the binaries named in `builds.json` beside the archived scripts, plan and patch in a fresh directory, without previous result files. Run `python run_board.py PATH_TO_ORIGINAL_PACK` on Windows with Rust 1.82 active and Node 24, followed by the scorer.
+
+## Sustain command timing on the original 88-key model
+
+The [registered test](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7657070627) used the following inputs. The [frozen replay and independent audit](pedal-timing-replay.zip) compare 290058f against the [measured timing grid at a1aade4](https://github.com/winter-loo/moonlight-piano/blob/a1aade4a0f5d8f161e202df92e7b2ecfc99b48d7/docs/audio/evidence/disklavier-timing.zip). These are calibration observations from Beici Liang, [Dataset for Analysing Effects of Piano Pedalling Techniques](https://doi.org/10.5281/zenodo.3242149), 2019, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The archive contains derived measurements, scripts and the development pack. The gain revision on this branch is later than the tested build.
+
+Each contrast subtracts a pedal command 500 ms before the key from a command at the strike or 500 ms later. All three commands precede key release at +1 s. The key stays down during the delayed command, so these data cannot measure repedalling after release. Both model and recording use four fixed windows. For the last three columns we subtract the corresponding early contrast to remove the initial difference. Entries are mean absolute model-minus-recording errors at the central clock in dB. Each row includes 63 pairs, with all flags retained.
+
+| CC64 | Delay (ms) | Flagged | Early level | Held | After key off | Before pedal up |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 0 | 31 | 0.482 | 1.924 | 3.758 | 4.601 |
+| 64 | 500 | 31 | 0.608 | 1.495 | 4.648 | 5.951 |
+| 96 | 0 | 9 | 0.422 | 0.652 | 0.641 | 1.197 |
+| 96 | 500 | 7 | 1.671 | 3.921 | 3.231 | 3.378 |
+| 127 | 0 | 7 | 0.510 | 0.633 | 0.717 | 1.019 |
+| 127 | 500 | 7 | 1.665 | 3.716 | 3.000 | 3.685 |
+
+At full depth the delayed command had very little effect on the model's early-relative level before pedal lift. Across the 51 keys and velocities with dampers the median measured change was −2.826 dB, versus +0.001 dB in the model. The 12 undamped cases also varied in the recording (median +1.231 dB). Differences between takes, excitation, capture and timing can contribute. The data do not isolate an error in damper travel.
+
+In the registered C2/C4/C7 group at velocity 96, delayed full pedal had 2.319 dB mean absolute error in the same window. C4 alone measured −4.533 dB against +0.004 dB predicted. The largest absolute error for this window and command across the full grid was 12.840 dB at MIDI 100, velocity 49. At CC64=64 the synchronous error reached 33.099 dB at MIDI 100, velocity 80, with an off-clock baseline. All 48 suspect or missing recorded onsets and 92 affected contrasts remain in the source and results. The ±25 ms shifts describe sensitivity within a take. They are not independent repetitions or perceptual tolerances.
+
+The replay checked 567 pedal gestures and 63 dry controls, including the final 15 renders resumed from the verified checkpoint. All 189 delayed cases matched their dry PCM prefix bit for bit. The independent calculation reproduced all 9,072 source contrast values exactly and checked 32,976 comparison fields with a maximum difference of 8.89 × 10⁻¹⁶ dB or less. No tuning or release decision follows from the prefix check.
+
+Extract both archives in a fresh directory. From there run the following commands with Python 3.11 or later. The audit verifies the frozen identities and levels without decoding audio again.
+
+```sh
+python score_timing.py reference-disklavier-timing.json model.json generated-control.mlpiano replay_timing.py rescored.json
+python audit_timing.py reference-disklavier-timing.json model.json --comparison rescored.json --out independent.json
+```
+
+For a new render, build `moonlight-render` in release mode at 290058f. Use the Python analysis tools and dependencies from a1aade4 on `PYTHONPATH`. Run `python replay_timing.py PATH_TO_RENDERER generated-control.mlpiano fresh.json --workers 2` and score the new file instead of `model.json`. The independent frozen-run audit requires the archived Windows executable digest. Keep regenerated identities and reports separate. The replay archive SHA-256 is `bc42c68a96baf620d08c0bc9baea229766b59c6dc3196614dcda3125b8669a27`.
+
+### Pedal depth at a fixed command time
+
+The [secondary analysis](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7661825374) reuses this calibration material. It changes the comparison axis to depth. For each observation subtract the held level at 0.65–0.90 s from that at 1.65–1.90 s, then subtract the full-pedal result from the partial-pedal result. This controls for a level difference already present before the key was released. All 378 comparisons are retained, 49 with at least one recorded timing flag. The overlap with the previous analysis precludes treating them as new evidence from another session.
+
+| CC64 | Command relative to strike (ms) | Flagged damped cases / 51 | Damped recorded median (dB) | Model median (dB) | Damped MAE (dB) | Undamped MAE (dB) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | −500 | 29 | −7.188 | −26.080 | 20.244 | 6.946 |
+| 64 | 0 | 1 | −7.688 | −26.080 | 18.003 | 3.393 |
+| 64 | 500 | 0 | −11.459 | −26.080 | 15.818 | 4.259 |
+| 96 | −500 | 12 | −0.001 | 0.000 | 0.271 | 1.926 |
+| 96 | 0 | 1 | +0.035 | 0.000 | 0.312 | 3.558 |
+| 96 | 500 | 0 | −0.036 | 0.000 | 0.415 | 1.632 |
+
+For delayed half pedal, held-minus-early MAE on the damped notes was 1.267 dB. After key release the error in the first held-relative window was 4.145 dB and grew to 15.818 dB before pedal lift. This points to excessive partial contact loss after release. On the model, CC64=96 and 127 had identical levels in all measured windows and shifts, even though none of the 189 complete WAV digests matched. Both commands move beyond this pack's clearance of 0.75. The three delayed velocity-96 controls had mean absolute errors of 9.608 dB at 64 and 0.069 dB at 96 before pedal lift. Undamped variation and the absence of measured displacement limit any inference about the action.
+
+Extract [the secondary archive](pedal-depth.zip) beside the timing files. Run `python depth.py reference-disklavier-timing.json model.json generated-control.mlpiano fresh-depth.json` there. The report retains individual results, timing flags, extremes, and shifts. The archived calculation uses frozen inputs and does not authorize a parameter change.
+
+### Quadratic damper contact trial
+
+The [registered calibration check](https://github.com/winter-loo/moonlight-piano/issues/13#issuecomment-7661848894) used the V2 pack at d32e98c for both arms. The [archive](overlap-trial.zip) contains the one-line change, exact pack, trial plan, replay, unrounded results and scoring code. The renderer applied an extra factor of overlap to the loss rate on dampers with explicit clearance. No source change from this trial ships in the engine.
+
+With a delayed pedal command, compare CC64=64 with 127 after subtracting the held level at each depth. The table gives mean absolute error in dB for all seven damped key and velocity pairs. No selected recording had an attack flag. The two undamped pairs remain separate in the results.
+
+| Window | Shift (ms) | Control | Trial | Worse pairs / 7 |
+| --- | ---: | ---: | ---: | ---: |
+| After key release | −25 | 4.528 | 7.343 | 5 |
+| After key release | 0 | 4.444 | 7.545 | 5 |
+| After key release | +25 | 4.241 | 7.548 | 5 |
+| Before pedal lift | −25 | 13.655 | 6.578 | 2 |
+| Before pedal lift | 0 | 14.497 | 6.075 | 2 |
+| Before pedal lift | +25 | 15.390 | 5.676 | 1 |
+
+The late window improved at all placements. The early window worsened at all three. Across arms, 21 of 27 pre-pedal prefixes differed, all 27 pre-release prefixes differed, and none of the 18 complete CC64=96 or 127 stereo streams matched. These 66 guard failures overlap. Together with the three early errors they reject this trial. Within each arm all nine pre-pedal prefixes agreed across the three future depths. The loss law runs whenever a damper moves through the contact region, including the initial key opening and movement of other dampers on the coupled board. Equal rates at the endpoints cannot ensure equal sound in transit.
+
+Extract this archive beside `reference-disklavier-timing.json` from [the recorded timing analysis at a1aade4](https://github.com/winter-loo/moonlight-piano/blob/a1aade4/docs/audio/evidence/disklavier-timing.zip). Run `python score_overlap.py reference-disklavier-timing.json trial.json rescored.json` with a fresh output name. Exit 1 after writing 54 contrasts and 69 failed checks is expected. The archive SHA-256 is `914071172c5dc7b65dec109f55c4e8904a8d26a1750e2efa508b26092f254fea`.
+
+For a fresh replay, use a clean copy of d32e98c. Run `cargo build --offline --release -p moonlight-offline --bin moonlight-render`, save the executable as `control`, apply `overlap.patch` with Git, rebuild and save as `candidate` (both with the .exe extension on Windows). Place both beside the scripts in a new directory with the patch and pack, leaving archived JSON files separate. Put the a1aade4 analysis tools on `PYTHONPATH`, install their Python dependencies, and run `python overlap_replay.py` followed by the scorer above. The output pins the new executable hashes. The timing shifts share one recording and cannot establish perceptual equivalence.
