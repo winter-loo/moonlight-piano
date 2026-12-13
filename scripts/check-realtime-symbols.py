@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 def check(defined, undefined):
-    for renderer in ('RealtimeState', 'KeyboardState'):
+    for renderer in ('RealtimeState', 'KeyboardState', 'UnisonKeyboard'):
         retained = any(
             len(fields := line.split()) >= 3 and fields[1] == 'T'
             and renderer in line and 'process_block' in line

@@ -3,7 +3,13 @@
 set -eu
 mkdir -p work/realtime
 # Compile the actual production render closure, not a parallel test renderer.
-printf '#![no_std]\n#[path="../../crates/moonlight-dsp/src/realtime.rs"] pub mod realtime;\n' > work/realtime/audit.rs
+cat > work/realtime/audit.rs <<'RUST'
+#![no_std]
+extern crate self as moonlight_physics;
+#[path="../../crates/moonlight-physics/src/unison/state.rs"] pub mod unison;
+#[path="../../crates/moonlight-dsp/src/realtime.rs"] pub mod realtime;
+#[path="../../crates/moonlight-dsp/src/unison.rs"] pub mod unison_keyboard;
+RUST
 rustc --edition=2021 --crate-type lib --emit=obj -C opt-level=3 -C panic=abort \
   -C overflow-checks=no work/realtime/audit.rs -o work/realtime/audit.o
 nm -g work/realtime/audit.o > work/realtime/defined-symbols.txt

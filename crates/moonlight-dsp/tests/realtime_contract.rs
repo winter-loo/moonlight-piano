@@ -197,55 +197,67 @@ fn block_partition_does_not_change_pcm_or_event_timing() {
 
 #[test]
 fn octave_polyphony_controls_and_rejected_batches_are_allocation_free() {
-    let model = include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano");
-    let pack = moonlight_model::parse_rigid_octave(model, 48_000).unwrap();
-    let mut engine = moonlight_dsp::OctaveEngine::new(&pack, 48_000, 17).unwrap();
-    let mut output = [0.0; 128];
-    let mut events = [note(0); 13];
-    for (index, event) in events.iter_mut().enumerate() {
-        event.kind = PianoEventKind::NoteOn {
-            note: 60 + index as u8,
-            velocity: 0.65,
-        };
+    for (model, strings, modes) in [
+        (
+            include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano"),
+            13,
+            104,
+        ),
+        (
+            include_str!("../../../fixtures/physical-octave/unison-octave.mlpiano"),
+            33,
+            528,
+        ),
+    ] {
+        let pack = moonlight_model::parse_rigid_octave(model, 48_000).unwrap();
+        let mut engine = moonlight_dsp::OctaveEngine::new(&pack, 48_000, 17).unwrap();
+        let mut output = [0.0; 128];
+        let mut events = [note(0); 13];
+        for (index, event) in events.iter_mut().enumerate() {
+            event.kind = PianoEventKind::NoteOn {
+                note: 60 + index as u8,
+                velocity: 0.65,
+            };
+        }
+        let controls = [
+            PianoEvent {
+                frame: 128,
+                kind: PianoEventKind::Sustain { position: 0.4 },
+            },
+            PianoEvent {
+                frame: 140,
+                kind: PianoEventKind::NoteOff {
+                    note: 72,
+                    release_velocity: 0.8,
+                },
+            },
+        ];
+        let invalid = [
+            PianoEvent {
+                frame: 256,
+                kind: PianoEventKind::Reset,
+            },
+            PianoEvent {
+                frame: 257,
+                kind: PianoEventKind::NoteOn {
+                    note: 59,
+                    velocity: 0.5,
+                },
+            },
+        ];
+        let watch = Watch::start();
+        let play = engine.process_block(0, &events, &mut output);
+        let pedal = engine.process_block(128, &controls, &mut output);
+        let reject = engine.process_block(256, &invalid, &mut output);
+        let held = engine.state_counts();
+        let zero = output.iter().all(|x| *x == 0.0);
+        let reset = engine.process_block(256, &invalid[..1], &mut output);
+        let counts = watch.finish();
+        assert!(play.is_ok() && pedal.is_ok() && reject.is_err() && reset.is_ok());
+        assert!(zero && output.iter().all(|x| *x == 0.0));
+        assert_eq!(held.active_strings, strings);
+        assert_eq!(held.configured_modes, modes);
+        assert_eq!(engine.state_counts().active_strings, 0);
+        assert_eq!(counts, (0, 0));
     }
-    let controls = [
-        PianoEvent {
-            frame: 128,
-            kind: PianoEventKind::Sustain { position: 0.4 },
-        },
-        PianoEvent {
-            frame: 140,
-            kind: PianoEventKind::NoteOff {
-                note: 72,
-                release_velocity: 0.8,
-            },
-        },
-    ];
-    let invalid = [
-        PianoEvent {
-            frame: 256,
-            kind: PianoEventKind::Reset,
-        },
-        PianoEvent {
-            frame: 257,
-            kind: PianoEventKind::NoteOn {
-                note: 59,
-                velocity: 0.5,
-            },
-        },
-    ];
-    let watch = Watch::start();
-    let play = engine.process_block(0, &events, &mut output);
-    let pedal = engine.process_block(128, &controls, &mut output);
-    let reject = engine.process_block(256, &invalid, &mut output);
-    let held = engine.state_counts();
-    let zero = output.iter().all(|x| *x == 0.0);
-    let reset = engine.process_block(256, &invalid[..1], &mut output);
-    let counts = watch.finish();
-    assert!(play.is_ok() && pedal.is_ok() && reject.is_err() && reset.is_ok());
-    assert!(zero && output.iter().all(|x| *x == 0.0));
-    assert_eq!(held.active_strings, 13);
-    assert_eq!(held.configured_modes, 13 * 8);
-    assert_eq!(engine.state_counts().active_strings, 0);
-    assert_eq!(counts, (0, 0));
 }

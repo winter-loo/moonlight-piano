@@ -1,0 +1,1429 @@
+{
+  "modelSha256": "6cf72a9e9b633c8496c0d78bd4307de6ac5584f43a7e030a7e6d274dc1d4cef8",
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "ffmpeg": "ffmpeg version 8.1.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+  "rates": {
+    "44100": {
+      "zero": {
+        "width": 0.0,
+        "integratedLufs": -45.56,
+        "held": {
+          "troughTimesSeconds": [],
+          "adjacentTroughRatesHz": [],
+          "windows": {
+            "early": {
+              "windowSeconds": [
+                0.25,
+                1.75
+              ],
+              "envelopeSlopeDbPerSecond": -15.071071493997145,
+              "phaseSlopeHzRelativeTo440": 0.08574996751216031
+            },
+            "late": null
+          }
+        },
+        "repeated": {
+          "troughTimesSeconds": [
+            2.04
+          ],
+          "adjacentTroughRatesHz": [],
+          "windows": {
+            "early": {
+              "windowSeconds": [
+                0.25,
+                1.75
+              ],
+              "envelopeSlopeDbPerSecond": -15.071062321994475,
+              "phaseSlopeHzRelativeTo440": 0.08574970410464162
+            },
+            "late": {
+              "windowSeconds": [
+                4,
+                7.5
+              ],
+              "envelopeSlopeDbPerSecond": -15.49827669732739,
+              "phaseSlopeHzRelativeTo440": 0.08520831463486962
+            }
+          }
+        },
+        "restrikeResidualAgainstAdditiveControlRms": 7.477367993854593e-05,
+        "dampedTailRms": 3.5844734917505694e-05,
+        "heldTailRms": 0.00027594093406915657,
+        "retriggerDifferenceRms": 0.01223953604507877,
+        "wavSha256": "74f63fd027af933317e53802b4f1ff2f85a65dc63450a929b491c96a72ada5ed",
+        "labMatchedLufs": -31.98,
+        "fixedGain": 4.960209273959749,
+        "matchedLufs": -31.98,
+        "matchedPeak": 0.16136422992068764
+      },
+      "narrow": {
+        "width": 0.5,
+        "integratedLufs": -45.56,
+        "held": {
+          "troughTimesSeconds": [
+            1.13,
+            2.31
+          ],
+          "adjacentTroughRatesHz": [
+            0.8474576271186441
+          ],
+          "windows": {
+            "early": {
+              "windowSeconds": [
+                0.25,
+                1.75
+              ],
+              "envelopeSlopeDbPerSecond": -20.745657860948526,
+              "phaseSlopeHzRelativeTo440": 0.5682597171263557
+            },
+            "late": null
+          }
+        },
+        "repeated": {
+          "troughTimesSeconds": [
+            1.13,
+            2.03,
+            3.15,
+            4.3
+          ],
+          "adjacentTroughRatesHz": [
+            1.1111111111111112,
+            0.8928571428571428,
+            0.8695652173913044
+          ],
+          "windows": {
+            "early": {
+              "windowSeconds": [
+                0.25,
+                1.75
+              ],
+              "envelopeSlopeDbPerSecond": -20.74567679637473,
+              "phaseSlopeHzRelativeTo440": 0.5682601289878911
+            },
+            "late": {
+              "windowSeconds": [
+                4,
+                7.5
+              ],
+              "envelopeSlopeDbPerSecond": -0.8090647132133093,
+              "phaseSlopeHzRelativeTo440": 0.3543969461539495
+            }
+          }
+        },
+        "restrikeResidualAgainstAdditiveControlRms": 3.077169825651579e-05,
+        "dampedTailRms": 1.8272446764555324e-05,
+        "heldTailRms": 0.00013112128722816765,
+        "retriggerDifferenceRms": 0.012281466420649919,
+        "wavSha256": "8207bde54ba1ebd3c5fda3485d6c24c7bdcef4faa0fca628f491e8adcdf24a1e",
+        "labMatchedLufs": -32.04,
+        "fixedGain": 5.023425895223873,
+        "matchedLufs": -32.04,
+        "matchedPeak": 0.16342077649867703
+      },
+      "normal": {
+        "width": 1.0,
+        "integratedLufs": -49.66,
+        "held": {
+          "troughTimesSeconds": [
+            0.65,
+            1.25,
+            2.45,
+            3.04
+          ],
+          "adjacentTroughRatesHz": [
+            1.6666666666666667,
+            0.8333333333333334,
+            1.6949152542372883
+          ],
+          "windows": {
+            "early": {
+              "windowSeconds": [
+                0.25,
+                1.75
+              ],
+              "envelopeSlopeDbPerSecond": -8.894918573791463,
+              "phaseSlopeHzRelativeTo440": 0.13704297208411165
+            },
+            "late": null
+          }
+        },
+        "repeated": {
+          "troughTimesSeconds": [
+            0.65,
+            1.25,
+            2.07,
+            2.65,
+            3.24,
+            4.45,
+            5.03
+          ],
+          "adjacentTroughRatesHz": [
+            1.6666666666666667,
+            1.2195121951219512,
+            1.7241379310344829,
+            1.6949152542372883,
+            0.8264462809917356,
+            1.7241379310344829
+          ],
+          "windows": {
+            "early": {
+              "windowSeconds": [
+                0.25,
+                1.75
+              ],
+              "envelopeSlopeDbPerSecond": -8.894914830460955,
+              "phaseSlopeHzRelativeTo440": 0.1370428292842779
+            },
+            "late": {
+              "windowSeconds": [
+                4,
+                7.5
+              ],
+              "envelopeSlopeDbPerSecond": -8.525078775141813,
+              "phaseSlopeHzRelativeTo440": 0.8153423594128296
+            }
+          }
+        },
+        "restrikeResidualAgainstAdditiveControlRms": 0.00010217579830251635,
+        "dampedTailRms": 5.6682333187178636e-05,
+        "heldTailRms": 0.0003192618865008993,
+        "retriggerDifferenceRms": 0.011939764110611383,
+        "wavSha256": "d1fda12355ec7405331f8d902eaf536208d7067e151d1309416b8da74753699d",
+        "labMatchedLufs": -32.03,
+        "fixedGain": 8.521185113792297,
+        "matchedLufs": -32.03,
+        "matchedPeak": 0.2772089639679745
+      },
+      "wide": {
+        "width": 2.0,
+        "integratedLufs": -49.49,
+        "held": {
+          "troughTimesSeconds": [
+            0.39,
+            0.68,
+            1.28,
+            1.58,
+            2.18,
+            2.47
+          ],
+          "adjacentTroughRatesHz": [
+            3.4482758620689657,
+            1.6666666666666667,
+            3.3333333333333335,
+            1.6666666666666667,
+            3.4482758620689657
+          ],
+          "windows": {
+            "early": {
+              "windowSeconds": [
+                0.25,
+                1.75
+              ],
+              "envelopeSlopeDbPerSecond": -9.766176962654654,
+              "phaseSlopeHzRelativeTo440": 0.10844853526976195
+            },
+            "late": null
+          }
+        },
+        "repeated": {
+          "troughTimesSeconds": [
+            0.39,
+            0.68,
+            1.28,
+            1.58,
+            2.07,
+            2.39,
+            2.68,
+            3.28,
+            3.57,
+            4.18,
+            4.47
+          ],
+          "adjacentTroughRatesHz": [
+            3.4482758620689657,
+            1.6666666666666667,
+            3.3333333333333335,
+            2.0408163265306123,
+            3.125,
+            3.4482758620689657,
+            1.6666666666666667,
+            3.4482758620689657,
+            1.639344262295082,
+            3.4482758620689657
+          ],
+          "windows": {
+            "early": {
+              "windowSeconds": [
+                0.25,
+                1.75
+              ],
+              "envelopeSlopeDbPerSecond": -9.766178261014927,
+              "phaseSlopeHzRelativeTo440": 0.10844848109449799
+            },
+            "late": {
+              "windowSeconds": [
+                4,
+                7.5
+              ],
+              "envelopeSlopeDbPerSecond": -2.36407268750174,
+              "phaseSlopeHzRelativeTo440": 1.283632577292535
+            }
+          }
+        },
+        "restrikeResidualAgainstAdditiveControlRms": 2.473140524018425e-05,
+        "dampedTailRms": 2.1423673490490124e-05,
+        "heldTailRms": 0.00018375518854681807,
+        "retriggerDifferenceRms": 0.011401952607371368,
+        "wavSha256": "387134f091fb7a8bef523fc1f5e5d012d3f2d0ca7e9ad1afe75cee5eea75c370",
+        "labMatchedLufs": -31.98,
+        "fixedGain": 9.067759645839045,
+        "matchedLufs": -31.98,
+        "matchedPeak": 0.2947132575323054
+      }
+    },
+    "48000": {
+      "zero": {
+        "width": 0.0,
+        "integratedLufs": -45.56,
+        "held": {
+          "troughTimesSeconds": [],
+          "adjacentTroughRatesHz": [],
+          "windows": {
+            "early": {
+              "windowSeconds": [
+                0.25,
+                1.75
+              ],
+              "envelopeSlopeDbPerSecond": -15.07147563216338,
+              "phaseSlopeHzRelativeTo440": 0.08574426175369543
+            },
+            "late": null
+          }
+        },
+        "repeated": {
+          "troughTimesSeconds": [
+            2.04
+          ],
+          "adjacentTroughRatesHz": [],
+          "windows": {
+            "early": {
+              "windowSeconds": [
+                0.25,
+                1.75
+              ],
+              "envelopeSlopeDbPerSecond": -15.071466455690134,
+              "phaseSlopeHzRelativeTo440": 0.08574399864749321
+            },
+            "late": {
+              "windowSeconds": [
+                4,
+                7.5
+              ],
+              "envelopeSlopeDbPerSecond": -15.48743715576464,
+              "phaseSlopeHzRelativeTo440": 0.08512399457605123
+            }
+          }
+        },
+        "restrikeResidualAgainstAdditiveControlRms": 7.48643449861514e-05,
+        "dampedTailRms": 3.582657670390445e-05,
+        "heldTailRms": 0.00027594160532138544,
+        "retriggerDifferenceRms": 0.012238912028840742,
+        "wavSha256": "dacf1d89271a48f778ebab3fd56d90575988e27f4ec4838b469a2aa172c021f2",
+        "labMatchedLufs": -31.98,
+        "fixedGain": 4.960209273959749,
+        "matchedLufs": -31.98,
+        "matchedPeak": 0.16121285634665322
+      },
+      "narrow": {
+        "width": 0.5,
+        "integratedLufs": -45.56,
+        "held": {
+          "troughTimesSeconds": [
+            1.13,
+            2.31
+          ],
+          "adjacentTroughRatesHz": [
+            0.8474576271186441
+          ],
+          "windows": {
+            "early": {
+              "windowSeconds": [
+                0.25,
+                1.75
+              ],
+              "envelopeSlopeDbPerSecond": -20.74731955457747,
+              "phaseSlopeHzRelativeTo440": 0.5682537408120559
+            },
+            "late": null
+          }
+        },
+        "repeated": {
+          "troughTimesSeconds": [
+            1.13,
+            2.03,
+            3.15,
+            4.31
+          ],
+          "adjacentTroughRatesHz": [
+            1.1111111111111112,
+            0.8928571428571428,
+            0.8620689655172414
+          ],
+          "windows": {
+            "early": {
+              "windowSeconds": [
+                0.25,
+                1.75
+              ],
+              "envelopeSlopeDbPerSecond": -20.74733844874435,
+              "phaseSlopeHzRelativeTo440": 0.5682541528110705
+            },
+            "late": {
+              "windowSeconds": [
+                4,
+                7.5
+              ],
+              "envelopeSlopeDbPerSecond": -0.8041538129488597,
+              "phaseSlopeHzRelativeTo440": 0.3543420232965863
+            }
+          }
+        },
+        "restrikeResidualAgainstAdditiveControlRms": 3.055728871840901e-05,
+        "dampedTailRms": 1.8319375064546714e-05,
+        "heldTailRms": 0.0001311077406913004,
+        "retriggerDifferenceRms": 0.012280785779885952,
+        "wavSha256": "fd6b55c7ebd678c3d89e1c29c8214fb29964cae46de56479a53106b4ecde20a9",
+        "labMatchedLufs": -32.04,
+        "fixedGain": 5.023425895223873,
+        "matchedLufs": -32.04,
+        "matchedPeak": 0.16326747370646438
+      },
+      "normal": {
+        "width": 1.0,
+        "integratedLufs": -49.66,
+        "held": {
+          "troughTimesSeconds": [
+            0.65,
+            1.25,
+            2.45,
+            3.04
+          ],
+          "adjacentTroughRatesHz": [
+            1.6666666666666667,
+            0.8333333333333334,
+            1.6949152542372883
+          ],
+          "windows": {
+            "early": {
+              "windowSeconds": [
+                0.25,
+                1.75
+              ],
+              "envelopeSlopeDbPerSecond": -8.895707278981629,
+              "phaseSlopeHzRelativeTo440": 0.13702035941816626
+            },
+            "late": null
+          }
+        },
+        "repeated": {
+          "troughTimesSeconds": [
+            0.65,
+            1.25,
+            2.07,
+            2.65,
+            3.24,
+            4.45,
+            5.03
+          ],
+          "adjacentTroughRatesHz": [
+            1.6666666666666667,
+            1.2195121951219512,
+            1.7241379310344829,
+            1.6949152542372883,
+            0.8264462809917356,
+            1.7241379310344829
+          ],
+          "windows": {
+            "early": {
+              "windowSeconds": [
+                0.25,
+                1.75
+              ],
+              "envelopeSlopeDbPerSecond": -8.895703532053956,
+              "phaseSlopeHzRelativeTo440": 0.1370202163921764
+            },
+            "late": {
+              "windowSeconds": [
+                4,
+                7.5
+              ],
+              "envelopeSlopeDbPerSecond": -8.522364792914997,
+              "phaseSlopeHzRelativeTo440": 0.8152843472171107
+            }
+          }
+        },
+        "restrikeResidualAgainstAdditiveControlRms": 0.0001024857545218589,
+        "dampedTailRms": 5.6595961913278925e-05,
+        "heldTailRms": 0.00031919735018268636,
+        "retriggerDifferenceRms": 0.01193966537016053,
+        "wavSha256": "0b6364404525e32c4b5533159fc99a862bef95099f11080210e985cc8efc824e",
+        "labMatchedLufs": -32.03,
+        "fixedGain": 8.521185113792297,
+        "matchedLufs": -32.03,
+        "matchedPeak": 0.2769489180355468
+      },
+      "wide": {
+        "width": 2.0,
+        "integratedLufs": -49.49,
+        "held": {
+          "troughTimesSeconds": [
+            0.39,
+            0.68,
+            1.28,
+            1.58,
+            2.18,
+            2.47
+          ],
+          "adjacentTroughRatesHz": [
+            3.4482758620689657,
+            1.6666666666666667,
+            3.3333333333333335,
+            1.6666666666666667,
+            3.4482758620689657
+          ],
+          "windows": {
+            "early": {
+              "windowSeconds": [
+                0.25,
+                1.75
+              ],
+              "envelopeSlopeDbPerSecond": -9.76568393528732,
+              "phaseSlopeHzRelativeTo440": 0.10846177995974197
+            },
+            "late": null
+          }
+        },
+        "repeated": {
+          "troughTimesSeconds": [
+            0.39,
+            0.68,
+            1.28,
+            1.58,
+            2.07,
+            2.39,
+            2.68,
+            3.28,
+            3.57,
+            4.18,
+            4.47
+          ],
+          "adjacentTroughRatesHz": [
+            3.4482758620689657,
+            1.6666666666666667,
+            3.3333333333333335,
+            2.0408163265306123,
+            3.125,
+            3.4482758620689657,
+            1.6666666666666667,
+            3.4482758620689657,
+            1.639344262295082,
+            3.4482758620689657
+          ],
+          "windows": {
+            "early": {
+              "windowSeconds": [
+                0.25,
+                1.75
+              ],
+              "envelopeSlopeDbPerSecond": -9.765685219622425,
+              "phaseSlopeHzRelativeTo440": 0.10846172561532713
+            },
+            "late": {
+              "windowSeconds": [
+                4,
+                7.5
+              ],
+              "envelopeSlopeDbPerSecond": -2.3650225344348863,
+              "phaseSlopeHzRelativeTo440": 1.2835085789091376
+            }
+          }
+        },
+        "restrikeResidualAgainstAdditiveControlRms": 2.450033679707552e-05,
+        "dampedTailRms": 2.1445400355208694e-05,
+        "heldTailRms": 0.00018374824730602347,
+        "retriggerDifferenceRms": 0.011401250206934655,
+        "wavSha256": "f3bb882d39cd350e12986d2f9caf617d8accd990b0cb97077a9f3316e7a1565c",
+        "labMatchedLufs": -31.98,
+        "fixedGain": 9.067759645839045,
+        "matchedLufs": -31.98,
+        "matchedPeak": 0.29443653146889476
+      }
+    }
+  },
+  "registerTransitions": {
+    "44100": {
+      "32": {
+        "keys": [
+          {
+            "note": 60,
+            "rmsDbfs": -57.87651587498,
+            "attackCentroidInFundamentals": 1.074333368237003
+          },
+          {
+            "note": 61,
+            "rmsDbfs": -58.08361370541788,
+            "attackCentroidInFundamentals": 1.074419264851066
+          },
+          {
+            "note": 62,
+            "rmsDbfs": -58.246738482397234,
+            "attackCentroidInFundamentals": 1.0739725746372355
+          },
+          {
+            "note": 63,
+            "rmsDbfs": -58.45530978422581,
+            "attackCentroidInFundamentals": 1.0735572469499663
+          },
+          {
+            "note": 64,
+            "rmsDbfs": -58.69502813815542,
+            "attackCentroidInFundamentals": 1.072961718339531
+          },
+          {
+            "note": 65,
+            "rmsDbfs": -58.91646092872152,
+            "attackCentroidInFundamentals": 1.0728466911842007
+          },
+          {
+            "note": 66,
+            "rmsDbfs": -59.18951255699038,
+            "attackCentroidInFundamentals": 1.0722045551591115
+          },
+          {
+            "note": 67,
+            "rmsDbfs": -59.55336721782187,
+            "attackCentroidInFundamentals": 1.0708542114180828
+          },
+          {
+            "note": 68,
+            "rmsDbfs": -59.91682538424105,
+            "attackCentroidInFundamentals": 1.0695595902639587
+          },
+          {
+            "note": 69,
+            "rmsDbfs": -60.31674175123914,
+            "attackCentroidInFundamentals": 1.0677782255495651
+          },
+          {
+            "note": 70,
+            "rmsDbfs": -60.51281223305358,
+            "attackCentroidInFundamentals": 1.06700576049009
+          },
+          {
+            "note": 71,
+            "rmsDbfs": -60.713985515262976,
+            "attackCentroidInFundamentals": 1.066072141448971
+          },
+          {
+            "note": 72,
+            "rmsDbfs": -60.91836034923602,
+            "attackCentroidInFundamentals": 1.0652877117181756
+          }
+        ],
+        "adjacent": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": -0.20709783043788121,
+            "normalizedCentroidChange": 7.99534079480857e-05
+          },
+          {
+            "fromNote": 61,
+            "toNote": 62,
+            "levelStepDb": -0.1631247769793518,
+            "normalizedCentroidChange": -0.00041575037645324997
+          },
+          {
+            "fromNote": 62,
+            "toNote": 63,
+            "levelStepDb": -0.2085713018285773,
+            "normalizedCentroidChange": -0.000386720943418406
+          },
+          {
+            "fromNote": 63,
+            "toNote": 64,
+            "levelStepDb": -0.23971835392961083,
+            "normalizedCentroidChange": -0.0005547245963150038
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -0.221432790566098,
+            "normalizedCentroidChange": -0.00010720527430219118
+          },
+          {
+            "fromNote": 65,
+            "toNote": 66,
+            "levelStepDb": -0.27305162826885976,
+            "normalizedCentroidChange": -0.0005985347490613524
+          },
+          {
+            "fromNote": 66,
+            "toNote": 67,
+            "levelStepDb": -0.36385466083149254,
+            "normalizedCentroidChange": -0.0012594086963455542
+          },
+          {
+            "fromNote": 67,
+            "toNote": 68,
+            "levelStepDb": -0.3634581664191785,
+            "normalizedCentroidChange": -0.0012089611641995512
+          },
+          {
+            "fromNote": 68,
+            "toNote": 69,
+            "levelStepDb": -0.39991636699809163,
+            "normalizedCentroidChange": -0.0016655123572441033
+          },
+          {
+            "fromNote": 69,
+            "toNote": 70,
+            "levelStepDb": -0.19607048181443787,
+            "normalizedCentroidChange": -0.0007234321144520273
+          },
+          {
+            "fromNote": 70,
+            "toNote": 71,
+            "levelStepDb": -0.20117328220939612,
+            "normalizedCentroidChange": -0.0008749896914241884
+          },
+          {
+            "fromNote": 71,
+            "toNote": 72,
+            "levelStepDb": -0.20437483397304135,
+            "normalizedCentroidChange": -0.000735812990787954
+          }
+        ]
+      },
+      "80": {
+        "keys": [
+          {
+            "note": 60,
+            "rmsDbfs": -43.385974486577716,
+            "attackCentroidInFundamentals": 1.348315383486516
+          },
+          {
+            "note": 61,
+            "rmsDbfs": -43.59818649656675,
+            "attackCentroidInFundamentals": 1.3485044287312595
+          },
+          {
+            "note": 62,
+            "rmsDbfs": -43.808835911669455,
+            "attackCentroidInFundamentals": 1.3462359432361144
+          },
+          {
+            "note": 63,
+            "rmsDbfs": -44.07718911363072,
+            "attackCentroidInFundamentals": 1.3431029397977199
+          },
+          {
+            "note": 64,
+            "rmsDbfs": -44.363401886878755,
+            "attackCentroidInFundamentals": 1.3392368373189711
+          },
+          {
+            "note": 65,
+            "rmsDbfs": -44.580300640514785,
+            "attackCentroidInFundamentals": 1.338781640432328
+          },
+          {
+            "note": 66,
+            "rmsDbfs": -44.88698516782398,
+            "attackCentroidInFundamentals": 1.3338217127172685
+          },
+          {
+            "note": 67,
+            "rmsDbfs": -45.27685407771824,
+            "attackCentroidInFundamentals": 1.326295270632541
+          },
+          {
+            "note": 68,
+            "rmsDbfs": -45.6467129199998,
+            "attackCentroidInFundamentals": 1.3181477749094532
+          },
+          {
+            "note": 69,
+            "rmsDbfs": -46.038068636855144,
+            "attackCentroidInFundamentals": 1.3080317790467957
+          },
+          {
+            "note": 70,
+            "rmsDbfs": -46.22371416347902,
+            "attackCentroidInFundamentals": 1.303149298176577
+          },
+          {
+            "note": 71,
+            "rmsDbfs": -46.41288635725851,
+            "attackCentroidInFundamentals": 1.297833717992767
+          },
+          {
+            "note": 72,
+            "rmsDbfs": -46.60412400006139,
+            "attackCentroidInFundamentals": 1.29207371430349
+          }
+        ],
+        "adjacent": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": -0.212212009989031,
+            "normalizedCentroidChange": 0.00014020847574602868
+          },
+          {
+            "fromNote": 61,
+            "toNote": 62,
+            "levelStepDb": -0.21064941510270785,
+            "normalizedCentroidChange": -0.001682223244368175
+          },
+          {
+            "fromNote": 62,
+            "toNote": 63,
+            "levelStepDb": -0.26835320196126844,
+            "normalizedCentroidChange": -0.0023272320532932156
+          },
+          {
+            "fromNote": 63,
+            "toNote": 64,
+            "levelStepDb": -0.28621277324803174,
+            "normalizedCentroidChange": -0.002878485605378067
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -0.2168987536360305,
+            "normalizedCentroidChange": -0.00033989274634527167
+          },
+          {
+            "fromNote": 65,
+            "toNote": 66,
+            "levelStepDb": -0.30668452730919427,
+            "normalizedCentroidChange": -0.003704807091213125
+          },
+          {
+            "fromNote": 66,
+            "toNote": 67,
+            "levelStepDb": -0.38986890989426115,
+            "normalizedCentroidChange": -0.0056427647060823816
+          },
+          {
+            "fromNote": 67,
+            "toNote": 68,
+            "levelStepDb": -0.36985884228155896,
+            "normalizedCentroidChange": -0.006143048160913711
+          },
+          {
+            "fromNote": 68,
+            "toNote": 69,
+            "levelStepDb": -0.39135571685534387,
+            "normalizedCentroidChange": -0.0076744019564516375
+          },
+          {
+            "fromNote": 69,
+            "toNote": 70,
+            "levelStepDb": -0.18564552662387968,
+            "normalizedCentroidChange": -0.003732692850762831
+          },
+          {
+            "fromNote": 70,
+            "toNote": 71,
+            "levelStepDb": -0.18917219377948413,
+            "normalizedCentroidChange": -0.004079026241465833
+          },
+          {
+            "fromNote": 71,
+            "toNote": 72,
+            "levelStepDb": -0.19123764280288214,
+            "normalizedCentroidChange": -0.0044381677016263055
+          }
+        ]
+      },
+      "120": {
+        "keys": [
+          {
+            "note": 60,
+            "rmsDbfs": -33.142582016143876,
+            "attackCentroidInFundamentals": 1.594334082910542
+          },
+          {
+            "note": 61,
+            "rmsDbfs": -33.35439482473425,
+            "attackCentroidInFundamentals": 1.5928329805299823
+          },
+          {
+            "note": 62,
+            "rmsDbfs": -33.60544851928426,
+            "attackCentroidInFundamentals": 1.587059532497234
+          },
+          {
+            "note": 63,
+            "rmsDbfs": -33.913426523535136,
+            "attackCentroidInFundamentals": 1.5792191253268213
+          },
+          {
+            "note": 64,
+            "rmsDbfs": -34.220590809388455,
+            "attackCentroidInFundamentals": 1.5698506959922522
+          },
+          {
+            "note": 65,
+            "rmsDbfs": -34.42892751242294,
+            "attackCentroidInFundamentals": 1.5669258744843022
+          },
+          {
+            "note": 66,
+            "rmsDbfs": -34.750459998876934,
+            "attackCentroidInFundamentals": 1.5553026054538144
+          },
+          {
+            "note": 67,
+            "rmsDbfs": -35.14895868819061,
+            "attackCentroidInFundamentals": 1.5384134177050843
+          },
+          {
+            "note": 68,
+            "rmsDbfs": -35.51318104604867,
+            "attackCentroidInFundamentals": 1.5202694088859026
+          },
+          {
+            "note": 69,
+            "rmsDbfs": -35.88717974766739,
+            "attackCentroidInFundamentals": 1.4984484856791476
+          },
+          {
+            "note": 70,
+            "rmsDbfs": -36.05618929295842,
+            "attackCentroidInFundamentals": 1.487882186479407
+          },
+          {
+            "note": 71,
+            "rmsDbfs": -36.226875032800606,
+            "attackCentroidInFundamentals": 1.476529296667335
+          },
+          {
+            "note": 72,
+            "rmsDbfs": -36.39868237637704,
+            "attackCentroidInFundamentals": 1.4643679464088373
+          }
+        ],
+        "adjacent": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": -0.21181280859037344,
+            "normalizedCentroidChange": -0.0009415231077661845
+          },
+          {
+            "fromNote": 61,
+            "toNote": 62,
+            "levelStepDb": -0.25105369455000925,
+            "normalizedCentroidChange": -0.0036246411917132404
+          },
+          {
+            "fromNote": 62,
+            "toNote": 63,
+            "levelStepDb": -0.3079780042508773,
+            "normalizedCentroidChange": -0.004940209872326573
+          },
+          {
+            "fromNote": 63,
+            "toNote": 64,
+            "levelStepDb": -0.3071642858533181,
+            "normalizedCentroidChange": -0.005932317551327948
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -0.20833670303448315,
+            "normalizedCentroidChange": -0.0018631208148756073
+          },
+          {
+            "fromNote": 65,
+            "toNote": 66,
+            "levelStepDb": -0.32153248645399657,
+            "normalizedCentroidChange": -0.007417880590116166
+          },
+          {
+            "fromNote": 66,
+            "toNote": 67,
+            "levelStepDb": -0.3984986893136764,
+            "normalizedCentroidChange": -0.010859100788172316
+          },
+          {
+            "fromNote": 67,
+            "toNote": 68,
+            "levelStepDb": -0.36422235785806123,
+            "normalizedCentroidChange": -0.011793974630205706
+          },
+          {
+            "fromNote": 68,
+            "toNote": 69,
+            "levelStepDb": -0.3739987016187172,
+            "normalizedCentroidChange": -0.01435332650858645
+          },
+          {
+            "fromNote": 69,
+            "toNote": 70,
+            "levelStepDb": -0.16900954529103274,
+            "normalizedCentroidChange": -0.007051493128208297
+          },
+          {
+            "fromNote": 70,
+            "toNote": 71,
+            "levelStepDb": -0.1706857398421846,
+            "normalizedCentroidChange": -0.007630234379601641
+          },
+          {
+            "fromNote": 71,
+            "toNote": 72,
+            "levelStepDb": -0.17180734357643246,
+            "normalizedCentroidChange": -0.008236443588316877
+          }
+        ]
+      }
+    },
+    "48000": {
+      "32": {
+        "keys": [
+          {
+            "note": 60,
+            "rmsDbfs": -57.8766529575059,
+            "attackCentroidInFundamentals": 1.0744894767374893
+          },
+          {
+            "note": 61,
+            "rmsDbfs": -58.08345433406687,
+            "attackCentroidInFundamentals": 1.0746952654495163
+          },
+          {
+            "note": 62,
+            "rmsDbfs": -58.246662811669985,
+            "attackCentroidInFundamentals": 1.0742070380690183
+          },
+          {
+            "note": 63,
+            "rmsDbfs": -58.455803964630206,
+            "attackCentroidInFundamentals": 1.0735864132385498
+          },
+          {
+            "note": 64,
+            "rmsDbfs": -58.69522033771324,
+            "attackCentroidInFundamentals": 1.073032445794761
+          },
+          {
+            "note": 65,
+            "rmsDbfs": -58.917113385784674,
+            "attackCentroidInFundamentals": 1.0730674765056145
+          },
+          {
+            "note": 66,
+            "rmsDbfs": -59.19003450567779,
+            "attackCentroidInFundamentals": 1.0722099537921352
+          },
+          {
+            "note": 67,
+            "rmsDbfs": -59.5532736254402,
+            "attackCentroidInFundamentals": 1.0710136468493254
+          },
+          {
+            "note": 68,
+            "rmsDbfs": -59.918299679942415,
+            "attackCentroidInFundamentals": 1.0695947031835946
+          },
+          {
+            "note": 69,
+            "rmsDbfs": -60.31597128169825,
+            "attackCentroidInFundamentals": 1.0679800052823032
+          },
+          {
+            "note": 70,
+            "rmsDbfs": -60.51312991602585,
+            "attackCentroidInFundamentals": 1.0671549625386216
+          },
+          {
+            "note": 71,
+            "rmsDbfs": -60.71457656093741,
+            "attackCentroidInFundamentals": 1.0661371953579148
+          },
+          {
+            "note": 72,
+            "rmsDbfs": -60.9203273557125,
+            "attackCentroidInFundamentals": 1.06523807683658
+          }
+        ],
+        "adjacent": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": -0.20680137656097486,
+            "normalizedCentroidChange": 0.0001915223149990819
+          },
+          {
+            "fromNote": 61,
+            "toNote": 62,
+            "levelStepDb": -0.16320847760311352,
+            "normalizedCentroidChange": -0.0004542937855912532
+          },
+          {
+            "fromNote": 62,
+            "toNote": 63,
+            "levelStepDb": -0.20914115296022118,
+            "normalizedCentroidChange": -0.00057775159580431
+          },
+          {
+            "fromNote": 63,
+            "toNote": 64,
+            "levelStepDb": -0.23941637308303143,
+            "normalizedCentroidChange": -0.0005159970701543726
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -0.22189304807143628,
+            "normalizedCentroidChange": 3.264646003087179e-05
+          },
+          {
+            "fromNote": 65,
+            "toNote": 66,
+            "levelStepDb": -0.2729211198931125,
+            "normalizedCentroidChange": -0.0007991321443007182
+          },
+          {
+            "fromNote": 66,
+            "toNote": 67,
+            "levelStepDb": -0.36323911976241163,
+            "normalizedCentroidChange": -0.0011157394487700811
+          },
+          {
+            "fromNote": 67,
+            "toNote": 68,
+            "levelStepDb": -0.36502605450221637,
+            "normalizedCentroidChange": -0.0013248604907183381
+          },
+          {
+            "fromNote": 68,
+            "toNote": 69,
+            "levelStepDb": -0.3976716017558388,
+            "normalizedCentroidChange": -0.001509635281930044
+          },
+          {
+            "fromNote": 69,
+            "toNote": 70,
+            "levelStepDb": -0.19715863432759306,
+            "normalizedCentroidChange": -0.0007725263952516048
+          },
+          {
+            "fromNote": 70,
+            "toNote": 71,
+            "levelStepDb": -0.20144664491156306,
+            "normalizedCentroidChange": -0.0009537201404055118
+          },
+          {
+            "fromNote": 71,
+            "toNote": 72,
+            "levelStepDb": -0.20575079477509206,
+            "normalizedCentroidChange": -0.0008433422314217953
+          }
+        ]
+      },
+      "80": {
+        "keys": [
+          {
+            "note": 60,
+            "rmsDbfs": -43.3860367507065,
+            "attackCentroidInFundamentals": 1.34836021871744
+          },
+          {
+            "note": 61,
+            "rmsDbfs": -43.5983842012073,
+            "attackCentroidInFundamentals": 1.3485056800628958
+          },
+          {
+            "note": 62,
+            "rmsDbfs": -43.80895115233989,
+            "attackCentroidInFundamentals": 1.346304824304626
+          },
+          {
+            "note": 63,
+            "rmsDbfs": -44.07740700237062,
+            "attackCentroidInFundamentals": 1.3431277624350504
+          },
+          {
+            "note": 64,
+            "rmsDbfs": -44.36340213245043,
+            "attackCentroidInFundamentals": 1.3392400519150653
+          },
+          {
+            "note": 65,
+            "rmsDbfs": -44.5803018905051,
+            "attackCentroidInFundamentals": 1.3387967533499616
+          },
+          {
+            "note": 66,
+            "rmsDbfs": -44.88713018658761,
+            "attackCentroidInFundamentals": 1.3337522733673906
+          },
+          {
+            "note": 67,
+            "rmsDbfs": -45.27703174617859,
+            "attackCentroidInFundamentals": 1.326371979801944
+          },
+          {
+            "note": 68,
+            "rmsDbfs": -45.64689895568817,
+            "attackCentroidInFundamentals": 1.3181680939087783
+          },
+          {
+            "note": 69,
+            "rmsDbfs": -46.03805776484939,
+            "attackCentroidInFundamentals": 1.3080008523536328
+          },
+          {
+            "note": 70,
+            "rmsDbfs": -46.22383017768836,
+            "attackCentroidInFundamentals": 1.3032266949784594
+          },
+          {
+            "note": 71,
+            "rmsDbfs": -46.412981135669426,
+            "attackCentroidInFundamentals": 1.297880887456229
+          },
+          {
+            "note": 72,
+            "rmsDbfs": -46.604481177222475,
+            "attackCentroidInFundamentals": 1.2921560472346207
+          }
+        ],
+        "adjacent": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": -0.2123474505008005,
+            "normalizedCentroidChange": 0.000107880181747122
+          },
+          {
+            "fromNote": 61,
+            "toNote": 62,
+            "levelStepDb": -0.21056695113258428,
+            "normalizedCentroidChange": -0.0016320700689722578
+          },
+          {
+            "fromNote": 62,
+            "toNote": 63,
+            "levelStepDb": -0.26845585003073325,
+            "normalizedCentroidChange": -0.002359838434967121
+          },
+          {
+            "fromNote": 63,
+            "toNote": 64,
+            "levelStepDb": -0.2859951300798116,
+            "normalizedCentroidChange": -0.0028945202598871234
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -0.21689975805466588,
+            "normalizedCentroidChange": -0.0003310075475041474
+          },
+          {
+            "fromNote": 65,
+            "toNote": 66,
+            "levelStepDb": -0.3068282960825144,
+            "normalizedCentroidChange": -0.0037679206869516424
+          },
+          {
+            "fromNote": 66,
+            "toNote": 67,
+            "levelStepDb": -0.3899015595909745,
+            "normalizedCentroidChange": -0.005533481526380557
+          },
+          {
+            "fromNote": 67,
+            "toNote": 68,
+            "levelStepDb": -0.36986720950958585,
+            "normalizedCentroidChange": -0.006185207481833821
+          },
+          {
+            "fromNote": 68,
+            "toNote": 69,
+            "levelStepDb": -0.3911588091612188,
+            "normalizedCentroidChange": -0.007713160106156414
+          },
+          {
+            "fromNote": 69,
+            "toNote": 70,
+            "levelStepDb": -0.18577241283897195,
+            "normalizedCentroidChange": -0.0036499650337250555
+          },
+          {
+            "fromNote": 70,
+            "toNote": 71,
+            "levelStepDb": -0.18915095798106307,
+            "normalizedCentroidChange": -0.004101978222843861
+          },
+          {
+            "fromNote": 71,
+            "toNote": 72,
+            "levelStepDb": -0.19150004155304856,
+            "normalizedCentroidChange": -0.004410913418124718
+          }
+        ]
+      },
+      "120": {
+        "keys": [
+          {
+            "note": 60,
+            "rmsDbfs": -33.142869076377096,
+            "attackCentroidInFundamentals": 1.5943176402307777
+          },
+          {
+            "note": 61,
+            "rmsDbfs": -33.3547012628262,
+            "attackCentroidInFundamentals": 1.592813757095134
+          },
+          {
+            "note": 62,
+            "rmsDbfs": -33.605714791193826,
+            "attackCentroidInFundamentals": 1.5870566914741862
+          },
+          {
+            "note": 63,
+            "rmsDbfs": -33.91372387203602,
+            "attackCentroidInFundamentals": 1.5792096972067846
+          },
+          {
+            "note": 64,
+            "rmsDbfs": -34.220959867122566,
+            "attackCentroidInFundamentals": 1.5698314331446068
+          },
+          {
+            "note": 65,
+            "rmsDbfs": -34.42923756026439,
+            "attackCentroidInFundamentals": 1.566932263052978
+          },
+          {
+            "note": 66,
+            "rmsDbfs": -34.75071994196364,
+            "attackCentroidInFundamentals": 1.5552996820325502
+          },
+          {
+            "note": 67,
+            "rmsDbfs": -35.1492336620563,
+            "attackCentroidInFundamentals": 1.5384521710856154
+          },
+          {
+            "note": 68,
+            "rmsDbfs": -35.51350341796325,
+            "attackCentroidInFundamentals": 1.5202780651371228
+          },
+          {
+            "note": 69,
+            "rmsDbfs": -35.88751882860965,
+            "attackCentroidInFundamentals": 1.4984752738578069
+          },
+          {
+            "note": 70,
+            "rmsDbfs": -36.05656313218634,
+            "attackCentroidInFundamentals": 1.4879330800495352
+          },
+          {
+            "note": 71,
+            "rmsDbfs": -36.227239988041525,
+            "attackCentroidInFundamentals": 1.476566713425233
+          },
+          {
+            "note": 72,
+            "rmsDbfs": -36.39908503624747,
+            "attackCentroidInFundamentals": 1.4644004262562622
+          }
+        ],
+        "adjacent": [
+          {
+            "fromNote": 60,
+            "toNote": 61,
+            "levelStepDb": -0.21183218644910085,
+            "normalizedCentroidChange": -0.0009432769842689925
+          },
+          {
+            "fromNote": 61,
+            "toNote": 62,
+            "levelStepDb": -0.25101352836762914,
+            "normalizedCentroidChange": -0.00361439973462252
+          },
+          {
+            "fromNote": 62,
+            "toNote": 63,
+            "levelStepDb": -0.30800908084219714,
+            "normalizedCentroidChange": -0.004944369227360523
+          },
+          {
+            "fromNote": 63,
+            "toNote": 64,
+            "levelStepDb": -0.3072359950865433,
+            "normalizedCentroidChange": -0.005938580594309628
+          },
+          {
+            "fromNote": 64,
+            "toNote": 65,
+            "levelStepDb": -0.20827769314182376,
+            "normalizedCentroidChange": -0.0018468034404314215
+          },
+          {
+            "fromNote": 65,
+            "toNote": 66,
+            "levelStepDb": -0.3214823816992478,
+            "normalizedCentroidChange": -0.007423793162419923
+          },
+          {
+            "fromNote": 66,
+            "toNote": 67,
+            "levelStepDb": -0.39851372009265873,
+            "normalizedCentroidChange": -0.010832324561989015
+          },
+          {
+            "fromNote": 67,
+            "toNote": 68,
+            "levelStepDb": -0.3642697559069532,
+            "normalizedCentroidChange": -0.01181324079491397
+          },
+          {
+            "fromNote": 68,
+            "toNote": 69,
+            "levelStepDb": -0.3740154106464004,
+            "normalizedCentroidChange": -0.014341318064961639
+          },
+          {
+            "fromNote": 69,
+            "toNote": 70,
+            "levelStepDb": -0.16904430357669042,
+            "normalizedCentroidChange": -0.00703528045620061
+          },
+          {
+            "fromNote": 70,
+            "toNote": 71,
+            "levelStepDb": -0.17067685585518433,
+            "normalizedCentroidChange": -0.007639030798296309
+          },
+          {
+            "fromNote": 71,
+            "toNote": 72,
+            "levelStepDb": -0.17184504820594526,
+            "normalizedCentroidChange": -0.008239578380274004
+          }
+        ]
+      }
+    }
+  }
+}

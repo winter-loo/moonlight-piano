@@ -75,8 +75,26 @@ fn install(engine: Core) -> i32 {
 
 #[no_mangle]
 pub extern "C" fn moonlight_octave_init(rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {
+    init_octave(
+        include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano"),
+        rate,
+        seed_lo,
+        seed_hi,
+    )
+}
+
+#[no_mangle]
+pub extern "C" fn moonlight_unison_init(rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {
+    init_octave(
+        include_str!("../../../fixtures/physical-octave/unison-octave.mlpiano"),
+        rate,
+        seed_lo,
+        seed_hi,
+    )
+}
+
+fn init_octave(text: &str, rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {
     let seed = (u64::from(seed_hi) << 32) | u64::from(seed_lo);
-    let text = include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano");
     let Ok(pack) = parse_rigid_octave(text, rate) else {
         return 1;
     };
@@ -187,6 +205,9 @@ pub extern "C" fn moonlight_process_block(
                 3 => PianoEventKind::Reset,
                 4 => PianoEventKind::Sustain {
                     position: source.value,
+                },
+                5 => PianoEventKind::UnisonWidth {
+                    width: source.value,
                 },
                 _ => return 7,
             };

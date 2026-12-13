@@ -11,6 +11,8 @@ import {
 } from "@/lib/audio/engine-registry";
 import { scheduleMetronome } from "@/lib/audio/scheduler";
 import { createC4VelocitySweep, type C4SweepKind } from "@/lib/audio/c4-velocity-sweep";
+import { PhysicalC4WorkletEngine } from "@/lib/audio/physical-c4-worklet-engine";
+import comparison from "@/lib/audio/unison-comparison.json";
 import { NOW, atSampleFrame, type SoundEngine, type SoundEngineSnapshot } from "@/lib/audio/sound-engine";
 import { PracticeTransport, type TransportSnapshot } from "@/lib/engine/transport";
 import { mariageAmourContent } from "@/lib/music/content/mariage-amour";
@@ -29,8 +31,11 @@ type LogEntry = {
 
 const EMPTY_SNAPSHOT: TransportSnapshot = { state: "idle", beat: -1, audioTime: 0, performanceTime: 0 };
 
+const comparisonGains: Readonly<Record<string, Readonly<Record<string, number>>>> = comparison.gains;
+
 export function EngineLab() {
   const transportRef = useRef<PracticeTransport | null>(null);
+  const comparisonRef = useRef<PhysicalC4WorkletEngine | null>(null);
   const engineRef = useRef<SoundEngine | null>(null);
   const unsubscribeEngineRef = useRef<(() => void) | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -39,17 +44,26 @@ export function EngineLab() {
   const releaseTimersRef = useRef<number[]>([]);
   const frameWindowRef = useRef({ startedAt: 0, lastAt: 0, frames: 0, largestGap: 0 });
   const [selectedEngineId, setSelectedEngineId] = useState<BrowserSoundEngineId>("basic-piano");
+  const isOctave = selectedEngineId === "physical-octave" || selectedEngineId === "physical-unison";
   const [snapshot, setSnapshot] = useState(EMPTY_SNAPSHOT);
   const [engineSnapshot, setEngineSnapshot] = useState<SoundEngineSnapshot | null>(null);
   const [startupError, setStartupError] = useState<string | null>(null);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [frameHealth, setFrameHealth] = useState({ fps: 0, largestGap: 0 });
   const [pedals, setPedals] = useState({ sustain: 0, sostenuto: 0, unaCorda: 0 });
+  const [unisonWidth, setUnisonWidth] = useState(1);
   const [octaveNote, setOctaveNote] = useState(60);
   const [velocity, setVelocity] = useState(0.6);
   const [velocitySweep, setVelocitySweep] = useState<ReturnType<typeof createC4VelocitySweep> | null>(null);
 
+  const cancelComparison = useCallback(() => {
+    const previous = comparisonRef.current;
+    comparisonRef.current = null;
+    if (previous) void previous.dispose();
+  }, []);
+
   const disposeEngine = useCallback(async () => {
+    cancelComparison();
     releaseTimersRef.current.forEach((timer) => window.clearTimeout(timer));
     releaseTimersRef.current = [];
     setVelocitySweep(null);
@@ -63,7 +77,7 @@ export function EngineLab() {
     setEngineSnapshot(null);
 
     if (engine) await engine.dispose();
-  }, []);
+  }, [cancelComparison]);
 
   const activateEngine = useCallback(async (id: BrowserSoundEngineId, context: AudioContext) => {
     await disposeEngine();
@@ -71,6 +85,7 @@ export function EngineLab() {
     engineRef.current = engine;
     unsubscribeEngineRef.current = engine.subscribe(setEngineSnapshot);
     await engine.start();
+    if (engineRef.current === engine) setUnisonWidth(1);
     setEngineSnapshot(engine.snapshot());
     return engine;
   }, [disposeEngine]);
@@ -181,8 +196,47 @@ export function EngineLab() {
     }
   }, [activateEngine, runAnimation, stopLab]);
 
-  const record = useCallback((source: string, eventTimeStamp = performance.now(), notes: number[] = [selectedEngineId === "physical-octave" ? octaveNote : 60], holdMs = 800) => {
+  async function playMatchedUnison() {
+    const context = transportRef.current?.context;
+    if (!context || !engineRef.current?.snapshot().ready) return;
+    const gain = comparisonGains[context.sampleRate]?.[unisonWidth];
+    if (gain === undefined) return;
+    engineRef.current.stopAll();
+    changeUnisonWidth(unisonWidth);
+    const trial = new PhysicalC4WorkletEngine({ context, mode: "unison", outputGain: gain });
+    comparisonRef.current = trial;
+    try {
+      await trial.start();
+      if (comparisonRef.current !== trial) return;
+      const start = trial.clock().currentSampleFrame + 1024;
+      const at = (seconds: number) => atSampleFrame(start + Math.round(seconds * context.sampleRate));
+      trial.dispatch([
+        { type: "parameter", parameterId: "unison-width", value: unisonWidth, time: at(0) },
+        { type: "note-on", note: comparison.note, velocity: comparison.velocity, sourceId: "matched-a4", time: at(comparison.attackSeconds) },
+        { type: "note-off", note: comparison.note, releaseVelocity: 0.5, sourceId: "matched-a4", time: at(comparison.releaseSeconds) },
+      ]);
+      const finish = () => {
+        if (comparisonRef.current !== trial) return;
+        const remaining = start + comparison.durationSeconds * context.sampleRate - trial.clock().currentSampleFrame;
+        if (remaining <= 0) { cancelComparison(); return; }
+        releaseTimersRef.current.push(window.setTimeout(finish, Math.max(100, remaining / context.sampleRate * 1000)));
+      };
+      finish();
+    } catch (error) {
+      if (comparisonRef.current === trial) { cancelComparison(); setStartupError(errorMessage(error)); }
+    }
+  }
+
+  function changeUnisonWidth(width: number) {
+    cancelComparison();
+    if (!engineRef.current?.snapshot().ready) return;
+    engineRef.current.dispatch({ type: "parameter", parameterId: "unison-width", value: width });
+    setUnisonWidth(width);
+  }
+
+  const record = useCallback((source: string, eventTimeStamp = performance.now(), notes: number[] = [isOctave ? octaveNote : 60], holdMs = 800) => {
     const transport = transportRef.current;
+    cancelComparison();
     const engine = engineRef.current;
     if (!transport || !engine || !engine.snapshot().ready) return;
     if (velocitySweep) {
@@ -219,18 +273,18 @@ export function EngineLab() {
       audioTime: at,
       dispatchDelay: Math.max(0, performance.now() - eventTimeStamp),
     }, ...current].slice(0, 12));
-  }, [selectedEngineId, octaveNote, velocity, velocitySweep]);
+  }, [cancelComparison, isOctave, selectedEngineId, octaveNote, velocity, velocitySweep]);
 
   const playVelocitySweep = useCallback((kind: C4SweepKind) => {
     const engine = engineRef.current;
-    if (!engine?.snapshot().ready || (selectedEngineId !== "physical-c4" && selectedEngineId !== "physical-octave")) return;
+    if (!engine?.snapshot().ready || (selectedEngineId !== "physical-c4" && !isOctave)) return;
     releaseTimersRef.current.forEach((timer) => window.clearTimeout(timer));
     releaseTimersRef.current = [];
     engine.stopAll();
-    const sweep = createC4VelocitySweep(engine.clock(), kind, selectedEngineId === "physical-octave" ? octaveNote : 60);
+    const sweep = createC4VelocitySweep(engine.clock(), kind, isOctave ? octaveNote : 60);
     engine.dispatch(sweep.events);
     setVelocitySweep(sweep);
-  }, [selectedEngineId, octaveNote]);
+  }, [isOctave, selectedEngineId, octaveNote]);
 
   const playDamperGesture = (gesture: DamperGesture) => {
     const engine = engineRef.current;
@@ -259,7 +313,7 @@ export function EngineLab() {
     const clock = engine.clock();
     const start = clock.currentSampleFrame + 3 * (engine.snapshot().parameters.blockSize || 128);
     const step = Math.round(clock.sampleRate * 0.24);
-    const notes = selectedEngineId === "physical-octave" ? Array.from({ length: 13 }, (_, i) => 60 + i) : [21, 33, 45, 57, 60, 69, 81, 93, 108];
+    const notes = isOctave ? Array.from({ length: 13 }, (_, i) => 60 + i) : [21, 33, 45, 57, 60, 69, 81, 93, 108];
     engine.dispatch(notes.flatMap((note, index) => {
       const sourceId = `scale-${start}-${index}`;
       const frame = start + step * index;
@@ -268,7 +322,7 @@ export function EngineLab() {
         { type: "note-off" as const, sourceId, note, releaseVelocity: 0.5, time: atSampleFrame(frame + Math.round(step * 0.7)) },
       ];
     }));
-  }, [selectedEngineId]);
+  }, [isOctave, selectedEngineId]);
 
   const setPedal = useCallback((type: "sustain" | "sostenuto" | "una-corda", position: number) => {
     const engine = engineRef.current;
@@ -394,13 +448,13 @@ export function EngineLab() {
             <input aria-label="触键力度" type="range" min="0.001" max="1" step="0.001" value={velocity}
               onChange={(event: React.ChangeEvent<HTMLInputElement>) => setVelocity(Number(event.target.value))} />
           </label>
-          <button type="button" className="lab-tap" disabled={!engineSnapshot?.ready} onPointerDown={(event: React.PointerEvent<HTMLButtonElement>) => record("pointer-c4", event.timeStamp)}>{selectedEngineId === "physical-octave" ? "当前音 · 点击或空格" : "C4 · 点击或空格"}</button>
+          <button type="button" className="lab-tap" disabled={!engineSnapshot?.ready} onPointerDown={(event: React.PointerEvent<HTMLButtonElement>) => record("pointer-c4", event.timeStamp)}>{isOctave ? "当前音 · 点击或空格" : "C4 · 点击或空格"}</button>
           <div className="dialog-actions">
           <button type="button" disabled={selectedEngineId === "physical-c4"} onClick={(event: React.MouseEvent<HTMLButtonElement>) => record("c-major", event.timeStamp, [60, 64, 67])}>C 大三和弦</button>
-            <button type="button" disabled={selectedEngineId === "physical-c4"} onClick={(event: React.MouseEvent<HTMLButtonElement>) => record("wide-chord", event.timeStamp, selectedEngineId === "physical-octave" ? [60, 67, 72] : [48, 60, 67, 72])}>宽音域和弦</button>
-            <button type="button" disabled={selectedEngineId === "physical-c4" || !engineSnapshot?.ready} onClick={playScale}>{selectedEngineId === "physical-octave" ? "C4–C5 半音阶" : "A0–C8 音阶"}</button>
+            <button type="button" disabled={selectedEngineId === "physical-c4"} onClick={(event: React.MouseEvent<HTMLButtonElement>) => record("wide-chord", event.timeStamp, isOctave ? [60, 67, 72] : [48, 60, 67, 72])}>宽音域和弦</button>
+            <button type="button" disabled={selectedEngineId === "physical-c4" || !engineSnapshot?.ready} onClick={playScale}>{isOctave ? "C4–C5 半音阶" : "A0–C8 音阶"}</button>
           </div>
-          {selectedEngineId === "physical-octave" && (
+          {isOctave && (
             <>
               <label>试奏琴键
                 <select value={octaveNote} onChange={(event) => setOctaveNote(Number(event.target.value))}>
@@ -413,6 +467,23 @@ export function EngineLab() {
                 <button type="button" disabled={!engineSnapshot?.ready || sweepRunning} onClick={() => playVelocitySweep("listening")}>当前音 ppp–fff</button>
               </div>
             </>
+          )}
+          {selectedEngineId === "physical-unison" && (
+            <fieldset disabled={!engineSnapshot?.ready}>
+              <legend>同音弦宽度</legend>
+              <label>调谐倍率 {unisonWidth.toFixed(2)}
+                <input type="range" min="0" max="2" step="0.01" value={unisonWidth}
+                  onChange={(event) => changeUnisonWidth(Number(event.target.value))} />
+              </label>
+              <div className="lab-actions">
+                {([["零", 0], ["窄", 0.5], ["标准", 1], ["宽", 2]] as const).map(([label, width]) => (
+                  <button type="button" key={width} aria-pressed={unisonWidth === width} onClick={() => changeUnisonWidth(width)}>{label}</button>
+                ))}
+                <button type="button"
+                  disabled={comparisonGains[engineSnapshot?.clock.sampleRate ?? 0]?.[unisonWidth] === undefined}
+                  onClick={() => void playMatchedUnison()}>等响度试听 A4（9 秒）</button>
+              </div>
+            </fieldset>
           )}
           <ol>
             {logs.length === 0 ? <li className="empty">启动时钟后记录事件</li> : logs.map((entry) => (
@@ -465,17 +536,17 @@ export function EngineLab() {
           </label>
           <label>
             Sostenuto {Math.round(pedals.sostenuto * 100)}%
-            <input type="range" min="0" max="1" step="0.01" disabled={selectedEngineId === "basic-piano" || selectedEngineId === "physical-c4" || selectedEngineId === "physical-octave"} value={pedals.sostenuto} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("sostenuto", Number(event.target.value))} />
+            <input type="range" min="0" max="1" step="0.01" disabled={selectedEngineId === "basic-piano" || selectedEngineId === "physical-c4" || isOctave} value={pedals.sostenuto} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("sostenuto", Number(event.target.value))} />
           </label>
           <label>
             Una corda {Math.round(pedals.unaCorda * 100)}%
-            <input type="range" min="0" max="1" step="0.01" disabled={selectedEngineId === "basic-piano" || selectedEngineId === "physical-c4" || selectedEngineId === "physical-octave"} value={pedals.unaCorda} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("una-corda", Number(event.target.value))} />
+            <input type="range" min="0" max="1" step="0.01" disabled={selectedEngineId === "basic-piano" || selectedEngineId === "physical-c4" || isOctave} value={pedals.unaCorda} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("una-corda", Number(event.target.value))} />
           </label>
           <div className="dialog-actions">
             <button type="button" disabled={!engineSnapshot?.ready} onClick={() => setPedal("sustain", pedals.sustain >= 0.5 ? 0 : 1)}>切换延音</button>
             <button type="button" disabled={!engineSnapshot?.ready} onClick={() => {
               setPedal("sustain", 0);
-              if (selectedEngineId !== "basic-piano" && selectedEngineId !== "physical-c4" && selectedEngineId !== "physical-octave") {
+              if (selectedEngineId !== "basic-piano" && selectedEngineId !== "physical-c4" && !isOctave) {
                 setPedal("sostenuto", 0);
                 setPedal("una-corda", 0);
               }

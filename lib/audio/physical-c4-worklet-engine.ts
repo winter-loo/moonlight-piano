@@ -13,9 +13,10 @@ import {
 type Options = {
   context?: AudioContext;
   ownsContext?: boolean;
-  mode?: "c4" | "basic" | "octave";
+  mode?: "c4" | "basic" | "octave" | "unison";
   wasmUrl?: string;
   workletUrl?: string;
+  outputGain?: number;
 };
 
 type HammerTelemetry = {
@@ -50,7 +51,8 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
 
   private contextValue: AudioContext | null;
   private readonly ownsContext: boolean;
-  private readonly mode: "c4" | "basic" | "octave";
+  private readonly mode: "c4" | "basic" | "octave" | "unison";
+  private readonly outputGain: number;
   private readonly wasmUrl: string;
   private readonly workletUrl: string;
   private sustain = 0;
@@ -70,10 +72,12 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
 
   constructor(options: Options = {}) {
     this.mode = options.mode ?? "c4";
+    this.outputGain = options.outputGain ?? 1;
+    if (!Number.isFinite(this.outputGain) || this.outputGain < 0) throw new RangeError("Invalid output gain.");
     this.wasmUrl = options.wasmUrl ?? "/audio/moonlight_wasm.wasm";
     this.workletUrl = options.workletUrl ?? "/audio/physical-c4-worklet.js";
-    this.id = this.mode === "basic" ? "basic-piano" : this.mode === "octave" ? "physical-octave" : "physical-c4";
-    this.label = this.mode === "basic" ? "Rust 基础全键盘" : this.mode === "octave" ? "Rust 物理八度" : "Rust 物理 C4";
+    this.id = this.mode === "basic" ? "basic-piano" : this.mode === "unison" ? "physical-unison" : this.mode === "octave" ? "physical-octave" : "physical-c4";
+    this.label = this.mode === "basic" ? "Rust 基础全键盘" : this.mode === "unison" ? "Rust 同音弦八度" : this.mode === "octave" ? "Rust 物理八度" : "Rust 物理 C4";
     this.contextValue = options.context ?? null;
     this.ownsContext = options.ownsContext ?? options.context === undefined;
   }
@@ -139,8 +143,10 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       validateSoundEngineEvent(event);
       if (event.type === "note-on" || event.type === "note-off") {
         if (this.mode === "c4" && event.note !== 60) throw new RangeError("The physical tracer currently supports C4 (MIDI 60) only.");
-        if (this.mode === "octave" && (event.note < 60 || event.note > 72)) throw new RangeError("The physical octave supports MIDI 60–72.");
+        if ((this.mode === "octave" || this.mode === "unison") && (event.note < 60 || event.note > 72)) throw new RangeError("The physical octave supports MIDI 60–72.");
         if (this.mode === "basic" && (event.note < 21 || event.note > 108)) throw new RangeError("The basic piano supports MIDI 21–108.");
+      } else if (event.type === "parameter" && event.parameterId === "unison-width") {
+        if (this.mode !== "unison" || event.value < 0 || event.value > 2) throw new RangeError("Unison width requires the unison model and a value from 0 to 2.");
       } else if (event.type === "sostenuto" || event.type === "una-corda") {
         throw new Error(`${event.type} is not yet supported by ${this.label}.`);
       }
@@ -148,19 +154,19 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
 
     for (const event of batch) {
       this.lastEventType = event.type;
+      const immediate = !event.time || event.time.kind === "now";
+      const nominal = Math.round(resolveEventTimeSeconds(event.time, clock) * context.sampleRate);
+      const frame = immediate ? Math.max(nominal, clock.currentSampleFrame + leadFrames) : nominal;
+      if (event.type === "parameter" && event.parameterId === "unison-width") {
+        node.port.postMessage({ type: "event", frame, kind: 5, note: 0, value: event.value });
+        continue;
+      }
       if (event.type === "sustain") {
-        const frame = !event.time || event.time.kind === "now"
-          ? Math.max(Math.round(context.currentTime * context.sampleRate), clock.currentSampleFrame + leadFrames)
-          : Math.round(resolveEventTimeSeconds(event.time, clock) * context.sampleRate);
         node.port.postMessage({ type: "event", frame, kind: 4, note: 0, value: event.position });
         if (this.mode === "basic") this.sustain = event.position >= 0.5 ? 1 : 0;
         continue;
       }
       if (event.type !== "note-on" && event.type !== "note-off") continue;
-      let frame = Math.round(resolveEventTimeSeconds(event.time, clock) * context.sampleRate);
-      if (!event.time || event.time.kind === "now") {
-        frame = Math.max(frame, clock.currentSampleFrame + leadFrames);
-      }
       node.port.postMessage({
         type: "event",
         frame,
@@ -168,7 +174,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
         note: event.note,
         sourceId: event.sourceId,
         value: event.type === "note-on" ? event.velocity : event.releaseVelocity,
-        immediate: !event.time || event.time.kind === "now",
+        immediate,
       });
     }
     this.emit();
@@ -239,7 +245,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       label: this.label,
       state: this.stateValue,
       ready: this.ready,
-      profile: this.mode === "basic" ? "analytic-basic-piano-worklet" : this.mode === "octave" ? "physical-octave-worklet" : "physical-c4-worklet",
+      profile: this.mode === "basic" ? "analytic-basic-piano-worklet" : this.mode === "unison" ? "physical-unison-worklet" : this.mode === "octave" ? "physical-octave-worklet" : "physical-c4-worklet",
       activeVoices: this.activeVoices,
       pedals: { sustain: this.sustain, sostenuto: 0, unaCorda: 0 },
       parameters: {
@@ -351,7 +357,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       master = createdMaster;
       // Lab calibration is intentionally outside the Rust model so A/B loudness can be adjusted
       // without changing the physical state or offline-reference numerics.
-      createdMaster.gain.value = 1.0;
+      createdMaster.gain.value = this.outputGain;
       createdNode.connect(createdMaster).connect(context.destination);
       this.node = createdNode;
       this.master = createdMaster;
