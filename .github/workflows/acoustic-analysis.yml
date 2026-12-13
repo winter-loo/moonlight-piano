@@ -96,7 +96,9 @@ jobs:
           python3 -m tools.acoustics.plath --note c6
           node scripts/acoustic-data-registry.mjs ingest --source qmul-chopin-continuous-pedal
           python3 -m tools.acoustics.qmul_gesture
-      - name: Verify the archived Teldex licence and measure the microphone pairs
+      - name: Verify the pinned Teldex license record and measure the microphone pairs
+        env:
+          MOONLIGHT_TELDEX_RECORD: "1"
         run: |
           node scripts/acoustic-data-registry.mjs ingest --source ishizaka-teldex-microphones
           python3 -m tools.acoustics.teldex

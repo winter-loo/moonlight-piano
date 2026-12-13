@@ -68,9 +68,20 @@ node scripts/acoustic-data-registry.mjs ingest --source qmul-chopin-continuous-p
 node --experimental-strip-types --test tests/unit/acoustic-registry-io.test.mjs
 ```
 
-Run both ingestion commands a second time to exercise local reuse. Clean CI
-runners still have to obtain every source and license. The workflows never
-upload or share raw files.
+Run both ingestion commands a second time to exercise local reuse. The workflows
+never upload or share raw files. Only the Teldex publisher HTML uses historical
+verification in CI. The [pinned record](../../data/acoustic/teldex-license-record.json)
+matches the local original and the license entry in [the earlier CI receipt](https://github.com/winter-loo/moonlight-piano/actions/runs/46984348979/artifacts/15661164369).
+It records the original URL, length, Git blob SHA-1 and SHA-256. The CI steps set
+`MOONLIGHT_TELDEX_RECORD=1` and fail on record, attribution or source mismatch.
+They still verify the photograph and four audio ranges. A null license path and
+the record hash distinguish historical evidence from a new fetch. This cannot
+detect a change to the live publisher page or provide a new legal review.
+
+Run `node scripts/acoustic-data-registry.mjs verify-teldex-record` offline to
+check the binding. For an independent origin check, leave the variable unset
+and ingest into a fresh directory with `--output work/teldex-origin-check`.
+Keep local and CI receipts in separate directories.
 
 Registry ingestion and analysis preparation share a three-attempt limit per asset.
 HTTP 429 permits one retry within that limit. The downloader honors `Retry-After`

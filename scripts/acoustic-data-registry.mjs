@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -329,6 +330,21 @@ export async function ingestAllSources({ outputRoot, fetchImpl = fetch, registry
   return results;
 }
 
+const TELDEX_ID = "ishizaka-teldex-microphones";
+const RECORD_HASH = "2670137df33d75c55b80886c54d6011e831bb2fee10fe61e68adcf8c99c93186";
+
+export async function teldexRecord(source) {
+  const bytes = await readFile(path.join(ROOT, "data/acoustic/teldex-license-record.json"));
+  const record = JSON.parse(bytes);
+  const asset = source.assets.find(item => item.id === "license");
+  if (sha256(bytes) !== RECORD_HASH || source.id !== TELDEX_ID ||
+      record.sourceId !== source.id || record.publisher !== source.origin.canonicalUrl ||
+      !isDeepStrictEqual(record.license, source.license) || !isDeepStrictEqual(record.asset, asset)) {
+    throw new RegistryError("Teldex license evidence changed; review the original", "INTEGRITY_MISMATCH");
+  }
+  return { ...record.verification, localPath: null, evidenceRecordSha256: RECORD_HASH };
+}
+
 async function ingestValidatedSource({ source, outputRoot, fetchImpl }) {
   await mkdir(outputRoot, { recursive: true });
   const outputDirectory = await realpath(outputRoot);
@@ -344,7 +360,13 @@ async function ingestValidatedSource({ source, outputRoot, fetchImpl }) {
   const prior = await receiptHistory(receiptDirectory, source, true);
   const reusable = new Set(prior?.binding ? prior.receipt.assets.map(asset => asset.assetId) : []);
   const receipts = [];
+  const archived = source.id === TELDEX_ID && process.env.MOONLIGHT_TELDEX_RECORD === "1"
+    ? await teldexRecord(source) : null;
   for (const asset of source.assets) {
+    if (archived && asset.id === archived.assetId) {
+      receipts.push(archived);
+      continue;
+    }
     if (asset.expectedBytes > 256 * 1024 * 1024) {
       throw new RegistryError("asset exceeds the 256 MiB ingestion budget", "ASSET_TOO_LARGE");
     }
@@ -657,6 +679,12 @@ export async function buildProvenanceReport({ receiptsDirectory, requireAllRecei
   for (const source of validated.registry.sources) {
     const history = await receiptHistory(receiptsDirectory, source);
     const receipt = history?.receipt;
+    if (receipt && source.id === TELDEX_ID && process.env.MOONLIGHT_TELDEX_RECORD === "1") {
+      const license = receipt.assets.find(a => a.assetId === "license");
+      if (!isDeepStrictEqual(license, await teldexRecord(source))) {
+        throw new RegistryError("Teldex receipt does not match the historical record", "RECEIPT_INVALID");
+      }
+    }
     if (!receipt && requireAllReceipts && source.status !== "blocked") {
       throw new RegistryError(`${source.id}: required ingestion receipt is missing`, "RECEIPT_MISSING");
     }
@@ -672,6 +700,7 @@ export async function buildProvenanceReport({ receiptsDirectory, requireAllRecei
       ...distributionIdentity(source.origin),
       registeredAssets: source.assets.map((asset) => ({ id: asset.id, role: asset.role, integrity: asset.integrity })),
       ingested: Boolean(receipt),
+      licenseRecordSha256: receipt?.assets.find(a => a.assetId === "license")?.evidenceRecordSha256 ?? null,
       assetManifestSha256: history?.binding?.assetManifestSha256 ?? null,
       receiptAssets: receipt?.assets?.map((asset) => ({ assetId: asset.assetId, sha256: asset.sha256, actualBytes: asset.actualBytes })) ?? [],
     });
@@ -708,6 +737,11 @@ function validateReceipt(source, receipt) {
   const byId = new Map(receipt.assets.map((asset) => [asset.assetId, asset]));
   for (const registered of source.assets) {
     const received = byId.get(registered.id);
+    if (received?.evidenceRecordSha256 !== undefined &&
+        (source.id !== TELDEX_ID || registered.id !== "license" || received.localPath !== null ||
+         received.evidenceRecordSha256 !== RECORD_HASH || process.env.MOONLIGHT_TELDEX_RECORD !== "1")) {
+      throw new RegistryError("unexpected historical license receipt", "RECEIPT_INVALID");
+    }
     if (!received
       || received.role !== registered.role
       || received.expectedBytes !== registered.expectedBytes
@@ -749,6 +783,7 @@ export function provenanceReportMarkdown(report) {
       source.distributionItem ? `- Distribution item: ${source.distributionItem}` :
         source.distributionDoi ? `- Distribution DOI: ${source.distributionDoi}` : `- Pinned distribution commit: \`${source.distributionCommit}\``,
       `- Ingestion receipt present: ${source.ingested ? "yes" : "no"}`,
+      ...(source.licenseRecordSha256 ? [`- Historical license verification (no HTML fetched): ${source.licenseRecordSha256}`] : []),
       "",
     );
     for (const asset of source.registeredAssets) lines.push(`  - ${asset.id} (${asset.role}): ${asset.integrity.algorithm}:${asset.integrity.value}`);
@@ -929,6 +964,11 @@ function parseCli(argumentsList) {
 
 async function cli() {
   const { command, options } = parseCli(process.argv.slice(2));
+  if (command === "verify-teldex-record") {
+    const { registry } = await loadAndValidateRegistry();
+    console.log(JSON.stringify(await teldexRecord(registry.sources.find(s => s.id === TELDEX_ID))));
+    return;
+  }
   if (command === "validate") {
     const result = await loadAndValidateRegistry();
     console.log(`validated ${result.registry.sources.length} acoustic source(s)`);

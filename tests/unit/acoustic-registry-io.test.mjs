@@ -6,8 +6,37 @@ import test from "node:test";
 
 import {
   buildProvenanceReport, gitBlobSha1, ingestAllSources, ingestSource,
-  loadAndValidateRegistry, sha256,
+  loadAndValidateRegistry, sha256, teldexRecord,
 } from "../../scripts/acoustic-data-registry.mjs";
+
+test("Teldex archived license is bound to the reviewed source and never fetched in CI", async t => {
+  const { registry } = await loadAndValidateRegistry();
+  const source = registry.sources.find(s => s.id === "ishizaka-teldex-microphones");
+  const license = source.assets.find(a => a.id === "license");
+  const record = await teldexRecord(source);
+  assert.equal(record.localPath, null);
+  assert.equal(record.sha256, license.integrity.sha256);
+  assert.equal(record.gitSha1, license.integrity.value);
+  assert.equal(record.actualBytes, license.expectedBytes);
+  await assert.rejects(teldexRecord({ ...source, license: { ...source.license, attribution: "other" } }), /changed/);
+  const altered = structuredClone(source);
+  altered.assets.find(a => a.id === "license").url += "?changed";
+  await assert.rejects(teldexRecord(altered), /changed/);
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "teldex-check-"));
+  const old = process.env.MOONLIGHT_TELDEX_RECORD;
+  t.after(async () => {
+    if (old === undefined) delete process.env.MOONLIGHT_TELDEX_RECORD;
+    else process.env.MOONLIGHT_TELDEX_RECORD = old;
+    await rm(outputRoot, { recursive: true, force: true });
+  });
+  for (const [mode, first] of [["1", "placement"], ["0", "license"]]) {
+    process.env.MOONLIGHT_TELDEX_RECORD = mode;
+    const calls = [];
+    const fetchImpl = async url => { calls.push(String(url)); throw new Error("stop at first request"); };
+    await assert.rejects(ingestSource({ sourceId: source.id, outputRoot, fetchImpl }), /stop at first request/);
+    assert.deepEqual(calls, [source.assets.find(a => a.id === first).url]);
+  }
+});
 
 async function setup(t, sourceCount = 1) {
   const root = await mkdtemp(path.join(os.tmpdir(), "acoustic-io-test-"));
