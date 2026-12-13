@@ -1,0 +1,72 @@
+[
+  {
+    "massFactor": 1,
+    "portResistance": 0.75,
+    "peak": 0.05499435407574694,
+    "preReleaseRms": 0.014273420109670436,
+    "differentialRms": 4.464038401944566e-06,
+    "earlyTailDifferentialRms": 5.739995383710449e-06,
+    "lateTailDifferentialRms": 0.0,
+    "maxDifferenceInPcm16": 1.000000000000199
+  },
+  {
+    "massFactor": 1,
+    "portResistance": 0.18,
+    "peak": 0.046357615894039736,
+    "preReleaseRms": 0.014226774087992207,
+    "differentialRms": 2.0590572448791226e-06,
+    "earlyTailDifferentialRms": 2.8615341001689107e-06,
+    "lateTailDifferentialRms": 1.941615070895571e-06,
+    "maxDifferenceInPcm16": 1.0000000000000853
+  },
+  {
+    "massFactor": 0.25,
+    "portResistance": 0.75,
+    "peak": 0.09262367625965148,
+    "preReleaseRms": 0.02233881686846388,
+    "differentialRms": 1.0970712622471668e-05,
+    "earlyTailDifferentialRms": 1.2976349169004075e-05,
+    "lateTailDifferentialRms": 4.042365557388465e-06,
+    "maxDifferenceInPcm16": 2.0000000000001705
+  },
+  {
+    "massFactor": 0.25,
+    "portResistance": 0.18,
+    "peak": 0.05838190862758263,
+    "preReleaseRms": 0.020081206107980316,
+    "differentialRms": 3.5246621412039233e-06,
+    "earlyTailDifferentialRms": 5.668561546985292e-06,
+    "lateTailDifferentialRms": 1.521377250646346e-06,
+    "maxDifferenceInPcm16": 1.000000000000199
+  },
+  {
+    "massFactor": 0.1,
+    "portResistance": 1.5,
+    "peak": 0.21585741752372814,
+    "preReleaseRms": 0.035059077044484084,
+    "differentialRms": 7.508570287410988e-05,
+    "earlyTailDifferentialRms": 3.9333670564859015e-05,
+    "lateTailDifferentialRms": 3.0858810063526696e-05,
+    "maxDifferenceInPcm16": 19.00000000000003
+  },
+  {
+    "massFactor": 1,
+    "portResistance": 2.5,
+    "peak": 0.07684560686056092,
+    "preReleaseRms": 0.012182083004145593,
+    "differentialRms": 6.7314618769524115e-06,
+    "earlyTailDifferentialRms": 6.217093047109397e-06,
+    "lateTailDifferentialRms": 0.0,
+    "maxDifferenceInPcm16": 2.000000000000057
+  },
+  {
+    "massFactor": 0.25,
+    "portResistance": 2.5,
+    "peak": 0.15948973052156132,
+    "preReleaseRms": 0.02240041452458703,
+    "differentialRms": 3.9191648877402836e-05,
+    "earlyTailDifferentialRms": 1.9201818355158098e-05,
+    "lateTailDifferentialRms": 1.2477470787866254e-05,
+    "maxDifferenceInPcm16": 11.000000000000028
+  }
+]

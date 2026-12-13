@@ -219,7 +219,9 @@ impl BasicPianoEngine {
             }
             if matches!(
                 event.kind,
-                PianoEventKind::UnisonWidth { .. } | PianoEventKind::BoardCoupling { .. }
+                PianoEventKind::SilentKeyDown { .. }
+                    | PianoEventKind::UnisonWidth { .. }
+                    | PianoEventKind::BoardCoupling { .. }
             ) {
                 output.fill(0.0);
                 return Err(BasicError::UnsupportedControl);
@@ -319,7 +321,9 @@ impl BasicPianoEngine {
 
     fn apply(&mut self, event: PianoEventKind) {
         match event {
-            PianoEventKind::UnisonWidth { .. } | PianoEventKind::BoardCoupling { .. } => {}
+            PianoEventKind::SilentKeyDown { .. }
+            | PianoEventKind::UnisonWidth { .. }
+            | PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),
             PianoEventKind::NoteOff { note, .. } => {
                 if let Some(voice) = self

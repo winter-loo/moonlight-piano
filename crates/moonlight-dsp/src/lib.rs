@@ -463,6 +463,16 @@ impl OctaveEngine {
         result
     }
 
+    /// Observe one physical key at the current block boundary without advancing it.
+    pub fn key_diagnostics(&self, note: u8) -> Option<(f64, HammerDiagnostics)> {
+        let i = usize::from(note.checked_sub(OCTAVE_FIRST)?);
+        let action = match &self.realtime {
+            OctaveState::Rigid(keyboard) => &keyboard.keys.get(i)?.action,
+            OctaveState::Unison(keys) => &keys.get(i)?.action,
+        };
+        Some((action.damper_lift, action.diagnostics))
+    }
+
     pub fn board_mode_energies(&self) -> Option<impl ExactSizeIterator<Item = f64> + '_> {
         Some(self.board.as_ref()?.model.mode_energies_j())
     }

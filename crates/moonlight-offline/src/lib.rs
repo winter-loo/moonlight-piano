@@ -115,6 +115,7 @@ pub fn parse_events(input: &str, total_frames: u64) -> Result<Vec<PianoEvent>, O
                 reason: "invalid event value".to_owned(),
             })?;
         let kind = match fields[1] {
+            "silent_key_down" if value == 0.0 => PianoEventKind::SilentKeyDown { note },
             "note_on" => PianoEventKind::NoteOn {
                 note,
                 velocity: value,

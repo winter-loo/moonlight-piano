@@ -327,7 +327,7 @@ mod tests {
         let text = include_str!("../../../fixtures/physical-octave/board-octave.mlpiano");
         let parsed = parse_rigid_octave(text, 48_000).unwrap();
         let board = parsed.board.unwrap();
-        assert_eq!(board.modes.len(), 9);
+        assert_eq!(board.modes.len(), 10);
         assert_eq!(board.port_resistance.len(), 13);
         for field in [
             "board_mode=",

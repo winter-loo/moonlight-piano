@@ -28,6 +28,8 @@ for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison
           events.push([Math.round(seconds * rate), "unison_width", 0, width]);
         }
         if (pack === "board-octave") {
+          events.push([Math.round(0.01 * rate), "silent_key_down", 72, 0],
+                      [Math.round(0.92 * rate), "note_off", 72, 0.5]);
           for (const [seconds, amount] of [[0.22, 0], [0.56, 1], [2.04, 0.4], [2.052, 0.8]]) {
             events.push([Math.round(seconds * rate), "board_coupling", 0, amount]);
           }
@@ -82,7 +84,7 @@ async function render(module, backend, events, rate, block, native, init) {
       const [frame, type, note, value] = events[cursor++];
       const ptr = eventPtr + 16*count++;
       view.setUint32(ptr, frame-start, true);
-      view.setUint32(ptr+4, {note_on:1, note_off:2, sustain:4, unison_width:5, board_coupling:6}[type], true);
+      view.setUint32(ptr+4, {note_on:1, note_off:2, sustain:4, unison_width:5, board_coupling:6, silent_key_down:7}[type], true);
       view.setUint32(ptr+8, note, true);
       view.setFloat32(ptr+12, value, true);
     }
