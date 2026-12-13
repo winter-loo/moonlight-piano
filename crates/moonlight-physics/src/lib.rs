@@ -105,6 +105,7 @@ mod tests {
     }
 }
 
+pub mod longitudinal;
 pub mod soundboard;
 pub mod unison;
 

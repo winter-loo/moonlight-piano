@@ -80,6 +80,7 @@ jobs:
           python3 -m pip install --only-binary=:all: -r tools/acoustics/requirements.txt
       - name: Rebuild the calibrated 88-key instrument pack
         run: |
+          python3 -m unittest discover -s fixtures/physical-keyboard -p test_string_scale.py -v
           python3 fixtures/physical-keyboard/generate.py
           git diff --exit-code -- fixtures/physical-keyboard/full-keyboard.mlpiano
           mkdir -p work/keyboard-calibrations

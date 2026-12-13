@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+from typing import NamedTuple
 
 
 # A single linear readout trim preserves the balance between strings and board.
@@ -37,26 +38,53 @@ def smooth_ratio(note, low_note, high_note, low_ratio, high_ratio):
     return low_ratio * (high_ratio/low_ratio)**blend
 
 
-def string_scale():
+class StringGeometry(NamedTuple):
+    """Nominal values for one string, before empirical dispersion and tuning corrections."""
+    core_diameter_m: float
+    length_m: float
+    core_area_m2: float
+    linear_mass_kg_per_m: float
+    tension_n: float
+    bending_rigidity_nm2: float
+    string_count: int
+    dispersion: float
+    axial_rigidity_n: float
+    axial_fundamental_hz: float
+
+
+def string_geometry(note: int) -> StringGeometry:
+    if not isinstance(note, int) or not 21 <= note <= 108:
+        raise ValueError("expected an integer MIDI note from 21 to 108")
     lengths = [(21, 1.95), (33, 1.80), (45, 1.50), (57, 1.05),
                (69, 0.65), (81, 0.35), (93, 0.18), (108, 0.065)]
+    count = 1 if note <= 32 else 2 if note <= 51 else 3
+    x = (note-21)/87
+    length = interpolate(note, lengths)
+    # Total core area varies smoothly across a change of string count.
+    core_diameter = 0.00120 * (0.00077/0.00120)**x * math.sqrt((1+2*x)/count)
+    winding = max(0.0, (50-note)/29)**1.8
+    core_area = math.pi * core_diameter**2 / 4
+    linear_mass = 7850.0 * core_area * (1 + 5.7*winding)
+    # The winding contributes mass; only the steel core supplies stiffness.
+    young_modulus_pa = 2e11
+    bending_rigidity = young_modulus_pa * math.pi * core_diameter**4 / 64
+    axial_rigidity = young_modulus_pa * core_area
+    axial_fundamental = math.sqrt(axial_rigidity / linear_mass) / (2 * length)
+    _, pitch = stretch_and_pitch(note)
+    tension = (2*pitch*length)**2 * linear_mass - math.pi**2*bending_rigidity/length**2
+    dispersion = math.pi**2 * bending_rigidity / (tension * length**2)
+    if tension <= 0 or not 0 < dispersion < 0.1:
+        raise ValueError(f"Invalid scale at {note}")
+    return StringGeometry(core_diameter, length, core_area, linear_mass, tension,
+                          bending_rigidity, count, dispersion, axial_rigidity, axial_fundamental)
+
+
+def string_scale():
     scale = {}
     for note in range(21, 109):
-        count = 1 if note <= 32 else 2 if note <= 51 else 3
-        x = (note-21)/87
-        length = interpolate(note, lengths)
-        # Total core area varies smoothly across a change of string count.
-        core_diameter = 0.00120 * (0.00077/0.00120)**x * math.sqrt((1+2*x)/count)
-        winding = max(0.0, (50-note)/29)**1.8
-        core_area = math.pi * core_diameter**2 / 4
-        linear_mass = 7850.0 * core_area * (1 + 5.7*winding)
-        bending_rigidity = 2e11 * math.pi * core_diameter**4 / 64
-        _, pitch = stretch_and_pitch(note)
-        tension = (2*pitch*length)**2 * linear_mass - math.pi**2*bending_rigidity/length**2
-        dispersion = math.pi**2 * bending_rigidity / (tension * length**2)
-        if tension <= 0 or not 0 < dispersion < 0.1:
-            raise ValueError(f"Invalid scale at {note}")
-        scale[note] = count, linear_mass * length / 2, float(f"{dispersion:.12g}")
+        geometry = string_geometry(note)
+        modal_mass = geometry.linear_mass_kg_per_m * geometry.length_m / 2
+        scale[note] = geometry.string_count, modal_mass, float(f"{geometry.dispersion:.12g}")
     return scale
 
 
