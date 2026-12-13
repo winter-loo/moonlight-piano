@@ -140,7 +140,7 @@ fn exercise(reference: &mut RealtimeState, trial: &mut RealtimeState, ordered: b
 
 #[test]
 fn octave_free_frames_preserve_both_loss_orders_and_moving_dampers() {
-    // Extra test partials exercise the full bank without bypassing the Nyquist guard.
+    // Rigid octave V1 permits 16 partials even when the full keyboard has a larger bank.
     let extended = format!("{MODEL}\n{}", "partial=1.8,0.025\n".repeat(8));
     for rate in [8_000, 44_100, 48_000, 96_000, 384_000] {
         let pack = parse_rigid_octave(&extended, rate).unwrap();
@@ -148,7 +148,7 @@ fn octave_free_frames_preserve_both_loss_orders_and_moving_dampers() {
         for (mut a, mut b) in keys().into_iter().zip(keys()) {
             let available = a.mode_count;
             if rate >= 44_100 {
-                assert_eq!(available, MODE_CAPACITY);
+                assert_eq!(available, 16);
             }
             for count in 1..=available {
                 a.mode_count = count;
