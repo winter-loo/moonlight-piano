@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, rm, rmdir, symlink, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -39,18 +39,199 @@ async function setup(t, sourceCount = 1) {
   return { root, bytes, registry, splits, registryOptions, outputRoot: path.join(root, "output") };
 }
 
-test("ingestion is repeatable but does not silently repair tampered cached bytes", async (t) => {
-  const setupData = await setup(t);
-  const options = { ...setupData, fetchImpl: async () => new Response(setupData.bytes) };
-  const first = await ingestAllSources(options);
-  const second = await ingestAllSources(options);
-  assert.deepEqual(first, second);
-  const raw = path.join(setupData.outputRoot, "raw/fixture-0/C4.mp3");
-  const changed = Buffer.from(setupData.bytes);
+async function ingestedFixture(t, { excerpt = false } = {}) {
+  const f = await setup(t);
+  const source = f.registry.sources[0];
+  const audio = source.assets[0];
+  if (excerpt) {
+    audio.byteRange = { start: 5, totalBytes: 100 };
+    await writeFile(f.registryOptions.registryPath, JSON.stringify(f.registry));
+  }
+  const requests = [];
+  const fetchImpl = async (url, init) => {
+    requests.push(url);
+    if (excerpt && url === audio.url) {
+      const end = 5 + audio.expectedBytes - 1;
+      assert.equal(init.headers.Range, `bytes=5-${end}`);
+      return new Response(f.bytes, { status: 206, headers: { "Content-Range": `bytes 5-${end}/100` } });
+    }
+    return new Response(f.bytes);
+  };
+  const options = { ...f, sourceId: source.id, fetchImpl };
+  const [first] = await ingestAllSources(options);
+  assert.deepEqual(requests, source.assets.map(asset => asset.url));
+  requests.length = 0;
+  const raw = asset => path.join(f.outputRoot, "raw", source.id, asset.fileName);
+  return { first, options, source, requests, raw };
+}
+
+test("a complete verified receipt permits offline reuse and downloads only missing assets", async t => {
+  const { first, options, source, requests, raw } = await ingestedFixture(t, { excerpt: true });
+  const receipt = await readFile(first.receiptPath);
+  assert.equal(first.bindingPath, first.receiptPath + ".verified.json");
+  assert.equal(Object.hasOwn(first.receipt, "assetManifestSha256"), false);
+  assert.equal(Object.hasOwn(first.receipt, "receiptSha256"), false);
+  const binding = JSON.parse(await readFile(first.bindingPath, "utf8"));
+  // A JSON property list orders all fixture objects without reordering arrays.
+  const fields = new Set(source.assets.flatMap(asset => [
+    ...Object.keys(asset), ...Object.keys(asset.integrity), ...Object.keys(asset.byteRange ?? {}),
+  ]));
+  const canonical = JSON.stringify(source.assets, [...fields].sort());
+  assert.equal(binding.assetManifestSha256, sha256(Buffer.from(canonical)));
+  assert.equal(binding.receiptSha256, sha256(receipt));
+  assert.deepEqual(await ingestSource(options), first);
+  const audio = source.assets[0];
+  audio.byteRange = { totalBytes: audio.byteRange.totalBytes, start: audio.byteRange.start };
+  source.assets[0] = Object.fromEntries(Object.entries(audio).reverse());
+  await writeFile(options.registryOptions.registryPath, JSON.stringify(options.registry));
+  assert.deepEqual(await ingestAllSources(options), [first]);
+  assert.deepEqual(requests, []);
+
+  const license = source.assets.find(asset => asset.id === source.license.evidenceAssetId);
+  await unlink(raw(license));
+  assert.deepEqual(await ingestSource(options), first);
+  assert.deepEqual(requests, [license.url]);
+  assert.deepEqual(await readFile(raw(license)), options.bytes);
+  assert.deepEqual(await readFile(first.receiptPath), receipt);
+});
+
+test("a prior receipt cannot authenticate a changed URL, range offset or parent size", async t => {
+  const { first, options, source, requests } = await ingestedFixture(t, { excerpt: true });
+  const receipt = await readFile(first.receiptPath);
+  const audio = source.assets[0];
+  for (const asset of [
+    { ...audio, url: audio.url.replace("C4.mp3", "E4.mp3") },
+    { ...audio, byteRange: { ...audio.byteRange, start: 6 } },
+    { ...audio, byteRange: { ...audio.byteRange, totalBytes: 101 } },
+  ]) {
+    source.assets[0] = asset;
+    await writeFile(options.registryOptions.registryPath, JSON.stringify(options.registry));
+    await assert.rejects(ingestSource(options), { code: "RECEIPT_INVALID" });
+    assert.deepEqual(requests, []);
+    assert.deepEqual(await readFile(first.receiptPath), receipt);
+  }
+});
+
+async function legacyFixture(t) {
+  const f = await ingestedFixture(t, { excerpt: true });
+  const receipt = await readFile(f.first.receiptPath);
+  const binding = await readFile(f.first.bindingPath);
+  await unlink(f.first.bindingPath);
+  return { ...f, receipt, binding };
+}
+
+test("legacy receipts recheck every origin once and gain a separate binding without changing bytes", async t => {
+  const { first, options, source, requests, receipt, binding } = await legacyFixture(t);
+  const migrated = await ingestSource(options);
+  assert.deepEqual(requests, source.assets.map(asset => asset.url));
+  assert.deepEqual(migrated, first);
+  assert.deepEqual(await readFile(first.receiptPath), receipt);
+  assert.deepEqual(await readFile(first.bindingPath), binding);
+  requests.length = 0;
+  assert.deepEqual(await ingestAllSources(options), [migrated]);
+  assert.deepEqual(requests, []);
+});
+
+test("removing a legacy range never turns an excerpt response into a verified whole file", async t => {
+  const { first, options, source, requests, receipt, raw } = await legacyFixture(t);
+  const audio = source.assets[0];
+  const range = `bytes 5-${5 + audio.expectedBytes - 1}/100`;
+  delete audio.byteRange;
+  await writeFile(options.registryOptions.registryPath, JSON.stringify(options.registry));
+  for (const response of [
+    { status: 206, headers: { "Content-Range": range } },
+    { status: 206 },
+    { status: 200, headers: { "Content-Range": range } },
+    { status: 201 },
+  ]) {
+    requests.length = 0;
+    const fetchImpl = async (url, init) => {
+      requests.push(url);
+      assert.equal(init.headers.Range, undefined);
+      return new Response(options.bytes, response);
+    };
+    await assert.rejects(ingestSource({ ...options, fetchImpl }), { code: "INTEGRITY_MISMATCH" });
+    assert.deepEqual(requests, [audio.url]);
+    assert.deepEqual(await readFile(raw(audio)), options.bytes);
+    assert.deepEqual(await readFile(first.receiptPath), receipt);
+    await assert.rejects(readFile(first.bindingPath), { code: "ENOENT" });
+  }
+});
+
+test("a binding with a mismatched receipt or asset digest cannot authorize reuse", async t => {
+  const { first, options, requests } = await ingestedFixture(t);
+  const binding = JSON.parse(await readFile(first.bindingPath, "utf8"));
+  for (const field of ["receiptSha256", "assetManifestSha256"]) {
+    const forged = JSON.stringify({ ...binding, [field]: "0".repeat(64) });
+    await writeFile(first.bindingPath, forged);
+    await assert.rejects(ingestSource(options), { code: "RECEIPT_INVALID" });
+    assert.deepEqual(requests, []);
+    assert.equal(await readFile(first.bindingPath, "utf8"), forged);
+  }
+});
+
+test("ingestion rejects same-length corruption and truncation without repairing cached bytes", async t => {
+  const { first, options, source, requests, raw } = await ingestedFixture(t);
+  const file = raw(source.assets[0]);
+  const receipt = await readFile(first.receiptPath);
+  const changed = Buffer.from(options.bytes);
   changed[0] ^= 1;
-  await writeFile(raw, changed);
-  await assert.rejects(() => ingestAllSources(options), /existing ingestion bytes changed/);
-  assert.deepEqual(await readFile(raw), changed);
+  for (const bytes of [changed, changed.subarray(1)]) {
+    await writeFile(file, bytes);
+    await assert.rejects(ingestAllSources(options), { code: "INTEGRITY_MISMATCH" });
+    assert.deepEqual(await readFile(file), bytes);
+    assert.deepEqual(await readFile(first.receiptPath), receipt);
+    assert.deepEqual(requests, []);
+  }
+});
+
+for (const entry of ["asset", "receipt"]) {
+  test(`cached ${entry} must be a regular file`, async t => {
+    const { first, options, source, requests, raw } = await ingestedFixture(t);
+    const file = entry === "asset" ? raw(source.assets[0]) : first.receiptPath;
+    const code = entry === "asset" ? "INTEGRITY_MISMATCH" : "RECEIPT_INVALID";
+    const bytes = await readFile(file);
+    await unlink(file);
+    await mkdir(file);
+    await assert.rejects(ingestSource(options), { code });
+    assert.ok((await lstat(file)).isDirectory());
+    assert.deepEqual(requests, []);
+    await rmdir(file);
+
+    await t.test(`reject a link in place of the ${entry}`, async subtest => {
+      const target = path.join(options.root, "link-target");
+      if (process.platform === "win32") {
+        await mkdir(target);
+        try {
+          await symlink(target, path.join(options.root, "junction-probe"), "junction");
+        } catch (error) {
+          if (error.code !== "EISDIR") throw error;
+          return subtest.skip("Windows temporary volume does not support junctions");
+        }
+        await symlink(target, file, "junction");
+      } else {
+        await writeFile(target, bytes);
+        await symlink(target, file);
+      }
+      await assert.rejects(ingestSource(options), { code });
+      assert.ok((await lstat(file)).isSymbolicLink());
+      assert.deepEqual(requests, []);
+    });
+  });
+}
+
+test("malformed, stale or forged receipts cannot authorize reuse or be silently replaced", async t => {
+  const { first, options, requests, raw, source } = await ingestedFixture(t);
+  const forged = structuredClone(first.receipt);
+  forged.assets[0].sha256 = "0".repeat(64);
+  const stale = { ...first.receipt, attribution: "previous attribution" };
+  for (const text of ["{", JSON.stringify(stale), JSON.stringify(forged)]) {
+    await writeFile(first.receiptPath, text);
+    await assert.rejects(ingestSource(options));
+    assert.equal(await readFile(first.receiptPath, "utf8"), text);
+    assert.deepEqual(requests, []);
+    for (const asset of source.assets) assert.deepEqual(await readFile(raw(asset)), options.bytes);
+  }
 });
 
 test("an expanded source preserves its prior receipt and reports the complete new asset set", async t => {
@@ -80,21 +261,33 @@ test("an expanded source preserves its prior receipt and reports the complete ne
   await assert.rejects(ingestAllSources(options), /existing ingestion/);
 });
 
-test("a registered excerpt requires the exact byte range and parent size", async t => {
+test("without a receipt even matching local bytes require a verified remote range and parent size", async t => {
   const fixture = await setup(t);
-  const asset = fixture.registry.sources[0].assets[0];
+  const source = fixture.registry.sources[0];
+  const asset = source.assets[0];
   asset.byteRange = { start: 5, totalBytes: 100 };
   await writeFile(fixture.registryOptions.registryPath, JSON.stringify(fixture.registry));
+  const directory = path.join(fixture.outputRoot, "raw", source.id);
+  await mkdir(directory, { recursive: true });
+  for (const item of source.assets) await writeFile(path.join(directory, item.fileName), fixture.bytes);
   const end = 5 + fixture.bytes.length - 1;
   for (const range of [null, `bytes 4-${end-1}/100`, `bytes 5-${end}/101`, `bytes 5-${end}/100`]) {
+    const requests = [];
     const fetchImpl = async (url, options) => {
+      requests.push(url);
       if (url !== asset.url) return new Response(fixture.bytes);
       assert.equal(options.headers.Range, `bytes=5-${end}`);
       return new Response(fixture.bytes, range ? { status: 206, headers: { "Content-Range": range } } : {});
     };
     const run = ingestAllSources({ ...fixture, fetchImpl });
-    if (range === `bytes 5-${end}/100`) await run;
-    else await assert.rejects(run, /registered source byte range/);
+    if (range === `bytes 5-${end}/100`) {
+      await run;
+      assert.deepEqual(requests, source.assets.map(item => item.url));
+    } else {
+      await assert.rejects(run, /registered source byte range/);
+      assert.deepEqual(requests, [asset.url]);
+      await assert.rejects(readFile(path.join(fixture.outputRoot, "receipts", `${source.id}.json`)), { code: "ENOENT" });
+    }
   }
 });
 

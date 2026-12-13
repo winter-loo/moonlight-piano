@@ -129,6 +129,13 @@ export function validateRegistryDocument(registry, policy, splits, holdout, clea
       }
       const pinnedUrlError = validatePinnedAssetUrl(asset?.url, source?.origin);
       if (pinnedUrlError) errors.push(`${assetPrefix}: ${pinnedUrlError}`);
+      if (!pinnedUrlError && ZENODO_DEPOSITS.has(source.origin.distributionDoi)) {
+        const bytes = new URL(asset.url).searchParams.get("bytes");
+        const start = asset.byteRange?.start;
+        if (bytes !== null && (start === undefined || bytes !== `${start}-${start + asset.expectedBytes - 1}`)) {
+          errors.push(`${assetPrefix}: URL does not match the registered source byte range`);
+        }
+      }
       if (!Number.isSafeInteger(asset?.expectedBytes) || asset.expectedBytes <= 0) errors.push(`${assetPrefix}: expectedBytes must be positive`);
       if (asset?.byteRange !== undefined) {
         const { start, totalBytes } = asset.byteRange ?? {};
@@ -334,15 +341,20 @@ async function ingestValidatedSource({ source, outputRoot, fetchImpl }) {
     }
   }
 
+  const prior = await receiptHistory(receiptDirectory, source, true);
+  const reusable = new Set(prior?.binding ? prior.receipt.assets.map(asset => asset.assetId) : []);
   const receipts = [];
   for (const asset of source.assets) {
     if (asset.expectedBytes > 256 * 1024 * 1024) {
       throw new RegistryError("asset exceeds the 256 MiB ingestion budget", "ASSET_TOO_LARGE");
     }
-    const buffer = await downloadRegisteredBytes(source.id, asset, fetchImpl);
-    verifyAssetBuffer(source.id, asset, buffer);
     const localPath = confinedPath(rawDirectory, asset.fileName);
-    await writeOrVerifyFile(localPath, buffer);
+    let buffer = reusable.has(asset.id) ? await verifiedLocalAsset(source.id, asset, localPath) : null;
+    if (buffer === null) {
+      buffer = await downloadRegisteredBytes(source.id, asset, fetchImpl);
+      verifyAssetBuffer(source.id, asset, buffer);
+      await writeOrVerifyFile(localPath, buffer);
+    }
     receipts.push({
       assetId: asset.id,
       role: asset.role,
@@ -365,7 +377,75 @@ async function ingestValidatedSource({ source, outputRoot, fetchImpl }) {
     assets: receipts,
   };
   const receiptPath = await storeReceipt(receiptDirectory, source, receipt);
-  return { receipt, receiptPath };
+  // Old checkouts compare receipt bytes exactly. Keep the location binding separate.
+  const bindingPath = receiptPath + ".verified.json";
+  const binding = {
+    schemaVersion: 1, assetManifestSha256: assetManifestSha256(source),
+    receiptSha256: sha256(receiptBytes(receipt)),
+  };
+  await writeOrVerifyFile(bindingPath, receiptBytes(binding));
+  return { receipt, receiptPath, bindingPath };
+}
+
+function receiptBytes(receipt) {
+  return Buffer.from(`${JSON.stringify(receipt, null, 2)}\n`);
+}
+
+function assetManifestSha256(source) {
+  const sorted = JSON.stringify(source.assets, (_, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+      : value);
+  return sha256(Buffer.from(sorted));
+}
+
+async function verifiedLocalAsset(sourceId, asset, file) {
+  let info;
+  try {
+    info = await lstat(file);
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+  if (!info.isFile() || info.isSymbolicLink() || info.size !== asset.expectedBytes || await realpath(file) !== file) {
+    throw new RegistryError("existing ingestion file is unsafe or changed", "INTEGRITY_MISMATCH");
+  }
+  const bytes = await readFile(file);
+  try {
+    verifyAssetBuffer(sourceId, asset, bytes);
+  } catch (error) {
+    throw new RegistryError(`existing ingestion bytes changed: ${error.message}`, "INTEGRITY_MISMATCH");
+  }
+  return bytes;
+}
+
+async function receiptHistory(directory, source, allowOriginalSubset = false) {
+  const expanded = expandedReceiptPath(directory, source);
+  const original = confinedPath(directory, `${source.id}.json`);
+  for (const file of [expanded, original]) {
+    const prior = await optionalReceipt(file);
+    const binding = (await optionalReceipt(file + ".verified.json"))?.value;
+    if (!prior && !binding) continue;
+    const receipt = prior?.value;
+    if (!Array.isArray(receipt?.assets) || !receipt.assets.length || receipt.assets.some(asset => !asset?.assetId)) {
+      throw new RegistryError("existing ingestion receipt is missing or invalid", "RECEIPT_INVALID");
+    }
+    const ids = new Set(receipt.assets.map(asset => asset.assetId));
+    const assets = allowOriginalSubset && file === original
+      ? source.assets.filter(asset => ids.has(asset.id)) : source.assets;
+    const covered = { ...source, assets };
+    try {
+      validateReceipt(covered, receipt);
+    } catch (error) {
+      throw new RegistryError(`existing ingestion receipt is invalid: ${error.message}`, "RECEIPT_INVALID");
+    }
+    if (binding && (binding.schemaVersion !== 1 || binding.receiptSha256 !== sha256(prior.bytes)
+        || binding.assetManifestSha256 !== assetManifestSha256(covered))) {
+      throw new RegistryError(`${source.id}: existing ingestion receipt binding changed`, "RECEIPT_INVALID");
+    }
+    return { receipt, binding };
+  }
+  return null;
 }
 
 function expandedReceiptPath(directory, source) {
@@ -375,7 +455,7 @@ function expandedReceiptPath(directory, source) {
 
 async function storeReceipt(directory, source, receipt) {
   const originalPath = confinedPath(directory, `${source.id}.json`);
-  const bytes = Buffer.from(`${JSON.stringify(receipt, null, 2)}\n`);
+  const bytes = receiptBytes(receipt);
   try {
     await writeOrVerifyFile(originalPath, bytes);
     return originalPath;
@@ -396,12 +476,24 @@ async function storeReceipt(directory, source, receipt) {
 }
 
 async function optionalReceipt(file) {
+  let info;
   try {
-    return await readJson(file);
+    info = await lstat(file);
   } catch (error) {
     if (error?.code !== "ENOENT") throw error;
     return null;
   }
+  if (!info.isFile() || info.isSymbolicLink()) {
+    throw new RegistryError("existing ingestion receipt is unsafe", "RECEIPT_INVALID");
+  }
+  const bytes = await readFile(file);
+  try {
+    const value = JSON.parse(bytes);
+    if (value && typeof value === "object" && !Array.isArray(value)) return { value, bytes };
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+  throw new RegistryError("existing ingestion receipt must be a JSON object", "RECEIPT_INVALID");
 }
 
 const MAX_RATE_LIMIT_WAIT_MS = 120_000;
@@ -451,6 +543,10 @@ export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
     // A failure cancelling the error body must not turn a rate limit into a short timeout retry.
     await response.body?.cancel().catch(() => {});
     throw error;
+  }
+  if (!range && (response.status !== 200 || response.headers.has("content-range"))) {
+    await response.body?.cancel();
+    throw new RegistryError("server did not return a complete registered file", "INTEGRITY_MISMATCH");
   }
   if (range && (response.status !== 206 || response.headers.get("content-range") !==
       `bytes ${range.start}-${end}/${range.totalBytes}`)) {
@@ -559,10 +655,9 @@ export async function buildProvenanceReport({ receiptsDirectory, requireAllRecei
   const validated = await loadAndValidateRegistry(registryOptions);
   const sources = [];
   for (const source of validated.registry.sources) {
-    const receipt = await optionalReceipt(expandedReceiptPath(receiptsDirectory, source)) ??
-      await optionalReceipt(path.join(receiptsDirectory, `${source.id}.json`));
-    if (receipt) validateReceipt(source, receipt);
-    else if (requireAllReceipts && source.status !== "blocked") {
+    const history = await receiptHistory(receiptsDirectory, source);
+    const receipt = history?.receipt;
+    if (!receipt && requireAllReceipts && source.status !== "blocked") {
       throw new RegistryError(`${source.id}: required ingestion receipt is missing`, "RECEIPT_MISSING");
     }
     sources.push({
@@ -577,6 +672,7 @@ export async function buildProvenanceReport({ receiptsDirectory, requireAllRecei
       ...distributionIdentity(source.origin),
       registeredAssets: source.assets.map((asset) => ({ id: asset.id, role: asset.role, integrity: asset.integrity })),
       ingested: Boolean(receipt),
+      assetManifestSha256: history?.binding?.assetManifestSha256 ?? null,
       receiptAssets: receipt?.assets?.map((asset) => ({ assetId: asset.assetId, sha256: asset.sha256, actualBytes: asset.actualBytes })) ?? [],
     });
   }
