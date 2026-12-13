@@ -2,6 +2,8 @@
 import argparse
 import hashlib
 import json
+import os
+import subprocess
 from pathlib import Path
 import platform
 
@@ -49,7 +51,16 @@ def level_comparison(rim, rear):
 
 
 def measure(raw):
-    source, assets, paths = verified_source(raw, SOURCE)
+    record = None
+    if os.environ.get("MOONLIGHT_TELDEX_RECORD") == "1":
+        record = json.loads(subprocess.check_output(
+            ["node", ROOT / "scripts/acoustic-data-registry.mjs", "verify-teldex-record"]))
+        registry = json.loads((ROOT / "data/acoustic/registry.json").read_bytes())
+        entry = next(s for s in registry["sources"] if s["id"] == SOURCE)
+        ids = {a["id"] for a in entry["assets"]} - {"license"}
+        source, assets, paths = verified_source(raw, SOURCE, ids)
+    else:
+        source, assets, paths = verified_source(raw, SOURCE)
     near = np.column_stack([read_stem(paths[key]) for key in ("mic-10", "mic-11")])
     rear = np.column_stack([read_stem(paths[key]) for key in ("mic-05", "mic-06")])
     rows = []
@@ -67,6 +78,7 @@ def measure(raw):
                          edgeSensitivity=trimmed, sameSideWaveformComparisons=channels))
     analysis_files = ("teldex.py", "comparison.py", "analysis.py", "disklavier.py")
     return dict(source=SOURCE, role="calibration", attribution=source["license"]["attribution"],
+                historicalLicenseVerification=record,
                 sourceUrl=source["origin"]["canonicalUrl"],
                 tools=dict(python=platform.python_version(), numpy=np.__version__, scipy=scipy.__version__,
                            soundfile=sf.__version__, libsndfile=sf.__libsndfile_version__),
