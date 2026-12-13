@@ -61,7 +61,7 @@ class StringScaleTests(unittest.TestCase):
 
     def test_default_pack_matches_fixture(self):
         fixture = Path(__file__).with_name("full-keyboard.mlpiano")
-        self.assertEqual(model(), fixture.read_text(encoding="ascii"))
+        self.assertEqual(model().encode("ascii"), fixture.read_bytes())
 
 
 if __name__ == "__main__":

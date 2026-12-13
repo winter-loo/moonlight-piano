@@ -64,3 +64,58 @@ python -m tools.acoustics.bass_folding --probe target/release/examples/bass_axia
 The [earlier keyboard observations](../full-keyboard/README.md) leave the source of measured upper peaks unresolved. [Moore, Neldner & Rokni](https://pubmed.ncbi.nlm.nih.gov/30424657/) discuss contributions from both strings and wood. Assigning a recorded peak by frequency coincidence alone would be ambiguous. [Listening work on resynthesized piano tones](https://pubmed.ncbi.nlm.nih.gov/20815427/) motivates an audibility comparison on our own instrument.
 
 Before choosing an audible model, compare competing transverse and axial explanations on licensed strikes, identify which orders carry support, include realistic hammer and bridge loading with energy accounting, and test neighboring winding and unison boundaries. The playable keyboard still needs pedal, repeat, chord and long-decay comparisons, real-time measurements and human listening. None of the isolated checks establishes equivalence to a reference instrument.
+
+## Nominal-pitch replay and a recorded frequency check
+
+The first archive is frozen at d6d18ce. Its isolated calculation used nominal pitch as the flexible-string frequency. The keyboard instead sets the *first stiff partial* to the supplied frequency. Following the [pitch convention correction](https://github.com/winter-loo/moonlight-piano/issues/14#issuecomment-7663076336), the current probe takes fₙ = n f₁ √((1 + B n²)/(1 + B)). Its nominal setting uses the scale's authored stretch. Actual unloaded offsets are a separate control below. Tests derive the partials independently from tension, length, linear density and bending rigidity.
+
+All 496 nominal runs passed with the same limits. Worst grid errors were 1.5993% at 44.1 kHz and 1.3501% at 48 kHz. All 124 folding checks passed, including byte-for-byte frame-end alignment. Both base and fine velocity hashes matched the independent convergence run. The largest complex folding identity error was below 5.52×10⁻¹⁶.
+
+### What can be distinguished on real strikes
+
+The [screen](https://github.com/winter-loo/moonlight-piano/issues/14#issuecomment-7663007499) uses Beici Liang's [QMUL Disklavier recordings](https://doi.org/10.5281/zenodo.3242149) (2019, CC BY 4.0), at MIDI 24 and 28, velocities 49/80/96, pedal up. Verify the license record, dry AIFF and MIDI against the registry and check eleven archived byte ranges against the master. Replay the exact archived [landmarks](../full-keyboard/felt-transition-scan.zip) and [dispersion measurements](../full-keyboard/recorded-dispersion-surface.zip) with their original hashes. The calibration set has six real strikes. Three detectors and three time shifts per strike give 54 windows with 32 distinct start coordinates.
+
+Sum both channels' squared FFT amplitudes. Use a symmetric Hann at 0.10–1.30 s after each landmark, and a 0.60 s background ending 0.05 s before key-on. Pad the background to the signal grid and use the same mean-square normalization with each window's own energy. For measured adjacent orders 3–4 through 11–12, inspect ±2 signal bins around the two parents and each combination. Exclude overlapping lobes within four bins of another adjacent combination or a measured or extrapolated transverse partial. Require local maxima with ≥20 dB background contrast and ≥10 dB target advantage over bands shifted half a fundamental in both directions. Require every perturbation at two or more velocities for follow-up.
+
+Of 972 line checks, 183 passed. Seven sums qualified for follow-up. No difference did. For the original pair 3–4, the sum was 1.691–2.108 Hz from a transverse competitor and the difference was 0.262–0.488 Hz away. Neither cleared the 3.333 Hz separation rule. An independent SciPy periodogram replay agreed on all 972 decisions and failure flags. Of the seven qualifying sums, six have another measured **non-adjacent** parent sum within ±2 bins. For the last one (11 + 12 on MIDI 28), order 13 was outside the measured set. A 10 + 13 alternative cannot be excluded.
+
+### Model comparison
+
+The [nominal test](https://github.com/winter-loo/moonlight-piano/issues/14#issuecomment-7663053912) used the generated geometry and 0.2 m/s on each order. Its 36 note/pair/rate cases passed the numerical controls. The 1 s velocity spectrum must have a local peak within 2 Hz of the predicted sum. Compare the nearest such peak with the measured peak in every passing recorded window at both rates, within ±1.667 Hz. There were 171 such windows in the seven groups. Pitch-normalized comparisons rescale each model frequency by measured f₁ / model f₁. They cannot change the raw verdict.
+
+| MIDI | Orders | Observed model peak (Hz) | Worst absolute error (Hz) | Raw match |
+| ---: | --- | ---: | ---: | --- |
+| 24 | 5 + 6 | 360 | 0.000 | yes |
+| 24 | 9 + 10 | 623 | 8.667 | no |
+| 24 | 10 + 11 | 689 | 12.667 | no |
+| 28 | 4 + 5 | 371 | 1.000 | yes |
+| 28 | 5 + 6 | 453 | 0.333 | yes |
+| 28 | 6 + 7 | 536 | 1.500 | yes |
+| 28 | 11 + 12 | 951 | 14.000 | no |
+
+Both sample rates yielded the same peak bins. The signals occupy finite-width bins. A zero reported offset means that the peak bins agree.
+
+The [four fixed controls](https://github.com/winter-loo/moonlight-piano/issues/14#issuecomment-7663124018) combine nominal and unloaded pitch with geometric or previously calibrated B. The latter uses the existing interpolation, including an anchor from MIDI 24 at velocity 80. MIDI 28 is interpolated. Transverse stiffness is treated as equivalent. The other physical coefficients and the 0.2 m/s velocity stay fixed.
+
+| First partial | B | Raw peak matches | Normalized peak matches | Worst raw offset |
+| --- | --- | ---: | ---: | ---: |
+| Nominal | Geometry | 4/7 | 1/7 | 14.000 Hz |
+| Unloaded | Geometry | 0/7 | 0/7 | 23.000 Hz |
+| Nominal | Interpolated | 0/7 | 4/7 | 7.833 Hz |
+| Unloaded | Interpolated | 0/7 | 4/7 | 6.667 Hz |
+
+All 144 numerical cases passed. The nominal cell reproduced the first 36 cases exactly. The 24 failed raw comparisons remain failures. Smaller worst offsets alone do not justify switching parameters. The unloaded cases lack their usual bridge load. Even a successful frequency check could not confirm the source of the peak or its level at the microphones.
+
+### Replay on a licensed workspace
+
+[Eight protocol and result files](keyboard-and-recordings.zip) (SHA-256 `5a4df2003dd8150848e780ebad1e27d565b713171850fe24df8e5b97138dab05`). The initial nominal run is at aea5a9c. The matrix JSON includes it again with three controls. The baseline pack hash is `0cd33ef751af44e8f0954131af1089b8a98c2608f001ae266ebe2c6d0b0484e9`. The interpolated pack hash is `7b3f60521d1cf45234ba240f1d2784e7315b1b592877284d61199808c8233451`.
+
+The initial Windows checkout had 525 extra carriage returns (52,017 bytes, SHA-256 `5cb9d3523d7ecf9b9949befc93443e2853e47080e2914ebb3860f825b1697d39`). The byte check stopped the run before measurement. The Git blob and regenerated file both contain 51,492 bytes. The fixture now has explicit LF checkout and a byte-level regression test. No model coefficients changed.
+
+Use the probe build and analysis dependencies above. The raw inputs stay in ignored storage. Skip ingestion if the locally verified source is already present. The final command writes all results and returns 1 for the recorded mismatches. A nonzero result must remain visible.
+
+```sh
+node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling
+python -m tools.acoustics.bass_combinations --output work/bass-axial/recorded.json
+python -m tools.acoustics.bass_pair_check --probe target/release/examples/bass_axial --output work/bass-axial/matrix.json
+```

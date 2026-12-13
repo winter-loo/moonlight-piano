@@ -104,21 +104,85 @@ def compare(params, trials, report):
                 comparisons=comparisons)
 
 
-def measure(exe, raw):
-    report = recorded.measure(raw)
-    scale = runpy.run_path(str(axial.GENERATOR))
+def pack_parameters(scale, anchors):
+    pack = scale["model"](anchors).encode("ascii")
+    if anchors is None and pack != axial.GENERATOR.with_name("full-keyboard.mlpiano").read_bytes():
+        raise ValueError("default pack changed")
+    tuning = None
+    stiffness = {}
+    for line in pack.decode("ascii").splitlines():
+        if line.startswith("unloaded_tuning_cents="):
+            tuning = [float(c) for c in line.split("=")[1].split(",")]
+        elif line.startswith("string="):
+            fields = line.split("=")[1].split(",")
+            stiffness[int(fields[0])] = float(fields[2])
+    if tuning is None or len(tuning) != 88 or set(stiffness) != set(range(21, 109)):
+        raise ValueError("incomplete scale")
+    return sha256(pack).hexdigest(), tuning, stiffness
+
+
+def experiment(exe, scale, report, anchors, unloaded):
+    pack_hash, offsets_cents, fitted = pack_parameters(scale, anchors)
     model = []
     for note in recorded.NOTES:
         for order in recorded.ORDERS:
             params = axial.parameters(scale, note, order)
+            if unloaded:
+                cents = (note-69)*100 + offsets_cents[note-21]
+                params["pitchHz"] = 440 * 2**(cents/1200)
+            if anchors is not None:
+                params["dispersion"] = fitted[note]
+            pitch, b = params["pitchHz"], params["dispersion"]
+            low, high = (n * pitch * math.sqrt((1 + b*n*n)/(1 + b)) for n in (order, order+1))
+            params.update(lowHz=low, highHz=high)
+            params["targetsHz"].update(sum=low+high, difference=high-low)
             trials = [trial(exe, params, rate) for rate in axial.RATES]
             model.append(dict(parameters=params, trials=trials, **compare(params, trials, report)))
-    return dict(schemaVersion=1, experiments=model, speedMps=.2, matchingToleranceHz=2*recorded.BIN,
+    return dict(packSha256=pack_hash, experiments=model, unloaded=unloaded, measuredB=anchors is not None,
                 checksFailed=sum(bool(t["failures"]) for x in model for t in x["trials"]),
-                nonMatchingCandidates=sum(x["rawMatch"] is False for x in model),
+                nonMatchingCandidates=sum(x["rawMatch"] is False for x in model))
+
+
+def measure(exe, raw):
+    report = recorded.measure(raw)
+    scale = runpy.run_path(str(axial.GENERATOR))
+    path = axial.GENERATOR.with_name("disklavier-dispersion.json")
+    calibration = json.loads(path.read_bytes())
+    if calibration["measurementSha256"] != recorded.FIT:
+        raise ValueError("dispersion anchors refer to different recordings")
+    anchors = {int(key): b for key, b in calibration["anchors"].items()}
+    cells = [experiment(exe, scale, report, profile, unloaded)
+             for profile in (None, anchors) for unloaded in (False, True)]
+    return dict(schemaVersion=2, cells=cells, speedMps=.2, matchingToleranceHz=2*recorded.BIN,
+                checksFailed=sum(c["checksFailed"] for c in cells),
+                nonMatchingCandidates=sum(c["nonMatchingCandidates"] for c in cells),
                 recorded=report, probeSha256=sha256(exe.read_bytes()).hexdigest(),
                 sourceSha256={p.name: sha256(p.read_bytes()).hexdigest() for p in
-                              (axial.GENERATOR, Path(__file__), Path(axial.__file__), Path(folding.__file__))})
+                              (path, axial.GENERATOR, Path(__file__), Path(axial.__file__), Path(folding.__file__))})
+
+
+def markdown(result):
+    lines = [recorded.markdown(result["recorded"]), "## Isolated model checks", "",
+             "A match requires every passing recorded window at both rates. "
+             "Pitch normalization and the geometric prediction are separate diagnostics. "
+             "Velocity 80 on MIDI 24 supplied a dispersion anchor. MIDI 28 is interpolated.", "",
+             "| First partial | Dispersion | MIDI | Pair | Raw peak | Normalized peak | Raw prediction | "
+             "Normalized prediction | Worst raw peak error (Hz) |",
+             "| --- | --- | ---: | --- | --- | --- | --- | --- | ---: |"]
+    for cell in result["cells"]:
+        for entry in cell["experiments"]:
+            if not entry["followUp"]:
+                continue
+            p = entry["parameters"]
+            n = p["lowerOrder"]
+            errors = [m["rawHz"] for c in entry["comparisons"] for m in c["modeled"]]
+            worst = f"{max(map(abs, errors)):.3f}" if errors and None not in errors else "unavailable"
+            flags = ["yes" if entry[k] else "no" for k in
+                     ("rawMatch", "normalizedMatch", "predictedMatch", "predictedNormalizedMatch")]
+            lines.append(f"| {'unloaded' if cell['unloaded'] else 'nominal'} | "
+                         f"{'anchors' if cell['measuredB'] else 'geometry'} | {p['note']} | {n}, {n+1} | "
+                         + " | ".join(flags) + f" | {worst} |")
+    return "\n".join(lines) + "\n"
 
 
 if __name__ == "__main__":
@@ -132,7 +196,7 @@ if __name__ == "__main__":
     result = measure(args.probe.resolve(strict=True), args.raw)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes((json.dumps(result, indent=2, allow_nan=False)+"\n").encode())
-    args.output.with_suffix(".md").write_bytes(recorded.markdown(result["recorded"]).encode())
+    args.output.with_suffix(".md").write_bytes(markdown(result).encode())
     print("Numerical cases with failures", result["checksFailed"])
     print("Follow-up groups outside raw tolerance", result["nonMatchingCandidates"])
     raise SystemExit(int(bool(result["checksFailed"] or result["nonMatchingCandidates"])))
