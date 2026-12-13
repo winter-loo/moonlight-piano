@@ -38,7 +38,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       peakCompressionMeters: 0, initialVelocityMps: 0, velocityMps: 0,
       contactSeconds: 0, hammerEnergyJoules: 0, stringEnergyJoules: 0,
       totalEnergyJoules: 0, dissipatedEnergyJoules: 0, inputEnergyJoules: 0,
-      maxEnergyErrorJoules: 0, contactCount: 0, inContact: 0,
+      maxEnergyErrorJoules: 0, contactCount: 0, inContact: 0, damperLift: 0, sustainPosition: 0, endFrame: 0,
     };
     // Reuse the message and its diagnostic object; process() creates no arrays,
     // objects or views. MessagePort performs its own structured clone.
@@ -68,7 +68,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       this.instance = instance;
       this.exports = instance.exports;
       this.memory = instance.exports.memory;
-      if (this.exports.moonlight_engine_abi_version() !== 5) {
+      if (this.exports.moonlight_engine_abi_version() !== 6) {
         this.fail("Incompatible Rust audio ABI. Rebuild with npm run audio:wasm and reload.");
         return;
       }
@@ -230,7 +230,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
     }
 
     this.telemetryCountdown += 1;
-    if (this.telemetryCountdown >= 128) {
+    if (this.telemetryCountdown >= (this.basic ? 128 : 8)) {
       this.telemetryCountdown = 0;
       const message = this.telemetryMessage;
       message.blockSize = frames;
@@ -256,6 +256,9 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       hammer.maxEnergyErrorJoules = this.eventView.getFloat64(this.hammerPtr + 96, true);
       hammer.contactCount = this.eventView.getFloat64(this.hammerPtr + 104, true);
       hammer.inContact = this.eventView.getFloat64(this.hammerPtr + 112, true);
+      hammer.damperLift = this.eventView.getFloat64(this.hammerPtr + 120, true);
+      hammer.sustainPosition = this.eventView.getFloat64(this.hammerPtr + 128, true);
+      hammer.endFrame = blockEnd;
       this.port.postMessage(message);
     }
     return true;

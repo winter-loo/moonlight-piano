@@ -29,18 +29,21 @@ fn paired_contact_matches_every_bit_of_the_serial_bisection() {
                 damping_newton_seconds_per_cubic_meter: damping,
                 ..HammerParameters::default()
             };
-            let state = PianoEngine::new_with_hammer(&model, rate, 17, hammer)
+            let mut state = PianoEngine::new_with_hammer(&model, rate, 17, hammer)
                 .unwrap()
                 .realtime;
-            for before in [-1e-6, -0.0, 0.0, 1e-9, 1e-6, 5e-5, 1e-4, 5e-4, 1e-3, 1e-2] {
-                for speed in -128..=128 {
-                    let free = before + (f64::from(speed) / 16.0) * state.step_seconds;
-                    let expected = serial_force(&state, before, free).to_bits();
-                    let actual = state.solve_contact(before, free).to_bits();
-                    assert_eq!(
+            for lift in [0.0, 0.5, 1.0] {
+                state.set_damper_lift(lift);
+                for before in [-1e-6, -0.0, 0.0, 1e-9, 1e-6, 5e-5, 1e-4, 5e-4, 1e-3, 1e-2] {
+                    for speed in -128..=128 {
+                        let free = before + (f64::from(speed) / 16.0) * state.step_seconds;
+                        let expected = serial_force(&state, before, free).to_bits();
+                        let actual = state.solve_contact(before, free).to_bits();
+                        assert_eq!(
                         actual, expected,
-                        "rate={rate} k={stiffness} c={damping} before={before} free={free}"
+                        "rate={rate} k={stiffness} c={damping} lift={lift} before={before} free={free}"
                     );
+                    }
                 }
             }
         }

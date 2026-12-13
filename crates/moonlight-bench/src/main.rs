@@ -36,6 +36,7 @@ fn percentile(sorted: &[f64], quantile: f64) -> f64 {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut mode = String::from("smoke");
     let mut blocks = 2048_usize;
+    let mut damper_scene = false;
     let mut device = String::from("unidentified-host");
     let mut output_path = None;
     let mut trace_path = None;
@@ -48,6 +49,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let value = args.next().ok_or("each option requires a value")?;
         match key.as_str() {
             "--mode" => mode = value,
+            "--scene" if value == "c4-damper-gestures-v1" => damper_scene = true,
+            "--scene" if value == "c4-restrike-tail-v1" => damper_scene = false,
             "--blocks" => blocks = value.parse()?,
             "--device-id" => device = value,
             "--windows-cycle-trace" => trace_path = Some(PathBuf::from(value)),
@@ -93,21 +96,43 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut checksum = 0_u64;
             for block in 0..WARMUP + blocks {
                 let start = (block * block_size) as u64;
-                // Bounded repeated attack/tail scene; keep real state active.
-                let events = [
-                    PianoEvent {
-                        frame: start,
-                        kind: PianoEventKind::Reset,
+                let reset = PianoEvent {
+                    frame: start,
+                    kind: PianoEventKind::Reset,
+                };
+                let note = PianoEvent {
+                    frame: start,
+                    kind: PianoEventKind::NoteOn {
+                        note: 60,
+                        velocity: 0.4,
                     },
-                    PianoEvent {
-                        frame: start,
-                        kind: PianoEventKind::NoteOn {
-                            note: 60,
-                            velocity: 0.4,
-                        },
+                };
+                let release = PianoEvent {
+                    frame: start,
+                    kind: PianoEventKind::NoteOff {
+                        note: 60,
+                        release_velocity: 0.7,
                     },
-                ];
-                let events = if block % 32 == 0 { &events[..] } else { &[] };
+                };
+                let pedal = |position| PianoEvent {
+                    frame: start,
+                    kind: PianoEventKind::Sustain { position },
+                };
+                let events: &[PianoEvent] = if damper_scene {
+                    match block % 32 {
+                        0 => std::slice::from_ref(&note),
+                        5 => std::slice::from_ref(&release),
+                        7 => &[pedal(0.55)],
+                        10 => &[pedal(1.0)],
+                        15 => std::slice::from_ref(&note),
+                        21 => &[release, pedal(0.0)],
+                        _ => &[],
+                    }
+                } else if block % 32 == 0 {
+                    &[reset, note]
+                } else {
+                    &[]
+                };
                 let before_cycles = if trace.is_some() {
                     cycle_trace::thread_cycles()?
                 } else {
@@ -172,7 +197,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         concat!(
             "{{\n\"schemaVersion\":1,\"mode\":{},\"deviceId\":{},",
             "\"cpu\":{},\"architecture\":{},\"os\":{},\"compiler\":{},",
-            "\"kernel\":\"scalar-f64\",\"scene\":\"c4-restrike-tail-v1\",",
+            "\"kernel\":\"scalar-f64\",\"scene\":{},",
             "\"sourceRevision\":{},\"warmupBlocks\":{},\"binaryBytes\":{},",
             "\"modelBytes\":{},\"modelFingerprint\":{},\"tailResolutionSufficient\":{},",
             "\"timingIncludesClockOverhead\":true,\"thermalCertification\":false,",
@@ -185,6 +210,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         quote(env::consts::ARCH),
         quote(env::consts::OS),
         quote(compiler.trim()),
+        quote(if damper_scene {
+            "c4-damper-gestures-v1"
+        } else {
+            "c4-restrike-tail-v1"
+        }),
         quote(&env::var("MOONLIGHT_SOURCE_REVISION").unwrap_or_else(|_| "unknown".into())),
         WARMUP,
         binary_bytes,

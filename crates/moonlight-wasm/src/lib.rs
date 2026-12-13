@@ -24,9 +24,9 @@ pub struct WasmEvent {
 struct WasmEngine {
     engine: Core,
     active_voices: u32,
-    // ABI 5: sixteen f64 slots, refreshed by the same block render call.
-    // The final slot is reserved. Basic mode exposes zeroed diagnostics.
-    hammer_diagnostics: [f64; 16],
+    // ABI 6 appends damper lift and pedal position after the fifteen hammer fields.
+    // All fields describe the last rendered block. Basic mode leaves them zeroed.
+    hammer_diagnostics: [f64; 17],
     events: [WasmEvent; MAX_EVENTS_PER_BLOCK],
     output: [f32; MAX_BLOCK_FRAMES * 2],
 }
@@ -42,7 +42,7 @@ thread_local! {
 
 #[no_mangle]
 pub extern "C" fn moonlight_engine_abi_version() -> u32 {
-    5
+    6
 }
 
 #[no_mangle]
@@ -60,7 +60,7 @@ pub extern "C" fn moonlight_engine_init(sample_rate_hz: u32, seed_lo: u32, seed_
         *slot.borrow_mut() = Some(WasmEngine {
             engine: Core::C4(Box::new(engine)),
             active_voices: 0,
-            hammer_diagnostics: [0.0; 16],
+            hammer_diagnostics: [0.0; 17],
             events: [WasmEvent::default(); MAX_EVENTS_PER_BLOCK],
             output: [0.0; MAX_BLOCK_FRAMES * 2],
         });
@@ -78,7 +78,7 @@ pub extern "C" fn moonlight_basic_init(sample_rate_hz: u32) -> i32 {
         *slot.borrow_mut() = Some(WasmEngine {
             engine: Core::Basic(Box::new(engine)),
             active_voices: 0,
-            hammer_diagnostics: [0.0; 16],
+            hammer_diagnostics: [0.0; 17],
             events: [WasmEvent::default(); MAX_EVENTS_PER_BLOCK],
             output: [0.0; MAX_BLOCK_FRAMES * 2],
         });
@@ -221,7 +221,8 @@ pub extern "C" fn moonlight_process_block(
                 hammer.max_energy_error_joules,
                 f64::from(hammer.contact_count),
                 if hammer.in_contact { 1.0 } else { 0.0 },
-                0.0,
+                engine.damper_lift(),
+                engine.sustain_position(),
             ];
         }
         if okay {
@@ -263,7 +264,7 @@ mod tests {
             moonlight_engine_init(sample_rate, 0x243f6a88, 0x85a308d3),
             0
         );
-        assert_eq!(moonlight_engine_abi_version(), 5);
+        assert_eq!(moonlight_engine_abi_version(), 6);
         assert!(!moonlight_hammer_diagnostics_ptr().is_null());
         ENGINE.with(|slot| {
             slot.borrow_mut().as_mut().unwrap().events[0] = WasmEvent {

@@ -34,6 +34,9 @@ type HammerTelemetry = {
   maxEnergyErrorJoules: number;
   contactCount: number;
   inContact: number;
+  damperLift: number;
+  sustainPosition: number;
+  endFrame: number;
 };
 
 type WorkletMessage =
@@ -137,9 +140,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       if (event.type === "note-on" || event.type === "note-off") {
         if (this.mode === "c4" && event.note !== 60) throw new RangeError("The physical tracer currently supports C4 (MIDI 60) only.");
         if (this.mode === "basic" && (event.note < 21 || event.note > 108)) throw new RangeError("The basic piano supports MIDI 21–108.");
-      } else if (event.type === "sustain" && this.mode === "basic") {
-        // The current basic model has a binary damper: positions below 0.5 are up.
-      } else if (event.type === "sustain" || event.type === "sostenuto" || event.type === "una-corda") {
+      } else if (event.type === "sostenuto" || event.type === "una-corda") {
         throw new Error(`${event.type} is not yet supported by ${this.label}.`);
       }
     }
@@ -151,7 +152,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
           ? Math.max(Math.round(context.currentTime * context.sampleRate), clock.currentSampleFrame + leadFrames)
           : Math.round(resolveEventTimeSeconds(event.time, clock) * context.sampleRate);
         node.port.postMessage({ type: "event", frame, kind: 4, note: 0, value: event.position });
-        this.sustain = event.position >= 0.5 ? 1 : 0;
+        if (this.mode === "basic") this.sustain = event.position >= 0.5 ? 1 : 0;
         continue;
       }
       if (event.type !== "note-on" && event.type !== "note-off") continue;
@@ -168,9 +169,6 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
         value: event.type === "note-on" ? event.velocity : event.releaseVelocity,
         immediate: !event.time || event.time.kind === "now",
       });
-      // Basic-piano holds belong to the render timeline; its telemetry reports
-      // sounding voices instead of speculating from future dispatched events.
-      if (this.mode === "c4") this.activeVoices = event.type === "note-on" ? 1 : 0;
     }
     this.emit();
   }
@@ -263,6 +261,8 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
           hammerMaxEnergyErrorJoules: this.hammer.maxEnergyErrorJoules,
           hammerContactCount: this.hammer.contactCount,
           hammerInContact: this.hammer.inContact,
+          damperLift: this.hammer.damperLift,
+          diagnosticEndFrame: this.hammer.endFrame,
         } : {}),
       },
       clock: this.clock(),
@@ -409,6 +409,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
             if (!isCurrentInitialization()) return;
             this.telemetry = message;
             this.hammer = message.hammer;
+            if (this.mode === "c4") this.sustain = message.hammer.sustainPosition;
             this.activeVoices = message.activeVoices;
             this.emit();
             return;

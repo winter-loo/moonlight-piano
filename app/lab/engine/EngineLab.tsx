@@ -16,6 +16,8 @@ import { PracticeTransport, type TransportSnapshot } from "@/lib/engine/transpor
 import { mariageAmourContent } from "@/lib/music/content/mariage-amour";
 import { beatsToSeconds } from "@/lib/music/tempo";
 
+type DamperGesture = "release" | "repeat" | "half" | "repedal";
+
 type LogEntry = {
   id: number;
   source: string;
@@ -229,6 +231,27 @@ export function EngineLab() {
     setVelocitySweep(sweep);
   }, [selectedEngineId]);
 
+  const playDamperGesture = (gesture: DamperGesture) => {
+    const engine = engineRef.current;
+    if (!engine?.snapshot().ready) return;
+    releaseTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    releaseTimersRef.current = [];
+    engine.stopAll();
+    setVelocitySweep(null);
+    const { currentSampleFrame, sampleRate } = engine.clock();
+    const start = currentSampleFrame + Math.max(384, Math.round(0.05 * sampleRate));
+    const time = (seconds: number) => atSampleFrame(start + Math.round(seconds * sampleRate));
+    const sourceId = "c4-damper";
+    const on = (seconds: number) => ({ type: "note-on" as const, note: 60, sourceId, velocity, time: time(seconds) });
+    const off = (seconds: number) => ({ type: "note-off" as const, note: 60, sourceId, releaseVelocity: 0.5, time: time(seconds) });
+    const sustain = (seconds: number, position: number) => ({ type: "sustain" as const, position, time: time(seconds) });
+    const held = [on(0), off(0.4)];
+    if (gesture === "repeat") engine.dispatch([...held, on(0.43), off(0.8), on(0.87), off(1.2)]);
+    if (gesture === "release") engine.dispatch(held);
+    if (gesture === "half") engine.dispatch([on(0), sustain(0.2, 0.5), off(0.4), sustain(1.6, 0)]);
+    if (gesture === "repedal") engine.dispatch([...held, sustain(0.44, 1), sustain(1.6, 0)]);
+  };
+
   const playScale = useCallback(() => {
     const engine = engineRef.current;
     if (!engine || selectedEngineId === "physical-c4") return;
@@ -398,7 +421,14 @@ export function EngineLab() {
             <p aria-live="polite">{sweepRunning && velocitySweep
               ? `扫描 ${sweepIndex + 1}/${velocitySweep.velocities.length} · 力度 ${velocitySweep.velocities[sweepIndex].toFixed(3)}`
               : velocitySweep ? "扫描完成" : "127 档扫描约 32 秒；7 档试听约 11 秒。"}</p>
+            <div className="dialog-actions">
+              {([["release", "松键"], ["repeat", "同力度复奏"], ["half", "半踏板"], ["repedal", "复踏捕获"]] as const).map(([gesture, label]) => (
+                <button key={gesture} type="button" disabled={!engineSnapshot?.ready} onClick={() => playDamperGesture(gesture)}>{label}</button>
+              ))}
+            </div>
             <dl>
+              <div><dt>诊断采样帧</dt><dd>{hammer?.diagnosticEndFrame ?? 0}</dd></div>
+              <div><dt>制音器抬升</dt><dd>{Math.round(100 * (hammer?.damperLift ?? 0))}%</dd></div>
               <div><dt>琴槌初速度</dt><dd>{(hammer?.hammerInitialVelocityMps ?? 0).toFixed(3)} m/s</dd></div>
               <div><dt>接触峰值力</dt><dd>{(hammer?.hammerPeakForceNewtons ?? 0).toFixed(3)} N</dd></div>
               <div><dt>最大毡压缩</dt><dd>{(hammer?.hammerPeakCompressionMm ?? 0).toFixed(4)} mm</dd></div>
@@ -416,7 +446,7 @@ export function EngineLab() {
           <h2>踏板事件</h2>
           <label>
             Sustain {Math.round(pedals.sustain * 100)}%
-            <input type="range" min="0" max="1" step={selectedEngineId === "basic-piano" ? "1" : "0.01"} disabled={selectedEngineId === "physical-c4"} value={pedals.sustain} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("sustain", Number(event.target.value))} />
+            <input type="range" min="0" max="1" step={selectedEngineId === "basic-piano" ? "1" : "0.01"} disabled={!engineSnapshot?.ready} value={pedals.sustain} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("sustain", Number(event.target.value))} />
           </label>
           <label>
             Sostenuto {Math.round(pedals.sostenuto * 100)}%
@@ -427,10 +457,10 @@ export function EngineLab() {
             <input type="range" min="0" max="1" step="0.01" disabled={selectedEngineId === "basic-piano" || selectedEngineId === "physical-c4"} value={pedals.unaCorda} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("una-corda", Number(event.target.value))} />
           </label>
           <div className="dialog-actions">
-            <button type="button" disabled={selectedEngineId === "physical-c4"} onClick={() => setPedal("sustain", pedals.sustain >= 0.5 ? 0 : 1)}>切换延音</button>
-            <button type="button" disabled={selectedEngineId === "physical-c4"} onClick={() => {
+            <button type="button" disabled={!engineSnapshot?.ready} onClick={() => setPedal("sustain", pedals.sustain >= 0.5 ? 0 : 1)}>切换延音</button>
+            <button type="button" disabled={!engineSnapshot?.ready} onClick={() => {
               setPedal("sustain", 0);
-              if (selectedEngineId !== "basic-piano") {
+              if (selectedEngineId !== "basic-piano" && selectedEngineId !== "physical-c4") {
                 setPedal("sostenuto", 0);
                 setPedal("una-corda", 0);
               }
