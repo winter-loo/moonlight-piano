@@ -110,13 +110,17 @@ jobs:
           node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-registers
           python3 -m tools.acoustics.plath --note c2
           python3 -m tools.acoustics.plath --note c6
-          node scripts/acoustic-data-registry.mjs ingest --source ishizaka-teldex-microphones
-          python3 -m tools.acoustics.teldex
           node scripts/acoustic-data-registry.mjs ingest --source qmul-chopin-continuous-pedal
           python3 -m tools.acoustics.qmul_gesture
-          test -z "$(git ls-files -- work/acoustic-data/raw work/acoustic-analysis/fixtures)"
+      - name: Verify the pinned Teldex license record and measure the microphone pairs
+        env:
+          MOONLIGHT_TELDEX_RECORD: "1"
+        run: |
+          node scripts/acoustic-data-registry.mjs ingest --source ishizaka-teldex-microphones
+          python3 -m tools.acoustics.teldex
       - name: Record checkout identity without rewriting source
         run: |
+          test -z "$(git ls-files -- work/acoustic-data/raw work/acoustic-analysis/fixtures)"
           git rev-parse HEAD > work/acoustic-analysis/source-revision.txt
           git diff --exit-code
           git diff --cached --exit-code

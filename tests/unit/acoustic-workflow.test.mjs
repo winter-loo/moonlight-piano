@@ -52,6 +52,11 @@ test("acoustic workflows never rewrite or push the checked-out source", async ()
 test("workflows retain integrity, application and acoustic estimator gates", async () => {
   const registry = await readFile(path.join(ROOT, ".github/workflows/acoustic-data-registry.yml"), "utf8");
   const analysis = await readFile(path.join(ROOT, ".github/workflows/acoustic-analysis.yml"), "utf8");
+  for (const [workflow, command] of [[registry, "npm run acoustic:ingest:all"], [registry, "npm run acoustic:report"],
+    [analysis, "python3 -m tools.acoustics.teldex"]]) {
+    const step = workflow.split(/\n      - /).find(part => part.includes(command));
+    assert.ok(step?.includes('MOONLIGHT_TELDEX_RECORD: "1"'), command);
+  }
   for (const command of ["npm test", "npm run lint", "npm run build", "npm run acoustic:validate", "npm run acoustic:ingest:all", "npm run acoustic:report"]) {
     assert.ok(registry.includes(command), command);
   }

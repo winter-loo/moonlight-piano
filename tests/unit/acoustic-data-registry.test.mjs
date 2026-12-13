@@ -7,11 +7,13 @@ import test from "node:test";
 import {
   RegistryError,
   buildProvenanceReport,
+  downloadRegisteredBytes,
   fetchRegisteredAsset,
   gitBlobSha1,
   loadAndValidateRegistry,
   provenanceReportMarkdown,
   sealHoldoutManifest,
+  sha256,
   validateRegistryDocument,
   verifyAssetBuffer,
 } from "../../scripts/acoustic-data-registry.mjs";
@@ -76,6 +78,139 @@ test("Teldex master ranges and license records stay bound to the reviewed archiv
   assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /reviewed publisher and mirror/);
 });
 
+const clock = Date.UTC(2026, 11, 13, 9);
+const fixtureBytes = Buffer.from("license evidence");
+const testAsset = {
+  id: "license",
+  url: "https://example.invalid/private-url",
+  expectedBytes: fixtureBytes.length,
+  integrity: { value: gitBlobSha1(fixtureBytes), sha256: sha256(fixtureBytes) },
+};
+
+function limited(retryAfter, date) {
+  const headers = new Headers();
+  if (retryAfter !== undefined) headers.set("Retry-After", retryAfter);
+  if (date !== undefined) headers.set("Date", date);
+  return new Response("private-body", { status: 429, headers });
+}
+
+function downloadSequence(responses, asset = testAsset) {
+  const waits = [];
+  const requests = [];
+  const fetchImpl = async (url, options) => {
+    const response = responses[requests.length];
+    requests.push({ url, options });
+    assert.ok(response, "unexpected request");
+    if (response instanceof Error) throw response;
+    return response;
+  };
+  const download = async () => {
+    const bytes = await downloadRegisteredBytes("fixture", asset, fetchImpl, async ms => waits.push(ms));
+    verifyAssetBuffer("fixture", asset, bytes);
+    return bytes;
+  };
+  return { download, waits, requests };
+}
+
+test("HTTP 429 retries once after the requested delay or a conservative minute, then verifies the asset", async t => {
+  t.mock.method(Date, "now", () => clock);
+  const warnings = [];
+  t.mock.method(console, "warn", message => warnings.push(message));
+  for (const [header, date, expectedWait] of [
+    [undefined, undefined, 60_000],
+    ["0", undefined, 1000],
+    ["007", undefined, 7000],
+    ["120", undefined, 120_000],
+    [new Date(clock + 35_000).toUTCString(), undefined, 35_000],
+    [new Date(clock - 1000).toUTCString(), undefined, 1000],
+    [new Date(clock + 35_000).toUTCString(), new Date(clock - 2000).toUTCString(), 37_000],
+  ]) {
+    const first = limited(header, date);
+    const { download, waits, requests } = downloadSequence([first, new Response(fixtureBytes)]);
+    assert.deepEqual(await download(), fixtureBytes);
+    assert.ok(first.bodyUsed);
+    assert.deepEqual(waits, [expectedWait]);
+    assert.deepEqual(requests.map(r => r.url), [testAsset.url, testAsset.url]);
+    assert.notEqual(requests[0].options.signal, requests[1].options.signal);
+    assert.match(warnings.at(-1), new RegExp(`fixture:license HTTP 429 .* ${expectedWait} ms`));
+  }
+  assert.doesNotMatch(warnings.join("\n"), /private-|https:/);
+});
+
+test("a malformed or over-budget Retry-After stops before another request", async t => {
+  t.mock.method(Date, "now", () => clock);
+  for (const header of ["", "private-header", "-5", "1.5", "5, 20", "2026-12-13", "121", "9".repeat(500),
+    new Date(clock + 121_000).toUTCString()]) {
+    const { download, waits, requests } = downloadSequence([limited(header)]);
+    await assert.rejects(download, error => {
+      assert.equal(error.code, "DOWNLOAD_FAILED");
+      assert.match(error.message, /HTTP 429 Retry-After (?:is invalid|exceeds 120 seconds)/);
+      assert.doesNotMatch(error.message, /private-|https:/);
+      return true;
+    });
+    assert.equal(requests.length, 1);
+    assert.deepEqual(waits, []);
+  }
+});
+
+test("a repeat 429 is terminal and rate limits share the three-attempt ceiling with temporary failures", async t => {
+  t.mock.method(console, "warn", () => {});
+  const unavailable = () => new Response(null, { status: 503 });
+  const timeout = () => new DOMException("private-timeout", "TimeoutError");
+  for (const [responses, expectedWaits, error] of [
+    [[limited("9"), limited("1")], [9000], /after 2 attempts \(HTTP 429\)/],
+    [[timeout(), limited("9"), unavailable()], [1000, 9000], /after 3 attempts \(HTTP 503\)/],
+    [[unavailable(), timeout(), limited("9")], [1000, 2000], /after 3 attempts \(HTTP 429\)/],
+    [[limited("7"), new Response(null, { status: 403 })], [7000], /HTTP 403/],
+  ]) {
+    const { download, waits, requests } = downloadSequence(responses);
+    await assert.rejects(download, error);
+    assert.deepEqual(waits, expectedWaits);
+    assert.equal(requests.length, responses.length);
+  }
+});
+
+test("a 429 retry cannot waive checksums, size or exact range validation", async t => {
+  t.mock.method(console, "warn", () => {});
+  for (const [asset, response, expected] of [
+    [testAsset, new Response(Buffer.alloc(fixtureBytes.length)), /git-sha1 changed/],
+    [{ ...testAsset, integrity: { ...testAsset.integrity, sha256: "0".repeat(64) } }, new Response(fixtureBytes), /sha256 changed/],
+    [testAsset, new Response(fixtureBytes.subarray(1)), /byte length changed/],
+    [testAsset, new Response(Buffer.alloc(fixtureBytes.length + 1)), /exceeds registered byte count/],
+    [{ ...testAsset, byteRange: { start: 10, totalBytes: 100 } }, new Response(fixtureBytes), /registered source byte range/],
+  ]) {
+    const { download, waits, requests } = downloadSequence([limited("5"), response], asset);
+    await assert.rejects(download, expected);
+    assert.deepEqual(waits, [5000]);
+    assert.equal(requests.length, 2);
+    assert.deepEqual(requests[0].options.headers, requests[1].options.headers);
+  }
+});
+
+test("a throttled Teldex mirror retries from the pinned URL even if cancelling its error body times out", async t => {
+  t.mock.method(console, "warn", () => {});
+  const [registry] = await fixtureDocuments();
+  const source = registry.sources.find(item => item.id === "ishizaka-teldex-microphones");
+  const mic = source.assets.find(item => item.id === "mic-10");
+  const asset = { ...mic, expectedBytes: fixtureBytes.length, integrity: testAsset.integrity };
+  const mirror = "https://media.archive.org/0" + new URL(asset.url).pathname.replace("/download/", "/items/");
+  const body = new ReadableStream({
+    cancel() { throw new DOMException("cancel timed out", "TimeoutError"); },
+  });
+  const { download, waits, requests } = downloadSequence([
+    Response.redirect(mirror),
+    new Response(body, { status: 429, headers: { "Retry-After": "20" } }),
+    Response.redirect(mirror),
+    new Response(fixtureBytes, { status: 206, headers: {
+      "Content-Range": `bytes 0-${fixtureBytes.length - 1}/${asset.byteRange.totalBytes}`,
+    } }),
+  ], asset);
+  assert.deepEqual(await download(), fixtureBytes);
+  assert.deepEqual(waits, [20_000]);
+  assert.deepEqual(requests.map(r => r.url), [asset.url, mirror, asset.url, mirror]);
+  assert.ok(requests.every(r => r.options.headers.Range === `bytes=0-${fixtureBytes.length - 1}`));
+});
+
 test("Zenodo ranges stay within the reviewed file for their own deposit", async () => {
   const [registry, policy, splits, holdout] = await fixtureDocuments();
   const source = registry.sources.find(item => item.id === "plath-concert-grand-c4");
@@ -85,6 +220,15 @@ test("Zenodo ranges stay within the reviewed file for their own deposit", async 
     entry.url = invalid;
     assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /declared Zenodo deposit/);
   }
+  const { start } = entry.byteRange;
+  const end = start + entry.expectedBytes - 1;
+  for (const range of [`${start + 1}-${end}`, `${start}-${end - 1}`]) {
+    entry.url = url.replace(/bytes=.*/, `bytes=${range}`);
+    assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /registered source byte range/);
+  }
+  entry.url = url;
+  delete entry.byteRange;
+  assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /registered source byte range/);
 });
 
 test("Git blob integrity detects byte changes", async () => {
