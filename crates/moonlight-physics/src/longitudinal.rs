@@ -45,16 +45,9 @@ impl Coordinate {
         0.5 * (self.v * self.v + self.omega2 * self.x * self.x)
     }
 
-    /// The force is affine while the other four coordinates are fixed.
-    /// Solve for midpoint velocity, then use it for displacement and drag work.
-    fn advance(&mut self, h: f64, decay: f64, strain: f64, slope: f64, axial_omega2: f64) -> f64 {
-        let cross = axial_omega2 * slope;
-        let gradient = self.omega2 * self.x + cross * strain;
-        let curvature = self.omega2 + cross * slope;
-        let mid = (self.v - 0.5 * h * gradient) / (1.0 + h * decay + 0.25 * h * h * curvature);
+    fn advance(&mut self, h: f64, mid: f64) {
         self.x += h * mid;
         self.v = 2.0 * mid - self.v;
-        mid
     }
 }
 
@@ -97,6 +90,10 @@ impl AxialPair {
         let axial_hz = (ea / mu).sqrt() / (2.0 * length);
         let band = 0.49 * f64::from(rate_hz);
         if axial_hz >= band
+            || (0..2).any(|axis| {
+                let [low, high] = string.transverse_hz.map(|f| f[axis]);
+                low >= high || low + high >= band
+            })
             || string
                 .transverse_hz
                 .iter()
@@ -148,6 +145,7 @@ impl AxialPair {
         self.axial.x + self.coupling_per_m * (low[0].x * high[0].x + low[1].x * high[1].x)
     }
 
+    /// Geometric, undamped frequency before time discretization.
     pub fn axial_frequency_hz(&self) -> f64 {
         self.axial_omega2.sqrt() / TAU
     }
@@ -172,39 +170,47 @@ impl AxialPair {
         0.5 * self.mass_kg * (self.axial.v * self.axial.v + self.axial_omega2 * e * e)
     }
 
-    fn half_transverse(&mut self, order: usize, axis: usize, balance: &mut StepBalance) {
+    fn half_transverse(&mut self, order: usize, balance: &mut StepBalance) {
         let h = self.step_s * 0.5;
         let e = self.strain_coordinate();
-        let slope = self.coupling_per_m * self.transverse[1 - order][axis].x;
-        let mid = self.transverse[order][axis].advance(
-            h,
-            self.transverse_loss,
-            e,
-            slope,
-            self.axial_omega2,
-        );
-        let de = slope * h * mid;
+        let b = self.transverse[1 - order].map(|q| self.coupling_per_m * q.x);
+        let pair = &mut self.transverse[order];
+        let k = self.axial_omega2;
+        // The midpoint matrix is diagonal plus (h² k/4) b bᵀ. One scalar
+        // correction couples both polarizations without picking an axis first.
+        let a = 0.25 * h * h * k;
+        let inv = pair.map(|q| (1.0 + h * self.transverse_loss + 0.25 * h * h * q.omega2).recip());
+        let r: [f64; 2] = std::array::from_fn(|i| {
+            let q = pair[i];
+            inv[i] * (q.v - 0.5 * h * (q.omega2 * q.x + k * b[i] * e))
+        });
+        let projected =
+            (b[0] * r[0] + b[1] * r[1]) / (1.0 + a * (b[0] * b[0] * inv[0] + b[1] * b[1] * inv[1]));
+        let mid: [f64; 2] = std::array::from_fn(|i| r[i] - a * inv[i] * b[i] * projected);
+        for (q, v) in pair.iter_mut().zip(mid) {
+            q.advance(h, v);
+        }
+        let de = h * (b[0] * mid[0] + b[1] * mid[1]);
         balance.transfer_to_strain_j += self.mass_kg * self.axial_omega2 * de * (e + 0.5 * de);
-        balance.transverse_loss_j += 2.0 * self.mass_kg * self.transverse_loss * h * mid * mid;
+        balance.transverse_loss_j +=
+            2.0 * self.mass_kg * self.transverse_loss * h * (mid[0] * mid[0] + mid[1] * mid[1]);
     }
 
     /// A symmetric split visits both polarizations in each direction. Each
     /// visit includes the same strain spring, including its reaction force.
     pub fn step(&mut self) -> StepBalance {
         let mut balance = StepBalance::default();
-        let visits = [(0, 0), (0, 1), (1, 0), (1, 1)];
         for _ in 0..Self::SUBSTEPS {
-            for (order, axis) in visits {
-                self.half_transverse(order, axis, &mut balance);
-            }
+            self.half_transverse(0, &mut balance);
+            self.half_transverse(1, &mut balance);
             let e = self.strain_coordinate();
-            let mid = self
-                .axial
-                .advance(self.step_s, self.axial_loss, e, 1.0, self.axial_omega2);
-            balance.axial_loss_j += 2.0 * self.mass_kg * self.axial_loss * self.step_s * mid * mid;
-            for (order, axis) in visits.into_iter().rev() {
-                self.half_transverse(order, axis, &mut balance);
-            }
+            let h = self.step_s;
+            let mid = (self.axial.v - 0.5 * h * self.axial_omega2 * e)
+                / (1.0 + h * self.axial_loss + 0.25 * h * h * self.axial_omega2);
+            self.axial.advance(h, mid);
+            balance.axial_loss_j += 2.0 * self.mass_kg * self.axial_loss * h * mid * mid;
+            self.half_transverse(1, &mut balance);
+            self.half_transverse(0, &mut balance);
         }
         balance
     }

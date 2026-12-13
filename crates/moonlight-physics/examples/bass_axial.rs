@@ -10,6 +10,9 @@ fn main() -> Result<(), String> {
     let number = |s: &str| s.parse::<f64>().map_err(|e| e.to_string());
     let rate: u32 = rate.parse().map_err(|_| "invalid rate")?;
     let speed = number(speed)?;
+    if !speed.is_finite() || speed <= 0.0 {
+        return Err("expected a finite positive speed".into());
+    }
     let (coupled, upper) = match route.as_str() {
         "aligned" => (true, [speed, 0.0]),
         "disabled" => (false, [speed, 0.0]),
@@ -31,18 +34,27 @@ fn main() -> Result<(), String> {
     if initial <= 0.0 {
         return Err("need positive initial energy".into());
     }
-    let mut loss = 0.0;
+    let (mut axial_loss, mut transverse_loss, mut transfer) = (0.0, 0.0, 0.0);
+    let (mut axial_error, mut transverse_error) = (0.0_f64, 0.0_f64);
     let mut peak = 0.0_f64;
     let mut worst = 0.0_f64;
     let mut output = io::BufWriter::new(io::stdout().lock());
     for _ in 0..rate {
         let step = pair.step();
         let velocity = pair.axial_velocity_mps();
-        loss += step.transverse_loss_j + step.axial_loss_j;
-        let error = (pair.energy_j() + loss - initial).abs() / initial;
-        if !velocity.is_finite() || !error.is_finite() {
+        axial_loss += step.axial_loss_j;
+        transverse_loss += step.transverse_loss_j;
+        transfer += step.transfer_to_strain_j;
+        let total = pair.energy_j();
+        let axial = pair.axial_and_strain_energy_j();
+        let error = (total + transverse_loss + axial_loss - initial).abs() / initial;
+        let a = (axial + axial_loss - transfer).abs() / initial;
+        let t = (total - axial + transverse_loss + transfer - initial).abs() / initial;
+        if ![velocity, error, a, t].iter().all(|x| x.is_finite()) {
             return Err("nonfinite observation".into());
         }
+        axial_error = axial_error.max(a);
+        transverse_error = transverse_error.max(t);
         peak = peak.max(velocity.abs());
         worst = worst.max(error);
         output
@@ -51,8 +63,9 @@ fn main() -> Result<(), String> {
     }
     output.flush().map_err(|e| e.to_string())?;
     eprintln!(
-        r#"{{"initialJ":{initial},"finalJ":{},"dissipatedJ":{loss},"maxRelativeBalanceError":{worst},"peakAxialMps":{peak},"axialHz":{}}}"#,
+        r#"{{"initialJ":{initial},"finalJ":{},"dissipatedJ":{},"maxRelativeBalanceError":{worst},"peakAxialMps":{peak},"axialHz":{},"axialLossJ":{axial_loss},"transverseLossJ":{transverse_loss},"transferJ":{transfer},"maxAxialError":{axial_error},"maxTransverseError":{transverse_error}}}"#,
         pair.energy_j(),
+        axial_loss + transverse_loss,
         pair.axial_frequency_hz()
     );
     Ok(())

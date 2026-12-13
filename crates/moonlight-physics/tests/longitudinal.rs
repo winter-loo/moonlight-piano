@@ -15,6 +15,15 @@ fn string() -> StringPair {
 #[test]
 fn rejects_invalid_geometry_band_and_nonfinite_inputs() {
     let init = |s| AxialPair::new(s, 44_100, true, [[0.1, 0.0]; 2]).unwrap_err();
+    for transverse_hz in [[[82., 85.], [110., 84.]], [[11_000.; 2], [12_000.; 2]]] {
+        assert_eq!(
+            init(StringPair {
+                transverse_hz,
+                ..string()
+            }),
+            PairError::Frequency
+        );
+    }
     for bad in [0., -1., f64::NAN, f64::INFINITY] {
         assert_eq!(
             init(StringPair {

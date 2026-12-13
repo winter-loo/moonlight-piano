@@ -22,6 +22,7 @@ def analytic(_exe, p, rate, speed, route):
     if route == "aligned":
         v = speed**2 * (2*np.cos(2*np.pi*700*t) + np.sin(2*np.pi*100*t) - .25*np.cos(2*np.pi*900*t))
     return v, dict(initialJ=1., finalJ=.125, dissipatedJ=.875, maxRelativeBalanceError=1e-12,
+                   axialLossJ=.125, transverseLossJ=.75, transferJ=.2, maxAxialError=1e-14, maxTransverseError=1e-12,
                    peakAxialMps=float(np.max(abs(v))), axialHz=900.)
 
 

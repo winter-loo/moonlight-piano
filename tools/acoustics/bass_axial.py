@@ -18,7 +18,8 @@ SMALL = (.0001, .0002)
 ENERGY_LIMIT = 1e-8
 RMS_LIMIT = .05
 DOUBLING_LIMIT = .01
-DIAGNOSTICS = ("initialJ", "finalJ", "dissipatedJ", "maxRelativeBalanceError", "peakAxialMps", "axialHz")
+DIAGNOSTICS = ("initialJ", "finalJ", "dissipatedJ", "maxRelativeBalanceError", "peakAxialMps", "axialHz",
+               "axialLossJ", "transverseLossJ", "transferJ", "maxAxialError", "maxTransverseError")
 
 
 def parameters(scale, note):
@@ -89,6 +90,12 @@ def measure_note(executable, p, rate):
             if (row["finalRelativeBalanceError"] is None or abs(closure) > ENERGY_LIMIT
                     or min(final, loss) < 0 or not 0 <= diagnostic["maxRelativeBalanceError"] <= ENERGY_LIMIT):
                 failures.append(label + "/energy")
+            if (min(diagnostic["axialLossJ"], diagnostic["transverseLossJ"]) < 0
+                    or not math.isclose(diagnostic["axialLossJ"] + diagnostic["transverseLossJ"], loss, rel_tol=1e-12)
+                    or any(not 0 <= diagnostic[k] <= ENERGY_LIMIT for k in ("maxAxialError", "maxTransverseError"))):
+                failures.append(label + "/exchange")
+            if not math.isclose(diagnostic["peakAxialMps"], peak, rel_tol=1e-12):
+                failures.append(label + "/peak")
             if not math.isclose(diagnostic["axialHz"], p["targetsHz"]["axial"], rel_tol=1e-12):
                 failures.append(label + "/axial-frequency")
             if route == "aligned":
