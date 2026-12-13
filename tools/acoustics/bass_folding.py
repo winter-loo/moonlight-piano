@@ -144,7 +144,7 @@ def positive_controls(executable, scale, rate):
     k = round(.075 * rate)
     phase = (2*np.pi*k/(4*rate)) * np.arange(1, 4*rate+1)
     analytic = controls(np.sin(3*phase)*np.sin(4*phase), rate, k, True)
-    p = dict(axial.parameters(scale, 33), f3Hz=3*k, f4Hz=4*k)
+    p = dict(axial.parameters(scale, 33), lowHz=3*k, highHz=4*k)
     stress, diagnostic = axial.probe(executable, p, 4*rate, .2, "aligned")
     physical = controls(stress, rate, k, False)
     return dict(rate=rate, k=k, parentsHz=[3*k, 4*k], analytic=analytic, stress=physical,

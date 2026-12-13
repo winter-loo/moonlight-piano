@@ -22,17 +22,21 @@ DIAGNOSTICS = ("initialJ", "finalJ", "dissipatedJ", "maxRelativeBalanceError", "
                "axialLossJ", "transverseLossJ", "transferJ", "maxAxialError", "maxTransverseError")
 
 
-def parameters(scale, note):
+def parameters(scale, note, lower_order=3):
     g = scale["string_geometry"](note)
     pitch = scale["stretch_and_pitch"](note)[1]
-    f3, f4 = (n * pitch * math.sqrt(1 + g.dispersion * n*n) for n in (3, 4))
-    return dict(note=note, lengthM=g.length_m, linearMassKgPerM=g.linear_mass_kg_per_m,
+    # Match the keyboard compiler. The specified pitch is the first stiff partial.
+    low, high = (n * pitch * math.sqrt((1 + g.dispersion * n*n)/(1 + g.dispersion))
+                 for n in (lower_order, lower_order+1))
+    return dict(note=note, lowerOrder=lower_order, lengthM=g.length_m, linearMassKgPerM=g.linear_mass_kg_per_m,
                 axialRigidityN=g.axial_rigidity_n, dispersion=g.dispersion, pitchHz=pitch,
-                f3Hz=f3, f4Hz=f4, targetsHz=dict(sum=f3+f4, difference=f4-f3, axial=g.axial_fundamental_hz))
+                lowHz=low, highHz=high,
+                targetsHz=dict(sum=low+high, difference=high-low, axial=g.axial_fundamental_hz))
 
 
 def probe(executable, p, rate, speed, route):
-    inputs = (rate, p["lengthM"], p["linearMassKgPerM"], p["axialRigidityN"], p["f3Hz"], p["f4Hz"], speed, route)
+    inputs = (rate, p["lengthM"], p["linearMassKgPerM"], p["axialRigidityN"], p["lowHz"], p["highHz"],
+              speed, route, p["lowerOrder"])
     result = subprocess.run([executable, *map(str, inputs)], capture_output=True, check=False)
     if result.returncode:
         message = result.stderr.decode("utf-8", errors="replace")[:400]
@@ -160,7 +164,7 @@ def measure(executable):
     failures = [f"{c['note']}/{c['rate']}/{failure}" for c in cases for failure in c["failures"]]
     if probe_hash != sha256(executable.read_bytes()).hexdigest() or generator_hash != sha256(GENERATOR.read_bytes()).hexdigest():
         failures.append("probe-or-generator-changed")
-    return dict(schemaVersion=1, probeSha256=probe_hash, generatorSha256=generator_hash,
+    return dict(schemaVersion=2, probeSha256=probe_hash, generatorSha256=generator_hash,
                 analysisSha256=sha256(Path(__file__).read_bytes()).hexdigest(), numpy=np.__version__,
                 seconds=1, stepsPerFrame=4, fineRateFactor=4, energyLimit=ENERGY_LIMIT, relativeRmsLimit=RMS_LIMIT,
                 doublingRelativeLimit=DOUBLING_LIMIT, projection="periodic Hann, 2/sum(window), frame ends",

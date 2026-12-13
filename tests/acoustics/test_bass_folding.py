@@ -22,7 +22,7 @@ class BassFoldingTest(unittest.TestCase):
                     patch.object(folding.axial, "probe", return_value=(stress, {})) as probe:
                 report = folding.positive_controls(None, {}, rate)
             params.assert_called_once_with({}, 33)
-            probe.assert_called_once_with(None, dict(note=33, f3Hz=3*k, f4Hz=4*k), 4*rate, .2, "aligned")
+            probe.assert_called_once_with(None, dict(note=33, lowHz=3*k, highHz=4*k), 4*rate, .2, "aligned")
             for label in ("analytic", "stress"):
                 self.assertEqual(report[label]["failures"], [])
                 for row in report[label]["windows"].values():

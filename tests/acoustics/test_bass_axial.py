@@ -13,7 +13,7 @@ from tools.acoustics import bass_axial as axial
 
 RATE = 4096
 PARAMS = dict(note=21, lengthM=1.5, linearMassKgPerM=.035, axialRigidityN=200000,
-              f3Hz=300., f4Hz=400., targetsHz=dict(sum=700., difference=100., axial=900.))
+              lowerOrder=3, lowHz=300., highHz=400., targetsHz=dict(sum=700., difference=100., axial=900.))
 
 
 def analytic(_exe, p, rate, speed, route):
@@ -36,9 +36,19 @@ class BassAxialTest(unittest.TestCase):
             targets = params["targetsHz"]
             self.assertAlmostEqual(targets["axial"], math.sqrt(params["axialRigidityN"] /
                                    params["linearMassKgPerM"])/(2*geometry.length_m))
-            self.assertAlmostEqual(targets["difference"], params["f4Hz"] - params["f3Hz"])
-            self.assertAlmostEqual(targets["sum"], params["f4Hz"] + params["f3Hz"])
+            self.assertAlmostEqual(targets["difference"], params["highHz"] - params["lowHz"])
+            self.assertAlmostEqual(targets["sum"], params["highHz"] + params["lowHz"])
             self.assertGreater(targets["sum"], 7*params["pitchHz"])
+            first = axial.parameters(scale, note, 1)
+            self.assertEqual(first["lowHz"], params["pitchHz"])
+            for order in range(3, 12):
+                pair = axial.parameters(scale, note, order)
+                for n, field in ((order, "lowHz"), (order + 1, "highHz")):
+                    wave = n * math.pi / geometry.length_m
+                    expected = math.sqrt((geometry.tension_n * wave**2
+                                          + geometry.bending_rigidity_nm2 * wave**4)
+                                         / geometry.linear_mass_kg_per_m) / (2*math.pi)
+                    self.assertAlmostEqual(pair[field], expected, places=9)
 
     def test_exact_frequency_projection_and_frame_end_alignment(self):
         with patch.object(axial, "probe", side_effect=analytic) as fake:
