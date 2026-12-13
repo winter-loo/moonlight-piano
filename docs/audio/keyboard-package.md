@@ -18,6 +18,42 @@ The arguments after the two paths are the check rate in Hz, voicing ID, capture 
 
 The CLI converts CRLF in incoming **V1 parameters** to LF. The provenance digest covers the file as supplied. Do not normalize, reformat or append bytes to a finished package. Git checks out `.mlpiano` files with LF endings.
 
+## Offline verification of a packaged piano
+
+Keep the expected parameter file, external record and origin labels in a separately reviewed build manifest. From a checkout with the test fixture packaged above, run the following command.
+
+```sh
+cargo run --release -p moonlight-model --example verify_keyboard -- \
+  work/package/development.mlpiano fixtures/physical-keyboard/full-keyboard.mlpiano \
+  fixtures/physical-keyboard/elastic-calibration.json test-fixture keyboard-test-v1 development dry-line
+```
+
+The argument order is V2 file, original LF parameter file, original record, license, generator, voicing and capture. The verifier parses and reproduces the entire envelope at both 44.1 and 48 kHz. It writes a single JSON record on success. `packageSha256` covers every byte. `packageBodySha256` omits the digest line as specified below. `parameterSha256` and `provenanceSha256` refer to the two external originals. A change to an origin label, a byte in the record, or an equivalent number with a different spelling in the payload fails the match. Using copies extracted from an untrusted package as the expected inputs would defeat this check.
+
+### The rejected 88-key decay trial
+
+The [registered replay](https://github.com/winter-loo/moonlight-piano/issues/34#issuecomment-7663460936) uses the [frozen development records](evidence/full-keyboard/keyboard-decay-chain.zip) and the [local verification report](evidence/full-keyboard/keyboard-decay-provenance.json). Install Node 22, the repository Rust toolchain and the pinned Python dependencies from `tools/acoustics/requirements.txt`. On Windows append `.exe` to the verifier path.
+
+```sh
+cargo test -p moonlight-model --example verify_keyboard
+cargo build -p moonlight-model --example verify_keyboard
+python -m unittest discover -s tests/acoustics -p test_keyboard_provenance.py -v
+python -m tools.acoustics.keyboard_provenance --verifier target/debug/examples/verify_keyboard --check-receipt
+```
+
+The offline check validates the current source registry and calibration split. It reads the archived script bytes as data and executes the checked-out compiler. Six original SHA-256 values identify the exact generator and estimator sources. The source comparison permits only Git LF/CRLF conversion after these checks. In particular, only lines 156 and 212 of the original `keyboard_decay.py` use CRLF. The parameter, package and record comparisons allow no such conversion. A source change requires a separately reviewed replay or versioned compiler. Preserve the earlier evidence.
+
+| Package | Voicing | Complete SHA-256 |
+| --- | --- | --- |
+| `trial-v2.mlpiano` in the new archive | `development` | `31f203e0a9139bceca3784afc95391d78d621d660eb0f6387c13b1e5863eb7c6` |
+| `decay-v2.mlpiano` in [native switch evidence](evidence/full-keyboard/native-switch.zip) | `decay-v1` | `03b363792877fc95883871780b299f9c01dd5f4e3d10d1eed49c31a0d54ea155` |
+
+Both packages reproduce the V1 payload and `fit.json` from the [original playback archive](evidence/full-keyboard/keyboard-decay-playback.zip). The switch results belong to the second envelope. Starting from the checked-in baseline, the verifier independently permits only the instrument ID and string decay changes at MIDI 21–87. All 88 rows were checked. The recompiled trial and the full comparison from 63 archived pairs reproduced exactly, including all 15 acoustic failures. **The trial remains rejected.** The [separate chord transfer](keyboard-decay-compiler.md#transfer-to-untrained-dry-chords) also remains failed.
+
+For a local source check, add `--raw work/acoustic-data/raw/qmul-disklavier-pedalling`. This checks the registered deposit, MIDI, stereo AIFF and byte ranges and remeasures the scale. The comparison requires exact measurements, which can differ across FFT or math libraries. The original run used Python 3.12.10, NumPy 2.3.5, SoundFile 0.13.1 and libsndfile 1.2.2. Add `--renderer PATH` to hash the original executable without executing it. The local run verified both options. CI replays derived measurements only and records both flags as false. The pin covers the original receipt, including its registry snapshots. Current registry hashes are reported separately so unrelated source additions do not rewrite history.
+
+**Attribution and review scope.** Beici Liang, [Dataset for Analysing Effects of Piano Pedalling Techniques](https://doi.org/10.5281/zenodo.3242149), Zenodo (2019), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The derived measurements and 16-strike loss fit are described in the [compiler notes](keyboard-decay-compiler.md). The archived source assets stay out of Git and the runtime pack. This audit covers one development transformation from a pinned baseline. Release reviewers still need the baseline's own derivation, all inputs and notices for each actual instrument, manual asset inspection, independent design records and qualified review of relevant patent claims.
+
 ## Wire format
 
 Use ASCII with one LF after each line, one blank line between declaration and payload, no byte-order mark, comments or other whitespace. The example below uses placeholders in angle brackets. Numeric fields use unsigned decimal without leading zeros. The two digests use 64 lowercase hexadecimal characters.
