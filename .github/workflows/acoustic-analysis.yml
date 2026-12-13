@@ -4,12 +4,21 @@ on:
     branches: [main]
     paths: ['fixtures/listening/**', 'tools/acoustics/**', 'tests/acoustics/**', 'data/acoustic/**', 'scripts/*acoustic*.mjs', 'tests/unit/acoustic*.test.mjs', 'package.json', 'package-lock.json', '.github/workflows/acoustic-analysis.yml']
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths: ['fixtures/listening/**', 'tools/acoustics/**', 'tests/acoustics/**', 'data/acoustic/**', 'scripts/*acoustic*.mjs', 'tests/unit/acoustic*.test.mjs', 'package.json', 'package-lock.json', '.github/workflows/acoustic-analysis.yml']
   workflow_dispatch:
+  schedule:
+    - cron: '7 2 * * 1'
+
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   evidence:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -26,6 +35,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tools/acoustics/requirements.txt
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
