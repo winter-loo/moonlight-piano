@@ -32,8 +32,9 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
     this.lastBlockSize = 0;
     this.lastDeadlineRatio = 0;
     this.basic = options.processorOptions?.mode === "basic";
+    this.board = options.processorOptions?.mode === "board";
     this.unison = options.processorOptions?.mode === "unison";
-    this.octave = this.unison || options.processorOptions?.mode === "octave";
+    this.octave = this.board || this.unison || options.processorOptions?.mode === "octave";
     this.overflowEvents = 0;
     this.hammerTelemetry = {
       forceNewtons: 0, peakForceNewtons: 0, compressionMeters: 0,
@@ -53,6 +54,14 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
     this.port.onmessage = (event) => {
       const message = event.data;
       if (message.type === "event") this.enqueue(message.frame, message.kind, message.note, message.value, message.immediate === true, message.sourceId);
+      else if (message.type === "read-board" && this.board && this.ready) {
+        const ptr = this.exports.moonlight_board_snapshot_ptr();
+        if (!ptr) return;
+        const count = this.eventView.getFloat64(ptr, true);
+        const modes = Array.from(new Float64Array(this.memory.buffer, ptr + 32, count));
+        this.port.postMessage({ type: "board", energy: this.eventView.getFloat64(ptr + 8, true),
+          active: this.eventView.getFloat64(ptr + 16, true), balance: this.eventView.getFloat64(ptr + 24, true), modes });
+      }
       else if (message.type === "reset") {
         // A stop cancels previously scheduled notes, including future ones.
         this.sourceIds.fill(null);
@@ -76,6 +85,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
       }
       const status = this.basic
         ? this.exports.moonlight_basic_init(sampleRate)
+        : this.board ? this.exports.moonlight_board_init(sampleRate, 0x243f6a88, 0x85a308d3)
         : this.unison ? this.exports.moonlight_unison_init(sampleRate, 0x243f6a88, 0x85a308d3)
         : this.octave ? this.exports.moonlight_octave_init(sampleRate, 0x243f6a88, 0x85a308d3)
         : this.exports.moonlight_engine_init(sampleRate, 0x243f6a88, 0x85a308d3);
@@ -130,7 +140,7 @@ class MoonlightPhysicalC4Processor extends AudioWorkletProcessor {
 
   process(_inputs, outputs) {
     const channel = outputs[0] && outputs[0][0];
-    const right = this.basic && outputs[0] && outputs[0][1];
+    const right = (this.basic || this.board) && outputs[0] && outputs[0][1];
     if (!channel) return true;
     const frames = channel.length;
     this.lastBlockSize = frames;

@@ -44,7 +44,7 @@ export function EngineLab() {
   const releaseTimersRef = useRef<number[]>([]);
   const frameWindowRef = useRef({ startedAt: 0, lastAt: 0, frames: 0, largestGap: 0 });
   const [selectedEngineId, setSelectedEngineId] = useState<BrowserSoundEngineId>("basic-piano");
-  const isOctave = selectedEngineId === "physical-octave" || selectedEngineId === "physical-unison";
+  const isOctave = selectedEngineId === "physical-board" || selectedEngineId === "physical-octave" || selectedEngineId === "physical-unison";
   const [snapshot, setSnapshot] = useState(EMPTY_SNAPSHOT);
   const [engineSnapshot, setEngineSnapshot] = useState<SoundEngineSnapshot | null>(null);
   const [startupError, setStartupError] = useState<string | null>(null);
@@ -195,6 +195,21 @@ export function EngineLab() {
       }
     }
   }, [activateEngine, runAnimation, stopLab]);
+
+  function compareBoard(connected: boolean) {
+    const engine = engineRef.current;
+    if (!engine?.snapshot().ready) return;
+    const clock = engine.clock();
+    const start = clock.currentSampleFrame + 2048;
+    const at = (seconds: number) => atSampleFrame(start + Math.round(clock.sampleRate * seconds));
+    engine.stopAll(at(0));
+    engine.dispatch([
+      { type: "parameter", parameterId: "board-coupling", value: Number(connected), time: at(0) },
+      ...[60, 64, 67].map((note, i) => ({ type: "note-on" as const, sourceId: "board-ab-" + note, note, velocity: 0.78, time: at(0.1 + 0.05*i) })),
+      ...[60, 64, 67].map(note => ({ type: "note-off" as const, sourceId: "board-ab-" + note, note, releaseVelocity: 0.5, time: at(1.20) })),
+    ]);
+    setPedals({ sustain: 0, sostenuto: 0, unaCorda: 0 });
+  }
 
   async function playMatchedUnison() {
     const context = transportRef.current?.context;
@@ -491,6 +506,28 @@ export function EngineLab() {
             ))}
           </ol>
         </article>
+
+        {selectedEngineId === "physical-board" && (
+          <article className="lab-card lab-clock">
+            <h2>共享音板</h2>
+            <div className="dialog-actions">
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => compareBoard(true)}>同一和弦 · 接通琴桥</button>
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => compareBoard(false)}>同一和弦 · 断开琴桥</button>
+            </div>
+            <dl>
+              <div><dt>音板储能</dt><dd>{(engineSnapshot?.board?.energy ?? 0).toExponential(3)} J</dd></div>
+              <div><dt>振动模态</dt><dd>{engineSnapshot?.board?.active ?? 0} / {engineSnapshot?.board?.modes.length ?? 0}</dd></div>
+              <div><dt>整琴能量收支误差</dt><dd>{(engineSnapshot?.board?.balance ?? 0).toExponential(2)} J</dd></div>
+            </dl>
+            <p>各模态占当前音板储能的比例</p>
+            <ol>
+              {engineSnapshot?.board?.modes.map((energy, i) => (
+                <li key={i}><label>模态 {i + 1} <meter min={0} max={1}
+                  value={energy / (engineSnapshot.board?.energy || 1)} /></label></li>
+              ))}
+            </ol>
+          </article>
+        )}
 
         {selectedEngineId === "physical-c4" && (
           <article className="lab-card lab-clock">

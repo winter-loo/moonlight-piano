@@ -75,16 +75,9 @@ impl<const N: usize> UnisonPartial<N> {
             {
                 return Err(UnisonError::InvalidCoordinate);
             }
-            // Invert the midpoint pole map so a free coordinate has the
-            // prescribed damped frequency and amplitude decay at this step size.
-            let radius = 10_f64.powf(-3.0 * h / spec.t60_seconds);
-            let phase = std::f64::consts::TAU * spec.frequency_hz * h;
-            let denominator = (1.0 - radius).powi(2) + 4.0 * radius * (phase * 0.5).cos().powi(2);
-            let sigma = 2.0 * (1.0 - radius * radius) / (h * denominator);
-            let omega = 4.0 * radius * phase.sin() / (h * denominator);
             let mass = spec.mass_kg;
-            let stiffness = mass * (sigma * sigma + omega * omega);
-            let resistance = 2.0 * mass * sigma;
+            let (stiffness, resistance) =
+                crate::midpoint_modal_coefficients(mass, spec.frequency_hz, spec.t60_seconds, h);
 
             *axis = Axis {
                 mass,
@@ -92,6 +85,7 @@ impl<const N: usize> UnisonPartial<N> {
                 resistance,
                 hammer: spec.hammer_weight,
                 bridge: spec.bridge_weight,
+                impulse_velocity_scale: spec.bridge_weight / mass,
                 stiffness_anchors: [stiffness; 3],
                 free_resistance: resistance,
                 ..Axis::default()

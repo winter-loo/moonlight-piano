@@ -2,16 +2,39 @@ use crate::realtime::{
     process_block, BlockReport, KeyAction, PianoEvent, PianoEventKind, RenderError,
     RenderInstrument, HAMMER_SUBSTEPS, MODE_CAPACITY,
 };
-use moonlight_physics::unison::UnisonPartial;
+use moonlight_physics::{
+    soundboard::{BoardState, BridgePort, Mode},
+    unison::UnisonPartial,
+};
 
 pub struct Partial<const N: usize> {
     pub model: UnisonPartial<N>,
     pub radiation: f64,
+    pub bridge_shape: f64,
     pub damper_rate: f64,
 }
 
 pub struct StringGroup<const N: usize> {
     pub partials: [Option<Partial<N>>; MODE_CAPACITY],
+    pub bridge_inverse_mass: f64,
+    pub bridge_velocity: f64,
+}
+
+impl<const N: usize> BridgePort for StringGroup<N> {
+    fn velocity_mps(&self) -> f64 {
+        self.bridge_velocity
+    }
+    fn inverse_mass_per_kg(&self) -> f64 {
+        self.bridge_inverse_mass
+    }
+    fn apply_impulse(&mut self, impulse_ns: f64) {
+        self.bridge_velocity += impulse_ns * self.bridge_inverse_mass;
+        for partial in self.partials.iter_mut().flatten() {
+            partial
+                .model
+                .apply_bridge_impulse(partial.bridge_shape * impulse_ns);
+        }
+    }
 }
 
 impl<const N: usize> StringGroup<N> {
@@ -53,11 +76,12 @@ impl<const N: usize> StringGroup<N> {
             })
             .sum()
     }
-    fn free_frame(&mut self, action: &mut KeyAction) -> f64 {
+    fn free_frame<const BOARD: bool>(&mut self, action: &mut KeyAction) -> f64 {
         let mut energies = [0.0; HAMMER_SUBSTEPS];
         let mut losses = [0.0; HAMMER_SUBSTEPS];
         let mut position = 0.0;
         let mut output = 0.0;
+        self.bridge_velocity = 0.0;
         for p in self.partials.iter_mut().flatten() {
             for step in 0..HAMMER_SUBSTEPS {
                 let (energy, loss) = p.model.free_step();
@@ -65,7 +89,11 @@ impl<const N: usize> StringGroup<N> {
                 losses[step] += loss;
             }
             position += p.model.contact_position_m();
-            output += p.radiation * p.model.bridge_velocity_mps();
+            let velocity = p.model.bridge_velocity_mps();
+            output += p.radiation * velocity;
+            if BOARD {
+                self.bridge_velocity += p.bridge_shape * velocity;
+            }
         }
         for (energy, loss) in energies.into_iter().zip(losses) {
             action.diagnostics.dissipated_energy_joules += loss;
@@ -74,7 +102,7 @@ impl<const N: usize> StringGroup<N> {
         output
     }
 
-    fn frame(
+    fn frame<const BOARD: bool>(
         &mut self,
         action: &mut KeyAction,
         sounded: bool,
@@ -94,7 +122,7 @@ impl<const N: usize> StringGroup<N> {
             return 0.0;
         }
         if !action.hammer_active {
-            return self.free_frame(action);
+            return self.free_frame::<BOARD>(action);
         }
         let h = action.step_seconds;
         for _ in 0..HAMMER_SUBSTEPS {
@@ -123,14 +151,20 @@ impl<const N: usize> StringGroup<N> {
             }
             action.finish_contact(compression, position, energy, force);
         }
-        self.partials
-            .iter()
-            .flatten()
-            .map(|p| p.radiation * p.model.bridge_velocity_mps())
-            .sum()
+        let mut output = 0.0;
+        self.bridge_velocity = 0.0;
+        for p in self.partials.iter().flatten() {
+            let velocity = p.model.bridge_velocity_mps();
+            output += p.radiation * velocity;
+            if BOARD {
+                self.bridge_velocity += p.bridge_shape * velocity;
+            }
+        }
+        output
     }
 
     fn reset(&mut self, width: f64) {
+        self.bridge_velocity = 0.0;
         for p in self.partials.iter_mut().flatten() {
             p.model.reset();
         }
@@ -188,7 +222,7 @@ impl UnisonKey {
         self.action.apply_event(event, position);
         self.sounded |= self.action.hammer_active;
     }
-    fn frame(&mut self) -> f64 {
+    fn frame<const BOARD: bool>(&mut self) -> f64 {
         let changing = self.width != self.target_width;
         if changing {
             let increment = 50.0 * self.action.step_seconds * HAMMER_SUBSTEPS as f64;
@@ -200,13 +234,13 @@ impl UnisonKey {
         }
         let value = match &mut self.group {
             Courses::Single(group) => {
-                group.frame(&mut self.action, self.sounded, self.width, changing)
+                group.frame::<BOARD>(&mut self.action, self.sounded, self.width, changing)
             }
             Courses::Double(group) => {
-                group.frame(&mut self.action, self.sounded, self.width, changing)
+                group.frame::<BOARD>(&mut self.action, self.sounded, self.width, changing)
             }
             Courses::Triple(group) => {
-                group.frame(&mut self.action, self.sounded, self.width, changing)
+                group.frame::<BOARD>(&mut self.action, self.sounded, self.width, changing)
             }
         };
         self.gain * value
@@ -261,6 +295,7 @@ impl RenderInstrument for UnisonKeyboard<'_> {
                     key.target_width = f64::from(width);
                 }
             }
+            PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),
             PianoEventKind::Sustain { .. } => {
                 for key in self.keys.iter_mut() {
@@ -270,7 +305,7 @@ impl RenderInstrument for UnisonKeyboard<'_> {
         }
     }
     fn render_frame(&mut self) -> f64 {
-        self.keys.iter_mut().map(UnisonKey::frame).sum()
+        self.keys.iter_mut().map(UnisonKey::frame::<false>).sum()
     }
     fn key_down(&self) -> bool {
         self.keys.iter().any(|key| key.action.key_down)
@@ -279,5 +314,115 @@ impl RenderInstrument for UnisonKeyboard<'_> {
         for key in self.keys.iter_mut() {
             key.reset();
         }
+    }
+}
+
+pub struct CouplingControl {
+    pub amount: f64,
+    pub target: f64,
+    pub increment: f64,
+}
+
+pub struct BoardKeyboard<'a> {
+    pub strings: UnisonKeyboard<'a>,
+    pub board: BoardState<13, &'a mut [Mode<13>]>,
+    pub gain: f64,
+    pub dissipated: &'a mut f64,
+    pub coupling: &'a mut CouplingControl,
+}
+
+impl BoardKeyboard<'_> {
+    fn stereo_frame(&mut self) -> [f64; 2] {
+        let control = &mut self.coupling;
+        if control.amount < control.target {
+            control.amount = (control.amount + control.increment).min(control.target);
+        } else if control.amount > control.target {
+            control.amount = (control.amount - control.increment).max(control.target);
+        }
+        let mut dry = 0.0;
+        for (port, key) in self.strings.keys.iter_mut().enumerate() {
+            let exchange = match &mut key.group {
+                Courses::Single(g) => self.board.couple_scaled(port, g, control.amount),
+                Courses::Double(g) => self.board.couple_scaled(port, g, control.amount),
+                Courses::Triple(g) => self.board.couple_scaled(port, g, control.amount),
+            };
+            if let Some(work) = exchange {
+                key.sounded |= work.impulse_ns != 0.0;
+                key.action.diagnostics.bridge_work_joules += work.string_work_j;
+                *self.dissipated += work.loss_j;
+            }
+            dry += key.frame::<true>();
+        }
+        *self.dissipated += self.board.step();
+        self.board
+            .stereo_velocity_mps()
+            .map(|v| dry + self.gain * v)
+    }
+
+    pub fn process_block(
+        &mut self,
+        start: u64,
+        events: &[PianoEvent],
+        output: &mut [f32],
+    ) -> Result<BlockReport, RenderError> {
+        process_block(self, start, events, output)
+    }
+
+    pub fn process_stereo_block(
+        &mut self,
+        start: u64,
+        events: &[PianoEvent],
+        left: &mut [f32],
+        right: &mut [f32],
+    ) -> Result<BlockReport, RenderError> {
+        if left.len() != right.len() {
+            return Err(RenderError::ChannelLengthMismatch);
+        }
+        let mut right = right.iter_mut();
+        crate::realtime::process_frames(self, start, events, left, |instrument, l| {
+            let [lv, rv] = instrument.stereo_frame();
+            *l = lv as f32;
+            if let Some(r) = right.next() {
+                *r = rv as f32;
+                return l.is_finite() && r.is_finite();
+            }
+            false
+        })
+    }
+}
+
+impl RenderInstrument for BoardKeyboard<'_> {
+    fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError> {
+        if let PianoEventKind::BoardCoupling { amount } = event.kind {
+            return if (0.0..=1.0).contains(&amount) {
+                Ok(())
+            } else {
+                Err(RenderError::UnsupportedControl)
+            };
+        }
+        self.strings.validate_event(event)
+    }
+    fn apply_event(&mut self, event: PianoEvent) {
+        if let PianoEventKind::BoardCoupling { amount } = event.kind {
+            self.coupling.target = f64::from(amount);
+        } else if matches!(event.kind, PianoEventKind::Reset) {
+            self.reset();
+        } else {
+            self.strings.apply_event(event);
+        }
+    }
+    fn render_frame(&mut self) -> f64 {
+        let [l, r] = self.stereo_frame();
+        0.5 * (l + r)
+    }
+    fn key_down(&self) -> bool {
+        self.strings.key_down()
+    }
+    fn reset(&mut self) {
+        self.strings.reset();
+        self.board.reset();
+        self.coupling.amount = 1.0;
+        self.coupling.target = 1.0;
+        *self.dissipated = 0.0;
     }
 }

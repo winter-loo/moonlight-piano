@@ -15,6 +15,7 @@ use moonlight_dsp::{
 use moonlight_model::{parse_model_pack, parse_rigid_octave};
 
 const MODEL: &str = include_str!("../../../fixtures/physical-c4/minimal-c4.mlpiano");
+const BOARD: &str = include_str!("../../../fixtures/physical-octave/board-octave.mlpiano");
 const UNISON: &str = include_str!("../../../fixtures/physical-octave/unison-octave.mlpiano");
 const OCTAVE: &str = include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano");
 
@@ -28,9 +29,13 @@ impl BenchEngine {
         start: u64,
         events: &[PianoEvent],
         output: &mut [f32],
+        right: &mut [f32],
     ) -> Result<BlockReport, ProcessError> {
         match self {
             Self::C4(engine) => engine.process_block(start, events, output),
+            Self::Octave(engine) if !right.is_empty() => {
+                engine.process_stereo_block(start, events, output, right)
+            }
             Self::Octave(engine) => engine.process_block(start, events, output),
         }
     }
@@ -86,6 +91,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         | "c4-restrike-tail-v1"
                         | "rigid-octave-chords-v1"
                         | "unison-octave-chords-v1"
+                        | "board-octave-chords-v1"
                 ) =>
             {
                 scene = value
@@ -127,9 +133,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let binary_bytes = fs::metadata(env::current_exe()?)?.len();
     let octave = matches!(
         scene.as_str(),
-        "rigid-octave-chords-v1" | "unison-octave-chords-v1"
+        "rigid-octave-chords-v1" | "unison-octave-chords-v1" | "board-octave-chords-v1"
     );
     let model = match scene.as_str() {
+        "board-octave-chords-v1" => BOARD,
         "unison-octave-chords-v1" => UNISON,
         "rigid-octave-chords-v1" => OCTAVE,
         _ => MODEL,
@@ -161,6 +168,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 )?))
             };
             let mut samples = vec![0.0_f32; block_size];
+            let mut right = vec![
+                0.0_f32;
+                if scene == "board-octave-chords-v1" {
+                    block_size
+                } else {
+                    0
+                }
+            ];
             let mut ratios = vec![0.0_f64; blocks];
             let mut max_modes = 0;
             let mut checksum = 0_u64;
@@ -237,8 +252,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     0
                 };
                 let clock = Instant::now();
-                let result =
-                    engine.process_block(start, black_box(events), black_box(&mut samples));
+                let result = engine.process_block(
+                    start,
+                    black_box(events),
+                    black_box(&mut samples),
+                    black_box(&mut right),
+                );
                 let elapsed = clock.elapsed().as_secs_f64();
                 if let Some(trace) = &mut cycles {
                     let after_cycles = cycle_trace::thread_cycles()?;
@@ -249,6 +268,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 result?;
                 // Ensure output remains observable without timing serialization.
                 checksum = checksum.wrapping_add(black_box(samples[0]).to_bits() as u64);
+                if let Some(r) = right.first() {
+                    checksum = checksum.wrapping_add(black_box(*r).to_bits() as u64);
+                }
                 if block >= WARMUP {
                     ratios[block - WARMUP] = elapsed * sample_rate as f64 / block_size as f64;
                     max_modes = max_modes.max(engine.state_counts().active_modes);
@@ -294,7 +316,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 state.configured_modes,
                 state.active_strings,
                 state.state_bytes,
-                samples.len() * std::mem::size_of::<f32>(),
+                (samples.len() + right.len()) * std::mem::size_of::<f32>(),
                 ratios.len() * std::mem::size_of::<f64>(),
                 checksum,
             ));

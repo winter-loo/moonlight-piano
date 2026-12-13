@@ -17,12 +17,12 @@ if actual != expected:
 # fresh explicit audit, not merely scanning the inner numeric loop.
 # Parameter validation, model parsing and octave assembly allocate only in new.
 # The render wrappers borrow buffers, update fixed-size state and map errors.
-# The three concrete render entry points are checked in the independent object audit.
-expected_wrapper_sha256 = '32ea15c96f967125a0c8f671b65148dc160a8225847f1b9f08b322172b43d064'
+# The concrete mono and stereo render entry points are checked in the independent object audit.
+expected_wrapper_sha256 = '023a6b37b12ae7930f64d1dec8ded6833d8e00b2d6c7947c3c8702d968544fdc'
 wrapper = (source / 'lib.rs').read_bytes().replace(b'\r\n', b'\n')
 if hashlib.sha256(wrapper).hexdigest() != expected_wrapper_sha256:
     raise SystemExit('Public render wrapper changed: re-audit call closure and allocation/error paths')
-for filename in ('realtime.rs', 'basic.rs', 'unison.rs', '../../moonlight-physics/src/unison/state.rs'):
+for filename in ('realtime.rs', 'basic.rs', 'unison.rs', '../../moonlight-physics/src/unison/state.rs', '../../moonlight-physics/src/soundboard/state.rs'):
     text = (source / filename).read_text()
     text = re.sub(r'//[^\n]*', '', text)
     for forbidden in [r'\b(?:std|alloc)\s*::', r'\bunsafe\b', r'\bextern\b',

@@ -2,7 +2,7 @@ use super::{
     parse_f64, set_once, ModeSpec, ModelError, ModelPack, MAX_MODES, MODEL_SCHEMA_VERSION,
     NYQUIST_GUARD_RATIO,
 };
-use moonlight_physics::rigid_string_frequency;
+use moonlight_physics::{rigid_string_frequency, soundboard::BoardMode};
 
 pub const OCTAVE_MAGIC: &str = "MOONLIGHT_RIGID_OCTAVE_V1";
 pub const OCTAVE_FIRST: u8 = 60;
@@ -31,11 +31,21 @@ pub struct OctaveKey {
     pub felt_coefficients: Option<(f64, f64)>,
 }
 
+pub const OCTAVE_PORTS: usize = (OCTAVE_LAST - OCTAVE_FIRST + 1) as usize;
+
+#[derive(Clone, Debug)]
+pub struct OctaveBoard {
+    pub modes: Vec<BoardMode<OCTAVE_PORTS>>,
+    pub port_resistance: [f64; OCTAVE_PORTS],
+    pub output_gain: f64,
+}
+
 #[derive(Clone, Debug)]
 pub struct RigidOctave {
     keys: Vec<OctaveKey>,
     pub bridge_resistance: Option<f64>,
     pub unison_width: f64,
+    pub board: Option<OctaveBoard>,
 }
 impl RigidOctave {
     pub fn instrument_id(&self) -> &str {
@@ -85,6 +95,9 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
     let mut courses: [Vec<StringCourse>; 13] = std::array::from_fn(|_| Vec::new());
     let mut bridge_resistance = None;
     let mut width = None;
+    let mut board_modes = Vec::new();
+    let mut board_resistance = None;
+    let mut board_gain = None;
     let mut felt = [None; (OCTAVE_LAST - OCTAVE_FIRST + 1) as usize];
     for line in lines {
         let (name, value) = line
@@ -100,6 +113,41 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
                 let [decay, weight] = fields(value)?;
                 partials.push((bounded(decay, 0.001, 120.0)?, bounded(weight, 0.0, 4.0)?));
             }
+            "board_mode" => {
+                // The model supplies the order. This cap bounds untrusted input at load time.
+                if board_modes.len() >= 512 {
+                    return Err(ModelError::InvalidModeCount);
+                }
+                let row = fields::<18>(value)?;
+                let mut bridge_shapes = [0.0; OCTAVE_PORTS];
+                for (dst, src) in bridge_shapes.iter_mut().zip(&row[5..]) {
+                    *dst = bounded(src, -1.0, 1.0)?;
+                }
+                board_modes.push(BoardMode {
+                    frequency_hz: bounded(
+                        row[0],
+                        0.1,
+                        0.5 * f64::from(rate) * NYQUIST_GUARD_RATIO,
+                    )?,
+                    t60_seconds: bounded(row[1], 0.001, 1000.0)?,
+                    mass_kg: bounded(row[2], 1e-5, 1e4)?,
+                    pickups: [bounded(row[3], -1.0, 1.0)?, bounded(row[4], -1.0, 1.0)?],
+                    bridge_shapes,
+                });
+            }
+            "board_ports" => {
+                let row = fields::<OCTAVE_PORTS>(value)?;
+                let mut ports = [0.0; OCTAVE_PORTS];
+                for (dst, src) in ports.iter_mut().zip(row) {
+                    *dst = bounded(src, 0.0, 1e5)?;
+                }
+                set_once(&mut board_resistance, ports, "board_ports")?;
+            }
+            "board_output_gain" => set_once(
+                &mut board_gain,
+                bounded(value.trim(), 0.0, 100.0)?,
+                "board_output_gain",
+            )?,
             "unison_width" => {
                 set_once(&mut width, bounded(value.trim(), 0.0, 2.0)?, "unison_width")?
             }
@@ -220,7 +268,23 @@ pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelErr
             felt_coefficients: felt[usize::from(note - OCTAVE_FIRST)],
         });
     }
+    let board = match (board_modes.is_empty(), board_resistance, board_gain) {
+        (true, None, None) => None,
+        (false, Some(port_resistance), Some(output_gain)) if bridge_resistance.is_some() => {
+            Some(OctaveBoard {
+                modes: board_modes,
+                port_resistance,
+                output_gain,
+            })
+        }
+        _ => {
+            return Err(ModelError::MissingField(
+                "board_mode, board_ports, board_output_gain and course topology",
+            ))
+        }
+    };
     Ok(RigidOctave {
+        board,
         keys,
         bridge_resistance,
         unison_width: width.unwrap_or(1.0),
@@ -255,6 +319,35 @@ mod tests {
             ),
         ] {
             assert!(parse_rigid_octave(&damaged, 48000).is_err());
+        }
+    }
+
+    #[test]
+    fn board_models_require_complete_ports_and_rate_safe_modes() {
+        let text = include_str!("../../../fixtures/physical-octave/board-octave.mlpiano");
+        let parsed = parse_rigid_octave(text, 48_000).unwrap();
+        let board = parsed.board.unwrap();
+        assert_eq!(board.modes.len(), 9);
+        assert_eq!(board.port_resistance.len(), 13);
+        for field in [
+            "board_mode=",
+            "board_ports=",
+            "board_output_gain=",
+            "unison_bridge=",
+        ] {
+            let partial = text
+                .lines()
+                .filter(|l| !l.starts_with(field))
+                .collect::<Vec<_>>()
+                .join("\n");
+            assert!(parse_rigid_octave(&partial, 48000).is_err());
+        }
+        for damaged in [
+            text.replace("board_mode=148,", "board_mode=24000,"),
+            text.replace("board_ports=0.75,", "board_ports=-0.1,"),
+            text.replace("board_ports=0.75,", "board_ports="),
+        ] {
+            assert!(parse_rigid_octave(&damaged, 48_000).is_err());
         }
     }
 

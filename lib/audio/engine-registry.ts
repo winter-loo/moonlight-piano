@@ -36,6 +36,14 @@ export const BROWSER_SOUND_ENGINES = [
     labLevel: 1.0,
   },
   {
+    id: "physical-board",
+    label: "Rust 共享音板八度",
+    description: "13 个键从不同琴桥位置连接同一块音板，可听到双向耦合和两处拾音的差异。",
+    kind: "physical" as const,
+    profile: "physical-board",
+    labLevel: 1.0,
+  },
+  {
     id: "legacy-lesson-tone",
     label: "当前课程音色",
     description: "课程示范的三角波与二次泛音基线，用于响度匹配 A/B。",
@@ -74,7 +82,7 @@ export function createBrowserSoundEngine(
 ): SoundEngine {
   const descriptor = getBrowserSoundEngineDescriptor(id);
   if (descriptor.kind === "physical") {
-    return new PhysicalC4WorkletEngine({ ...options, mode: id === "basic-piano" ? "basic" : id === "physical-octave" ? "octave" : id === "physical-unison" ? "unison" : "c4" });
+    return new PhysicalC4WorkletEngine({ ...options, mode: id === "physical-board" ? "board" : id === "basic-piano" ? "basic" : id === "physical-octave" ? "octave" : id === "physical-unison" ? "unison" : "c4" });
   }
   return new LegacyWebAudioEngine({
     id: descriptor.id,

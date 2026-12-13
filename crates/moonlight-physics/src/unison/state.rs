@@ -7,6 +7,7 @@ pub(super) struct Axis {
     pub(super) resistance: f64,
     pub(super) hammer: f64,
     pub(super) bridge: f64,
+    pub(super) impulse_velocity_scale: f64,
     pub(super) inverse: f64,
     pub(super) position_scale: f64,
     pub(super) bridge_scale: f64,
@@ -131,6 +132,19 @@ impl<const N: usize> UnisonPartial<N> {
             .zip(self.velocity)
             .map(|(axis, v)| axis.bridge * v)
             .sum()
+    }
+
+    pub fn bridge_inverse_mass_per_kg(&self) -> f64 {
+        self.axes
+            .iter()
+            .map(|axis| axis.bridge * axis.impulse_velocity_scale)
+            .sum()
+    }
+
+    pub fn apply_bridge_impulse(&mut self, impulse_ns: f64) {
+        for (axis, v) in self.axes.iter().zip(&mut self.velocity) {
+            *v += impulse_ns * axis.impulse_velocity_scale;
+        }
     }
 
     pub fn contact_position_m(&self) -> f64 {
