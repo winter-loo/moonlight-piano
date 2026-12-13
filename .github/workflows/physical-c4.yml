@@ -20,6 +20,8 @@ on:
       - "fixtures/physical-octave/**"
       - "fixtures/physical-keyboard/**"
       - "tools/acoustics/analysis.py"
+      - "tools/acoustics/bass_*.py"
+      - "tests/acoustics/test_bass_*.py"
       - "tools/acoustics/requirements.txt"
       - "docs/audio/physical-c4-tracer.md"
       - ".github/workflows/physical-c4.yml"
@@ -39,6 +41,8 @@ on:
       - "fixtures/physical-octave/**"
       - "fixtures/physical-keyboard/**"
       - "tools/acoustics/analysis.py"
+      - "tools/acoustics/bass_*.py"
+      - "tests/acoustics/test_bass_*.py"
       - "tools/acoustics/requirements.txt"
       - "docs/audio/physical-c4-tracer.md"
       - ".github/workflows/physical-c4.yml"
@@ -48,6 +52,36 @@ permissions:
   contents: read
 
 jobs:
+  bass-axial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build the isolated probe and test its estimators
+        run: |
+          python3 -m pip install --only-binary=:all: -r tools/acoustics/requirements.txt
+          python3 -m unittest discover -s tests/acoustics -p 'test_bass_*.py' -v
+          cargo build --release -p moonlight-physics --example bass_axial
+      - name: Check grid convergence and folded components
+        run: |
+          probe=target/release/examples/bass_axial
+          result=0
+          python3 -m tools.acoustics.bass_axial --probe "$probe" --output work/bass-axial/report.json || result=1
+          python3 -m tools.acoustics.bass_folding --probe "$probe" --output work/bass-axial/folding.json || result=1
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bass-axial-${{ github.sha }}
+          path: work/bass-axial/
+          if-no-files-found: error
+
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
