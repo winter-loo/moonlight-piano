@@ -2,14 +2,18 @@ name: web-physical-c4
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths:
       - "crates/moonlight-wasm/**"
       - "crates/moonlight-dsp/**"
+      - "crates/moonlight-physics/**"
+      - "crates/moonlight-model/**"
       - "lib/audio/**"
       - "public/audio/**"
       - "app/lab/engine/**"
       - "app/globals.css"
       - "tests/unit/**"
+      - "!tests/unit/acoustic*.test.mjs"
       - "tests/build/**"
       - "tests/browser/bicycle-score-audio.test.mjs"
       - "tests/browser/*hammer*.test.mjs"
@@ -31,11 +35,14 @@ on:
     paths:
       - "crates/moonlight-wasm/**"
       - "crates/moonlight-dsp/**"
+      - "crates/moonlight-physics/**"
+      - "crates/moonlight-model/**"
       - "lib/audio/**"
       - "public/audio/**"
       - "app/lab/engine/**"
       - "app/globals.css"
       - "tests/unit/**"
+      - "!tests/unit/acoustic*.test.mjs"
       - "tests/build/**"
       - "tests/browser/*hammer*.test.mjs"
       - "package.json"
@@ -48,8 +55,20 @@ on:
       - "scripts/run-vinext.mjs"
       - ".github/workflows/web-physical-c4.yml"
 
+  workflow_dispatch:
+  schedule:
+    - cron: '47 2 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -61,7 +80,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - run: cargo fmt --all --check
       - run: cargo test -p moonlight-wasm
       - name: Clean production build includes browser audio assets
@@ -69,6 +88,10 @@ jobs:
       - run: node --test tests/unit/production-build.test.mjs
       - run: node --experimental-strip-types --test tests/unit/sound-engine.test.mjs tests/unit/physical-c4-worklet.test.mjs tests/unit/basic-piano-worklet.test.mjs tests/unit/basic-piano-source-ownership.test.mjs tests/unit/score-piano-controller.test.mjs tests/unit/c4-velocity-sweep.test.mjs
       - run: npx tsc -p tsconfig.audio-worklet.json --noEmit
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-chromium-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - name: Standalone grand staff browser audio acceptance
         run: npm run test:score-audio

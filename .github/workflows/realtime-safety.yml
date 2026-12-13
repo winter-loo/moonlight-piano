@@ -4,12 +4,21 @@ on:
     branches: [main, feat/realtime-safety-budget]
     paths: ['crates/**', 'Cargo*', 'rust-toolchain.toml', 'scripts/check-realtime-*', 'scripts/render-physical-c4.sh', 'fixtures/physical-c4/**', 'tests/realtime/**', '.github/workflows/realtime-safety.yml']
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths: ['crates/**', 'Cargo*', 'rust-toolchain.toml', 'scripts/check-realtime-*', 'scripts/render-physical-c4.sh', 'fixtures/physical-c4/**', 'tests/realtime/**', '.github/workflows/realtime-safety.yml']
   workflow_dispatch:
+  schedule:
+    - cron: '31 2 * * 1'
+
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   conformance-and-smoke:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
