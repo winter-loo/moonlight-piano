@@ -51,8 +51,12 @@ jobs:
       - name: Validate fail-closed registry
         run: npm run acoustic:validate
       - name: Reproducibly ingest every applicable registered source
+        env:
+          MOONLIGHT_TELDEX_RECORD: "1"
         run: npm run acoustic:ingest:all
       - name: Produce attachable provenance report
+        env:
+          MOONLIGHT_TELDEX_RECORD: "1"
         run: npm run acoustic:report
       - name: Confirm raw assets are ignored and absent from the Git index
         run: |
