@@ -4,13 +4,14 @@ from pathlib import Path
 
 
 def check(defined, undefined):
-    retained = any(
-        len(fields := line.split()) >= 3 and fields[1] == 'T'
-        and 'RealtimeState' in line and 'process_block' in line
-        for line in defined.splitlines()
-    )
-    if not retained:
-        raise ValueError('production render symbol missing; refusing an empty-object audit')
+    for renderer in ('RealtimeState', 'KeyboardState'):
+        retained = any(
+            len(fields := line.split()) >= 3 and fields[1] == 'T'
+            and renderer in line and 'process_block' in line
+            for line in defined.splitlines()
+        )
+        if not retained:
+            raise ValueError(f'production render symbol missing for {renderer}; refusing a partial audit')
     allowed = {'memset', 'memcpy', 'memmove'}
     for line in undefined.splitlines():
         fields = line.split()

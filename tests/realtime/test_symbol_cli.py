@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKER = ROOT / 'scripts/check-realtime-symbols.py'
-RENDER = '00000000 T _ZN5audit8realtime13RealtimeState13process_block17h123E\n'
+RENDER = '00000000 T _ZN5audit8realtime13RealtimeState13process_block17h123E\n00000000 T KeyboardState_process_block\n'
 
 
 class SymbolPolicy(unittest.TestCase):
@@ -30,7 +30,7 @@ class SymbolPolicy(unittest.TestCase):
                 self.assertEqual(self.run_check(undefined=text).returncode, 0)
 
     def test_empty_or_unrelated_object_is_not_evidence(self):
-        for text in ('', '00000 T some_other_function\n', ' U RealtimeState_process_block\n'):
+        for text in ('', *RENDER.splitlines(), '00000 T some_other_function\n', ' U RealtimeState_process_block\n'):
             self.assertNotEqual(self.run_check(defined=text).returncode, 0)
 
     def test_forbidden_runtime_dependencies_are_rejected(self):

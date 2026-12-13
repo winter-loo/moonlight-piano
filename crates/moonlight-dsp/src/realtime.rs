@@ -8,13 +8,9 @@ pub const MAX_EVENTS_PER_BLOCK: usize = 256;
 pub const HAMMER_SUBSTEPS: usize = 4;
 const CONTACT_ITERATIONS: usize = 32;
 
-#[cfg(all(test, target_arch = "x86_64"))]
-#[path = "../tests/support/contact_identity.rs"]
-mod contact_identity;
-
-#[cfg(all(test, target_arch = "x86_64"))]
-#[path = "../tests/support/free_projection.rs"]
-mod free_projection;
+#[cfg(test)]
+#[path = "../tests/support/octave_free_identity.rs"]
+mod octave_free_identity;
 
 /// Prototype physical parameters. These are independently chosen, not measured
 /// piano parameters. Exponents are fixed at p=3 and q=2 in this solver.
@@ -100,42 +96,33 @@ pub enum RenderError {
     NonFiniteOutput,
 }
 
-#[derive(Debug, Clone, Copy, Default)]
-pub struct ModeState {
-    pub mass: f64,
-    pub stiffness: f64,
-    pub damping: f64,
-    pub free_damping: f64,
-    pub felt_resistance: f64,
-    pub free_scales: [f64; 3],
-    pub strike_weight: f64,
-    pub output_weight: f64,
-    pub velocity_scale: f64,
-    pub position_scale: f64,
-    pub force_scale: f64,
-    pub position: f64,
-    pub velocity: f64,
-    pub midpoint_velocity: f64,
-}
-
-impl ModeState {
-    fn free_midpoint(&self) -> f64 {
-        self.velocity_scale * self.velocity + self.position_scale * self.position
-    }
-
-    fn advance(&mut self, h: f64, midpoint: f64) -> f64 {
-        self.position += h * midpoint;
-        self.velocity = 2.0 * midpoint - self.velocity;
-        0.5 * (self.mass * self.velocity * self.velocity
-            + self.stiffness * self.position * self.position)
-    }
+/// Each column contains contiguous partials of one physical string. The live
+/// state and compiled coefficients share a mode index across scalar and Web.
+#[repr(C, align(32))]
+#[derive(Default)]
+pub struct ModalBank {
+    pub position: [f64; MODE_CAPACITY],
+    pub velocity: [f64; MODE_CAPACITY],
+    pub midpoint_velocity: [f64; MODE_CAPACITY],
+    pub velocity_scale: [f64; MODE_CAPACITY],
+    pub position_scale: [f64; MODE_CAPACITY],
+    pub force_scale: [f64; MODE_CAPACITY],
+    pub strike_weight: [f64; MODE_CAPACITY],
+    pub output_weight: [f64; MODE_CAPACITY],
+    pub stiffness: [f64; MODE_CAPACITY],
+    pub damping: [f64; MODE_CAPACITY],
+    pub free_damping: [f64; MODE_CAPACITY],
+    pub felt_resistance: [f64; MODE_CAPACITY],
+    pub free_velocity_scale: [f64; MODE_CAPACITY],
+    pub free_position_scale: [f64; MODE_CAPACITY],
+    pub free_force_scale: [f64; MODE_CAPACITY],
 }
 
 pub struct RealtimeState {
     pub note: u8,
     pub output_gain: f64,
     pub mode_count: usize,
-    pub modes: [ModeState; MODE_CAPACITY],
+    pub modes: ModalBank,
     pub key_down: bool,
     pub pedal_lift: f64,
     pub damper_lift: f64,
@@ -152,23 +139,75 @@ pub struct RealtimeState {
     pub diagnostics: HammerDiagnostics,
 }
 
-// Keep the portable bisection in step and the x86-64 fallback in solve_contact.
-// Moving both into the same helper changes the generated WebAssembly loop.
-macro_rules! serial_contact {
-    ($state:ident, $before:ident, $free:ident, $high:ident) => {{
-        let mut low = 0.0;
-        let mut high = $high;
-        for _ in 0..CONTACT_ITERATIONS {
-            let middle = 0.5 * (low + high);
-            let after = $free - $state.compliance * middle;
-            if middle < $state.contact_force($before, after).max(0.0) {
-                low = middle;
-            } else {
-                high = middle;
+pub trait RenderInstrument {
+    fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError>;
+    fn apply_event(&mut self, event: PianoEvent);
+    fn render_frame(&mut self) -> f64;
+    fn key_down(&self) -> bool;
+    fn reset(&mut self);
+}
+
+pub fn process_block(
+    instrument: &mut impl RenderInstrument,
+    start: u64,
+    events: &[PianoEvent],
+    output: &mut [f32],
+) -> Result<BlockReport, RenderError> {
+    // Reject untrusted host sizes before loops, indexing, or state changes.
+    if output.is_empty() {
+        return Err(RenderError::EmptyOutput);
+    }
+    if output.len() > MAX_BLOCK_FRAMES {
+        return Err(RenderError::BlockTooLarge);
+    }
+    if events.len() > MAX_EVENTS_PER_BLOCK {
+        return Err(RenderError::TooManyEvents);
+    }
+    let end = start
+        .checked_add(output.len() as u64)
+        .ok_or(RenderError::EventOutsideBlock {
+            frame: u64::MAX,
+            start,
+            end: u64::MAX,
+        })?;
+    let mut previous = None;
+    for event in events {
+        if event.frame < start || event.frame >= end {
+            return Err(RenderError::EventOutsideBlock {
+                frame: event.frame,
+                start,
+                end,
+            });
+        }
+        if previous.is_some_and(|frame| event.frame < frame) {
+            return Err(RenderError::EventsOutOfOrder);
+        }
+        previous = Some(event.frame);
+        instrument.validate_event(*event)?;
+    }
+    let mut events = events.iter().peekable();
+    let mut applied_events = 0;
+    for (offset, sample) in output.iter_mut().enumerate() {
+        let frame = start + offset as u64;
+        while events.peek().is_some_and(|event| event.frame == frame) {
+            if let Some(event) = events.next() {
+                instrument.apply_event(*event);
+                applied_events += 1;
             }
         }
-        0.5 * (low + high)
-    }};
+        let rendered = instrument.render_frame() as f32;
+        if !rendered.is_finite() {
+            instrument.reset();
+            return Err(RenderError::NonFiniteOutput);
+        }
+        *sample = rendered;
+    }
+    Ok(BlockReport {
+        start_frame: start,
+        rendered_frames: output.len(),
+        applied_events,
+        key_down: instrument.key_down(),
+    })
 }
 
 impl RealtimeState {
@@ -178,81 +217,82 @@ impl RealtimeState {
         events: &[PianoEvent],
         output: &mut [f32],
     ) -> Result<BlockReport, RenderError> {
-        // Reject untrusted host sizes before loops, indexing, or state changes.
-        if output.is_empty() {
-            return Err(RenderError::EmptyOutput);
+        process_block(self, start, events, output)
+    }
+    pub(super) fn step_string(&mut self) -> f64 {
+        self.move_damper();
+        for _ in 0..HAMMER_SUBSTEPS {
+            self.step();
         }
-        if output.len() > MAX_BLOCK_FRAMES {
-            return Err(RenderError::BlockTooLarge);
+        let mut sum = 0.0;
+        for i in 0..self.mode_count.min(MODE_CAPACITY) {
+            sum += self.modes.velocity[i] * self.modes.output_weight[i];
         }
-        if events.len() > MAX_EVENTS_PER_BLOCK {
-            return Err(RenderError::TooManyEvents);
-        }
-        let end = start
-            .checked_add(output.len() as u64)
-            .ok_or(RenderError::EventOutsideBlock {
-                frame: u64::MAX,
-                start,
-                end: u64::MAX,
-            })?;
-        let mut previous = None;
-        for event in events {
-            if event.frame < start || event.frame >= end {
-                return Err(RenderError::EventOutsideBlock {
-                    frame: event.frame,
-                    start,
-                    end,
-                });
-            }
-            if previous.is_some_and(|frame| event.frame < frame) {
-                return Err(RenderError::EventsOutOfOrder);
-            }
-            previous = Some(event.frame);
-            self.validate_event(*event)?;
-        }
-        let mut events = events.iter().peekable();
-        let mut applied_events = 0;
-        for (offset, sample) in output.iter_mut().enumerate() {
-            let frame = start + offset as u64;
-            while events.peek().is_some_and(|event| event.frame == frame) {
-                if let Some(event) = events.next() {
-                    self.apply_event(*event);
-                    applied_events += 1;
+        sum * self.output_gain
+    }
+
+    /// Without a hammer force the modes are independent for the entire frame.
+    /// Keep each mode in registers for the same four midpoint steps and retain
+    /// the individual substep energy checks used by the coupled solver.
+    fn free_frame<const ORDERED_LOSS: bool>(&mut self) -> f64 {
+        self.move_damper();
+        let h = self.step_seconds;
+        let mass = self.hammer_parameters.modal_mass_kg;
+        let mut energies = [0.0; HAMMER_SUBSTEPS];
+        let mut losses = [0.0; HAMMER_SUBSTEPS];
+        let mut modal_losses = [[0.0; MODE_CAPACITY]; HAMMER_SUBSTEPS];
+        let count = self.mode_count.min(MODE_CAPACITY);
+        let mut string_position = 0.0;
+        let mut output = 0.0;
+        for i in 0..count {
+            let mut position = self.modes.position[i];
+            let mut velocity = self.modes.velocity[i];
+            for step in 0..HAMMER_SUBSTEPS {
+                let midpoint = self.modes.velocity_scale[i] * velocity
+                    + self.modes.position_scale[i] * position;
+                position += h * midpoint;
+                velocity = 2.0 * midpoint - velocity;
+                energies[step] += 0.5
+                    * (mass * velocity * velocity + self.modes.stiffness[i] * position * position);
+                let loss = h * self.modes.damping[i] * midpoint * midpoint;
+                if ORDERED_LOSS {
+                    modal_losses[step][i] = loss;
+                } else {
+                    losses[step] += loss;
                 }
             }
-            self.move_damper();
-            if self.hammer_active {
-                for _ in 0..HAMMER_SUBSTEPS {
-                    self.step();
+            self.modes.position[i] = position;
+            self.modes.velocity[i] = velocity;
+            string_position += self.modes.strike_weight[i] * position;
+            output += self.modes.output_weight[i] * velocity;
+        }
+        self.hammer_position = string_position;
+        let diagnostics = &mut self.diagnostics;
+        for (step, energy) in energies.into_iter().enumerate() {
+            // The C4 tracer accumulates each mode into its running total.
+            // The octave's diagnostics have always reduced each substep first.
+            if ORDERED_LOSS {
+                for loss in modal_losses[step].iter().take(count) {
+                    diagnostics.dissipated_energy_joules += loss;
                 }
             } else {
-                self.free_frame();
+                diagnostics.dissipated_energy_joules += losses[step];
             }
-            let mut sum = 0.0;
-            for mode in self.modes.iter().take(self.mode_count) {
-                sum += mode.velocity * mode.output_weight;
-            }
-            let rendered = (sum * self.output_gain) as f32;
-            if !rendered.is_finite() {
-                self.reset();
-                return Err(RenderError::NonFiniteOutput);
-            }
-            *sample = rendered;
+            let residual =
+                energy + diagnostics.dissipated_energy_joules - diagnostics.input_energy_joules;
+            let magnitude = if residual < 0.0 { -residual } else { residual };
+            diagnostics.max_energy_error_joules =
+                diagnostics.max_energy_error_joules.max(magnitude);
         }
-        Ok(BlockReport {
-            start_frame: start,
-            rendered_frames: output.len(),
-            applied_events,
-            key_down: self.key_down,
-        })
+        diagnostics.string_energy_joules = energies[HAMMER_SUBSTEPS - 1];
+        diagnostics.total_energy_joules = diagnostics.string_energy_joules;
+        output * self.output_gain
     }
 
     pub fn reset(&mut self) {
-        for mode in &mut self.modes {
-            mode.position = 0.0;
-            mode.velocity = 0.0;
-            mode.midpoint_velocity = 0.0;
-        }
+        self.modes.position.fill(0.0);
+        self.modes.velocity.fill(0.0);
+        self.modes.midpoint_velocity.fill(0.0);
         self.key_down = false;
         self.pedal_lift = 0.0;
         self.closing_speed = 40.0;
@@ -266,10 +306,8 @@ impl RealtimeState {
     }
 
     pub fn active_modes(&self) -> usize {
-        self.modes
-            .iter()
-            .take(self.mode_count)
-            .filter(|mode| mode.position != 0.0 || mode.velocity != 0.0)
+        (0..self.mode_count.min(MODE_CAPACITY))
+            .filter(|&i| self.modes.position[i] != 0.0 || self.modes.velocity[i] != 0.0)
             .count()
     }
 
@@ -333,23 +371,24 @@ impl RealtimeState {
         let depth = 1.0 - lift;
         let h = self.step_seconds;
         self.compliance = 0.5 * h * h / self.hammer_parameters.mass_kg;
-        for mode in self.modes.iter_mut().take(self.mode_count) {
-            let resistance = mode.felt_resistance * depth * depth;
-            mode.damping = mode.free_damping + resistance;
+        for i in 0..self.mode_count.min(MODE_CAPACITY) {
+            let resistance = self.modes.felt_resistance[i] * depth * depth;
+            self.modes.damping[i] = self.modes.free_damping[i] + resistance;
             // Adding R to the midpoint impedance adds hR/(2m) to its denominator.
-            let ratio = 1.0 / (1.0 + mode.free_scales[0] * h * resistance / (2.0 * mode.mass));
-            mode.velocity_scale = mode.free_scales[0] * ratio;
-            mode.position_scale = mode.free_scales[1] * ratio;
-            mode.force_scale = mode.free_scales[2] * ratio;
-            self.compliance += h * mode.strike_weight * mode.force_scale;
+            let ratio = 1.0
+                / (1.0
+                    + self.modes.free_velocity_scale[i] * h * resistance
+                        / (2.0 * self.hammer_parameters.modal_mass_kg));
+            self.modes.velocity_scale[i] = self.modes.free_velocity_scale[i] * ratio;
+            self.modes.position_scale[i] = self.modes.free_position_scale[i] * ratio;
+            self.modes.force_scale[i] = self.modes.free_force_scale[i] * ratio;
+            self.compliance += h * self.modes.strike_weight[i] * self.modes.force_scale[i];
         }
     }
 
     fn string_position(&self) -> f64 {
-        self.modes
-            .iter()
-            .take(self.mode_count)
-            .map(|mode| mode.strike_weight * mode.position)
+        (0..self.mode_count.min(MODE_CAPACITY))
+            .map(|i| self.modes.strike_weight[i] * self.modes.position[i])
             .sum()
     }
 
@@ -420,55 +459,6 @@ impl RealtimeState {
         self.diagnostics.in_contact = false;
     }
 
-    /// With the hammer caught, each mode can advance independently until the
-    /// next event. Reduce losses in substep order to preserve the contact path's
-    /// rounding and the per-substep energy residuals.
-    #[cfg_attr(target_arch = "x86_64", inline(never))]
-    fn free_frame(&mut self) {
-        let h = self.step_seconds;
-        let mut energies = [0.0; HAMMER_SUBSTEPS];
-        let mut losses = [[0.0; MODE_CAPACITY]; HAMMER_SUBSTEPS];
-        let count = self.mode_count.min(MODE_CAPACITY);
-        #[cfg(target_arch = "x86_64")]
-        let first_scalar = {
-            // Keep both recurrences independent and add their energies in modal order.
-            for pair_index in 0..count / 2 {
-                let i = 2 * pair_index;
-                let [left, right] = &mut self.modes[i..i + 2] else {
-                    continue;
-                };
-                for step in 0..HAMMER_SUBSTEPS {
-                    let a = left.free_midpoint();
-                    let b = right.free_midpoint();
-                    let left_energy = left.advance(h, a);
-                    let right_energy = right.advance(h, b);
-                    energies[step] += left_energy;
-                    energies[step] += right_energy;
-                    losses[step][i] = h * left.damping * a * a;
-                    losses[step][i + 1] = h * right.damping * b * b;
-                }
-            }
-            count - count % 2
-        };
-        #[cfg(not(target_arch = "x86_64"))]
-        let first_scalar = 0;
-        for i in first_scalar..count {
-            let mode = &mut self.modes[i];
-            for step in 0..HAMMER_SUBSTEPS {
-                let midpoint = mode.free_midpoint();
-                energies[step] += mode.advance(h, midpoint);
-                losses[step][i] = h * mode.damping * midpoint * midpoint;
-            }
-        }
-        for (energy, step) in energies.into_iter().zip(losses.iter()) {
-            for loss in step.iter().take(count) {
-                self.diagnostics.dissipated_energy_joules += loss;
-            }
-            self.record_energy(energy);
-        }
-        self.hammer_position = self.string_position();
-    }
-
     /// Coupled implicit-midpoint mechanical step, with a discrete gradient for
     /// the one-sided quartic felt potential. The modal free motion and force
     /// compliance are affine, so only one scalar nonnegative force is solved.
@@ -478,27 +468,62 @@ impl RealtimeState {
         let string_before = self.string_position();
         let compression_before = self.hammer_position - string_before;
         let mut free_string_after = 0.0;
-        for mode in self.modes.iter_mut().take(self.mode_count) {
-            mode.midpoint_velocity = mode.free_midpoint();
-            free_string_after += mode.strike_weight * (mode.position + h * mode.midpoint_velocity);
+        for i in 0..self.mode_count.min(MODE_CAPACITY) {
+            self.modes.midpoint_velocity[i] = self.modes.velocity_scale[i] * self.modes.velocity[i]
+                + self.modes.position_scale[i] * self.modes.position[i];
+            free_string_after += self.modes.strike_weight[i]
+                * (self.modes.position[i] + h * self.modes.midpoint_velocity[i]);
         }
 
         let mut force = 0.0;
         let free_compression = self.hammer_position + h * self.hammer_velocity - free_string_after;
         if self.hammer_active {
-            // Compression decreases with force, so the free-motion force
-            // bounds the root and gives the least compression to test.
-            #[cfg(target_arch = "x86_64")]
-            {
-                force = self.solve_contact(compression_before, free_compression);
+            // H(delta) is monotone. Since delta(F)=a-bF with b>0, the
+            // residual F-max(0,H(a-bF)) is strictly increasing. This bracket
+            // follows directly; no unbounded search or convergence loop.
+            let mut low: f64 = 0.0;
+            let mut high = self
+                .contact_force(compression_before, free_compression)
+                .max(0.0);
+            let resolution = high / (1_u64 << CONTACT_ITERATIONS) as f64;
+            // The clipped law H(F) decreases with trial force, so H(high)
+            // is a lower bound and H(low) an upper bound. In the normal
+            // compliant contact regime these enclosures contract rapidly.
+            for _ in 0..3 {
+                low = low.max(
+                    self.contact_force(
+                        compression_before,
+                        free_compression - self.compliance * high,
+                    )
+                    .max(0.0),
+                );
+                high = high.min(
+                    self.contact_force(
+                        compression_before,
+                        free_compression - self.compliance * low,
+                    )
+                    .max(0.0),
+                );
+                if high - low <= resolution {
+                    break;
+                }
             }
-            #[cfg(not(target_arch = "x86_64"))]
-            {
-                let high = self
-                    .contact_force(compression_before, free_compression)
+            for _ in 0..CONTACT_ITERATIONS {
+                if high - low <= resolution {
+                    break;
+                }
+                let middle = 0.5 * (low + high);
+                let compression_after = free_compression - self.compliance * middle;
+                let candidate = self
+                    .contact_force(compression_before, compression_after)
                     .max(0.0);
-                force = serial_contact!(self, compression_before, free_compression, high);
+                if middle < candidate {
+                    low = middle;
+                } else {
+                    high = middle;
+                }
             }
+            force = 0.5 * (low + high);
             let midpoint_velocity = self.hammer_velocity - h * force / (2.0 * parameters.mass_kg);
             self.hammer_position += h * midpoint_velocity;
             self.hammer_velocity = 2.0 * midpoint_velocity - self.hammer_velocity;
@@ -507,11 +532,18 @@ impl RealtimeState {
 
         let mut string_after = 0.0;
         let mut string_energy = 0.0;
-        for mode in self.modes.iter_mut().take(self.mode_count) {
-            let midpoint = mode.midpoint_velocity + mode.force_scale * force;
-            string_energy += mode.advance(h, midpoint);
-            string_after += mode.strike_weight * mode.position;
-            self.diagnostics.dissipated_energy_joules += h * mode.damping * midpoint * midpoint;
+        for i in 0..self.mode_count.min(MODE_CAPACITY) {
+            let midpoint = self.modes.midpoint_velocity[i] + self.modes.force_scale[i] * force;
+            self.modes.position[i] += h * midpoint;
+            self.modes.velocity[i] = 2.0 * midpoint - self.modes.velocity[i];
+            string_after += self.modes.strike_weight[i] * self.modes.position[i];
+            string_energy += 0.5
+                * (self.hammer_parameters.modal_mass_kg
+                    * self.modes.velocity[i]
+                    * self.modes.velocity[i]
+                    + self.modes.stiffness[i] * self.modes.position[i] * self.modes.position[i]);
+            self.diagnostics.dissipated_energy_joules +=
+                h * self.modes.damping[i] * midpoint * midpoint;
         }
 
         if self.hammer_active {
@@ -555,13 +587,9 @@ impl RealtimeState {
             self.hammer_position = string_after;
         }
 
-        self.record_energy(string_energy);
-    }
-
-    fn record_energy(&mut self, string_energy: f64) {
         self.diagnostics.hammer_velocity_mps = self.hammer_velocity;
         self.diagnostics.hammer_energy_joules =
-            0.5 * self.hammer_parameters.mass_kg * self.hammer_velocity * self.hammer_velocity;
+            0.5 * parameters.mass_kg * self.hammer_velocity * self.hammer_velocity;
         self.diagnostics.string_energy_joules = string_energy;
         self.diagnostics.total_energy_joules = string_energy
             + self.diagnostics.hammer_energy_joules
@@ -574,48 +602,6 @@ impl RealtimeState {
             self.diagnostics.max_energy_error_joules.max(absolute_error);
     }
 
-    #[cfg(target_arch = "x86_64")]
-    fn solve_contact(&self, before: f64, free: f64) -> f64 {
-        let high = self.contact_force(before, free).max(0.0);
-        if CONTACT_ITERATIONS % 2 == 0 && before >= 0.0 && free - self.compliance * high >= 0.0 {
-            return self.solve_compressed(before, free, high);
-        }
-        serial_contact!(self, before, free, high)
-    }
-
-    #[cfg(target_arch = "x86_64")]
-    fn solve_compressed(&self, before: f64, free: f64, mut high: f64) -> f64 {
-        let mut low = 0.0;
-        let higher = |force: f64| {
-            let after = free - self.compliance * force;
-            let elastic = self.compressed_gradient(before, after);
-            let damping = self.compressed_damping(before, after);
-            // A negative candidate cannot raise a nonnegative lower bound.
-            force < elastic + damping
-        };
-        for _ in 0..CONTACT_ITERATIONS / 2 {
-            // Evaluate both possible second comparisons while the first is
-            // pending. Form each midpoint from the same rounded endpoints.
-            let middle = 0.5 * (low + high);
-            let left = 0.5 * (low + middle);
-            let right = 0.5 * (middle + high);
-            let first = higher(middle);
-            let second = (!first & higher(left)) | (first & higher(right));
-            let split = if first { right } else { left };
-            if first {
-                low = middle;
-            } else {
-                high = middle;
-            }
-            if second {
-                low = split;
-            } else {
-                high = split;
-            }
-        }
-        0.5 * (low + high)
-    }
-
     fn contact_force(&self, before: f64, after: f64) -> f64 {
         self.elastic_gradient(before, after) + self.damping_force(before, after)
     }
@@ -625,7 +611,8 @@ impl RealtimeState {
         let b = after.max(0.0);
         let coefficient = 0.25 * self.hammer_parameters.stiffness_newtons_per_cubic_meter;
         if before >= 0.0 && after >= 0.0 {
-            self.compressed_gradient(a, b)
+            // Factored quartic divided difference, also valid when a == b.
+            coefficient * (a + b) * (a * a + b * b)
         } else if a > 0.0 {
             coefficient * a * a * a * (a / (before - after))
         } else if b > 0.0 {
@@ -635,17 +622,9 @@ impl RealtimeState {
         }
     }
 
-    fn compressed_gradient(&self, a: f64, b: f64) -> f64 {
-        // Factored quartic divided difference, also valid when a == b.
-        let coefficient = 0.25 * self.hammer_parameters.stiffness_newtons_per_cubic_meter;
-        coefficient * (a + b) * (a * a + b * b)
-    }
-
     fn damping_force(&self, before: f64, after: f64) -> f64 {
-        self.compressed_damping(before.max(0.0), after.max(0.0))
-    }
-
-    fn compressed_damping(&self, a: f64, b: f64) -> f64 {
+        let a = before.max(0.0);
+        let b = after.max(0.0);
         // Integral mean of C*delta^2 over the compression change. This is a
         // nonnegative secant times relative velocity, and is monotone in b.
         self.hammer_parameters
@@ -653,5 +632,102 @@ impl RealtimeState {
             * (b - a)
             * (b * b + a * b + a * a)
             / (3.0 * self.step_seconds)
+    }
+}
+
+impl RenderInstrument for RealtimeState {
+    fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError> {
+        self.validate_event(event)
+    }
+    fn apply_event(&mut self, event: PianoEvent) {
+        self.apply_event(event)
+    }
+    fn render_frame(&mut self) -> f64 {
+        if self.hammer_active {
+            self.step_string()
+        } else {
+            self.free_frame::<true>()
+        }
+    }
+    fn key_down(&self) -> bool {
+        self.key_down
+    }
+    fn reset(&mut self) {
+        self.reset()
+    }
+}
+
+// These persistent keys share global controls; a key's modal coordinates
+// survive every release, pedal change and subsequent note-on until Reset.
+pub const OCTAVE_KEY_COUNT: usize = 13;
+pub struct KeyboardState {
+    pub keys: [RealtimeState; OCTAVE_KEY_COUNT],
+    pub sounded: [bool; OCTAVE_KEY_COUNT],
+}
+
+impl KeyboardState {
+    pub fn process_block(
+        &mut self,
+        start: u64,
+        events: &[PianoEvent],
+        output: &mut [f32],
+    ) -> Result<BlockReport, RenderError> {
+        process_block(self, start, events, output)
+    }
+    fn index(&self, note: u8) -> Option<usize> {
+        let index = usize::from(note.checked_sub(self.keys.first()?.note)?);
+        (index < OCTAVE_KEY_COUNT).then_some(index)
+    }
+}
+impl RenderInstrument for KeyboardState {
+    fn validate_event(&self, event: PianoEvent) -> Result<(), RenderError> {
+        let key = match event.kind {
+            PianoEventKind::NoteOn { note, .. } | PianoEventKind::NoteOff { note, .. } => self
+                .index(note)
+                .and_then(|i| self.keys.get(i))
+                .ok_or(RenderError::UnsupportedNote(note))?,
+            _ => self.keys.first().ok_or(RenderError::UnsupportedNote(0))?,
+        };
+        key.validate_event(event)
+    }
+    fn apply_event(&mut self, event: PianoEvent) {
+        match event.kind {
+            PianoEventKind::NoteOn { note, .. } | PianoEventKind::NoteOff { note, .. } => {
+                if let Some(index) = self.index(note) {
+                    self.keys[index].apply_event(event);
+                    self.sounded[index] |= self.keys[index].hammer_active;
+                }
+            }
+            PianoEventKind::Reset => self.reset(),
+            PianoEventKind::Sustain { .. } => {
+                for key in &mut self.keys {
+                    key.apply_event(event);
+                }
+            }
+        }
+    }
+    fn render_frame(&mut self) -> f64 {
+        let mut sum = 0.0;
+        for (key, sounded) in self.keys.iter_mut().zip(&self.sounded) {
+            if *sounded {
+                sum += if key.hammer_active {
+                    key.step_string()
+                } else {
+                    key.free_frame::<false>()
+                };
+            } else {
+                key.move_damper();
+            }
+        }
+        sum
+    }
+    fn key_down(&self) -> bool {
+        self.keys.iter().any(|key| key.key_down)
+    }
+    fn reset(&mut self) {
+        for key in &mut self.keys {
+            key.reset();
+        }
+        self.sounded.fill(false);
     }
 }

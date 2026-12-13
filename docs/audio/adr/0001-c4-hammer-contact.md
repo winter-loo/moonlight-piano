@@ -52,7 +52,7 @@ The candidate choices are:
 | Strike weight of mode `i`, starting at 1 | `sin(i pi / 7)` |
 | Velocity map | Continuous Hermite bridge below MIDI 1; geometric launch-speed curve from `.12` to `5 m/s` above it, as defined below |
 | Internal rate | Four mechanical substeps per output sample |
-| Scalar contact solve | 32 bisection iterations, no convergence-dependent loop |
+| Scalar contact solve | Up to 3 endpoint-enclosure pairs followed by at most 32 bisections |
 | Mechanical precision | `f64`; host PCM is `f32` |
 | Contact lifecycle | One impact per positive NoteOn, then passive backcheck |
 
@@ -178,10 +178,13 @@ and a root is bracketed by
 \]
 
 At the lower endpoint the residual is nonpositive; at the upper endpoint it is
-nonnegative. This gives a bracket without a search loop. Thirty-two bisections
-reduce its width by `2^32` in exact arithmetic. Floating-point rounding and the
-remaining root error are measured; a fixed iteration count is not a proof of
-exact conservation or unlimited-precision stability.
+nonnegative. Let G(F) denote the clipped law on the right. It decreases with F,
+so G(high) bounds the root from below and G(low) bounds it from above. The
+octave implementation intersects the current bracket with these endpoint images
+up to three times and bisects the remaining interval when needed. Its stopping
+width is the original width divided by 2^32. In exact arithmetic 32 bisections
+suffice even if the preliminary bounds make no progress. Energy tests measure
+the effect of floating-point rounding on the integrated mechanical state.
 
 ## Energy argument and diagnostic checks
 

@@ -3,7 +3,7 @@ import { atSampleFrame, type SoundEngineClock, type SoundEngineEvent } from "./s
 export type C4SweepKind = "listening" | "full";
 
 /** A bounded, sample-timed gesture; the offline report measures isolated notes. */
-export function createC4VelocitySweep(clock: SoundEngineClock, kind: C4SweepKind) {
+export function createC4VelocitySweep(clock: SoundEngineClock, kind: C4SweepKind, note = 60) {
   if (!Number.isFinite(clock.sampleRate) || clock.sampleRate <= 0
     || !Number.isSafeInteger(clock.currentSampleFrame) || clock.currentSampleFrame < 0) {
     throw new RangeError("Start the audio engine before scheduling a velocity sweep.");
@@ -20,8 +20,8 @@ export function createC4VelocitySweep(clock: SoundEngineClock, kind: C4SweepKind
     const frame = startFrame + stepFrames * index;
     const sourceId = `c4-sweep-${startFrame}-${index}`;
     return [
-      { type: "note-on" as const, sourceId, note: 60, velocity, time: atSampleFrame(frame) },
-      { type: "note-off" as const, sourceId, note: 60, releaseVelocity: 0.5,
+      { type: "note-on" as const, sourceId, note, velocity, time: atSampleFrame(frame) },
+      { type: "note-off" as const, sourceId, note, releaseVelocity: 0.5,
         time: atSampleFrame(frame + Math.round(stepFrames * 0.65)) },
     ];
   });

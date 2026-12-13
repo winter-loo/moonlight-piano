@@ -1,5 +1,10 @@
 //! Validated, sample-free instrument model data shared by every host.
 
+mod octave;
+pub use octave::{
+    parse_rigid_octave, OctaveKey, RigidOctave, OCTAVE_FIRST, OCTAVE_LAST, OCTAVE_MAGIC,
+};
+
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
