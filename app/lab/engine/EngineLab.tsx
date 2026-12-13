@@ -187,9 +187,18 @@ export function EngineLab() {
         };
         await candidate.start();
         if (labAttemptRef.current !== attempt) return;
-        await stopLab();
-        if (labAttemptRef.current !== attempt) return;
+        const status = candidate.snapshot();
+        if (!status.ready || status.state !== "running" || transport.context !== context || context.state !== "running") {
+          throw new Error(status.lastError ?? "新音频引擎未能启动，请检查音频设备后重试。");
+        }
+        // Detach the old graph and publish the replacement in the same turn.
+        // Closing the previous device can take longer than starting the new one.
         cancelRestartRef.current = null;
+        void stopLab().catch(error => {
+          if (labAttemptRef.current === attempt && engineRef.current === candidate) {
+            setStartupError(`旧音频设备未能完全关闭，${errorMessage(error)}`);
+          }
+        });
         engine = candidate;
         transportRef.current = transport;
         engineRef.current = engine;

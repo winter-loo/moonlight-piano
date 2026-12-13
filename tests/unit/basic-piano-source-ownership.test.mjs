@@ -73,8 +73,9 @@ async function attachEngine(t, harness) {
     audioWorklet: { async addModule() {} },
     createGain: () => ({ gain: {}, connect() { return this; }, disconnect() {} }),
   };
-  globalThis.AudioWorkletNode = class {
+  globalThis.AudioWorkletNode = class extends EventTarget {
     constructor() {
+      super();
       this.port = { postMessage: harness.send, onmessage: null };
       setImmediate(() => this.port.onmessage?.({ data: { type: "ready", memoryBytes: 262_144 } }));
     }

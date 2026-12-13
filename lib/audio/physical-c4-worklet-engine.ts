@@ -1,5 +1,4 @@
 import {
-  resolveEventTimeSeconds,
   validateSoundEngineEvent,
   type SoundEngine,
   type KeyboardCapture,
@@ -10,6 +9,19 @@ import {
   type SoundEngineState,
   type SoundEventTime,
 } from "./sound-engine.ts";
+
+function eventFrame(time: SoundEventTime | undefined, clock: SoundEngineClock, lead: number) {
+  let frame: number;
+  if (time?.kind === "sample-frame") frame = time.frame;
+  else if (time?.kind === "audio-time") {
+    if (time.seconds < 0) throw new RangeError("Audio time cannot be negative.");
+    frame = Math.round(time.seconds * clock.sampleRate);
+  } else frame = clock.currentSampleFrame + lead;
+  if (!Number.isSafeInteger(frame) || frame < 0) {
+    throw new RangeError("Sample frame must be a non-negative safe integer.");
+  }
+  return frame;
+}
 
 export const WORKLET_MODELS = {
   basic: { id: "basic-piano", label: "Rust 基础全键盘", profile: "analytic-basic-piano-worklet" },
@@ -235,6 +247,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
   private readonly workletUrl: string;
   private sustain = 0;
   private node: AudioWorkletNode | null = null;
+  private processorError: (() => void) | null = null;
   private master: GainNode | null = null;
   private stateValue: SoundEngineState = "idle";
   private listeners = new Set<SoundEngineListener>();
@@ -244,6 +257,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
   private ready = false;
   private initializationPromise: Promise<void> | null = null;
   private rejectPendingInitialization: ((error: Error) => void) | null = null;
+  private readonly contextChanges = new Set<AbortController>();
   private activeVoices = 0;
   private keyboardSwitchBlockers?: number;
   private board?: SoundEngineSnapshot["board"];
@@ -272,9 +286,14 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
     this.emit();
     try {
       const context = this.ensureContext();
+      this.assertOpenContext(context);
       if (!this.ready) await this.ensureWorkletReady(context);
-      if (context.state === "suspended") await context.resume();
-      this.stateValue = context.state === "running" ? "running" : "suspended";
+      else if (context.state === "suspended") await this.changeContext(context, "running");
+      this.assertUsable();
+      if (!this.ready || !this.node || this.contextValue !== context || context.state !== "running") {
+        throw new Error(this.lastError ?? "Audio graph is no longer running.");
+      }
+      this.stateValue = "running";
       this.lastError = null;
     } catch (error) {
       if (!this.isDisposed()) {
@@ -289,42 +308,64 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
 
   async resume() {
     this.assertUsable();
-    const context = this.ensureContext();
-    try {
-      if (context.state === "suspended") await context.resume();
-      this.stateValue = context.state === "running" ? "running" : "suspended";
-      this.lastError = null;
-    } catch (error) {
-      this.stateValue = "error";
-      this.lastError = errorMessage(error);
-    }
-    this.emit();
+    if (this.contextValue) await this.updatePlayback(this.contextValue, "running");
   }
 
   async suspend() {
     const context = this.contextValue;
-    if (!context || context.state === "closed") return;
+    if (!context || this.isDisposed()) return;
+    await this.updatePlayback(context, "suspended");
+  }
+
+  private async updatePlayback(context: AudioContext, target: "running" | "suspended") {
+    const node = this.node;
+    if (!node || !this.ready) return;
+    let failure: string | null = null;
     try {
-      if (context.state === "running") await context.suspend();
-      this.stateValue = "suspended";
+      await this.changeContext(context, target);
     } catch (error) {
-      this.lastError = errorMessage(error);
-      this.stateValue = "error";
+      failure = errorMessage(error);
     }
+    if (this.isDisposed() || this.contextValue !== context || this.node !== node) return;
+    if (context.state === "closed") {
+      this.releaseWorkletGraph(node, this.master);
+      failure = "Audio context is closed.";
+    }
+    this.lastError = failure;
+    this.stateValue = failure === null ? target : "error";
     this.emit();
+  }
+
+  private async changeContext(context: AudioContext, target: "running" | "suspended") {
+    if (context.state === target) return;
+    if (context.state === "closed") throw new Error("Audio context is closed.");
+    const controller = new AbortController();
+    this.contextChanges.add(controller);
+    const timer = setupTimer("切换音频设备状态", error => controller.abort(error));
+    try {
+      const operation = target === "running" ? context.resume() : context.suspend();
+      await waitForShared(operation, controller.signal);
+      controller.signal.throwIfAborted();
+      if (context.state !== target) throw new Error(`Audio context is ${context.state}, expected ${target}.`);
+    } finally {
+      this.contextChanges.delete(controller);
+      clearTimeout(timer);
+    }
   }
 
   dispatch(events: SoundEngineEvent | readonly SoundEngineEvent[]) {
     this.assertUsable();
     const node = this.node;
     const context = this.ensureContext();
+    this.assertOpenContext(context);
     if (!node || !this.ready) throw new Error("Rust physical C4 WASM is not ready.");
     const batch = Array.isArray(events) ? events : [events];
     const clock = this.clock();
-    const leadFrames = 256;
+    const frames: number[] = [];
 
     for (const event of batch) {
       validateSoundEngineEvent(event);
+      frames.push(eventFrame(event.time, clock, 256));
       if (event.type === "note-on" || event.type === "note-off" || event.type === "silent-key-down") {
         if (event.type === "silent-key-down" && !this.hasBoard) throw new Error("Silent key depression requires the shared-board octave.");
         if (this.mode === "c4" && event.note !== 60) throw new RangeError("The physical tracer currently supports C4 (MIDI 60) only.");
@@ -339,11 +380,10 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       }
     }
 
-    for (const event of batch) {
+    for (const [index, event] of batch.entries()) {
       this.lastEventType = event.type;
       const immediate = !event.time || event.time.kind === "now";
-      const nominal = Math.round(resolveEventTimeSeconds(event.time, clock) * context.sampleRate);
-      const frame = immediate ? Math.max(nominal, clock.currentSampleFrame + leadFrames) : nominal;
+      const frame = frames[index];
       if (event.type === "parameter" && (event.parameterId === "unison-width" || event.parameterId === "board-coupling")) {
         node.port.postMessage({ type: "event", frame, kind: event.parameterId === "board-coupling" ? 6 : 5, note: 0, value: event.value });
         continue;
@@ -372,11 +412,9 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
   }
 
   stopAll(time?: SoundEventTime) {
-    if (!this.node) return;
+    if (!this.node || this.contextValue?.state === "closed") return;
     const clock = this.clock();
-    const frame = time
-      ? Math.round(resolveEventTimeSeconds(time, clock) * Math.max(clock.sampleRate, 1))
-      : clock.currentSampleFrame + 128;
+    const frame = eventFrame(time, clock, time ? 0 : 128);
     this.node.port.postMessage({ type: "reset", frame });
     this.sustain = 0;
     this.activeVoices = 0;
@@ -394,7 +432,9 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
     this.stateValue = "disposed";
     const rejectInitialization = this.rejectPendingInitialization;
     this.rejectPendingInitialization = null;
-    rejectInitialization?.(new Error("Sound engine was disposed during startup."));
+    const disposed = new Error("Sound engine was disposed during startup.");
+    rejectInitialization?.(disposed);
+    for (const change of this.contextChanges) change.abort(disposed);
 
     this.stopAll();
     const node = this.node;
@@ -431,18 +471,22 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
   }
 
   moveMicrophone(coordinate: number, metres: number): void {
-    if (this.ready && this.keyboardCapture) this.node?.port.postMessage({ type: "move-microphone", coordinate, metres });
+    if (this.ready && this.keyboardCapture && this.contextValue?.state !== "closed") {
+      this.node?.port.postMessage({ type: "move-microphone", coordinate, metres });
+    }
   }
 
   snapshot(): SoundEngineSnapshot {
+    const closed = this.contextValue?.state === "closed" && !this.isDisposed();
+    const ready = this.ready && !closed;
     return {
       id: this.id,
       label: this.label,
-      state: this.stateValue,
-      ready: this.ready,
+      state: closed && this.stateValue !== "error" ? "closed" : this.stateValue,
+      ready,
       profile: WORKLET_MODELS[this.mode].profile,
-      activeVoices: this.activeVoices,
-      keyboardSwitchBlockers: this.ready ? this.keyboardSwitchBlockers : undefined,
+      activeVoices: ready ? this.activeVoices : 0,
+      keyboardSwitchBlockers: ready ? this.keyboardSwitchBlockers : undefined,
       board: this.board,
       capture: this.capture,
       pedals: { sustain: this.sustain, sostenuto: this.hammer?.sostenutoPosition ?? 0, unaCorda: this.hammer?.unaCordaPosition ?? 0 },
@@ -555,8 +599,8 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
           },
         });
       const createdNode = "wasmModule" in input.code ? sendCode(input.code, makeNode) : makeNode(input.code);
-      const createdMaster = context.createGain();
       node = createdNode;
+      const createdMaster = context.createGain();
       master = createdMaster;
       // Lab calibration is intentionally outside the Rust model so A/B loudness can be adjusted
       // without changing the physical state or offline-reference numerics.
@@ -592,12 +636,15 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
             rejectOnce(new Error("Sound engine was disposed during startup."));
             return;
           }
+          const error = new Error(message);
+          if (this.rejectPendingInitialization === cancelInitialization) cancelInitialization(error);
+          for (const change of this.contextChanges) change.abort(error);
           this.ready = false;
           this.releaseWorkletGraph(createdNode, createdMaster);
           this.stateValue = "error";
           this.lastError = message;
           this.emit();
-          rejectOnce(new Error(message));
+          rejectOnce(error);
         };
 
         createdNode.port.onmessage = (event: MessageEvent<WorkletMessage>) => {
@@ -607,12 +654,8 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
               rejectOnce(new Error("Sound engine was disposed during startup."));
               return;
             }
-            this.ready = true;
             this.keyboardSwitchBlockers = undefined;
             this.telemetry.memoryBytes = message.memoryBytes;
-            this.stateValue = context.state === "running" ? "running" : "suspended";
-            this.lastError = null;
-            this.emit();
             resolveOnce();
             return;
           }
@@ -640,12 +683,19 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
           failInitialization(message.message);
         };
 
-        createdNode.onprocessorerror = () => {
+        this.processorError = () => {
           failInitialization("AudioWorklet processor failed.");
         };
+        createdNode.addEventListener("processorerror", this.processorError);
       });
 
       await waitFor(ready);
+      assertCurrent();
+      if (context.state === "suspended") await waitFor(context.resume());
+      assertCurrent();
+      if (this.node !== createdNode) throw new Error(this.lastError ?? "Audio graph was replaced.");
+      if (context.state !== "running") throw new Error(`Audio context is ${context.state}, expected running.`);
+      this.ready = true;
     } catch (error) {
       if (node || master) this.releaseWorkletGraph(node, master);
       this.ready = false;
@@ -658,16 +708,28 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
     }
   }
 
+  private assertOpenContext(context: AudioContext) {
+    if (context.state !== "closed") return;
+    this.releaseWorkletGraph(this.node, this.master);
+    throw new Error("Audio context is closed.");
+  }
+
   private releaseWorkletGraph(node: AudioWorkletNode | null, master: GainNode | null) {
     if (node) {
       node.port.onmessage = null;
-      node.onprocessorerror = null;
+      if (this.node === node && this.processorError) {
+        node.removeEventListener("processorerror", this.processorError);
+        this.processorError = null;
+      }
       try {
         node.disconnect();
       } catch {
         // The graph may already have been disconnected by another lifecycle path.
       }
-      if (this.node === node) this.node = null;
+      if (this.node === node) {
+        this.node = null;
+        this.ready = false;
+      }
     }
     if (master) {
       try {

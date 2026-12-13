@@ -144,6 +144,16 @@ python work/switch/c_transition.py target/release/keyboard_v1_switch.exe target/
 
 The [registered comparison](https://github.com/winter-loo/moonlight-piano/issues/24#issuecomment-7660952944) passed on Windows x64. The independent [C client](../../crates/moonlight-ffi/examples/keyboard_v1_switch.c) matched both archived Rust transition hashes and all 92,100 channel samples from the mixer. The two peaks were 0.0568314 and 0.0568209 FS. The same 0.01 LU tolerance and fade clocks apply. This exercises the shared library offline. The audio-device callback still needs its own deadline test.
 
+## Replacement startup and recovery in the browser
+
+The keyboard worklet's ready message is the first step. The engine also waits for the device to run, within the keyboard startup deadline. A processor error, a closed context, a failed gain connection or cancellation rejects the pending start. The host removes the failed graph and its event listener. Playback controls cannot revive a disconnected processor. Restart to create a fresh graph.
+
+The lab checks the attempt, context, engine state and readiness again before detaching the old keyboard. It publishes the new graph in the same JavaScript turn and lets the previous device finish closing separately. The old graph remains playable on a failed start. This protects explicit restarts. It cannot prevent a fault after the new graph takes over.
+
+Before posting a gesture, the Web engine converts every event time to a nonnegative safe integer frame. An unrepresentable release rejects the batch before any note is sent. Absolute sample frames no longer pass through floating-point seconds. Queue capacity and later device failures remain separate concerns.
+
+Run `node --experimental-strip-types --test tests/unit/keyboard-preflight.test.mjs` for cancellation, shared starts, listener removal, closed devices, retry and invalid frame handling. The [lab browser tests](../../tests/browser/c4-hammer-lab.test.mjs) exercise replacement failures while resuming and a deliberately stalled close. They also check that the playable graph can still accept a new strike. The fault and device delays in these tests are injected.
+
 ## Shared phrase-boundary diagnostics
 
 Native switching and the full keyboard in WebAssembly use the same block-end conditions. A silently depressed key counts as held even if no string is sounding. A ringing release can have 221 active strings with every key up. The switch decision therefore uses the accepted block report and pedal positions. It never infers key state from an amplitude threshold.

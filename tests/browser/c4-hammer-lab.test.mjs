@@ -202,6 +202,71 @@ test("a failed device-rate recheck keeps the original keyboard playable", { time
   assert.deepEqual(pageErrors, []);
 });
 
+test("a processor failure during replacement resume leaves the old keyboard playable", { timeout: 60000 }, async t => {
+  const { page, pageErrors, waitValue } = await openLab(t, "physical-keyboard");
+  await page.evaluate(() => {
+    window.candidateClosed = false;
+    window.oldDisconnected = false;
+    const disconnect = AudioWorkletNode.prototype.disconnect;
+    let replacement;
+    AudioWorkletNode.prototype.disconnect = function (...args) {
+      if (this !== replacement) window.oldDisconnected = true;
+      return disconnect.apply(this, args);
+    };
+    window.AudioWorkletNode = new Proxy(AudioWorkletNode, {
+      construct(target, args) {
+        const context = args[0];
+        const node = Reflect.construct(target, args);
+        replacement = node;
+        const close = context.close.bind(context);
+        context.close = async () => {
+          await close();
+          window.candidateClosed = true;
+        };
+        Object.defineProperty(context, "state", { configurable: true, value: "suspended" });
+        context.resume = async () => {
+          delete context.state;
+          node.dispatchEvent(new Event("processorerror"));
+        };
+        return node;
+      },
+    });
+  });
+  await page.getByRole("button", { name: "启动", exact: true }).click();
+  await waitValue("最后错误", "AudioWorklet processor failed.");
+  await page.waitForFunction(() => window.candidateClosed);
+  assert.equal(await page.evaluate(() => window.oldDisconnected), false);
+  await waitValue("就绪", "是");
+  await waitValue("状态", "running");
+  await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
+  await page.waitForFunction(() => [...document.querySelectorAll("dt")].some(node =>
+    node.textContent === "活动 voice" && Number(node.nextElementSibling?.textContent) > 0));
+  assert.deepEqual(pageErrors, []);
+});
+
+test("a ready keyboard takes over even while the old device is closing", { timeout: 60000 }, async t => {
+  const { page, pageErrors, waitValue } = await openLab(t, "physical-keyboard");
+  await page.evaluate(() => {
+    const close = AudioContext.prototype.close;
+    AudioContext.prototype.close = function () {
+      AudioContext.prototype.close = close;
+      return new Promise(resolve => {
+        window.finishOldClose = () => resolve(close.call(this));
+      });
+    };
+  });
+  await page.getByRole("button", { name: "启动", exact: true }).click();
+  await page.waitForFunction(() => typeof window.finishOldClose === "function");
+  await waitValue("就绪", "是");
+  await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
+  await page.waitForFunction(() => [...document.querySelectorAll("dt")].some(node =>
+    node.textContent === "活动 voice" && Number(node.nextElementSibling?.textContent) > 0));
+  await page.evaluate(() => window.finishOldClose());
+  await waitValue("状态", "running");
+  await waitValue("最后错误", "—");
+  assert.deepEqual(pageErrors, []);
+});
+
 test("the full-keyboard lab meters stereo pressure from the configured microphones", { timeout: 60000 }, async t => {
   const { page, pageErrors, value } = await openLab(t, "physical-keyboard", "inside/xy-cardioid");
   await page.waitForFunction(() => [...document.querySelectorAll("dt")].some(node => node.textContent === "拾音传播延迟"));

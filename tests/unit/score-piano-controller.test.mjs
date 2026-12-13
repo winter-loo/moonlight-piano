@@ -101,8 +101,9 @@ test("generated browser adapter imports and uses the configured static asset URL
   let fetched;
   let loaded;
   globalThis.fetch = async url => { fetched = url; return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }; };
-  globalThis.AudioWorkletNode = class {
+  globalThis.AudioWorkletNode = class extends EventTarget {
     constructor() {
+      super();
       this.port = { onmessage: null, postMessage() {} };
       queueMicrotask(() => this.port.onmessage({ data: { type: "ready", memoryBytes: 0 } }));
     }

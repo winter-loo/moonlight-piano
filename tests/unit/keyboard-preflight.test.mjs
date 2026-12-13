@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { getEventListeners } from "node:events";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
@@ -101,15 +102,16 @@ async function setup(t, name) {
       void self.onmessage({ data });
     }
   };
-  globalThis.AudioWorkletNode = class {
+  globalThis.AudioWorkletNode = class extends EventTarget {
     constructor(context, _name, options) {
+      super();
       const processorOptions = clone(options.processorOptions);
       nodes.push(this);
       let Processor;
       const port = this.port = { postMessage() {} };
       if (injections.holdProcessor) return;
       class AudioWorkletProcessor {
-        port = { postMessage(data) { queueMicrotask(() => port.onmessage({ data })); } };
+        port = { postMessage(data) { queueMicrotask(() => port.onmessage?.({ data })); } };
       }
       runInNewContext(processorSource, {
         AudioWorkletProcessor, ArrayBuffer, currentFrame: 0,
@@ -124,16 +126,183 @@ async function setup(t, name) {
   };
   const check = (rate, capture, signal = new AbortController().signal) =>
     preflightKeyboardPack(file, rate, capture, signal);
-  const engine = (rate, capture, wasmUrl) => new PhysicalC4WorkletEngine({
+  const engine = (rate, capture, wasmUrl, context = injections.context) => new PhysicalC4WorkletEngine({
     mode: "keyboard", keyboardPack: file, keyboardCapture: capture, wasmUrl,
     context: {
-      state: "running", sampleRate: rate, currentTime: 0,
+      get state() { return context?.state ?? "running"; },
+      resume: context?.resume, suspend: context?.suspend,
+      sampleRate: rate, currentTime: 0,
       audioWorklet: { async addModule() { if (injections.holdScript) return stalled(); } },
-      createGain: () => ({ gain: {}, disconnect() {} }),
+      createGain: context?.createGain ?? (() => ({ gain: {}, disconnect() {} })),
     },
   });
   return { check, engine, calls, workers, nodes, injections, compile, fetch, reads };
 }
+
+test("a keyboard cannot finish startup on a failed graph or a nonrunning device", { timeout: 5000 }, async t => {
+  const { engine, nodes, injections } = await setup(t, "resume-failure");
+  const expire = deadlines(t);
+  for (const outcome of ["processor", "dispose", "timeout", "closed", "suspended", "reject"]) {
+    const gate = Promise.withResolvers();
+    const entered = Promise.withResolvers();
+    const context = { state: "suspended", resume() { entered.resolve(); return gate.promise; } };
+    injections.context = context;
+    const host = engine(48000);
+    const starting = host.start();
+    await entered.promise;
+    const node = nodes.at(-1);
+    assert.equal(host.snapshot().ready, false);
+    const rejected = assert.rejects(starting, {
+      processor: /processor failed/, dispose: /disposed/, timeout: /超时/,
+      closed: /closed/, suspended: /running/, reject: /resume denied/,
+    }[outcome]);
+    if (outcome === "processor") node.dispatchEvent(new Event("processorerror"));
+    if (outcome === "dispose") await host.dispose();
+    if (outcome === "timeout") expire();
+    if (outcome === "closed") context.state = "closed";
+    if (outcome === "closed" || outcome === "suspended") gate.resolve();
+    if (outcome === "reject") gate.reject(new Error("resume denied"));
+    await rejected;
+    assert.equal(node.disconnected, true);
+    assert.equal(node.port.onmessage, null);
+    assert.equal(host.snapshot().ready, false);
+    const failedState = host.snapshot().state;
+    assert.equal(failedState, outcome === "dispose" ? "disposed" : "error");
+    if (outcome === "timeout") {
+      context.state = "running";
+      await host.start();
+      assert.notEqual(nodes.at(-1), node);
+    }
+    gate.resolve();
+    await tick();
+    assert.equal(host.snapshot().state, outcome === "timeout" ? "running" : failedState);
+    await host.dispose();
+  }
+});
+
+test("a closed shared device stops reporting readiness and releases its graph", async t => {
+  const { engine, nodes, injections } = await setup(t, "closed-context");
+  for (const action of ["start", "resume", "suspend", "dispatch"]) {
+    const context = { state: "running" };
+    injections.context = context;
+    const host = engine(48000);
+    await host.start();
+    const node = nodes.at(-1);
+    const sent = t.mock.method(node.port, "postMessage");
+    context.state = "closed";
+    assert.equal(host.snapshot().ready, false);
+    assert.equal(host.snapshot().state, "closed");
+    host.stopAll();
+    if (action === "dispatch") assert.throws(() => host.dispatch({ type: "sustain", position: 1 }), /closed/);
+    else if (action === "start") await assert.rejects(host.start(), /closed/);
+    else await host[action]();
+    assert.equal(sent.mock.callCount(), 0);
+    assert.equal(node.disconnected, true);
+    assert.equal(getEventListeners(node, "processorerror").length, 0);
+    await host.dispose();
+    assert.equal(host.snapshot().state, "disposed");
+  }
+});
+
+test("playback controls do not clear a processor failure before a successful restart", async t => {
+  const { engine, nodes } = await setup(t, "failed-playback");
+  const host = engine(48000);
+  await host.start();
+  const previous = nodes.at(-1);
+  previous.dispatchEvent(new Event("processorerror"));
+  await host.resume();
+  await host.suspend();
+  assert.equal(host.snapshot().state, "error");
+  assert.equal(host.snapshot().ready, false);
+  assert.match(host.snapshot().lastError, /processor failed/);
+  await host.start();
+  previous.dispatchEvent(new Event("processorerror"));
+  assert.equal(host.snapshot().state, "running");
+  assert.equal(host.snapshot().ready, true);
+  assert.equal(host.snapshot().lastError, null);
+  await host.dispose();
+});
+
+test("concurrent keyboard starts wait for one successful device resume", { timeout: 5000 }, async t => {
+  const { engine, nodes, injections } = await setup(t, "resume-once");
+  deadlines(t);
+  const gate = Promise.withResolvers();
+  const entered = Promise.withResolvers();
+  const context = { state: "suspended", resume: t.mock.fn(() => { entered.resolve(); return gate.promise; }) };
+  injections.context = context;
+  const host = engine(48000);
+  const first = host.start();
+  await entered.promise;
+  const second = host.start();
+  assert.equal(host.snapshot().ready, false);
+  context.state = "running";
+  gate.resolve();
+  await Promise.all([first, second]);
+  assert.equal(context.resume.mock.callCount(), 1);
+  assert.equal(nodes.length, 1);
+  assert.equal(host.snapshot().ready, true);
+  assert.equal(host.snapshot().state, "running");
+  await host.dispose();
+});
+
+test("disposing wins over a late explicit audio context change", { timeout: 5000 }, async t => {
+  const { engine, injections } = await setup(t, "late-change");
+  deadlines(t);
+  for (const method of ["resume", "suspend"]) {
+    const gate = Promise.withResolvers();
+    const entered = Promise.withResolvers();
+    const context = { state: "running", [method]() { entered.resolve(); return gate.promise; } };
+    injections.context = context;
+    const host = engine(48000);
+    await host.start();
+    if (method === "resume") context.state = "suspended";
+    const pending = host[method]();
+    await entered.promise;
+    await host.dispose();
+    await pending;
+    if (method === "resume") gate.resolve();
+    else gate.reject(new Error("late failure"));
+    await tick();
+    assert.equal(host.snapshot().state, "disposed");
+    assert.equal(host.snapshot().ready, false);
+  }
+});
+
+test("a failure between node creation and gain wiring releases the worklet", async t => {
+  const { engine, nodes, injections } = await setup(t, "gain-failure");
+  deadlines(t);
+  const context = { createGain() { throw new Error("cannot create gain"); } };
+  injections.context = context;
+  const host = engine(48000);
+  await assert.rejects(host.start(), /cannot create gain/);
+  assert.equal(nodes.length, 1);
+  assert.equal(nodes[0].disconnected, true);
+  assert.equal(nodes[0].port.onmessage, null);
+  assert.equal(host.snapshot().ready, false);
+  await host.dispose();
+});
+
+test("invalid frame conversions reject the entire gesture before the first note", async t => {
+  const { engine, nodes } = await setup(t, "invalid-frame");
+  const host = engine(48000);
+  await host.start();
+  const send = t.mock.method(nodes.at(-1).port, "postMessage");
+  const on = { type: "note-on", sourceId: "gesture", note: 60, velocity: 0.75 };
+  const off = { type: "note-off", sourceId: "gesture", note: 60, releaseVelocity: 0.5 };
+  for (const seconds of [Number.MAX_VALUE, 2 ** 40]) {
+    const time = { kind: "audio-time", seconds };
+    assert.throws(() => host.dispatch([on, { ...off, time }]), /safe integer/);
+    assert.throws(() => host.stopAll(time), /safe integer/);
+  }
+  assert.equal(send.mock.callCount(), 0);
+  assert.equal(host.snapshot().lastEventType, null);
+  const last = Number.MAX_SAFE_INTEGER;
+  host.dispatch([on, { ...off, time: { kind: "sample-frame", frame: last } }]);
+  assert.deepEqual(send.mock.calls.map(c => c.arguments[0].frame), [256, last]);
+  host.stopAll({ kind: "sample-frame", frame: last });
+  assert.equal(send.mock.calls.at(-1).arguments[0].frame, last);
+  await host.dispose();
+});
 
 test("keyboard switch diagnostics sample the latest block and distinguish absent data from zero", async t => {
   const { engine, nodes, injections } = await setup(t, "keyboard-switch-blockers");
