@@ -20,6 +20,8 @@ on:
       - "fixtures/physical-octave/**"
       - "fixtures/physical-keyboard/**"
       - "tools/acoustics/analysis.py"
+      - "tools/acoustics/bass_*.py"
+      - "tests/acoustics/test_bass_*.py"
       - "tools/acoustics/requirements.txt"
       - "docs/audio/physical-c4-tracer.md"
       - ".github/workflows/physical-c4.yml"
@@ -40,6 +42,8 @@ on:
       - "fixtures/physical-octave/**"
       - "fixtures/physical-keyboard/**"
       - "tools/acoustics/analysis.py"
+      - "tools/acoustics/bass_*.py"
+      - "tests/acoustics/test_bass_*.py"
       - "tools/acoustics/requirements.txt"
       - "docs/audio/physical-c4-tracer.md"
       - ".github/workflows/physical-c4.yml"
@@ -55,6 +59,39 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  bass-axial:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tools/acoustics/requirements.txt
+      - name: Build the isolated probe and test its estimators
+        run: |
+          python3 -m pip install --only-binary=:all: -r tools/acoustics/requirements.txt
+          python3 -m unittest discover -s tests/acoustics -p 'test_bass_*.py' -v
+          cargo build --release -p moonlight-physics --example bass_axial
+      - name: Check grid convergence and folded components
+        run: |
+          probe=target/release/examples/bass_axial
+          result=0
+          python3 -m tools.acoustics.bass_axial --probe "$probe" --output work/bass-axial/report.json || result=1
+          python3 -m tools.acoustics.bass_folding --probe "$probe" --output work/bass-axial/folding.json || result=1
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bass-axial-${{ github.sha }}
+          path: work/bass-axial/
+          if-no-files-found: error
+
   validate:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
@@ -70,11 +107,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tools/acoustics/requirements.txt
       - name: Install pinned acoustic analysis dependencies
         run: |
           python3 -m pip install --only-binary=:all: -r tools/acoustics/requirements.txt
       - name: Rebuild the calibrated 88-key instrument pack
         run: |
+          python3 -m unittest discover -s fixtures/physical-keyboard -p test_string_scale.py -v
           python3 fixtures/physical-keyboard/generate.py
           git diff --exit-code -- fixtures/physical-keyboard/full-keyboard.mlpiano
           mkdir -p work/keyboard-calibrations
