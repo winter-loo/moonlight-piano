@@ -2129,6 +2129,268 @@
           "commitPolicy": "never-commit"
         }
       ]
+    },
+    {
+      "id": "plath-concert-grand-registers",
+      "title": "Concert grand C2 and C6 synchronized keybed force, local bridge acceleration and binaural pressure",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Niko Plath",
+        "instrument": "Concert grand in an anechoic chamber, player-position dummy head, PROD07 session",
+        "canonicalUrl": "https://doi.org/10.5281/zenodo.3271370",
+        "distributionRepository": "Zenodo",
+        "distributionDoi": "10.5281/zenodo.3271370"
+      },
+      "retrievedAt": "2026-12-03",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license",
+        "attribution": "Niko Plath, Influence of Playing on the Tonal Characteristics of a Concert Piano - Dataset, Zenodo (2019), DOI 10.5281/zenodo.3271370, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Read three PROD07 takes each for key 16 (C2) and key 64 (C6), with matching headers, using verified ZIP entry ranges.",
+        "Use the shared 50 kHz time base to compare the recorded key/key-bed impact, bridge acceleration and dummy-head pressures.",
+        "Assign all selected takes on this instrument to calibration. Keep the downloaded source entries out of Git."
+      ],
+      "assets": [
+        {
+          "id": "license",
+          "kind": "text",
+          "role": "license-evidence",
+          "fileName": "deposit.xml",
+          "url": "https://zenodo.org/records/3271370/export/datacite-xml",
+          "expectedBytes": 4551,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "bf5c94d0bb7788782dd7979c5f892c40cc604bed",
+            "sha256": "a43d70710f5dcf9869eb0a7290452434a666f46049fb3b0750a303b07e71d162"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "c2-0000-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_16__0000_M0000.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=408706979-414109071",
+          "expectedBytes": 5402093,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d25bb20af8573e906a42fc63d63836a77c05a4b0",
+            "sha256": "8071fa124919850f9523ba1765b5b349e52f0e4a85e137cf453451354a370375"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 408706979,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "c2-0000-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_16__0000_M0000.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=414109072-414109549",
+          "expectedBytes": 478,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "288cf64fea79fe2740f2f98742fd1ba49e682e1d",
+            "sha256": "ce867a3d5651bae7da1ee6a2f25b2ed1e11db61965c38fbd840d6a641ca7f694"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 414109072,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "c2-0001-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_16__0000_M0001.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=414109550-419516030",
+          "expectedBytes": 5406481,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "81c1c7d681d775d8e6d2877a2a81cb7f2bc54afb",
+            "sha256": "a29c5e139a1789365bca8637ce76d57e283ca5e2f1a84faada3e73370bc68bbf"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 414109550,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "c2-0001-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_16__0000_M0001.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=419516031-419516509",
+          "expectedBytes": 479,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0ed91405fc7ef69d5720f1abfae4dae6c1cc8a8c",
+            "sha256": "95df95920ccef10bf7a5ac05482b4ba0bd4094fca01fa80032b739e6af3e21a1"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 419516031,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "c2-0002-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_16__0000_M0002.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=419516510-424928338",
+          "expectedBytes": 5411829,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "7d6c78defba6904ed1f70beeb4c32afc1c27df9d",
+            "sha256": "763a37cdb16eb4544a6d3d778f0c05a1cdfa3949ecc3b4f959acf4975de4f70a"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 419516510,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "c2-0002-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_16__0000_M0002.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=424928339-424928816",
+          "expectedBytes": 478,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "2d18309512cda5dc5c3b148b850f402b78b52114",
+            "sha256": "b0d87b09369356e3adacccac5856154ab9d5a8f10d3dd0aab380af08cb0e5378"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 424928339,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "c6-0000-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_64__0000_M0000.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1677203045-1682371068",
+          "expectedBytes": 5168024,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e8c188db7bce10ae53c1fe0260c2046f4c84291e",
+            "sha256": "155e3002d89f6242996c683484b14fb2d8ad6418de560f03a800ca2b7f1f6e21"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1677203045,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "c6-0000-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_64__0000_M0000.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1682371069-1682371554",
+          "expectedBytes": 486,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "5d5aceb340c3a31a5fa62cf474f55b8bb96c3bea",
+            "sha256": "61096dd034983094f63c90c743491dad65592dcc8b1a40f45b7af338b22fecd2"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1682371069,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "c6-0001-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_64__0000_M0001.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1682371555-1687500683",
+          "expectedBytes": 5129129,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "49486f370f99553b9c8e70b2bb3ee63f632b535d",
+            "sha256": "34a7c970002364ab0f370e9e9a04a8073b68f7ff50520fa2eba43c8c2f0598ea"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1682371555,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "c6-0001-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_64__0000_M0001.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1687500684-1687501170",
+          "expectedBytes": 487,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "29377db4d65a39f1cbf561f73b8e01e2be56f94d",
+            "sha256": "a648ae69a61c3664a14894b10126150cbfb7c34a946d0844aeae7bc97bec065c"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1687500684,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "c6-0002-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_64__0000_M0002.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1687501171-1692657452",
+          "expectedBytes": 5156282,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "73a687d4ff0bbeb64ba375a0b8a3e0aad724360a",
+            "sha256": "ba4e77c3627e1d782b20bc7bc948570736397d5a15845ec1b2bb26d932513810"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1687501171,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "c6-0002-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_64__0000_M0002.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1692657453-1692657939",
+          "expectedBytes": 487,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "838a6c7a1acff1337d5a91c28c11d643da414bfe",
+            "sha256": "5c304dfaf5816c53eed19d62561e03bd929a69f82d175d2507bb96bf8b319477"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1692657453,
+            "totalBytes": 4611115433
+          }
+        }
+      ]
     }
   ]
 }
