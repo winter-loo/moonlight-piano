@@ -2,6 +2,7 @@ name: sound-engine-boundary
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths:
       - "app/lab/engine/**"
       - "app/playable-piano.tsx"
@@ -20,8 +21,20 @@ on:
       - "tsconfig.sound-engine.json"
       - ".github/workflows/sound-engine-boundary.yml"
 
+  workflow_dispatch:
+  schedule:
+    - cron: '39 2 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,6 +42,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - run: node --experimental-strip-types --test tests/unit/sound-engine.test.mjs
       - run: npx tsc -p tsconfig.sound-engine.json --noEmit
