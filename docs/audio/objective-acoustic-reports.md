@@ -526,3 +526,16 @@ Beici Liang’s complete CC BY 4.0 dry recording contains 21 keys at four-semito
 Run `node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling` and `python -m tools.acoustics.disklavier_scale`. The JSON retains three estimates of acoustic onset for each strike. Each estimate has four held windows, three offsets per window, stereo RMS at recording gain and a 20 Hz–10 kHz power centroid. The Markdown table lists the measured keys in pitch order. Across 42 adjacent velocity pairs the central attack and early-hold levels increased in all 42, the late-hold level in 41, and the tail level in 39. Each pair compares two strikes on the same key.
 
 On MIDI 32 the strongest-rise detector picked a later rise at all three velocities, carrying the tail window past MIDI release. The report retains those failures. An onset rule registered after that discovery selects the first sustained rise above local background and a fraction of the strike peak. The detector alternatives differ by as much as 74.83 ms on the quietest MIDI 24 strike. Inspect the measurements at all three landmarks before fitting weak notes. The recording supplies one take per setting and does not establish repeatability, hammer contact time or perceptual equivalence. [Detector rule and recorded failures](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7353549841)
+
+## Synchronous bass and treble bridge and ear measurements
+
+Six additional PROD07 takes from the same concert grand cover C2 and C6. Each has five columns on one 50 kHz clock: time, key/keybed impact force, acceleration normal to the board at the bridge, and left and right ear pressure at the player-position head. The registry selects twelve ZIP members totalling 31,676,733 bytes and the existing licence record. All six takes are calibration data. Keybed force depends on the action and does not give a bridge driving-point force. These take identifiers do not encode a MIDI strike velocity or a measured pedal position. [Plath dataset and CC BY 4.0 attribution](https://zenodo.org/records/3271370)
+
+| Note | Takes | Peak keybed impact (N) | Bridge level change (dB) | Left ear change (dB) | Right ear change (dB) | Early right / left (dB) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| C2 | M0000–M0002 | 19.97 to 22.36 | −9.51 to −9.37 | −11.06 to −11.04 | −10.95 to −10.92 | −0.92 to −0.90 |
+| C6 | M0000–M0002 | 26.65 to 34.78 | −20.28 to −19.45 | −37.22 to −36.53 | −45.83 to −42.53 | −2.68 to −2.23 |
+
+Level change compares RMS at 1.80–2.00 s with RMS at 0.10–0.25 s after the acquisition trigger. The early interaural column uses the central 0.10–0.35 s window. C6 lost substantially more ear pressure than local bridge acceleration across these windows. The complete reports retain the background RMS, both ear/bridge complex transfer estimates, coherence and three shifted windows for each take.
+
+Run `node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-registers`, then `python -m tools.acoustics.plath --note c2` and `python -m tools.acoustics.plath --note c6`. The outputs are `work/acoustic-analysis/reference-plath-c2.json` and `reference-plath-c6.json`. With no note argument the analyzer continues to emit the original C4 report.
