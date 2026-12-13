@@ -220,6 +220,15 @@ test("Zenodo ranges stay within the reviewed file for their own deposit", async 
     entry.url = invalid;
     assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /declared Zenodo deposit/);
   }
+  const { start } = entry.byteRange;
+  const end = start + entry.expectedBytes - 1;
+  for (const range of [`${start + 1}-${end}`, `${start}-${end - 1}`]) {
+    entry.url = url.replace(/bytes=.*/, `bytes=${range}`);
+    assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /registered source byte range/);
+  }
+  entry.url = url;
+  delete entry.byteRange;
+  assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /registered source byte range/);
 });
 
 test("Git blob integrity detects byte changes", async () => {

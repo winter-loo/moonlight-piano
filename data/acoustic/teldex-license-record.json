@@ -1,0 +1,34 @@
+{
+  "sourceId": "ishizaka-teldex-microphones",
+  "publisher": "https://kimikoishizaka.bandcamp.com/album/master-tracks-the-open-well-tempered-clavier",
+  "license": {
+    "spdx": "CC0-1.0",
+    "evidenceAssetId": "license",
+    "attribution": "Kimiko Ishizaka, Master Tracks: The Open Well-Tempered Clavier (2015), Teldex Studio Berlin. Publisher master-file notice: CC0. Album also links CC BY 4.0. Measurements from four short excerpts; credit retained."
+  },
+  "asset": {
+    "id": "license",
+    "kind": "text",
+    "role": "license-evidence",
+    "fileName": "publisher-2021.html",
+    "url": "https://web.archive.org/web/20210127042047id_/https://music.kimiko-piano.com/album/master-tracks-the-open-well-tempered-clavier",
+    "expectedBytes": 291092,
+    "integrity": {
+      "algorithm": "git-sha1",
+      "value": "e884610dcc44dc2c0ab99c94357a9f4502e63177",
+      "sha256": "66fbbc6da6568a1e1a1a71a97536b80122ee5d1383a26daa51085f905466d248"
+    },
+    "commitPolicy": "never-commit"
+  },
+  "verifiedBy": "https://github.com/winter-loo/moonlight-piano/actions/runs/46984348979",
+  "receiptSha256": "6239e46dd84e1e86b962149fa24c580acce358c9f9d1e3446c345f8e3a98d13d",
+  "verification": {
+    "assetId": "license",
+    "role": "license-evidence",
+    "expectedBytes": 291092,
+    "actualBytes": 291092,
+    "gitSha1": "e884610dcc44dc2c0ab99c94357a9f4502e63177",
+    "sha256": "66fbbc6da6568a1e1a1a71a97536b80122ee5d1383a26daa51085f905466d248",
+    "localPath": "work/acoustic-data/raw/ishizaka-teldex-microphones/publisher-2021.html"
+  }
+}
