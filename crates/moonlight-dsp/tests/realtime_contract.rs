@@ -317,6 +317,68 @@ fn octave_polyphony_controls_and_rejected_batches_are_allocation_free() {
 }
 
 #[test]
+fn returning_keyboard_bounds_extreme_repetitions_without_allocating() {
+    let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+    let model = format!("{text}\nkey_return_ms=120\n");
+    let batch = |frame, kind: fn(u8) -> PianoEventKind| {
+        (21..=108)
+            .map(|note| PianoEvent {
+                frame,
+                kind: kind(note),
+            })
+            .collect::<Vec<_>>()
+    };
+    let down = batch(0, |note| PianoEventKind::SilentKeyDown { note });
+    let open = batch(128, |note| PianoEventKind::NoteOff {
+        note,
+        release_velocity: 1.0,
+    });
+    let mut burst = batch(256, |note| PianoEventKind::NoteOn {
+        note,
+        velocity: 1.0,
+    });
+    burst.extend(batch(257, |note| PianoEventKind::NoteOn {
+        note,
+        velocity: 1.0,
+    }));
+    let off = batch(384, |note| PianoEventKind::NoteOff {
+        note,
+        release_velocity: 0.0,
+    });
+    for rate in [44_100, 48_000] {
+        let pack = moonlight_model::parse_physical_keyboard(&model, rate).unwrap();
+        let mut engine = moonlight_dsp::FullKeyboardEngine::new(&pack, rate, 17).unwrap();
+        let mut left = [0.; 128];
+        let mut right = left;
+        let watch = Watch::start();
+        let held = engine.process_stereo_block(0, &down, &mut left, &mut right);
+        let released = engine.process_stereo_block(128, &open, &mut left, &mut right);
+        let repeated = engine.process_stereo_block(256, &burst, &mut left, &mut right);
+        let tail = engine.process_stereo_block(384, &off, &mut left, &mut right);
+        let counters = watch.finish();
+        assert_eq!(counters, (0, 0));
+        assert!(held.unwrap().key_down);
+        assert!(!released.unwrap().key_down);
+        assert_eq!(repeated.unwrap().applied_events, 176);
+        assert!(!tail.unwrap().key_down);
+        assert!(left.iter().chain(&right).all(|v| v.is_finite()));
+        for note in 21..=108 {
+            let d = engine.key_diagnostics(note).unwrap().1;
+            assert_eq!(d.contact_count, 1, "MIDI {note}");
+            assert!(d.initial_velocity_mps > 0. && d.initial_velocity_mps < 1.);
+        }
+        assert!(
+            engine
+                .board_diagnostics()
+                .unwrap()
+                .system_balance_error_j
+                .abs()
+                < 1e-10
+        );
+    }
+}
+
+#[test]
 fn full_velocity_pedal_chord_leaves_room_for_the_mechanical_pickup() {
     let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
     for rate in [44_100, 48_000] {
