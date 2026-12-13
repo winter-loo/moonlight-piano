@@ -24,7 +24,7 @@ async function makeProcessor() {
       async instantiate() {
         return { instance: { exports: {
           memory,
-          moonlight_engine_abi_version: () => 6,
+          moonlight_engine_abi_version: () => 8,
           moonlight_basic_init: () => 0,
           moonlight_event_buffer_ptr: () => 0,
           moonlight_output_buffer_ptr: () => 8192,

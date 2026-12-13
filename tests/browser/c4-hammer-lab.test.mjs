@@ -8,7 +8,7 @@ import { chromium } from "playwright";
 
 const root = path.resolve(import.meta.dirname, "../..");
 
-test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly", { timeout: 60000 }, async t => {
+async function openLab(t, engineId, capture) {
   let origin = process.env.PIANO_LAB_URL;
   let server;
   if (!origin) {
@@ -41,7 +41,8 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.goto(`${origin}/lab/engine`, { waitUntil: "networkidle" });
-  await page.getByRole("combobox").selectOption("physical-c4");
+  await page.getByRole("combobox").selectOption(engineId);
+  if (capture) await page.getByLabel("下次启动的拾音机位").selectOption(capture);
   await page.getByRole("button", { name: "启动", exact: true }).click();
   const value = label => page.getByText(label, { exact: true }).locator("..").locator("dd");
   const waitValue = (label, expected) => page.waitForFunction(({ label, expected }) => {
@@ -49,6 +50,43 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
     return field?.nextElementSibling?.textContent === expected;
   }, { label, expected });
   await waitValue("就绪", "是");
+  return { page, pageErrors, value, waitValue };
+}
+
+test("the full-keyboard lab meters stereo pressure from the configured microphones", { timeout: 60000 }, async t => {
+  const { page, pageErrors, value } = await openLab(t, "physical-keyboard", "inside/xy-cardioid");
+  await page.waitForFunction(() => [...document.querySelectorAll("dt")].some(node => node.textContent === "拾音传播延迟"));
+  assert.ok(Number.parseInt(await value("拾音传播延迟").innerText()) > 0);
+  assert.ok(Number.parseInt(await value("拾音滤波器存储").innerText()) > 0);
+  await page.getByLabel("试奏琴键").selectOption("60");
+  await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
+  await page.waitForFunction(() => {
+    const read = key => Number.parseFloat([...document.querySelectorAll("dt")].find(node => node.textContent === key)?.nextElementSibling?.textContent);
+    return Math.abs(read("左右声道相关系数")) <= 1 && read("单声道折叠") <= 0;
+  });
+  const initialDelay = Number.parseInt(await value("拾音传播延迟").innerText());
+  await page.getByRole("slider", { name: /离琴面高度/ }).press("End");
+  await page.waitForFunction(delay => Number.parseInt([...document.querySelectorAll("dt")]
+    .find(node => node.textContent === "拾音传播延迟")?.nextElementSibling?.textContent) > delay * 3, initialDelay);
+  await page.getByRole("slider", { name: /指向琴面的位置/ }).press("End");
+  await page.waitForFunction(() => [...document.querySelectorAll("label")].find(l => l.textContent.includes("指向琴面的位置"))?.querySelector("output")?.textContent === "1.00 m");
+  assert.deepEqual(pageErrors, []);
+});
+
+test("the full physical keyboard plays and releases the overlapping three-pedal gesture", { timeout: 60000 }, async t => {
+  const { page, pageErrors, waitValue } = await openLab(t, "physical-keyboard");
+  await page.getByRole("button", { name: /三踏板交叠/ }).click();
+  await page.waitForFunction(() => {
+    const positions = [...document.querySelectorAll("label")].filter(label => /^(Sustain|Sostenuto|Una corda) /.test(label.textContent.trim()));
+    return positions.map(label => label.querySelector("input")?.value).join(",") === "0.5,1,0.75";
+  });
+  await waitValue("琴槌横移位置", "0%");
+  await waitValue("C5 制音器抬升", "0%");
+  assert.deepEqual(pageErrors, []);
+});
+
+test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly", { timeout: 60000 }, async t => {
+  const { page, pageErrors, value, waitValue } = await openLab(t, "physical-c4");
   await page.getByRole("button", { name: "扫描 127 档力度" }).click();
 
   // The original eight-beat timing probe completes well before the 32-second
@@ -137,6 +175,87 @@ test("the full C4 lab sweep pauses beyond the timing probe and cancels cleanly",
   await page.getByRole("button", { name: "半踏板共鸣" }).click();
   await waitValue("C5 制音器抬升", "50%");
   assert.ok(Number(await value("共鸣观测帧").innerText()) > 0);
+  await page.getByRole("button", { name: "中踏板捕获 C5" }).click();
+  await waitValue("C5 制音器抬升", "100%");
+  await waitValue("C5 制音器抬升", "0%");
+  await engineSelector.selectOption("physical-keyboard");
+  await waitValue("就绪", "是");
+  const selector = page.getByLabel("试奏琴键");
+  assert.equal(await selector.locator("option").count(), 88);
+  const shift = page.getByRole("slider", { name: /Una corda/ });
+  await shift.focus();
+  await shift.press("End");
+  await waitValue("琴槌横移位置", "100%");
+  await selector.selectOption("60");
+  await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
+  await page.getByRole("button", { name: "释放全部" }).click();
+  await waitValue("琴槌横移位置", "0%");
+  await selector.selectOption("21");
+  await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
+  await page.waitForFunction(() => {
+    const voices = Array.from(document.querySelectorAll("dt")).find(node => node.textContent === "活动 voice");
+    return Number(voices?.nextElementSibling?.textContent) > 0;
+  });
+  await selector.selectOption("108");
+  await page.evaluate(() => {
+    window.actionMessages = [];
+    const post = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (message, ...rest) {
+      if (message?.sourceId === "lab-key-action") window.actionMessages.push(message);
+      return post.call(this, message, ...rest);
+    };
+    window.restoreActionPort = () => { MessagePort.prototype.postMessage = post; };
+  });
+  const rate = Number.parseInt(await value("采样率").innerText(), 10);
+  for (const [label, count, interval, hold, release] of [
+    ["慢复奏 · 2 Hz", 6, 0.5, 0.08, 0.5], ["快复奏 · 8 Hz", 6, 0.125, 0.08, 0.5],
+    ["慢松键 · 16", 1, 0, 0.4, 16 / 127], ["快松键 · 112", 1, 0, 0.4, 112 / 127],
+  ]) {
+    await page.getByRole("button", { name: label }).click();
+    const events = await page.evaluate(() => window.actionMessages.splice(0));
+    assert.equal(events.length, 2 * count);
+    for (let i = 0; i < count; i++) {
+      const [on, off] = events.slice(2 * i, 2 * i + 2);
+      assert.deepEqual([on.kind, off.kind, on.note, off.note], [1, 2, 108, 108]);
+      assert.equal(on.value, events[0].value);
+      assert.equal(off.value, release);
+      assert.equal(on.frame - events[0].frame, Math.round(i * interval * rate));
+      assert.equal(off.frame - events[0].frame, Math.round((i * interval + hold) * rate));
+    }
+  }
+  await page.evaluate(() => window.restoreActionPort());
+  await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
+  await waitValue("queue overflow", "0");
+  const file = page.getByLabel("全键盘模型文件（可选）");
+  await page.evaluate(() => {
+    const disconnect = AudioWorkletNode.prototype.disconnect;
+    window.packDisconnects = 0;
+    AudioWorkletNode.prototype.disconnect = function (...args) {
+      window.packDisconnects++;
+      return disconnect.apply(this, args);
+    };
+  });
+  await file.setInputFiles({ name: "invalid.mlpiano", mimeType: "text/plain", buffer: Buffer.from("invalid") });
+  await page.waitForFunction(() => document.body.textContent.includes("请检查 .mlpiano 文件"));
+  await waitValue("就绪", "是");
+  await page.getByRole("button", { name: "当前音 · 点击或空格" }).click();
+  await page.waitForFunction(() => Array.from(document.querySelectorAll("dt")).some(node =>
+    node.textContent === "活动 voice" && Number(node.nextElementSibling?.textContent) > 0));
+  await file.setInputFiles(path.join(root, "fixtures/physical-keyboard/full-keyboard.mlpiano"));
+  await page.getByText("下次启动模型：full-keyboard.mlpiano", { exact: true }).waitFor();
+  await file.setInputFiles({ name: "large.mlpiano", mimeType: "text/plain", buffer: Buffer.alloc(1024 * 1024 + 1) });
+  await page.waitForFunction(() => document.body.textContent.includes("超过 1 MiB"));
+  await page.getByText("下次启动模型：full-keyboard.mlpiano", { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.packDisconnects), 0);
+  await page.getByRole("button", { name: "启动", exact: true }).click();
+  await page.waitForFunction(() => window.packDisconnects > 0);
+  await waitValue("就绪", "是");
+  await page.getByRole("button", { name: "恢复内置模型" }).click();
+  await page.getByText("下次启动模型：内置模型", { exact: true }).waitFor();
+  await waitValue("就绪", "是");
+  assert.equal(await file.inputValue(), "");
+  await page.getByRole("button", { name: "启动", exact: true }).click();
+  await waitValue("就绪", "是");
   // Switching back preserves the accepted default engine's controls.
   await engineSelector.selectOption("basic-piano");
   await waitValue("就绪", "是");

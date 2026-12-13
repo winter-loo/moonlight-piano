@@ -1,46 +1,60 @@
 import { LegacyWebAudioEngine, type LegacyWebAudioProfile } from "./legacy-web-audio-engine.ts";
-import { PhysicalC4WorkletEngine } from "./physical-c4-worklet-engine.ts";
-import type { SoundEngine } from "./sound-engine.ts";
+import { PhysicalC4WorkletEngine, WORKLET_MODELS } from "./physical-c4-worklet-engine.ts";
+import type { KeyboardCapture, SoundEngine } from "./sound-engine.ts";
 
 export const BROWSER_SOUND_ENGINES = [
   {
-    id: "basic-piano",
-    label: "Rust 基础全键盘",
+    id: WORKLET_MODELS.basic.id,
+    label: WORKLET_MODELS.basic.label,
+    mode: "basic",
     description: "分析式参数的 88 键、最多 32 个同时发声的按键；音质和踏板仍在开发。",
     kind: "physical" as const,
     profile: "basic-piano",
     labLevel: 1.0,
   },
   {
-    id: "physical-c4",
-    label: "Rust 物理 C4",
+    id: WORKLET_MODELS.c4.id,
+    label: WORKLET_MODELS.c4.label,
+    mode: "c4",
     description: "非线性琴槌驱动 C4 琴弦，可试奏松键、半踏板、复踏和同音复奏。参数待实琴校准。",
     kind: "physical" as const,
     profile: "physical-c4",
     labLevel: 1.0,
   },
   {
-    id: "physical-octave",
-    label: "Rust 物理八度",
+    id: WORKLET_MODELS.octave.id,
+    label: WORKLET_MODELS.octave.label,
+    mode: "octave",
     description: "C4 至 C5 的 13 个键各有独立的刚性弦、琴槌和制音器。",
     kind: "physical" as const,
     profile: "physical-octave",
     labLevel: 1.0,
   },
   {
-    id: "physical-unison",
-    label: "Rust 同音弦八度",
+    id: WORKLET_MODELS.unison.id,
+    label: WORKLET_MODELS.unison.label,
+    mode: "unison",
     description: "一个琴槌击打同键的多根琴弦。C4 为单弦，升 C4 至 E4 为双弦，F4 至 C5 为三弦。",
     kind: "physical" as const,
     profile: "physical-unison",
     labLevel: 1.0,
   },
   {
-    id: "physical-board",
-    label: "Rust 共享音板八度",
+    id: WORKLET_MODELS.board.id,
+    label: WORKLET_MODELS.board.label,
+    mode: "board",
     description: "13 个键从不同琴桥位置连接同一块音板，可听到双向耦合和两处拾音的差异。",
     kind: "physical" as const,
     profile: "physical-board",
+    labLevel: 1.0,
+  },
+  {
+    id: WORKLET_MODELS.keyboard.id,
+    label: WORKLET_MODELS.keyboard.label,
+    mode: "keyboard",
+    description: "A0 至 C8 的 88 键共用物理音板，支持同音弦、连续踏板和交感共鸣。实时性能仍在验证。",
+    kind: "physical" as const,
+    profile: "physical-keyboard",
     labLevel: 1.0,
   },
   {
@@ -66,6 +80,8 @@ export type BrowserSoundEngineId = (typeof BROWSER_SOUND_ENGINES)[number]["id"];
 export type BrowserSoundEngineOptions = {
   context?: AudioContext;
   ownsContext?: boolean;
+  keyboardPack?: Blob;
+  keyboardCapture?: KeyboardCapture;
 };
 
 const lessonEngineByContext = new WeakMap<AudioContext, SoundEngine>();
@@ -82,7 +98,7 @@ export function createBrowserSoundEngine(
 ): SoundEngine {
   const descriptor = getBrowserSoundEngineDescriptor(id);
   if (descriptor.kind === "physical") {
-    return new PhysicalC4WorkletEngine({ ...options, mode: id === "physical-board" ? "board" : id === "basic-piano" ? "basic" : id === "physical-octave" ? "octave" : id === "physical-unison" ? "unison" : "c4" });
+    return new PhysicalC4WorkletEngine({ ...options, mode: descriptor.mode });
   }
   return new LegacyWebAudioEngine({
     id: descriptor.id,

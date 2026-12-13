@@ -18,9 +18,32 @@ pub enum UnisonError {
 
 mod state;
 use state::Axis;
-pub use state::{FreeMotion, StepWork, UnisonPartial};
+pub use state::{FreeMotion, StepWork, UnisonPartial, HAMMER_SUBSTEPS};
 
 impl<const N: usize> UnisonPartial<N> {
+    /// Match the normal-width static deflection under a held force as well as
+    /// the free discrete poles. These coordinates have no acoustic pickup.
+    pub fn with_contact_static_compliance(
+        normal: [Polarization; N],
+        center_hz: f64,
+        h: f64,
+        resistance: f64,
+    ) -> Result<Self, UnisonError> {
+        let mut group = Self::with_width_range(normal, center_hz, h, resistance)?;
+        for (axis, spec) in group.axes.iter_mut().zip(normal) {
+            let decay = 3.0 * std::f64::consts::LN_10 / spec.t60_seconds;
+            let omega = std::f64::consts::TAU * spec.frequency_hz;
+            let scale = spec.mass_kg * (omega * omega + decay * decay) / axis.stiffness;
+            axis.mass *= scale;
+            axis.stiffness *= scale;
+            axis.stiffness_anchors = axis.stiffness_anchors.map(|k| k * scale);
+            axis.free_resistance *= scale;
+            axis.impulse_velocity_scale /= scale;
+        }
+        group.set_damper_rate(0.0);
+        Ok(group)
+    }
+
     pub fn with_width_range(
         normal: [Polarization; N],
         center_hz: f64,
@@ -84,18 +107,23 @@ impl<const N: usize> UnisonPartial<N> {
                 stiffness,
                 resistance,
                 hammer: spec.hammer_weight,
-                bridge: spec.bridge_weight,
+                normal_hammer: spec.hammer_weight,
                 impulse_velocity_scale: spec.bridge_weight / mass,
                 stiffness_anchors: [stiffness; 3],
                 free_resistance: resistance,
-                ..Axis::default()
             };
         }
         let mut result = Self {
             axes,
+            bridge: strings.map(|axis| axis.bridge_weight),
+            inverse: [0.0; N],
+            position_scale: [0.0; N],
+            bridge_scale: [0.0; N],
+            force_scale: [0.0; N],
             h,
             bridge_factor: 0.0,
             contact_compliance: 0.0,
+            damper_rate: 0.0,
             bridge_resistance: bridge_resistance_ns_per_m,
             position: [0.0; N],
             velocity: [0.0; N],
@@ -117,6 +145,106 @@ mod tests {
             hammer_weight: if i == 0 { 1.0 } else { 0.0 },
             bridge_weight: [1.0, 0.14, -0.92, 0.18][i],
         })
+    }
+
+    #[test]
+    fn contact_only_step_preserves_static_stiffness_and_resolves_held_force_displacement() {
+        let h = 1.0 / 176_400.0;
+        for fraction in [0.05, 0.21, 0.4] {
+            let spec = Polarization {
+                mass_kg: 1e-5,
+                frequency_hz: fraction / h,
+                t60_seconds: 1000.0,
+                hammer_weight: 1.0,
+                bridge_weight: 0.0,
+            };
+            let axes = [
+                spec,
+                Polarization {
+                    hammer_weight: 0.0,
+                    ..spec
+                },
+            ];
+            let mut group =
+                UnisonPartial::with_contact_static_compliance(axes, spec.frequency_hz, h, 0.0)
+                    .unwrap();
+            let omega = std::f64::consts::TAU * spec.frequency_hz;
+            let decay = 3.0 * std::f64::consts::LN_10 / spec.t60_seconds;
+            let k = spec.mass_kg * (omega * omega + decay * decay);
+            assert!((group.axes[0].stiffness / k - 1.0).abs() < 1e-14);
+            let mut work = 0.0;
+            for step in 1..=40 {
+                let result = group.free_motion().advance(1.0);
+                work +=
+                    result.applied_joules - result.string_loss_joules - result.bridge_loss_joules;
+                let t = f64::from(step) * h;
+                let phase = omega * t;
+                let expected =
+                    1.0 - (-decay * t).exp() * (phase.cos() + decay / omega * phase.sin());
+                assert!((group.contact_position_m() * k - expected).abs() < 1e-6);
+                assert!(((result.stored_joules - work) * k).abs() < 1e-12);
+            }
+        }
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn paired_motion_matches_every_scalar_substep_and_state() {
+        fn compare<const N: usize>(rate: f64) {
+            let make = |index: usize| {
+                let center = if index == 0 { 428.0 } else { 1637.0 };
+                let h = 1.0 / (rate * HAMMER_SUBSTEPS as f64);
+                let axes = core::array::from_fn(|i| Polarization {
+                    mass_kg: 0.004 + 0.001 * (index + i) as f64,
+                    frequency_hz: center + 0.5 * i as f64,
+                    t60_seconds: 2.0 + 0.3 * (index + i) as f64,
+                    hammer_weight: 0.8 / (i + 1) as f64,
+                    bridge_weight: 0.3 - 0.12 * i as f64,
+                });
+                if index == 0 {
+                    UnisonPartial::<N>::with_width_range(axes, center, h, 0.013).unwrap()
+                } else {
+                    UnisonPartial::<N>::with_contact_static_compliance(axes, center, h, 0.8)
+                        .unwrap()
+                }
+            };
+            let mut paired = [make(0), make(1)];
+            let mut scalar = [make(0), make(1)];
+            for frame in 0..512 {
+                for states in [&mut paired, &mut scalar] {
+                    for (lane, p) in states.iter_mut().enumerate() {
+                        if frame == 1 || frame == 400 {
+                            p.set_grand_shift(0.25 * (lane + 1) as f64);
+                            p.free_motion().advance(9.1 - lane as f64);
+                        }
+                        let width = (frame % 65) as f64 / 32.0;
+                        let damper = if frame % 15 < 8 { 0.0 } else { 25.5 };
+                        p.set_width_and_damper(width, damper);
+                        if frame % 31 == 3 {
+                            p.apply_bridge_impulse(1e-5 * (1.0 - 2.0 * lane as f64));
+                        }
+                    }
+                }
+                let [a, b] = &mut paired;
+                for (energy, loss) in a.free_pair_frame(b) {
+                    for (lane, p) in scalar.iter_mut().enumerate() {
+                        let (expected_energy, expected_loss) = p.free_step();
+                        assert_eq!(energy[lane].to_bits(), expected_energy.to_bits());
+                        assert_eq!(loss[lane].to_bits(), expected_loss.to_bits());
+                    }
+                }
+                for (a, b) in paired.iter().zip(&scalar) {
+                    assert_eq!(a.position.map(f64::to_bits), b.position.map(f64::to_bits));
+                    assert_eq!(a.velocity.map(f64::to_bits), b.velocity.map(f64::to_bits));
+                }
+            }
+        }
+
+        for rate in [44100.0, 48000.0] {
+            compare::<2>(rate);
+            compare::<4>(rate);
+            compare::<6>(rate);
+        }
     }
 
     #[test]

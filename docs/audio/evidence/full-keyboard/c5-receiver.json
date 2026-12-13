@@ -1,0 +1,18 @@
+[
+  {
+    "variant": "initial",
+    "modelSha256": "1c52530338cfd3367295e37f960e9ed240ea925687208d6312510a8b2a4a756f",
+    "dampedSha256": "9bc0a830bbb7f9d45f775aa5775444b4af179ac1899339ff5548b451261ee01e",
+    "silentSha256": "07b0ece329af2ae9d25841bb40357af00a43271fd7a0484aec4abed84aba9c0a",
+    "peakDifferencePcm16Steps": 1,
+    "tailDifferentialRms": 0.0
+  },
+  {
+    "variant": "scaled",
+    "modelSha256": "a754db7597b9b6b75a658fdbdbb46dd110758f2edddce1d63a1706992049c27c",
+    "dampedSha256": "91de9957f2516f176e81b41ba35833082f6e6b6c82435275c96bf7f888def370",
+    "silentSha256": "519e08170d1cab50b464c927992cef6d291c3386d710dc5bc30d404a04407c7f",
+    "peakDifferencePcm16Steps": 1,
+    "tailDifferentialRms": 0.0
+  }
+]

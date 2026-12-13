@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKER = ROOT / 'scripts/check-realtime-symbols.py'
-RENDER = '00000000 T _ZN5audit8realtime13RealtimeState13process_block17h123E\n00000000 T KeyboardState_process_block\n00000000 T UnisonKeyboard_process_block\n00000000 T BoardKeyboard_process_block\n00000000 T BoardKeyboard_process_stereo_block\n'
+RENDER = '00000000 T _ZN5audit8realtime13RealtimeState13process_block17h123E\n00000000 T KeyboardState_process_block\n00000000 T UnisonKeyboard_process_block\n00000000 T BoardKeyboard13_process_block\n00000000 T BoardKeyboard13_process_stereo_block\n00000000 T BoardKeyboard88_process_block\n00000000 T BoardKeyboard88_process_stereo_block\n'
 
 
 class SymbolPolicy(unittest.TestCase):

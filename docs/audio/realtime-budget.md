@@ -105,6 +105,40 @@ References: Rust GlobalAlloc safety contract
 <https://doc.rust-lang.org/core/alloc/trait.GlobalAlloc.html>;
 project professional spec sections 14, 16, 19 and 20.
 
+## Engine memory after moving partials into boxed slices
+
+`stateBytes` includes the engine value and every heap payload it owns. This
+covers the keyboard, soundboard modes, elastic joints, every string group's
+partial array and, when configured, the microphone modes, columns and delay
+lines. Allocator bookkeeping, the host's buffers, executable and input model
+file are separate. The microphone storage reading is already part of the
+engine total.
+
+Earlier measurements after the compact string storage change in 8179813
+omitted the boxed partial arrays. The capture implementation also reported
+its own buffers separately without adding them to the engine total. Preserve
+those reports as recorded. Recollect both sides with the corrected counter
+before comparing memory budgets.
+
+The table compares 35c43cf with the corrected counter on Windows x86-64,
+Rust 1.82. The test measures the engine value and sums the original allocation
+layouts passed to the allocator as the engine is dropped. Both debug and
+release tests agreed with every corrected value.
+
+| Configuration | Previous count, bytes | Corrected count, bytes | Observed bytes |
+| --- | ---: | ---: | ---: |
+| Rigid octave, 48 kHz | 41,664 | 41,664 | 41,664 |
+| Unison octave, 48 kHz | 4,920 | 83,384 | 83,384 |
+| Shared-board octave, 48 kHz | 8,064 | 86,528 | 86,528 |
+| Full keyboard, 44.1 kHz | 56,792 | 1,103,416 | 1,103,416 |
+| Full keyboard with audience microphones, 44.1 kHz | 56,792 | 1,475,240 | 1,475,240 |
+| Full keyboard, 48 kHz | 56,792 | 1,106,056 | 1,106,056 |
+| Full keyboard with audience microphones, 48 kHz | 56,792 | 1,477,880 | 1,477,880 |
+
+Run `cargo test --release -p moonlight-dsp --test realtime_contract state_bytes_cover -- --nocapture`.
+The assertion compares the two measurements on the current build so that
+changes in representation and target pointer width are visible.
+
 ## Recorded local evidence and cleanup status
 
 On 2026-09-18 the owner validated commit

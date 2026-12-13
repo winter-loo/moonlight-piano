@@ -9,8 +9,8 @@ import re
 
 root = pathlib.Path(__file__).resolve().parents[1]
 source = root / 'crates/moonlight-dsp/src'
-expected = {'lib.rs', 'realtime.rs', 'basic.rs', 'unison.rs'}
-actual = {str(p.relative_to(source)) for p in source.rglob('*.rs')}
+expected = {'lib.rs', 'capture.rs', 'realtime.rs', 'basic.rs', 'unison.rs', 'unison/storage.rs'}
+actual = {p.relative_to(source).as_posix() for p in source.rglob('*.rs')}
 if actual != expected:
     raise SystemExit('Realtime source set changed: update audited closure deliberately')
 # The thin public wrapper is part of the contract too. A change requires a
@@ -18,10 +18,18 @@ if actual != expected:
 # Parameter validation, model parsing and octave assembly allocate only in new.
 # The render wrappers borrow buffers, update fixed-size state and map errors.
 # The concrete mono and stereo render entry points are checked in the independent object audit.
-expected_wrapper_sha256 = '9d116402fc01ac586e15322121326708b3778cf4235bccc57374d0b363b5e43e'
-wrapper = (source / 'lib.rs').read_bytes().replace(b'\r\n', b'\n')
-if hashlib.sha256(wrapper).hexdigest() != expected_wrapper_sha256:
-    raise SystemExit('Public render wrapper changed: re-audit call closure and allocation/error paths')
+# StringGroup owns a fixed boxed slice prepared in compile_group. Its storage
+# module contains type declarations only. Render methods borrow the elements.
+# capture.rs allocates fixed column histories at startup. Control points use fixed-size stack geometry.
+audited_setup = {
+    'capture.rs': 'd3a4cd6f0fe2cab34906660f456794148fef0db170d4b0d646d4ec46fe127680',
+    'lib.rs': 'c759764d6b96cb462586926818c28773d599bd8730daa34fd53458da27c2ed0a',
+    'unison/storage.rs': '1a8318fcd25878e86ee43bfe87d48a0da8d2ecaacdf5fd5d8aa085c251698386',
+}
+for filename, expected_hash in audited_setup.items():
+    content = (source / filename).read_bytes().replace(b'\r\n', b'\n')
+    if hashlib.sha256(content).hexdigest() != expected_hash:
+        raise SystemExit(f'{filename} changed: re-audit render ownership, allocation and error paths')
 for filename in ('realtime.rs', 'basic.rs', 'unison.rs', '../../moonlight-physics/src/unison/state.rs', '../../moonlight-physics/src/soundboard/state.rs'):
     text = (source / filename).read_text()
     text = re.sub(r'//[^\n]*', '', text)

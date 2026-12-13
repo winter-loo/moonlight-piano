@@ -1,0 +1,482 @@
+{
+  "seed": 17,
+  "rows": [
+    {
+      "rate": 44100,
+      "note": 90,
+      "velocity": 120,
+      "sha256": {
+        "truncated": "cfe3c38af19dc2c6893e5b3ae6153dfa8946322f4f53e30334ed50ba043b7f9b",
+        "contact": "95dacf4e343b6c69efa35e1a810b0d1bbefbcae5209b99d450a15845b3b3c7fe",
+        "full": "64796be056a59af3d0b982a7f9a63e1bfd8a884e03c999c3f868e9af56ec63b9",
+        "fixed-pickup": "2860d49ee4c76c484668e2a49de4e5f852e4f57d8a53867b88d839f30bc4f596"
+      },
+      "mechanics": {
+        "truncated": {
+          "targetHz": 1480.1208715720613,
+          "nominalPartials": 13,
+          "modelBandRateHz": 44100,
+          "instrumentCoordinates": 6174,
+          "inputJ": 0.022415580482372476,
+          "peakStringJ": 0.0034634670902844336,
+          "finalStringJ": 3.1264935136142916e-05,
+          "maxSystemBalanceErrorJ": 1.1557730508102197e-13,
+          "contacts": 1
+        },
+        "contact": {
+          "targetHz": 1480.1208715720613,
+          "nominalPartials": 13,
+          "modelBandRateHz": 44100,
+          "instrumentCoordinates": 7050,
+          "inputJ": 0.022415580482372476,
+          "peakStringJ": 0.0033857506998820766,
+          "finalStringJ": 3.056575661753898e-05,
+          "maxSystemBalanceErrorJ": 6.986897144331408e-14,
+          "contacts": 1
+        },
+        "full": {
+          "targetHz": 1480.1208715720613,
+          "nominalPartials": 16,
+          "modelBandRateHz": 176400,
+          "instrumentCoordinates": 7050,
+          "inputJ": 0.022415580482372476,
+          "peakStringJ": 0.0034426332897214583,
+          "finalStringJ": 0.0012054850255884262,
+          "maxSystemBalanceErrorJ": 8.923625164643667e-14,
+          "contacts": 1
+        },
+        "fixed-pickup": {
+          "targetHz": 1480.1208715720613,
+          "nominalPartials": 13,
+          "modelBandRateHz": 44100,
+          "instrumentCoordinates": 7050,
+          "inputJ": 0.022415580482372476,
+          "peakStringJ": 0.0034426308744927372,
+          "finalStringJ": 0.0012054841731729612,
+          "maxSystemBalanceErrorJ": 8.916292783100298e-14,
+          "contacts": 1
+        }
+      },
+      "differences": {
+        "truncated vs full": {
+          "referenceRateHz": 176400,
+          "commonBandRelativeRmsError": 0.029774170282157925,
+          "referencePowerFractionAboveDeviceNyquist": 1.318210079037688e-10
+        },
+        "truncated vs fixed-pickup": {
+          "referenceRateHz": 176400,
+          "commonBandRelativeRmsError": 0.029772405453876882,
+          "referencePowerFractionAboveDeviceNyquist": 4.965647953494453e-16
+        },
+        "contact vs full": {
+          "referenceRateHz": 176400,
+          "commonBandRelativeRmsError": 0.009152486044945401,
+          "referencePowerFractionAboveDeviceNyquist": 1.318210079037688e-10
+        },
+        "contact vs fixed-pickup": {
+          "referenceRateHz": 176400,
+          "commonBandRelativeRmsError": 0.00915086206290386,
+          "referencePowerFractionAboveDeviceNyquist": 4.965647953494453e-16
+        }
+      }
+    },
+    {
+      "rate": 44100,
+      "note": 101,
+      "velocity": 120,
+      "sha256": {
+        "truncated": "02b670a29ef6201c44a02973aff6f825db50e8014965edf309f6385bbdcb12d3",
+        "contact": "7271d334b750494a710e594a949e308e03caafe6a22bb2631f0b2c1bbfb2521f",
+        "full": "0222eafe0c19244c417b9816bee134d88ec300fb658e9b8db6e64e7990d63d1f",
+        "fixed-pickup": "450f1c5a86506775ba11411cf70d0dbfab74cf2f41099dfb4afdb90ceb75384d"
+      },
+      "mechanics": {
+        "truncated": {
+          "targetHz": 2794.7823275046944,
+          "nominalPartials": 7,
+          "modelBandRateHz": 44100,
+          "instrumentCoordinates": 6174,
+          "inputJ": 0.018849618661672507,
+          "peakStringJ": 0.0002904775365816034,
+          "finalStringJ": 1.2787978459876991e-06,
+          "maxSystemBalanceErrorJ": 3.0717448586004694e-13,
+          "contacts": 1
+        },
+        "contact": {
+          "targetHz": 2794.7823275046944,
+          "nominalPartials": 7,
+          "modelBandRateHz": 44100,
+          "instrumentCoordinates": 7050,
+          "inputJ": 0.018849618661672507,
+          "peakStringJ": 0.00026294538728702016,
+          "finalStringJ": 1.1456475045565352e-06,
+          "maxSystemBalanceErrorJ": 8.609526453017957e-14,
+          "contacts": 1
+        },
+        "full": {
+          "targetHz": 2794.7823275046944,
+          "nominalPartials": 16,
+          "modelBandRateHz": 176400,
+          "instrumentCoordinates": 7050,
+          "inputJ": 0.018849618661672507,
+          "peakStringJ": 0.0002427752137186331,
+          "finalStringJ": 7.946410078464004e-05,
+          "maxSystemBalanceErrorJ": 1.0237743642365475e-13,
+          "contacts": 1
+        },
+        "fixed-pickup": {
+          "targetHz": 2794.7823275046944,
+          "nominalPartials": 7,
+          "modelBandRateHz": 44100,
+          "instrumentCoordinates": 7050,
+          "inputJ": 0.018849618661672507,
+          "peakStringJ": 0.0002427751775693652,
+          "finalStringJ": 7.94641075973615e-05,
+          "maxSystemBalanceErrorJ": 1.0231725982612342e-13,
+          "contacts": 1
+        }
+      },
+      "differences": {
+        "truncated vs full": {
+          "referenceRateHz": 176400,
+          "commonBandRelativeRmsError": 0.1522662058338317,
+          "referencePowerFractionAboveDeviceNyquist": 6.690516746564401e-08
+        },
+        "truncated vs fixed-pickup": {
+          "referenceRateHz": 176400,
+          "commonBandRelativeRmsError": 0.15226371679717968,
+          "referencePowerFractionAboveDeviceNyquist": 6.080434984066157e-16
+        },
+        "contact vs full": {
+          "referenceRateHz": 176400,
+          "commonBandRelativeRmsError": 0.0787395315329115,
+          "referencePowerFractionAboveDeviceNyquist": 6.690516746564401e-08
+        },
+        "contact vs fixed-pickup": {
+          "referenceRateHz": 176400,
+          "commonBandRelativeRmsError": 0.07873766910234481,
+          "referencePowerFractionAboveDeviceNyquist": 6.080434984066157e-16
+        }
+      }
+    },
+    {
+      "rate": 44100,
+      "note": 108,
+      "velocity": 120,
+      "sha256": {
+        "truncated": "9b2d18f2af09c5f8a2b58236d88438bae8716abc870089935d7cb859dd5f7c0e",
+        "contact": "bfd7421bdc854c69d310a5b601021efe96d38ab685ddb8206e4ef1b15b92c293",
+        "full": "e8e6e37cb9eb0f22b9917f49934f74c9e59023ceaf52f9a542d72193ddea2595",
+        "fixed-pickup": "8f9b3513d28e6d68e2db3cd40c4f842ef08ba4d16ad4d18040d82d54030761b7"
+      },
+      "mechanics": {
+        "truncated": {
+          "targetHz": 4188.603696367181,
+          "nominalPartials": 4,
+          "modelBandRateHz": 44100,
+          "instrumentCoordinates": 6174,
+          "inputJ": 0.016874622515773118,
+          "peakStringJ": 2.6359477782320975e-06,
+          "finalStringJ": 6.634805052231735e-09,
+          "maxSystemBalanceErrorJ": 2.0154874726529623e-13,
+          "contacts": 1
+        },
+        "contact": {
+          "targetHz": 4188.603696367181,
+          "nominalPartials": 4,
+          "modelBandRateHz": 44100,
+          "instrumentCoordinates": 7050,
+          "inputJ": 0.016874622515773118,
+          "peakStringJ": 1.1493301119323808e-05,
+          "finalStringJ": 3.311750707379901e-08,
+          "maxSystemBalanceErrorJ": 1.5160004345214683e-13,
+          "contacts": 1
+        },
+        "full": {
+          "targetHz": 4188.603696367181,
+          "nominalPartials": 13,
+          "modelBandRateHz": 176400,
+          "instrumentCoordinates": 7050,
+          "inputJ": 0.016874622515773118,
+          "peakStringJ": 1.8370038837439065e-05,
+          "finalStringJ": 5.789782398605665e-06,
+          "maxSystemBalanceErrorJ": 5.768772425609304e-14,
+          "contacts": 1
+        },
+        "fixed-pickup": {
+          "targetHz": 4188.603696367181,
+          "nominalPartials": 4,
+          "modelBandRateHz": 44100,
+          "instrumentCoordinates": 7050,
+          "inputJ": 0.016874622515773118,
+          "peakStringJ": 1.8370049566389542e-05,
+          "finalStringJ": 5.7898775866067535e-06,
+          "maxSystemBalanceErrorJ": 5.810148386307988e-14,
+          "contacts": 1
+        }
+      },
+      "differences": {
+        "truncated vs full": {
+          "referenceRateHz": 176400,
+          "commonBandRelativeRmsError": 0.9244930913014919,
+          "referencePowerFractionAboveDeviceNyquist": 3.4098253987429603e-05
+        },
+        "truncated vs fixed-pickup": {
+          "referenceRateHz": 176400,
+          "commonBandRelativeRmsError": 0.9270446438268737,
+          "referencePowerFractionAboveDeviceNyquist": 1.3872735380418117e-15
+        },
+        "contact vs full": {
+          "referenceRateHz": 176400,
+          "commonBandRelativeRmsError": 0.22216485029313343,
+          "referencePowerFractionAboveDeviceNyquist": 3.4098253987429603e-05
+        },
+        "contact vs fixed-pickup": {
+          "referenceRateHz": 176400,
+          "commonBandRelativeRmsError": 0.22277903646014247,
+          "referencePowerFractionAboveDeviceNyquist": 1.3872735380418117e-15
+        }
+      }
+    },
+    {
+      "rate": 48000,
+      "note": 90,
+      "velocity": 120,
+      "sha256": {
+        "truncated": "678b37ad20cddebaaf4283791b2ca3f4ec7139c130523e1f9ef4ae99287a78b6",
+        "contact": "de62689df7e4f47469ab3b197492d145ff4f1e1695ccd2876bd3d18a2ff01a3f",
+        "full": "10cbd2b4593ef53b2eb9a663f2376b2d5daa6becd6b5543d973749e9fb99ff02",
+        "fixed-pickup": "8fe9eb50783d6b2fc72f5409819f17e9dc52ccc6dd36edda82ec09ee98e606ad"
+      },
+      "mechanics": {
+        "truncated": {
+          "targetHz": 1480.1208715720613,
+          "nominalPartials": 14,
+          "modelBandRateHz": 48000,
+          "instrumentCoordinates": 6252,
+          "inputJ": 0.022415580482372476,
+          "peakStringJ": 0.003432308477095253,
+          "finalStringJ": 3.087954087088542e-05,
+          "maxSystemBalanceErrorJ": 5.5652647501389835e-14,
+          "contacts": 1
+        },
+        "contact": {
+          "targetHz": 1480.1208715720613,
+          "nominalPartials": 14,
+          "modelBandRateHz": 48000,
+          "instrumentCoordinates": 7068,
+          "inputJ": 0.022415580482372476,
+          "peakStringJ": 0.0033915141698644805,
+          "finalStringJ": 3.051393360913631e-05,
+          "maxSystemBalanceErrorJ": 5.811047196438776e-14,
+          "contacts": 1
+        },
+        "full": {
+          "targetHz": 1480.1208715720613,
+          "nominalPartials": 16,
+          "modelBandRateHz": 192000,
+          "instrumentCoordinates": 7068,
+          "inputJ": 0.022415580482372476,
+          "peakStringJ": 0.003446613928399192,
+          "finalStringJ": 0.0012053562939203526,
+          "maxSystemBalanceErrorJ": 9.844062182200551e-14,
+          "contacts": 1
+        },
+        "fixed-pickup": {
+          "targetHz": 1480.1208715720613,
+          "nominalPartials": 14,
+          "modelBandRateHz": 48000,
+          "instrumentCoordinates": 7068,
+          "inputJ": 0.022415580482372476,
+          "peakStringJ": 0.0034466147197567704,
+          "finalStringJ": 0.001205356586914867,
+          "maxSystemBalanceErrorJ": 9.793554743458175e-14,
+          "contacts": 1
+        }
+      },
+      "differences": {
+        "truncated vs full": {
+          "referenceRateHz": 192000,
+          "commonBandRelativeRmsError": 0.018533620340301774,
+          "referencePowerFractionAboveDeviceNyquist": 4.135296927275394e-11
+        },
+        "truncated vs fixed-pickup": {
+          "referenceRateHz": 192000,
+          "commonBandRelativeRmsError": 0.01853290794807125,
+          "referencePowerFractionAboveDeviceNyquist": 5.014337256631305e-16
+        },
+        "contact vs full": {
+          "referenceRateHz": 192000,
+          "commonBandRelativeRmsError": 0.007727032796756015,
+          "referencePowerFractionAboveDeviceNyquist": 4.135296927275394e-11
+        },
+        "contact vs fixed-pickup": {
+          "referenceRateHz": 192000,
+          "commonBandRelativeRmsError": 0.007726385308997747,
+          "referencePowerFractionAboveDeviceNyquist": 5.014337256631305e-16
+        }
+      }
+    },
+    {
+      "rate": 48000,
+      "note": 101,
+      "velocity": 120,
+      "sha256": {
+        "truncated": "5349b19ed9d60383f7a020e10d7ebc81ccaf627e7c830442f28b11b0df010811",
+        "contact": "dfc0d15db7dffa44889cf92f63c765b6e5cbf0fa4aa9091347cc04f2ecc65f30",
+        "full": "735eaab908b1283540f545a7431043eef5b52c36706beb3ad50c99733fa0ba14",
+        "fixed-pickup": "3786afcb8bfc5195df7a8ee5c2cd3de06d53c42f3e983525b55258c46fb82ba5"
+      },
+      "mechanics": {
+        "truncated": {
+          "targetHz": 2794.7823275046944,
+          "nominalPartials": 7,
+          "modelBandRateHz": 48000,
+          "instrumentCoordinates": 6252,
+          "inputJ": 0.018849618661672507,
+          "peakStringJ": 0.0002887170650126,
+          "finalStringJ": 1.2652577614490606e-06,
+          "maxSystemBalanceErrorJ": 1.5619125009277487e-14,
+          "contacts": 1
+        },
+        "contact": {
+          "targetHz": 2794.7823275046944,
+          "nominalPartials": 7,
+          "modelBandRateHz": 48000,
+          "instrumentCoordinates": 7068,
+          "inputJ": 0.018849618661672507,
+          "peakStringJ": 0.0002591682662575747,
+          "finalStringJ": 1.1229342124768002e-06,
+          "maxSystemBalanceErrorJ": 3.5053927339370744e-14,
+          "contacts": 1
+        },
+        "full": {
+          "targetHz": 2794.7823275046944,
+          "nominalPartials": 16,
+          "modelBandRateHz": 192000,
+          "instrumentCoordinates": 7068,
+          "inputJ": 0.018849618661672507,
+          "peakStringJ": 0.00024271152700125568,
+          "finalStringJ": 7.936144279628507e-05,
+          "maxSystemBalanceErrorJ": 6.03310686250141e-14,
+          "contacts": 1
+        },
+        "fixed-pickup": {
+          "targetHz": 2794.7823275046944,
+          "nominalPartials": 7,
+          "modelBandRateHz": 48000,
+          "instrumentCoordinates": 7068,
+          "inputJ": 0.018849618661672507,
+          "peakStringJ": 0.00024271149744904658,
+          "finalStringJ": 7.936144978299991e-05,
+          "maxSystemBalanceErrorJ": 5.987344891378774e-14,
+          "contacts": 1
+        }
+      },
+      "differences": {
+        "truncated vs full": {
+          "referenceRateHz": 192000,
+          "commonBandRelativeRmsError": 0.14604617150670102,
+          "referencePowerFractionAboveDeviceNyquist": 6.765635403486157e-08
+        },
+        "truncated vs fixed-pickup": {
+          "referenceRateHz": 192000,
+          "commonBandRelativeRmsError": 0.1460436536112515,
+          "referencePowerFractionAboveDeviceNyquist": 5.480748122662253e-16
+        },
+        "contact vs full": {
+          "referenceRateHz": 192000,
+          "commonBandRelativeRmsError": 0.06690211116355457,
+          "referencePowerFractionAboveDeviceNyquist": 6.765635403486157e-08
+        },
+        "contact vs fixed-pickup": {
+          "referenceRateHz": 192000,
+          "commonBandRelativeRmsError": 0.06690025304639396,
+          "referencePowerFractionAboveDeviceNyquist": 5.480748122662253e-16
+        }
+      }
+    },
+    {
+      "rate": 48000,
+      "note": 108,
+      "velocity": 120,
+      "sha256": {
+        "truncated": "c58de1b113eb24893143dff11a002de297c809c4ae108d838e91d1865fe9f1dd",
+        "contact": "bb611e0dbf9ca2b977716756c9bfd3ef1a9c334bd9a88dfcebeff39a7dec7c8e",
+        "full": "b979d8c6bf65f84ab8fbe7e325dabc202db1000db9f7971e31512627e15a0007",
+        "fixed-pickup": "726f697bfdfa98ff4455d2f860c22365e3a7365e690d1e3233c16a746494852e"
+      },
+      "mechanics": {
+        "truncated": {
+          "targetHz": 4188.603696367181,
+          "nominalPartials": 5,
+          "modelBandRateHz": 48000,
+          "instrumentCoordinates": 6252,
+          "inputJ": 0.016874622515773118,
+          "peakStringJ": 5.710117444454192e-06,
+          "finalStringJ": 1.6090251063562756e-08,
+          "maxSystemBalanceErrorJ": 6.327812466143336e-14,
+          "contacts": 1
+        },
+        "contact": {
+          "targetHz": 4188.603696367181,
+          "nominalPartials": 5,
+          "modelBandRateHz": 48000,
+          "instrumentCoordinates": 7068,
+          "inputJ": 0.016874622515773118,
+          "peakStringJ": 1.2421598344401512e-05,
+          "finalStringJ": 3.566918420366012e-08,
+          "maxSystemBalanceErrorJ": 1.7619044413816776e-13,
+          "contacts": 1
+        },
+        "full": {
+          "targetHz": 4188.603696367181,
+          "nominalPartials": 14,
+          "modelBandRateHz": 192000,
+          "instrumentCoordinates": 7068,
+          "inputJ": 0.016874622515773118,
+          "peakStringJ": 1.9041650630630193e-05,
+          "finalStringJ": 5.996395309991757e-06,
+          "maxSystemBalanceErrorJ": 6.080669110320857e-14,
+          "contacts": 1
+        },
+        "fixed-pickup": {
+          "targetHz": 4188.603696367181,
+          "nominalPartials": 5,
+          "modelBandRateHz": 48000,
+          "instrumentCoordinates": 7068,
+          "inputJ": 0.016874622515773118,
+          "peakStringJ": 1.9041677885171112e-05,
+          "finalStringJ": 5.996430896035994e-06,
+          "maxSystemBalanceErrorJ": 6.07923886607266e-14,
+          "contacts": 1
+        }
+      },
+      "differences": {
+        "truncated vs full": {
+          "referenceRateHz": 192000,
+          "commonBandRelativeRmsError": 0.5323421695007244,
+          "referencePowerFractionAboveDeviceNyquist": 6.758004417740777e-06
+        },
+        "truncated vs fixed-pickup": {
+          "referenceRateHz": 192000,
+          "commonBandRelativeRmsError": 0.5330117710903068,
+          "referencePowerFractionAboveDeviceNyquist": 1.5514117938157204e-15
+        },
+        "contact vs full": {
+          "referenceRateHz": 192000,
+          "commonBandRelativeRmsError": 0.2044094962695138,
+          "referencePowerFractionAboveDeviceNyquist": 6.758004417740777e-06
+        },
+        "contact vs fixed-pickup": {
+          "referenceRateHz": 192000,
+          "commonBandRelativeRmsError": 0.20468517938389624,
+          "referencePowerFractionAboveDeviceNyquist": 1.5514117938157204e-15
+        }
+      }
+    }
+  ],
+  "complete": true,
+  "sourceRevision": "0a23f5e",
+  "comparisonWindow": "First 0.20 s, less the final 32 device frames after polyphase decimation; end-of-step alignment from scripts/review-full-keyboard.py."
+}

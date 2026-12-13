@@ -5,10 +5,10 @@
 use std::cell::RefCell;
 
 use moonlight_dsp::{
-    BasicPianoEngine, OctaveEngine, PianoEngine, PianoEvent, PianoEventKind, MAX_BLOCK_FRAMES,
-    MAX_EVENTS_PER_BLOCK,
+    BasicPianoEngine, CaptureLayout, CapturePose, FullKeyboardEngine, KeyboardEngine, OctaveEngine,
+    PianoEngine, PianoEvent, PianoEventKind, MAX_BLOCK_FRAMES, MAX_EVENTS_PER_BLOCK,
 };
-use moonlight_model::{parse_model_pack, parse_rigid_octave};
+use moonlight_model::{parse_model_pack, parse_physical_keyboard, parse_rigid_octave};
 
 const C4_MODEL: &str = include_str!("../../../fixtures/physical-c4/minimal-c4.mlpiano");
 
@@ -24,9 +24,9 @@ pub struct WasmEvent {
 struct WasmEngine {
     engine: Core,
     active_voices: u32,
-    // ABI 6 appends damper lift and pedal position after the fifteen hammer fields.
+    // ABI 8 appends the current grand hammer shift position.
     // All fields describe the last rendered block. Basic mode leaves them zeroed.
-    hammer_diagnostics: [f64; 17],
+    hammer_diagnostics: [f64; 19],
     board_snapshot: Vec<f64>,
     key_snapshot: [f64; 3],
     events: [WasmEvent; MAX_EVENTS_PER_BLOCK],
@@ -37,15 +37,17 @@ enum Core {
     C4(Box<PianoEngine>),
     Basic(Box<BasicPianoEngine>),
     Octave(Box<OctaveEngine>),
+    Full(Box<FullKeyboardEngine>),
 }
 
 thread_local! {
     static ENGINE: RefCell<Option<WasmEngine>> = const { RefCell::new(None) };
+    static KEYBOARD_PACK: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
 
 #[no_mangle]
 pub extern "C" fn moonlight_engine_abi_version() -> u32 {
-    6
+    8
 }
 
 #[no_mangle]
@@ -65,6 +67,7 @@ pub extern "C" fn moonlight_engine_init(sample_rate_hz: u32, seed_lo: u32, seed_
 fn install(engine: Core) -> i32 {
     let snapshot_len = match &engine {
         Core::Octave(engine) => engine.board_mode_energies().map_or(0, |m| 4 + m.len()),
+        Core::Full(engine) => engine.board_mode_energies().map_or(0, |m| 4 + m.len()),
         _ => 0,
     };
     ENGINE.with(|slot| {
@@ -73,7 +76,7 @@ fn install(engine: Core) -> i32 {
             key_snapshot: [0.0; 3],
             board_snapshot: vec![0.0; snapshot_len],
             active_voices: 0,
-            hammer_diagnostics: [0.0; 17],
+            hammer_diagnostics: [0.0; 19],
             events: [WasmEvent::default(); MAX_EVENTS_PER_BLOCK],
             output: [0.0; MAX_BLOCK_FRAMES * 2],
         });
@@ -109,6 +112,142 @@ pub extern "C" fn moonlight_board_init(rate: u32, seed_lo: u32, seed_hi: u32) ->
         seed_lo,
         seed_hi,
     )
+}
+
+#[no_mangle]
+pub extern "C" fn moonlight_keyboard_init(rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {
+    load_keyboard(rate, seed_lo, seed_hi, false, None)
+}
+
+/// Obtain a writable region for one UTF-8 pack before starting the worklet.
+#[no_mangle]
+pub extern "C" fn moonlight_keyboard_pack_buffer(len: u32) -> *mut u8 {
+    KEYBOARD_PACK.with(|slot| {
+        let mut bytes = slot.borrow_mut();
+        bytes.clear();
+        let len = len as usize;
+        if len == 0
+            || len > moonlight_model::KEYBOARD_PACK_MAX_BYTES
+            || bytes.try_reserve_exact(len).is_err()
+        {
+            return std::ptr::null_mut();
+        }
+        bytes.resize(len, 0);
+        bytes.as_mut_ptr()
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn moonlight_keyboard_init_pack(rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {
+    load_keyboard(rate, seed_lo, seed_hi, true, None)
+}
+
+#[no_mangle]
+pub extern "C" fn moonlight_keyboard_init_capture(
+    rate: u32,
+    seed_lo: u32,
+    seed_hi: u32,
+    external_pack: u32,
+    placement: u32,
+    layout: u32,
+) -> i32 {
+    let placement = match placement {
+        0 => "performer",
+        1 => "inside",
+        2 => "audience",
+        _ => return 1,
+    };
+    let layout = match layout {
+        0 => CaptureLayout::SpacedOmni,
+        1 => CaptureLayout::XyCardioid { aim_m: [0.0; 3] },
+        _ => return 1,
+    };
+    if external_pack > 1 {
+        return 1;
+    }
+    load_keyboard(
+        rate,
+        seed_lo,
+        seed_hi,
+        external_pack == 1,
+        CapturePose::named(placement, layout),
+    )
+}
+
+fn load_keyboard(
+    rate: u32,
+    seed_lo: u32,
+    seed_hi: u32,
+    external: bool,
+    pose: Option<CapturePose>,
+) -> i32 {
+    let bytes;
+    let text = if external {
+        bytes = KEYBOARD_PACK.take();
+        let Ok(text) = std::str::from_utf8(&bytes) else {
+            return 1;
+        };
+        text
+    } else {
+        include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano")
+    };
+    let seed = (u64::from(seed_hi) << 32) | u64::from(seed_lo);
+    let Ok(pack) = parse_physical_keyboard(text, rate) else {
+        return 1;
+    };
+    let Ok(engine) = FullKeyboardEngine::new_with_capture(&pack, rate, seed, pose) else {
+        return 2;
+    };
+    install(Core::Full(Box::new(engine)))
+}
+
+#[no_mangle]
+pub extern "C" fn moonlight_capture_move(
+    x: f64,
+    y: f64,
+    z: f64,
+    layout: u32,
+    aim_x: f64,
+    aim_y: f64,
+    aim_z: f64,
+    frames: u32,
+) -> i32 {
+    let layout = match layout {
+        0 => CaptureLayout::SpacedOmni,
+        1 => CaptureLayout::XyCardioid {
+            aim_m: [aim_x, aim_y, aim_z],
+        },
+        _ => return 1,
+    };
+    ENGINE.with(|slot| {
+        let mut state = slot.borrow_mut();
+        let Some(Core::Full(engine)) = state.as_mut().map(|state| &mut state.engine) else {
+            return 1;
+        };
+        let pose = CapturePose {
+            center_m: [x, y, z],
+            layout,
+        };
+        i32::from(engine.move_capture_to(pose, frames).is_err())
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn moonlight_capture_info(field: u32) -> u32 {
+    ENGINE.with(|slot| {
+        let slot = slot.borrow();
+        let Some(Core::Full(engine)) = slot.as_ref().map(|state| &state.engine) else {
+            return 0;
+        };
+        let Some((delay, bytes)) = engine.capture_info() else {
+            return 0;
+        };
+        match field {
+            0 => delay as u32,
+            1 => bytes as u32,
+            _ => 0,
+        }
+    })
 }
 
 fn init_octave(text: &str, rate: u32, seed_lo: u32, seed_hi: u32) -> i32 {
@@ -177,13 +316,14 @@ pub extern "C" fn moonlight_key_snapshot_ptr(note: u32) -> *const f64 {
         let Some(state) = slot.as_mut() else {
             return std::ptr::null();
         };
-        let Core::Octave(engine) = &state.engine else {
-            return std::ptr::null();
-        };
-        let Some((lift, key)) = u8::try_from(note)
+        let diagnostics = u8::try_from(note)
             .ok()
-            .and_then(|n| engine.key_diagnostics(n))
-        else {
+            .and_then(|note| match &state.engine {
+                Core::Octave(e) => e.key_diagnostics(note),
+                Core::Full(e) => e.key_diagnostics(note),
+                _ => None,
+            });
+        let Some((lift, key)) = diagnostics else {
             return std::ptr::null();
         };
         state.key_snapshot = [key.string_energy_joules, lift, key.input_energy_joules];
@@ -198,25 +338,32 @@ pub extern "C" fn moonlight_board_snapshot_ptr() -> *const f64 {
         let Some(state) = slot.as_mut() else {
             return std::ptr::null();
         };
-        let Core::Octave(engine) = &state.engine else {
-            return std::ptr::null();
-        };
-        let (Some(d), Some(modes)) = (engine.board_diagnostics(), engine.board_mode_energies())
-        else {
-            return std::ptr::null();
-        };
-        let (header, energies) = state.board_snapshot.split_at_mut(4);
-        header.copy_from_slice(&[
-            modes.len() as f64,
-            d.energy_j,
-            d.active_modes as f64,
-            d.system_balance_error_j,
-        ]);
-        for (out, energy) in energies.iter_mut().zip(modes) {
-            *out = energy;
+        match &state.engine {
+            Core::Octave(e) => write_board_snapshot(e, &mut state.board_snapshot),
+            Core::Full(e) => write_board_snapshot(e, &mut state.board_snapshot),
+            _ => std::ptr::null(),
         }
-        state.board_snapshot.as_ptr()
     })
+}
+
+fn write_board_snapshot<const P: usize>(
+    engine: &KeyboardEngine<P>,
+    snapshot: &mut [f64],
+) -> *const f64 {
+    let (Some(d), Some(modes)) = (engine.board_diagnostics(), engine.board_mode_energies()) else {
+        return std::ptr::null();
+    };
+    let (header, energies) = snapshot.split_at_mut(4);
+    header.copy_from_slice(&[
+        modes.len() as f64,
+        d.energy_j,
+        d.active_modes as f64,
+        d.system_balance_error_j,
+    ]);
+    for (out, energy) in energies.iter_mut().zip(modes) {
+        *out = energy;
+    }
+    snapshot.as_ptr()
 }
 
 #[no_mangle]
@@ -280,6 +427,12 @@ pub extern "C" fn moonlight_process_block(
                 6 => PianoEventKind::BoardCoupling {
                     amount: source.value,
                 },
+                9 => PianoEventKind::UnaCorda {
+                    position: source.value,
+                },
+                8 => PianoEventKind::Sostenuto {
+                    position: source.value,
+                },
                 7 if source.value == 0.0 => PianoEventKind::SilentKeyDown {
                     note: source.note as u8,
                 },
@@ -302,6 +455,14 @@ pub extern "C" fn moonlight_process_block(
                     &mut remaining[..frame_count as usize],
                 )
                 .is_ok(),
+            Core::Full(engine) => engine
+                .process_stereo_block(
+                    block_start,
+                    &events[..event_count as usize],
+                    output,
+                    &mut remaining[..frame_count as usize],
+                )
+                .is_ok(),
             Core::Basic(engine) => engine
                 .process_stereo_block(
                     block_start,
@@ -313,11 +474,22 @@ pub extern "C" fn moonlight_process_block(
         };
         state.active_voices = match &state.engine {
             Core::Octave(engine) => engine.state_counts().active_strings as u32,
+            Core::Full(engine) => engine.state_counts().active_strings as u32,
             Core::C4(engine) => engine.state_counts().active_strings as u32,
             Core::Basic(engine) => engine.active_voices() as u32,
         };
-        if let Core::Octave(engine) = &state.engine {
-            state.hammer_diagnostics[16] = engine.sustain_position();
+        match &state.engine {
+            Core::Octave(engine) => {
+                state.hammer_diagnostics[16] = engine.sustain_position();
+                state.hammer_diagnostics[17] = f64::from(engine.sostenuto_position());
+                state.hammer_diagnostics[18] = f64::from(engine.grand_shift_position());
+            }
+            Core::Full(engine) => {
+                state.hammer_diagnostics[16] = engine.sustain_position();
+                state.hammer_diagnostics[17] = f64::from(engine.sostenuto_position());
+                state.hammer_diagnostics[18] = f64::from(engine.grand_shift_position());
+            }
+            _ => {}
         }
         if let Core::C4(engine) = &state.engine {
             let hammer = engine.hammer_diagnostics();
@@ -339,6 +511,8 @@ pub extern "C" fn moonlight_process_block(
                 if hammer.in_contact { 1.0 } else { 0.0 },
                 engine.damper_lift(),
                 engine.sustain_position(),
+                f64::from(engine.sostenuto_position()),
+                0.0,
             ];
         }
         if okay {
@@ -380,7 +554,7 @@ mod tests {
             moonlight_engine_init(sample_rate, 0x243f6a88, 0x85a308d3),
             0
         );
-        assert_eq!(moonlight_engine_abi_version(), 6);
+        assert_eq!(moonlight_engine_abi_version(), 8);
         assert!(!moonlight_hammer_diagnostics_ptr().is_null());
         ENGINE.with(|slot| {
             slot.borrow_mut().as_mut().unwrap().events[0] = WasmEvent {

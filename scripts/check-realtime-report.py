@@ -44,7 +44,7 @@ def validate(report):
                 raise ValueError(f'invalid {key}')
         if trace_bytes != (case['observations'] * 8 if tracing else 0):
             raise ValueError('thread cycle trace memory mismatch')
-        if case['outputBytes'] != case['blockFrames'] * (8 if report['scene'] in ('board-octave-chords-v1', 'octave-resonance-pedals-v1') else 4):
+        if case['outputBytes'] != case['blockFrames'] * (8 if report['scene'] in ('board-octave-chords-v1', 'octave-resonance-pedals-v1', 'full-keyboard-pedals-v1') else 4):
             raise ValueError('output memory mismatch')
         if case['measurementBufferBytes'] != case['observations']*8:
             raise ValueError('measurement memory mismatch')
