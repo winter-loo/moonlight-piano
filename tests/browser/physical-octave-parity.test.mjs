@@ -37,6 +37,10 @@ for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison
           [Math.round(0.12 * rate), "una_corda", 0, 1], [Math.round(0.40 * rate), "una_corda", 0, 0]);
       }
       if (full) {
+        if (external) {
+          events.unshift([0, "mechanical_level", 0, 1], [0, "mechanical_wear", 0, 0.65]);
+          events.push([Math.round(0.48 * rate), "mechanical_level", 0, 0]);
+        }
         // C4 is down at capture; G4 follows it. Sustain overlaps the latch.
         events.push([Math.round(0.13 * rate), "sostenuto", 0, 1],
           [Math.round(0.45 * rate), "sostenuto", 0, 0]);
@@ -128,7 +132,7 @@ async function render(module, backend, events, rate, block, native, init, durati
       const [frame, type, note, value] = events[cursor++];
       const ptr = eventPtr + 16*count++;
       view.setUint32(ptr, frame-start, true);
-      view.setUint32(ptr+4, {note_on:1, note_off:2, sustain:4, unison_width:5, board_coupling:6, silent_key_down:7, sostenuto:8, una_corda:9}[type], true);
+      view.setUint32(ptr+4, {note_on:1, note_off:2, sustain:4, unison_width:5, board_coupling:6, silent_key_down:7, sostenuto:8, una_corda:9, mechanical_level:10, mechanical_wear:11}[type], true);
       view.setUint32(ptr+8, note, true);
       view.setFloat32(ptr+12, value, true);
     }

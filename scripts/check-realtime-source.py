@@ -9,7 +9,8 @@ import re
 
 root = pathlib.Path(__file__).resolve().parents[1]
 source = root / 'crates/moonlight-dsp/src'
-expected = {'lib.rs', 'capture.rs', 'realtime.rs', 'basic.rs', 'unison.rs', 'unison/storage.rs'}
+expected = {'lib.rs', 'capture.rs', 'realtime.rs', 'basic.rs', 'unison.rs',
+            'unison/storage.rs', 'unison/mechanics.rs'}
 actual = {p.relative_to(source).as_posix() for p in source.rglob('*.rs')}
 if actual != expected:
     raise SystemExit('Realtime source set changed: update audited closure deliberately')
@@ -23,14 +24,15 @@ if actual != expected:
 # capture.rs allocates fixed column histories at startup. Control points use fixed-size stack geometry.
 audited_setup = {
     'capture.rs': 'd3a4cd6f0fe2cab34906660f456794148fef0db170d4b0d646d4ec46fe127680',
-    'lib.rs': '470f9c9514ee015e9fc0385f020ac5198d0ccf57fe18cd8cb133569857cae9d3',
+    'lib.rs': 'cd4ce75f1402f05fab2bfe8dbd851db33ed405e9e90408226fed4ca1670bc326',
     'unison/storage.rs': '1a8318fcd25878e86ee43bfe87d48a0da8d2ecaacdf5fd5d8aa085c251698386',
 }
 for filename, expected_hash in audited_setup.items():
     content = (source / filename).read_bytes().replace(b'\r\n', b'\n')
     if hashlib.sha256(content).hexdigest() != expected_hash:
         raise SystemExit(f'{filename} changed: re-audit render ownership, allocation and error paths')
-for filename in ('realtime.rs', 'basic.rs', 'unison.rs', '../../moonlight-physics/src/unison/state.rs', '../../moonlight-physics/src/soundboard/state.rs'):
+for filename in ('realtime.rs', 'basic.rs', 'unison.rs', 'unison/mechanics.rs',
+                 '../../moonlight-physics/src/unison/state.rs', '../../moonlight-physics/src/soundboard/state.rs'):
     text = (source / filename).read_text()
     text = re.sub(r'//[^\n]*', '', text)
     for forbidden in [r'\b(?:std|alloc)\s*::', r'\bunsafe\b', r'\bextern\b',

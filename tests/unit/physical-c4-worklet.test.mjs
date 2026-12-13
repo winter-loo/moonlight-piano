@@ -146,6 +146,32 @@ test("physical engine start waits for the AudioWorklet ready message and rejects
   assert.equal(failedEngine.snapshot().ready, false);
   assert.equal(failedEngine.snapshot().state, "error");
   assert.equal(failedEngine.snapshot().lastError, "wasm init failed");
+
+  await t.test("only the physical keyboard accepts an atomic batch of mechanical controls", async () => {
+    const level = { type: "parameter", parameterId: "mechanical-level", value: 0.6 };
+    const wear = { type: "parameter", parameterId: "mechanical-wear", value: 1 };
+    assert.throws(() => engine.dispatch(level), /full physical keyboard/);
+    const keyboard = new PhysicalC4WorkletEngine({ context: makeContext(), mode: "keyboard" });
+    const starting = keyboard.start();
+    while (FakeAudioWorkletNode.instances.length < 3) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    const { port } = FakeAudioWorkletNode.instances[2];
+    port.onmessage({ data: { type: "ready", memoryBytes: 65_536 } });
+    await starting;
+    const messages = [];
+    port.postMessage = message => messages.push(message);
+    for (const value of [-0.01, 1.01, NaN]) {
+      assert.throws(() => keyboard.dispatch([level, { ...wear, value }]));
+    }
+    assert.deepEqual(messages, []);
+    keyboard.dispatch([level, wear]);
+    assert.deepEqual(messages, [
+      { type: "event", frame: 48256, kind: 10, note: 0, value: 0.6 },
+      { type: "event", frame: 48256, kind: 11, note: 0, value: 1 },
+    ]);
+    await keyboard.dispose();
+  });
 });
 
 

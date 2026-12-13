@@ -75,6 +75,16 @@ test("the full-keyboard lab meters stereo pressure from the configured microphon
 
 test("the full physical keyboard plays and releases the overlapping three-pedal gesture", { timeout: 60000 }, async t => {
   const { page, pageErrors, waitValue } = await openLab(t, "physical-keyboard");
+  const level = page.getByRole("slider", { name: /机械声音量/ });
+  const wear = page.getByRole("slider", { name: /机构磨损/ });
+  const pedals = page.getByRole("button", { name: "依次踩放三个踏板" });
+  assert.equal(await level.inputValue(), "0");
+  assert.equal(await pedals.isDisabled(), true);
+  await level.press("End");
+  await wear.press("End");
+  await pedals.click();
+  await page.waitForFunction(() => [...document.querySelectorAll("label")].some(label =>
+    label.textContent.trim().startsWith("Sustain ") && label.querySelector("input")?.value === "1"));
   await page.getByRole("button", { name: /三踏板交叠/ }).click();
   await page.waitForFunction(() => {
     const positions = [...document.querySelectorAll("label")].filter(label => /^(Sustain|Sostenuto|Una corda) /.test(label.textContent.trim()));
@@ -82,6 +92,11 @@ test("the full physical keyboard plays and releases the overlapping three-pedal 
   });
   await waitValue("琴槌横移位置", "0%");
   await waitValue("C5 制音器抬升", "0%");
+  assert.equal(await level.inputValue(), "1");
+  assert.equal(await wear.inputValue(), "1");
+  await page.getByRole("button", { name: "关闭机械声" }).click();
+  assert.equal(await level.inputValue(), "0");
+  assert.equal(await pedals.isDisabled(), true);
   assert.deepEqual(pageErrors, []);
 });
 

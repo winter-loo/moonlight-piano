@@ -430,6 +430,12 @@ pub extern "C" fn moonlight_process_block(
                 9 => PianoEventKind::UnaCorda {
                     position: source.value,
                 },
+                10 => PianoEventKind::MechanicalLevel {
+                    amount: source.value,
+                },
+                11 => PianoEventKind::MechanicalWear {
+                    amount: source.value,
+                },
                 8 => PianoEventKind::Sostenuto {
                     position: source.value,
                 },

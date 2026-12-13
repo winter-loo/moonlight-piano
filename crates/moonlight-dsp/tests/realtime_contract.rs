@@ -317,6 +317,64 @@ fn octave_polyphony_controls_and_rejected_batches_are_allocation_free() {
 }
 
 #[test]
+fn mechanical_controls_and_a_full_keyboard_burst_do_not_allocate() {
+    use PianoEventKind::*;
+    let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+    let mut events = vec![
+        PianoEvent {
+            frame: 0,
+            kind: MechanicalLevel { amount: 1.0 },
+        },
+        PianoEvent {
+            frame: 0,
+            kind: MechanicalWear { amount: 1.0 },
+        },
+    ];
+    events.extend((21..=108).map(|note| PianoEvent {
+        frame: 1040,
+        kind: NoteOn {
+            note,
+            velocity: 1.0,
+        },
+    }));
+    events.extend((0..166).map(|i| PianoEvent {
+        frame: 1041 + i,
+        kind: Sustain {
+            position: (i % 2) as f32,
+        },
+    }));
+    assert_eq!(events.len(), moonlight_dsp::MAX_EVENTS_PER_BLOCK);
+    for rate in [44100, 48000] {
+        let pack = moonlight_model::parse_physical_keyboard(text, rate).unwrap();
+        let mut enabled = moonlight_dsp::FullKeyboardEngine::new(&pack, rate, 17).unwrap();
+        let mut muted = moonlight_dsp::FullKeyboardEngine::new(&pack, rate, 17).unwrap();
+        let mut left = [0.; 1280];
+        let mut right = left;
+        let mut dry_l = left;
+        let mut dry_r = left;
+        let watch = Watch::start();
+        let on = enabled.process_stereo_block(0, &events, &mut left, &mut right);
+        let off = muted.process_stereo_block(0, &events[2..], &mut dry_l, &mut dry_r);
+        let counts = enabled.state_counts();
+        let counters = watch.finish();
+        assert_eq!(counters, (0, 0));
+        assert_eq!(on.unwrap().applied_events, events.len());
+        assert!(off.unwrap().key_down);
+        assert_eq!(counts.active_strings, 221);
+        let mut peak = 0.0_f32;
+        for (sample, dry) in left.iter().chain(&right).zip(dry_l.iter().chain(&dry_r)) {
+            assert!(sample.is_finite());
+            peak = peak.max((sample - dry).abs());
+        }
+        assert!(peak > 0.0 && peak <= 0.0200001, "{rate} {peak}");
+        println!(
+            "rate={rate} mechanical peak delta={peak} engine bytes={}",
+            counts.state_bytes
+        );
+    }
+}
+
+#[test]
 fn returning_keyboard_bounds_extreme_repetitions_without_allocating() {
     let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
     let model = format!("{text}\nkey_return_ms=120\n");

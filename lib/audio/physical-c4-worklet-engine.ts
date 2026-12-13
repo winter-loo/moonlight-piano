@@ -22,6 +22,13 @@ export const WORKLET_MODELS = {
 
 type WorkletMode = keyof typeof WORKLET_MODELS;
 
+const PARAMETER_KINDS = new Map([
+  ["unison-width", 5],
+  ["board-coupling", 6],
+  ["mechanical-level", 10],
+  ["mechanical-wear", 11],
+]);
+
 type Options = {
   context?: AudioContext;
   ownsContext?: boolean;
@@ -176,6 +183,8 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
         if ((this.mode !== "unison" && !this.hasBoard) || event.value < 0 || event.value > 2) throw new RangeError("Unison width requires the unison model and a value from 0 to 2.");
       } else if (event.type === "parameter" && event.parameterId === "board-coupling") {
         if (!this.hasBoard || event.value < 0 || event.value > 1) throw new RangeError("Board coupling requires the shared board and a value from 0 to 1.");
+      } else if (event.type === "parameter" && (event.parameterId === "mechanical-level" || event.parameterId === "mechanical-wear")) {
+        if (this.mode !== "keyboard" || event.value < 0 || event.value > 1) throw new RangeError("Mechanical controls require the full physical keyboard and a value from 0 to 1.");
       } else if ((event.type === "sostenuto" && this.mode === "basic") || (event.type === "una-corda" && this.mode !== "unison" && !this.hasBoard)) {
         throw new Error(`${event.type} is not yet supported by ${this.label}.`);
       }
@@ -186,8 +195,9 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       const immediate = !event.time || event.time.kind === "now";
       const nominal = Math.round(resolveEventTimeSeconds(event.time, clock) * context.sampleRate);
       const frame = immediate ? Math.max(nominal, clock.currentSampleFrame + leadFrames) : nominal;
-      if (event.type === "parameter" && (event.parameterId === "unison-width" || event.parameterId === "board-coupling")) {
-        node.port.postMessage({ type: "event", frame, kind: event.parameterId === "board-coupling" ? 6 : 5, note: 0, value: event.value });
+      if (event.type === "parameter") {
+        const kind = PARAMETER_KINDS.get(event.parameterId);
+        if (kind !== undefined) node.port.postMessage({ type: "event", frame, kind, note: 0, value: event.value });
         continue;
       }
       if (event.type === "sostenuto" || event.type === "una-corda") {

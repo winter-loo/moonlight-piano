@@ -178,6 +178,8 @@ pub enum PianoEventKind {
     UnaCorda { position: f32 },
     UnisonWidth { width: f32 },
     BoardCoupling { amount: f32 },
+    MechanicalLevel { amount: f32 },
+    MechanicalWear { amount: f32 },
     Reset,
 }
 
@@ -361,6 +363,8 @@ impl KeyAction {
             PianoEventKind::Reset => return Ok(()),
             PianoEventKind::UnaCorda { .. }
             | PianoEventKind::UnisonWidth { .. }
+            | PianoEventKind::MechanicalLevel { .. }
+            | PianoEventKind::MechanicalWear { .. }
             | PianoEventKind::BoardCoupling { .. } => return Err(RenderError::UnsupportedControl),
             PianoEventKind::Sustain { position } | PianoEventKind::Sostenuto { position } => {
                 return if (0.0..=1.0).contains(&position) {
@@ -395,6 +399,8 @@ impl KeyAction {
             }
             PianoEventKind::UnaCorda { .. }
             | PianoEventKind::UnisonWidth { .. }
+            | PianoEventKind::MechanicalLevel { .. }
+            | PianoEventKind::MechanicalWear { .. }
             | PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),
             PianoEventKind::Sustain { position } => self.pedal_lift = f64::from(position),
@@ -856,6 +862,8 @@ impl RenderInstrument for KeyboardState {
             }
             PianoEventKind::UnaCorda { .. }
             | PianoEventKind::UnisonWidth { .. }
+            | PianoEventKind::MechanicalLevel { .. }
+            | PianoEventKind::MechanicalWear { .. }
             | PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),
             PianoEventKind::Sustain { .. } | PianoEventKind::Sostenuto { .. } => {

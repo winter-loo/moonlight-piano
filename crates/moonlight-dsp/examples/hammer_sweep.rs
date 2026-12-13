@@ -316,6 +316,8 @@ fn write_events(path: &Path, events: &[PianoEvent]) -> Result<(), Box<dyn Error>
             PianoEventKind::SilentKeyDown { note } => (7, note, 0.0),
             PianoEventKind::Sostenuto { position } => (8, 0, position),
             PianoEventKind::UnaCorda { position } => (9, 0, position),
+            PianoEventKind::MechanicalLevel { amount } => (10, 0, amount),
+            PianoEventKind::MechanicalWear { amount } => (11, 0, amount),
         };
         writeln!(file, "{},{kind},{note},{value:.9}", event.frame)?;
     }

@@ -154,3 +154,24 @@ In the board or full-keyboard lab choose **三踏板交叠 · 捕获 C5 后击 G
 The middle pedal catches depressed keys on crossing MIDI controller position 0.5, including a silently depressed key with a damper. Notes played later remain independent until another pedal press. The held damper stays lifted while the key returns. Releasing the latch restores the ordinary continuous sustain and key-controlled damper trajectory. The full-keyboard lab and board lab expose the slider. **中踏板捕获 C5** releases the silent receiver before playing the driver so the catch can be heard and inspected. Offline CSV uses `sostenuto` with a position between 0 and 1. WebAssembly carries the same sample-timed event as kind 8 and reports the applied position.
 
 In the board-octave control, releasing C5 under sostenuto produced the same stereo PCM16 file as holding the key until the latch released, at 44.1 and 48 kHz. Both differed from the damped control by up to eight PCM16 steps. The native integration test also exercises later strikes, partial sustain, repeated controller messages and reset. [Control hashes and release-tail measurements](evidence/full-keyboard/sostenuto-receiver.json)
+
+### Key, backcheck, damper and pedal sound
+
+In the 88-key lab raise **机械声音量** and select **依次踩放三个踏板** to hear the sustain, sostenuto and shift pedals in sequence without a key strike. Compare **机构磨损** at the two ends of the slider, then try **三踏板交叠 · 捕获 C5 后击 G4**, the fast repeats and the two release speeds. Use **关闭机械声** for the original instrument. Each demo starts from reset and reapplies the current controls. Engine reset itself restores zero level and wear.
+
+The four-column event file accepts `mechanical_level` and `mechanical_wear` in [0, 1] with note field zero. The worklet uses `mechanical-level` and `mechanical-wear` (WASM event kinds 10 and 11). These controls apply to the 88-key engine. For example, at 48 kHz the following score allows full gain to settle, moves one pedal, strikes C4 and releases the key under sustain.
+
+```csv
+0,mechanical_level,0,1
+0,mechanical_wear,0,0.35
+3840,sustain,0,1
+9600,note_on,60,0.7
+19200,note_off,60,0.9
+28800,sustain,0,0
+```
+
+A real launch drives the key-bed response. A repeated press with no hammer travel contributes no new strike. The backcheck sounds on the transition out of flight. The key-up impulse follows release speed. A separate damper impulse waits for the moving felt to cross below string clearance. Reaching the boundary and holding it leaves the string free. A zero-clearance damper lands at zero lift. A key without a damper cannot excite the rail.
+
+The three pedals track their own targets. Excitation uses the change in controller value times the remaining travel of a 10 ms first-order follower. A duplicate target adds no impulse. Four pairs of damped resonators carry the key, backcheck, rail and pedal signals. Wear changes edge excitation and seeded friction. The longest tail is 396 ms. Level slews through its full range in 20 ms. Each channel adds at most 0.02 full scale before final float rounding. No action recording is embedded in a pack.
+
+The action signal is a separate dry stereo pickup mixed after the line or microphone path. Its delay and level do not follow the microphone. Mute it for pressure measurements, transfer estimates and comparisons of the bridge radiation. The resonator settings and pan weights are engineering choices. See the [gesture measurements and limits](evidence/full-keyboard/README.md#mechanical-sound-under-isolated-and-combined-gestures).
