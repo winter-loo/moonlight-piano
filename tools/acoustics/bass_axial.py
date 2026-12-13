@@ -37,8 +37,9 @@ def probe(executable, p, rate, speed, route):
     if result.returncode:
         message = result.stderr.decode("utf-8", errors="replace")[:400]
         raise ValueError(f"probe exit {result.returncode}: {message}")
-    if len(result.stdout) != 8*rate:
-        raise ValueError(f"expected {rate} little-endian doubles, received {len(result.stdout)} bytes")
+    count = 4*rate if route == "substeps" else rate
+    if len(result.stdout) != 8*count:
+        raise ValueError(f"expected {count} little-endian doubles, received {len(result.stdout)} bytes")
     samples = np.frombuffer(result.stdout, dtype="<f8")
     diagnostics = json.loads(result.stderr)
     if not isinstance(diagnostics, dict) or any(

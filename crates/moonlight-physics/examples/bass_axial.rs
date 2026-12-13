@@ -5,7 +5,9 @@ use std::io::{self, Write};
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let [rate, length, mu, ea, f3, f4, speed, route] = args.as_slice() else {
-        return Err("expected RATE LENGTH MU EA F3 F4 SPEED aligned|disabled|orthogonal".into());
+        return Err(
+            "expected RATE LENGTH MU EA F3 F4 SPEED aligned|disabled|orthogonal|substeps".into(),
+        );
     };
     let number = |s: &str| s.parse::<f64>().map_err(|e| e.to_string());
     let rate: u32 = rate.parse().map_err(|_| "invalid rate")?;
@@ -14,7 +16,7 @@ fn main() -> Result<(), String> {
         return Err("expected a finite positive speed".into());
     }
     let (coupled, upper) = match route.as_str() {
-        "aligned" => (true, [speed, 0.0]),
+        "aligned" | "substeps" => (true, [speed, 0.0]),
         "disabled" => (false, [speed, 0.0]),
         "orthogonal" => (true, [0.0, speed]),
         _ => return Err("unknown coupling control".into()),
@@ -40,7 +42,7 @@ fn main() -> Result<(), String> {
     let mut worst = 0.0_f64;
     let mut output = io::BufWriter::new(io::stdout().lock());
     for _ in 0..rate {
-        let step = pair.step();
+        let (step, taps) = pair.step_with_taps();
         let velocity = pair.axial_velocity_mps();
         axial_loss += step.axial_loss_j;
         transverse_loss += step.transverse_loss_j;
@@ -55,11 +57,21 @@ fn main() -> Result<(), String> {
         }
         axial_error = axial_error.max(a);
         transverse_error = transverse_error.max(t);
-        peak = peak.max(velocity.abs());
         worst = worst.max(error);
-        output
-            .write_all(&velocity.to_le_bytes())
-            .map_err(|e| e.to_string())?;
+        let samples = if route == "substeps" {
+            &taps[..]
+        } else {
+            std::slice::from_ref(&velocity)
+        };
+        for sample in samples {
+            if !sample.is_finite() {
+                return Err("nonfinite substep".into());
+            }
+            peak = peak.max(sample.abs());
+            output
+                .write_all(&sample.to_le_bytes())
+                .map_err(|e| e.to_string())?;
+        }
     }
     output.flush().map_err(|e| e.to_string())?;
     eprintln!(

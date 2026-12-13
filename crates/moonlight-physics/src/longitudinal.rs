@@ -61,6 +61,7 @@ pub struct AxialPair {
     transverse_loss: f64,
     axial_loss: f64,
     step_s: f64,
+    axial_step_s: f64,
 }
 
 impl AxialPair {
@@ -123,6 +124,10 @@ impl AxialPair {
                 omega2: (TAU * string.transverse_hz[order][axis]).powi(2),
             })
         });
+        let step_s = 1.0 / (f64::from(rate_hz) * Self::SUBSTEPS as f64);
+        // Match the undamped midpoint angle 2 atan(ωτ/2) to ωh without
+        // changing the spring used by either energy account.
+        let axial_step_s = (PI * axial_hz * step_s).tan() / (PI * axial_hz);
         Ok(Self {
             transverse,
             // The axial spring lives entirely in the shared strain potential.
@@ -136,7 +141,8 @@ impl AxialPair {
             mass_kg: 0.5 * mu * length,
             transverse_loss: string.transverse_loss_per_s,
             axial_loss: string.axial_loss_per_s,
-            step_s: 1.0 / (f64::from(rate_hz) * Self::SUBSTEPS as f64),
+            step_s,
+            axial_step_s,
         })
     }
 
@@ -196,22 +202,60 @@ impl AxialPair {
             2.0 * self.mass_kg * self.transverse_loss * h * (mid[0] * mid[0] + mid[1] * mid[1]);
     }
 
-    /// A symmetric split visits both polarizations in each direction. Each
-    /// visit includes the same strain spring, including its reaction force.
+    fn advance_axial(&mut self, balance: &mut StepBalance) {
+        let e = self.strain_coordinate();
+        let h = self.axial_step_s;
+        let mid = (self.axial.v - 0.5 * h * self.axial_omega2 * e)
+            / (1.0 + h * self.axial_loss + 0.25 * h * h * self.axial_omega2);
+        self.axial.advance(h, mid);
+        balance.axial_loss_j += 2.0 * self.mass_kg * self.axial_loss * h * mid * mid;
+    }
+
     pub fn step(&mut self) -> StepBalance {
+        self.step_with_taps().0
+    }
+
+    /// Axial velocities at the four internal step ends, before decimation.
+    pub fn step_with_taps(&mut self) -> (StepBalance, [f64; Self::SUBSTEPS]) {
         let mut balance = StepBalance::default();
-        for _ in 0..Self::SUBSTEPS {
+        let mut taps = [0.; Self::SUBSTEPS];
+        for tap in &mut taps {
             self.half_transverse(0, &mut balance);
             self.half_transverse(1, &mut balance);
-            let e = self.strain_coordinate();
-            let h = self.step_s;
-            let mid = (self.axial.v - 0.5 * h * self.axial_omega2 * e)
-                / (1.0 + h * self.axial_loss + 0.25 * h * h * self.axial_omega2);
-            self.axial.advance(h, mid);
-            balance.axial_loss_j += 2.0 * self.mass_kg * self.axial_loss * h * mid * mid;
+            self.advance_axial(&mut balance);
             self.half_transverse(1, &mut balance);
             self.half_transverse(0, &mut balance);
+            *tap = self.axial.v;
         }
-        balance
+        (balance, taps)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lossless_axial_subflow_matches_the_exact_rotation() {
+        let string = StringPair {
+            length_m: 1.0,
+            linear_mass_kg_per_m: 0.025,
+            axial_rigidity_n: 400_000.,
+            lower_order: 3,
+            transverse_hz: [[300.; 2], [400.; 2]],
+            transverse_loss_per_s: 0.,
+            axial_loss_per_s: 0.,
+        };
+        for rate in [8000, 44100, 48000, 192000] {
+            let mut pair = AxialPair::new(string, rate, true, [[0.; 2]; 2]).unwrap();
+            pair.axial.v = 1.;
+            let omega = TAU * 2000.;
+            let (sin, cos) = (omega * pair.step_s).sin_cos();
+            let mut balance = StepBalance::default();
+            pair.advance_axial(&mut balance);
+            assert!((omega * pair.axial.x - sin).abs() < 1e-14);
+            assert!((pair.axial.v - cos).abs() < 1e-14);
+            assert_eq!(balance.axial_loss_j, 0.);
+        }
     }
 }
