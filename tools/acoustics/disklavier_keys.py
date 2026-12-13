@@ -14,6 +14,7 @@ from scipy import signal
 import soundfile as sf
 
 from .analysis import AnalysisConfig, _db, _peak, _spectrum
+from . import disklavier_dispersion
 from .disklavier import RATE, ROOT, SOURCE as SCALE, selected_strikes, verified_source
 from .disklavier_scale import NOTES, VELOCITIES
 
@@ -242,17 +243,32 @@ def markdown(report):
     return "\n".join(lines)
 
 
+def write_report(path, data, format_text):
+    payload = (json.dumps(data, ensure_ascii=False, allow_nan=False, indent=2)+"\n").encode()
+    path.parent.mkdir(exist_ok=True, parents=True)
+    path.write_bytes(payload)
+    path.with_suffix(".md").write_bytes(format_text(data).encode())
+    return sha256(payload).hexdigest()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--raw-root", type=Path, default=Path("work/acoustic-data/raw"))
     parser.add_argument("--output", type=Path, default=Path("work/acoustic-analysis/reference-disklavier-keys.json"))
+    parser.add_argument("--dispersion-output", type=Path, help="also check equivalent stiffness across all three windows")
     args = parser.parse_args()
+    if args.dispersion_output and (args.dispersion_output.suffix != ".json"
+            or args.dispersion_output.resolve() == args.output.resolve().with_suffix(".json")):
+        parser.error("use a separate JSON path for dispersion")
     data = measure(args.raw_root)
     data["command"] = ["python", "-m", "tools.acoustics.disklavier_keys",
                        "--raw-root", args.raw_root.as_posix(), "--output", args.output.as_posix()]
-    args.output.parent.mkdir(exist_ok=True, parents=True)
-    args.output.write_bytes((json.dumps(data, ensure_ascii=False, allow_nan=False, indent=2)+"\n").encode())
-    args.output.with_suffix(".md").write_bytes(markdown(data).encode())
+    if args.dispersion_output:
+        data["command"].extend(["--dispersion-output", args.dispersion_output.as_posix()])
+    digest = write_report(args.output, data, markdown)
+    if args.dispersion_output:
+        estimates = disklavier_dispersion.report(data, digest)
+        write_report(args.dispersion_output, estimates, disklavier_dispersion.markdown)
 
 
 if __name__ == "__main__":

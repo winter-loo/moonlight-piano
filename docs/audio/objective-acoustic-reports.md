@@ -568,3 +568,31 @@ For each note, inspect up to twelve harmonic neighborhoods at file-relative time
 | Total | 88 | 71 | 61 |
 
 No sample reached either PCM rail. The maximum absolute sample was 0.40625 FS at MIDI 46. The primary window had two weak or missing fundamentals (21, 22), one outside the labeled key’s range (30) and fourteen ambiguous peaks. Coverage in the short and later windows was 76 and 70 keys respectively. The marked cases remain in the reports. In particular, the dense treble peaks cannot justify a tuning correction from one FFT maximum.
+
+### Where the 88-key peaks support a dispersion estimate
+
+This [secondary analysis](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7662479866) reuses the windows and the exact peak selections above. After ingestion, run `python -m tools.acoustics.disklavier_keys --output work/acoustic-analysis/dispersion/keys.json --dispersion-output work/acoustic-analysis/dispersion/dispersion.json`. The registered source, calibration role and license checks run before decoding. Markdown accompanies both reports.
+
+Only orders labeled measured enter the unweighted line fit of (frequency / order)² against order². Order numbers stay fixed across gaps. Require no rail hits, a resolved fundamental, at least four orders, positive intercept, 0 < B ≤ 0.02 and R² ≥ 0.95. B is slope divided by intercept. The reports retain every rejection, signed residual in cents, maximum absolute error and the effect of removing each individual upper order when four or more orders remain. The omission results flag sensitivity without changing the primary decision.
+
+| MIDI or source overlap | Keys | Body | Short | Later | All three windows |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 21–47 | 27 | 11 | 12 | 10 | 8 |
+| 48–83 | 36 | 25 | 29 | 25 | 24 |
+| 84–108 | 25 | 1 | 4 | 4 | 1 |
+| Exact repeats of the isolated scale | 21 | 11 | 14 | 12 | 11 |
+| Other pitches | 67 | 26 | 31 | 27 | 22 |
+| Total | 88 | 37 | 45 | 39 | 33 |
+
+Of 264 windows, 176 had enough usable observations for regression and 121 qualified. Of 1,480 omission fits, 486 failed. Five otherwise qualifying windows had at least one failed omission, at MIDI 32 (short), 35 (later), 37 (body and short), and 46 (short). All are in the bass. The windows overlap within each clip. Each pitch appears in one register and one overlap group.
+
+The delivery supplies 88 distinct labels. The other 67 pitches have no verified independent strike or velocity. Several groups of adjacent keys have similar offsets and B values. Keep this material out of independent tests and defer any new parameter anchors pending the [source check](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7662543721). Even a stable B cannot uniquely determine core diameter, winding, tension or speaking length.
+
+Extract the [dispersion reports and independent checks](evidence/disklavier-88-dispersion.zip) to a fresh folder. Run these commands there, with the first archive above as input.
+
+```sh
+python -B audit_keys.py PATH/disklavier-88-keys.zip --out fresh.json
+python -B compare.py PATH/disklavier-88-keys.zip
+```
+
+The first script fits the frozen decimal frequencies by rational arithmetic. Its output reproduces `independent.json`. The second checks every remeasured peak row and compares the two saved regressions. All selections and omission decisions agreed across 20,738 numeric comparisons. The largest absolute difference in B was below 1.52 × 10⁻¹⁷ and in residuals below 7.69 × 10⁻¹³ cents. Both calculations use the same underlying measurements. Archive SHA-256 is `ac1fe0febbda7ca0713de98a642f4cb387f8413e71830a5e6a1e331f62a89b52`.
