@@ -596,3 +596,18 @@ python -B compare.py PATH/disklavier-88-keys.zip
 ```
 
 The first script fits the frozen decimal frequencies by rational arithmetic. Its output reproduces `independent.json`. The second checks every remeasured peak row and compares the two saved regressions. All selections and omission decisions agreed across 20,738 numeric comparisons. The largest absolute difference in B was below 1.52 × 10⁻¹⁷ and in residuals below 7.69 × 10⁻¹³ cents. Both calculations use the same underlying measurements. Archive SHA-256 is `ac1fe0febbda7ca0713de98a642f4cb387f8413e71830a5e6a1e331f62a89b52`.
+
+### Waveform comparisons between neighboring pitches
+
+[Liang, Fazekas and Sandler, §II.A](https://www.eurasip.org/Proceedings/Eusipco/Eusipco2018/papers/1570437306.pdf#page=2) describe using 88 mezzo-forte notes from the same piano to form attack and decay templates. The [deposit metadata](https://doi.org/10.5281/zenodo.3242149) describes that recording session. The 21 exact waveform matches above establish overlap at specific pitches. Neither reference gives a file-by-file processing history for the distributed mono excerpts.
+
+The [registered waveform check](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7662543721) used the original mono calibration archive. For every anchor between one and eight semitones from the query, resample it about 0.5 s by the nominal equal-tempered ratio using linear interpolation. Choose one integer lag in ±100 ms by signed cosine similarity over 0.50–0.80 s. Keep the lag for 0.95–1.25 s and 1.35–1.65 s and for the 1–6 kHz comparisons. The latter use a zero-phase Butterworth bandpass. Suppress correlations if either RMS is below one PCM16 step. A flag requires at least 0.98 in the full band and 0.90 in the restricted band in each of the three windows. These cutoffs test one transformation hypothesis.
+
+| Comparisons | Pairs | Full threshold in first window | Full in all three | Restricted in all three | Both in all three |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Other pitches against anchors | 248 | 12 | 2 | 1 | 0 |
+| Distinct anchor pairs, both directions | 78 | 0 | 0 | 0 | 0 |
+
+The synthetic rate changes all recovered their known lags. Independent noise, silence and a low sine all failed the combined screen as intended. The real data produced no flags. The comparison does not test other processing such as time-preserving pitch changes. It neither establishes a transposition history nor verifies independent takes for the remaining 67 pitches. Keep the original 21 exact matches and retain all files in calibration.
+
+Extract the [plan, verifier and complete pair table](evidence/disklavier-key-origin.zip) into a new folder after ingesting the registered sources. From the repository root with the root on `PYTHONPATH`, run `python -B DIRECTORY/check_origin.py --output DIRECTORY/fresh.json`. The script rejects an existing output file. The original archive SHA-256 is `9e4bf6eb5bbcb12abc5fb2f8142e215521da0309bf085c6cfb89610744682070`.
