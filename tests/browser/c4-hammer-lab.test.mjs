@@ -30,7 +30,7 @@ async function keyboardPackage() {
   };
 }
 
-async function openLab(t, engineId, capture) {
+async function openLab(t, engineId, capture, beforeStart) {
   let origin = process.env.PIANO_LAB_URL;
   let server;
   if (!origin) {
@@ -65,6 +65,7 @@ async function openLab(t, engineId, capture) {
   await page.goto(`${origin}/lab/engine`, { waitUntil: "networkidle" });
   await page.getByRole("combobox").selectOption(engineId);
   if (capture) await page.getByLabel("下次启动的拾音机位").selectOption(capture);
+  if (beforeStart) await page.evaluate(beforeStart);
   await page.getByRole("button", { name: "启动", exact: true }).click();
   const value = label => page.getByText(label, { exact: true }).locator("..").locator("dd");
   const waitValue = (label, expected) => page.waitForFunction(({ label, expected }) => {
@@ -74,6 +75,122 @@ async function openLab(t, engineId, capture) {
   await waitValue("就绪", "是");
   return { page, pageErrors, value, waitValue };
 }
+
+function observeKeyboard(t) {
+  return openLab(t, "physical-keyboard", undefined, () => {
+    window.AudioWorkletNode = new Proxy(AudioWorkletNode, {
+      construct(target, args) {
+        const node = Reflect.construct(target, args);
+        if (args[2]?.processorOptions?.mode === "keyboard") window.labKeyboard = node;
+        return node;
+      },
+    });
+  });
+}
+
+test("shared device changes reach the keyboard after the transport animation ends", { timeout: 60000 }, async t => {
+  const { page, pageErrors, waitValue } = await observeKeyboard(t);
+  await waitValue("Transport", "completed");
+  const pausedAt = await page.evaluate(async () => {
+    const context = window.labKeyboard.context;
+    await context.suspend();
+    return context.currentTime;
+  });
+  await waitValue("状态", "suspended");
+  await waitValue("就绪", "是");
+  await page.evaluate(() => window.labKeyboard.context.resume());
+  await page.waitForFunction(time => window.labKeyboard.context.currentTime > time, pausedAt, { timeout: 5000 });
+  await waitValue("状态", "running");
+  await waitValue("就绪", "是");
+  await page.evaluate(() => window.labKeyboard.context.close());
+  await waitValue("状态", "closed");
+  await waitValue("就绪", "否");
+  await page.getByRole("button", { name: "启动", exact: true }).click();
+  await waitValue("就绪", "是");
+  await waitValue("状态", "running");
+  await waitValue("最后错误", "—");
+  await page.waitForFunction(() => window.labKeyboard.context.state === "running" &&
+    window.labKeyboard.context.currentTime > 0, null, { timeout: 5000 });
+  assert.deepEqual(pageErrors, []);
+});
+
+test("transport follows the device through rejected pause and resume attempts and retries", { timeout: 60000 }, async t => {
+  const { page, pageErrors, value, waitValue } = await observeKeyboard(t);
+  await waitValue("Transport", "playing");
+  await page.evaluate(() => {
+    const context = window.labKeyboard.context;
+    for (const action of ["suspend", "resume"]) {
+      context[action] = async () => {
+        delete context[action];
+        throw new Error(`Rejected ${action}`);
+      };
+    }
+    window.playbackClock = () => {
+      const beat = [...document.querySelectorAll("dt")].find(node => node.textContent === "当前拍");
+      return { device: context.state, time: context.currentTime, beat: Number(beat.nextElementSibling.textContent) };
+    };
+  });
+  const toggle = async (state, error = "—") => {
+    await page.getByRole("button", { name: "暂停/继续" }).click();
+    await waitValue("状态", state);
+    await waitValue("最后错误", error);
+    await waitValue("就绪", "是");
+  };
+  const moving = async () => {
+    const before = await page.evaluate(() => window.playbackClock());
+    assert.equal(before.device, "running");
+    await page.waitForFunction(previous => {
+      const now = window.playbackClock();
+      return now.time > previous.time && now.beat > previous.beat;
+    }, before, { timeout: 3000 });
+    assert.equal(await value("Transport").innerText(), "playing");
+  };
+  await toggle("error", "Rejected suspend");
+  await moving();
+  await toggle("suspended");
+  await waitValue("Transport", "paused");
+  const frozen = await page.evaluate(() => window.playbackClock());
+  assert.equal(frozen.device, "suspended");
+  await delay(200);
+  assert.deepEqual(await page.evaluate(() => window.playbackClock()), frozen);
+  await toggle("error", "Rejected resume");
+  await delay(200);
+  assert.equal(await value("Transport").innerText(), "paused");
+  assert.deepEqual(await page.evaluate(() => window.playbackClock()), frozen);
+  await toggle("running");
+  await moving();
+  assert.deepEqual(pageErrors, []);
+});
+
+test("a pending key release cannot revive a failed keyboard processor", { timeout: 60000 }, async t => {
+  const { page, pageErrors, value, waitValue } = await observeKeyboard(t);
+  await page.evaluate(() => {
+    const node = window.labKeyboard;
+    const post = node.port.postMessage.bind(node.port);
+    window.tapEvents = [];
+    node.port.postMessage = (message, ...rest) => {
+      post(message, ...rest);
+      if (!message?.sourceId?.startsWith("lab-pointer-c4-")) return;
+      window.tapEvents.push(message.kind);
+      if (message.kind === 1) queueMicrotask(() => {
+        // The pointer handler has armed its 800 ms release. Wait past it on the same timer queue.
+        node.dispatchEvent(new Event("processorerror"));
+        setTimeout(() => { window.pastRelease = true; }, 900);
+      });
+    };
+  });
+  const tap = page.getByRole("button", { name: "当前音 · 点击或空格" });
+  await tap.click();
+  await waitValue("状态", "error");
+  await waitValue("就绪", "否");
+  await page.waitForFunction(() => window.pastRelease, null, { polling: 25, timeout: 5000 });
+  assert.deepEqual(await page.evaluate(() => window.tapEvents), [1]);
+  assert.equal(await value("状态").innerText(), "error");
+  assert.equal(await value("就绪").innerText(), "否");
+  assert.equal(await value("最后错误").innerText(), "AudioWorklet processor failed.");
+  assert.equal(await tap.isDisabled(), true);
+  assert.deepEqual(pageErrors, []);
+});
 
 async function monitorKeyboardLoads(page) {
   await page.evaluate(() => {

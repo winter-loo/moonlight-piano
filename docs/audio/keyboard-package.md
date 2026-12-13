@@ -188,3 +188,11 @@ The second run keeps every block at 128 frames. With automation, silent and soun
 To repeat, extract `keyboard-decay-playback.zip`, `native-switch.zip`, `c-switch.zip` and `wasm-switch.zip` together under `work/switch`. Use the scalar release module built at f3fb4d6 with the command above. Run `node work/switch/check_crossfade.mjs work/switch target/wasm32-unknown-unknown/release/moonlight_wasm.wasm fresh.json` and compare with `work/switch/result.json`. The verifier records both the checker and module digests. A second local run reproduced the complete JSON byte for byte.
 
 This test exercises an offline JavaScript host. It does not transfer an engine into a running AudioWorklet, recover from an internal DSP fault or measure callback deadlines. The Web lab still requires explicit restart.
+
+## Device changes during and after playback
+
+The physical worklet host listens for `statechange` on its current context until the graph fails, closes or is disposed. Suspension keeps the graph loaded so an outstanding key can be released. Closing the context aborts pending initialization and playback changes, detaches the graph and publishes an unavailable keyboard. A late device notification cannot revive a failed processor. Restart is explicit.
+
+The engine lab uses the audio clock for its eight-beat display. A failed suspend leaves that clock advancing. A failed resume leaves it frozen. Both errors are visible and the control retries from the real device state. The regular practice transport retains its performance clock. The lab ignores delayed key releases after graph loss and stops scheduling comparison checks if either graph has failed.
+
+Run `node --experimental-strip-types --test tests/unit/keyboard-preflight.test.mjs tests/unit/transport-clock.test.mjs` and the lab's `tests/browser/c4-hammer-lab.test.mjs` with the matching worklet and WebAssembly module. The new browser tests exercise external context suspension, resumption and closure after the display stops polling, inject one refusal in each direction during playback and inject a processor failure between note-on and its timed release. These tests do not certify physical device removal or real-time deadlines.

@@ -13,23 +13,26 @@ type TransportConfig = {
   bpm: number;
   totalBeats: number;
   countInBeats?: number;
+  clock?: "performance" | "audio";
 };
 
 export class PracticeTransport {
   readonly bpm: number;
   readonly totalBeats: number;
   readonly countInBeats: number;
+  private readonly clock: "performance" | "audio";
   private contextValue: AudioContext | null = null;
   private startAudioTime = 0;
   private startPerformanceTime = 0;
   private pausedBeatValue: number | null = null;
   private stateValue: TransportState = "idle";
 
-  constructor({ bpm, totalBeats, countInBeats = 0 }: TransportConfig) {
+  constructor({ bpm, totalBeats, countInBeats = 0, clock = "performance" }: TransportConfig) {
     if (bpm <= 0 || totalBeats <= 0 || countInBeats < 0) throw new Error("Invalid transport configuration.");
     this.bpm = bpm;
     this.totalBeats = totalBeats;
     this.countInBeats = countInBeats;
+    this.clock = clock;
   }
 
   get context() {
@@ -43,7 +46,9 @@ export class PracticeTransport {
   async start() {
     await this.stop();
     const context = new AudioContext({ latencyHint: "interactive" });
-    if (context.state === "suspended") void context.resume();
+    // Ask while still in the user gesture. The engine checks the actual device
+    // state when it starts. A browser can leave this first request pending.
+    if (context.state === "suspended") void context.resume().catch(() => undefined);
     this.contextValue = context;
     this.startAudioTime = context.currentTime + beatsToSeconds(this.countInBeats, this.bpm);
     this.startPerformanceTime = performance.now() + beatsToSeconds(this.countInBeats, this.bpm) * 1000;
@@ -54,13 +59,20 @@ export class PracticeTransport {
 
   beat() {
     if (!this.contextValue) return -this.countInBeats;
+    if (this.clock === "audio") return secondsToBeats(this.contextValue.currentTime - this.startAudioTime, this.bpm);
     if (this.pausedBeatValue !== null) return this.pausedBeatValue;
     return secondsToBeats((performance.now() - this.startPerformanceTime) / 1000, this.bpm);
   }
 
   snapshot(): TransportSnapshot {
     const beat = this.beat();
-    if (this.stateValue !== "paused" && this.stateValue !== "stopped") {
+    if (this.clock === "audio" && this.contextValue) {
+      const state = this.contextValue.state;
+      if (state === "closed") this.stateValue = "stopped";
+      else if (beat >= this.totalBeats) this.stateValue = "completed";
+      else if (state === "suspended") this.stateValue = "paused";
+      else this.stateValue = beat < 0 ? "count-in" : "playing";
+    } else if (this.stateValue !== "paused" && this.stateValue !== "stopped") {
       if (beat >= this.totalBeats) this.stateValue = "completed";
       else if (beat >= 0) this.stateValue = "playing";
       else this.stateValue = "count-in";
@@ -74,6 +86,7 @@ export class PracticeTransport {
   }
 
   async pause() {
+    if (this.clock === "audio") return this.contextValue?.suspend();
     if (!this.contextValue || this.stateValue === "paused" || this.stateValue === "completed") return;
     this.pausedBeatValue = this.beat();
     void this.contextValue.suspend();
@@ -81,6 +94,7 @@ export class PracticeTransport {
   }
 
   async resume() {
+    if (this.clock === "audio") return this.contextValue?.resume();
     if (!this.contextValue || this.stateValue !== "paused") return;
     const pausedBeat = this.pausedBeatValue ?? 0;
     this.startPerformanceTime = performance.now() - beatsToSeconds(pausedBeat, this.bpm) * 1000;

@@ -138,7 +138,7 @@ export function EngineLab() {
       const next = transport.snapshot();
       setSnapshot(next);
       setEngineSnapshot(engine.snapshot());
-      if (next.state === "completed") return;
+      if (next.state === "completed" || next.state === "stopped") return;
       rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
@@ -164,7 +164,7 @@ export function EngineLab() {
     labAttemptRef.current = attempt;
     setStartupError(null);
     const replacing = selectedEngineId === "physical-keyboard" && engineRef.current?.snapshot().ready;
-    const transport = new PracticeTransport({ bpm: 60, totalBeats: 8, countInBeats: 1 });
+    const transport = new PracticeTransport({ bpm: 60, totalBeats: 8, countInBeats: 1, clock: "audio" });
     try {
       if (!replacing) await stopLab();
       if (labAttemptRef.current !== attempt) return;
@@ -313,10 +313,18 @@ export function EngineLab() {
     changeUnisonWidth(unisonWidth);
     const trial = new PhysicalC4WorkletEngine({ context, mode: "unison", outputGain: gain });
     comparisonRef.current = trial;
+    const comparisonClock = () => {
+      if (comparisonRef.current !== trial) return;
+      const status = trial.snapshot();
+      if (status.ready && engineRef.current?.snapshot().ready) return status.clock;
+      cancelComparison();
+      if (status.lastError) setStartupError(status.lastError);
+    };
     try {
       await trial.start();
-      if (comparisonRef.current !== trial) return;
-      const start = trial.clock().currentSampleFrame + 1024;
+      const clock = comparisonClock();
+      if (!clock) return;
+      const start = clock.currentSampleFrame + 1024;
       const at = (seconds: number) => atSampleFrame(start + Math.round(seconds * context.sampleRate));
       trial.dispatch([
         { type: "parameter", parameterId: "unison-width", value: unisonWidth, time: at(0) },
@@ -324,8 +332,9 @@ export function EngineLab() {
         { type: "note-off", note: comparison.note, releaseVelocity: 0.5, sourceId: "matched-a4", time: at(comparison.releaseSeconds) },
       ]);
       const finish = () => {
-        if (comparisonRef.current !== trial) return;
-        const remaining = start + comparison.durationSeconds * context.sampleRate - trial.clock().currentSampleFrame;
+        const current = comparisonClock();
+        if (!current) return;
+        const remaining = start + comparison.durationSeconds * context.sampleRate - current.currentSampleFrame;
         if (remaining <= 0) { cancelComparison(); return; }
         releaseTimersRef.current.push(window.setTimeout(finish, Math.max(100, remaining / context.sampleRate * 1000)));
       };
@@ -363,7 +372,7 @@ export function EngineLab() {
       time: NOW,
     })));
     releaseTimersRef.current.push(window.setTimeout(() => {
-      if (engineRef.current !== engine) return;
+      if (engineRef.current !== engine || !engine.snapshot().ready) return;
       engine.dispatch(notes.map((note, index) => ({
         type: "note-off" as const,
         sourceId: sources[index],
@@ -430,8 +439,9 @@ export function EngineLab() {
   const playScale = useCallback(() => {
     const engine = engineRef.current;
     if (!engine || selectedEngineId === "physical-c4") return;
-    const clock = engine.clock();
-    const start = clock.currentSampleFrame + 3 * (engine.snapshot().parameters.blockSize || 128);
+    const { ready, clock, parameters } = engine.snapshot();
+    if (!ready) return;
+    const start = clock.currentSampleFrame + 3 * (parameters.blockSize || 128);
     const step = Math.round(clock.sampleRate * 0.24);
     const notes = isOctave ? Array.from({ length: 13 }, (_, i) => 60 + i) : [21, 33, 45, 57, 60, 69, 81, 93, 108];
     engine.dispatch(notes.flatMap((note, index) => {
@@ -446,7 +456,7 @@ export function EngineLab() {
 
   const setPedal = useCallback((type: "sustain" | "sostenuto" | "una-corda", position: number) => {
     const engine = engineRef.current;
-    if (!engine) return;
+    if (!engine?.snapshot().ready) return;
     engine.dispatch({ type, position, time: NOW });
   }, []);
 
@@ -454,16 +464,11 @@ export function EngineLab() {
     const transport = transportRef.current;
     const engine = engineRef.current;
     if (!transport || !engine?.snapshot().ready) return;
-    const state = transport.snapshot().state;
-    // The timing probe finishes after eight beats, but listening and velocity
-    // sweeps can continue. Keep control of the shared audio clock afterward.
-    if (state === "completed") {
-      if (engine.clock().state === "suspended") await engine.resume();
-      else await engine.suspend();
-    } else if (state === "paused") await transport.resume();
-    else await transport.pause();
+    if (engine.clock().state === "suspended") await engine.resume();
+    else await engine.suspend();
+    if (transportRef.current !== transport || engineRef.current !== engine) return;
     setSnapshot(transport.snapshot());
-    if (engineRef.current === engine) setEngineSnapshot(engine.snapshot());
+    setEngineSnapshot(engine.snapshot());
   }, []);
 
   useEffect(() => {

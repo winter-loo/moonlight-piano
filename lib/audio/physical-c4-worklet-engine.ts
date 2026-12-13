@@ -258,6 +258,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
   private initializationPromise: Promise<void> | null = null;
   private rejectPendingInitialization: ((error: Error) => void) | null = null;
   private readonly contextChanges = new Set<AbortController>();
+  private detachDeviceListener: (() => void) | null = null;
   private activeVoices = 0;
   private keyboardSwitchBlockers?: number;
   private board?: SoundEngineSnapshot["board"];
@@ -435,6 +436,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
     const disposed = new Error("Sound engine was disposed during startup.");
     rejectInitialization?.(disposed);
     for (const change of this.contextChanges) change.abort(disposed);
+    this.detachDeviceListener?.();
 
     this.stopAll();
     const node = this.node;
@@ -479,10 +481,14 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
   snapshot(): SoundEngineSnapshot {
     const closed = this.contextValue?.state === "closed" && !this.isDisposed();
     const ready = this.ready && !closed;
+    const playback = this.stateValue === "suspended" || this.stateValue === "running";
+    const device = this.contextValue?.state;
+    const state = ready && playback && (device === "running" || device === "suspended")
+      ? device : this.stateValue;
     return {
       id: this.id,
       label: this.label,
-      state: closed && this.stateValue !== "error" ? "closed" : this.stateValue,
+      state: closed && state !== "error" ? "closed" : state,
       ready,
       profile: WORKLET_MODELS[this.mode].profile,
       activeVoices: ready ? this.activeVoices : 0,
@@ -548,6 +554,29 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
     return tracked;
   }
 
+  private watchDevice(context: AudioContext) {
+    const detach = () => {
+      context.removeEventListener?.("statechange", changed);
+      if (this.detachDeviceListener === detach) this.detachDeviceListener = null;
+    };
+    const changed = () => {
+      if (this.detachDeviceListener !== detach || this.contextValue !== context || this.isDisposed()) return;
+      if (context.state === "closed") {
+        const closed = new Error("Audio context is closed.");
+        this.rejectPendingInitialization?.(closed);
+        for (const change of this.contextChanges) change.abort(closed);
+        this.releaseWorkletGraph(this.node, this.master);
+        detach();
+        this.emit();
+      } else if (this.ready) {
+        this.emit();
+      }
+    };
+    this.detachDeviceListener = detach;
+    context.addEventListener?.("statechange", changed);
+    return detach;
+  }
+
   private async initializeWorklet(context: AudioContext) {
     if (!context.audioWorklet || typeof AudioWorkletNode === "undefined") {
       throw new Error("AudioWorklet is unavailable in this browser.");
@@ -570,9 +599,11 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       if (this.isDisposed() || this.contextValue !== context) {
         throw new Error("Sound engine was disposed during startup.");
       }
+      if (context.state === "closed") throw new Error("Audio context is closed.");
     };
 
     this.rejectPendingInitialization = cancelInitialization;
+    const detach = this.watchDevice(context);
 
     let node: AudioWorkletNode | null = null;
     let master: GainNode | null = null;
@@ -697,6 +728,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
       if (context.state !== "running") throw new Error(`Audio context is ${context.state}, expected running.`);
       this.ready = true;
     } catch (error) {
+      detach();
       if (node || master) this.releaseWorkletGraph(node, master);
       this.ready = false;
       throw error;
@@ -727,6 +759,7 @@ export class PhysicalC4WorkletEngine implements SoundEngine {
         // The graph may already have been disconnected by another lifecycle path.
       }
       if (this.node === node) {
+        this.detachDeviceListener?.();
         this.node = null;
         this.ready = false;
       }

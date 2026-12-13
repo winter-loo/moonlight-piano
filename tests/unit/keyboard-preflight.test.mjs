@@ -131,6 +131,8 @@ async function setup(t, name) {
     context: {
       get state() { return context?.state ?? "running"; },
       resume: context?.resume, suspend: context?.suspend,
+      addEventListener: context?.addEventListener?.bind(context),
+      removeEventListener: context?.removeEventListener?.bind(context),
       sampleRate: rate, currentTime: 0,
       audioWorklet: { async addModule() { if (injections.holdScript) return stalled(); } },
       createGain: context?.createGain ?? (() => ({ gain: {}, disconnect() {} })),
@@ -202,6 +204,76 @@ test("a closed shared device stops reporting readiness and releases its graph", 
     await host.dispose();
     assert.equal(host.snapshot().state, "disposed");
   }
+});
+
+test("device events publish a paused or closed keyboard without polling", async t => {
+  const { engine, injections, nodes } = await setup(t, "external-device");
+  const context = injections.context = Object.assign(new EventTarget(), { state: "running" });
+  const host = engine(48000);
+  const published = [];
+  host.subscribe(snapshot => published.push([snapshot.state, snapshot.ready]));
+  await host.start();
+  const node = nodes.at(-1);
+  for (const [state, ready] of [["suspended", true], ["running", true], ["closed", false]]) {
+    context.state = state;
+    context.dispatchEvent(new Event("statechange"));
+    assert.deepEqual(published.at(-1), [state, ready]);
+  }
+  assert.equal(node.disconnected, true);
+  assert.equal(node.port.onmessage, null);
+  assert.equal(getEventListeners(context, "statechange").length, 0);
+  assert.equal(getEventListeners(node, "processorerror").length, 0);
+  await host.dispose();
+});
+
+test("device closure cancels startup and a stalled resume without waiting for the timeout", { timeout: 5000 }, async t => {
+  const { engine, injections, nodes } = await setup(t, "pending-close");
+  deadlines(t);
+  for (const starting of [true, false]) {
+    const entered = Promise.withResolvers();
+    const context = injections.context = Object.assign(new EventTarget(), {
+      state: starting ? "suspended" : "running",
+      resume() { entered.resolve(); return stalled(); },
+    });
+    const host = engine(48000);
+    if (!starting) {
+      await host.start();
+      context.state = "suspended";
+    }
+    const pending = starting ? assert.rejects(host.start(), /closed/) : host.resume();
+    await entered.promise;
+    context.state = "closed";
+    context.dispatchEvent(new Event("statechange"));
+    await pending;
+    assert.equal(host.snapshot().ready, false);
+    assert.equal(nodes.at(-1).port.onmessage, null);
+    assert.equal(getEventListeners(context, "statechange").length, 0);
+    await host.dispose();
+  }
+});
+
+test("old device callbacks cannot revive a failed graph or overwrite its replacement", async t => {
+  const { engine, injections, nodes } = await setup(t, "obsolete-events");
+  const context = injections.context = Object.assign(new EventTarget(), { state: "running" });
+  const host = engine(48000);
+  const events = [];
+  host.subscribe(s => events.push(s.state));
+  await host.start();
+  const [stale] = getEventListeners(context, "statechange");
+  assert.equal(typeof stale, "function");
+  nodes.at(-1).dispatchEvent(new Event("processorerror"));
+  assert.equal(getEventListeners(context, "statechange").length, 0);
+  context.dispatchEvent(new Event("statechange"));
+  assert.equal(events.at(-1), "error");
+  assert.match(host.snapshot().lastError, /processor failed/);
+  await host.start();
+  const count = events.length;
+  context.state = "suspended";
+  stale();
+  assert.equal(events.length, count);
+  await host.dispose();
+  assert.equal(getEventListeners(context, "statechange").length, 0);
+  assert.equal(events.at(-1), "disposed");
 });
 
 test("playback controls do not clear a processor failure before a successful restart", async t => {
