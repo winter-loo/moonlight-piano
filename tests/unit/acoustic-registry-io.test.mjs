@@ -441,11 +441,16 @@ test("slow headers do not consume the body's idle budget, but stalls and trickle
   const active = run(Array(8).fill(10_000));
   assert.deepEqual(await active.result, Buffer.alloc(8, 1));
   assert.equal(active.count(), 1);
+  for (const [gaps, headersMs] of [[Array(8).fill(1), 73_000], [[85_000, ...Array(7).fill(1)], 0]]) {
+    const slow = run(gaps, headersMs);
+    assert.deepEqual(await slow.result, Buffer.alloc(8, 1));
+    assert.equal(slow.count(), 2);
+  }
   for (const [delays, headersMs] of [
-    [[1], 61_000],
-    [[61_000]],
-    [[20_000, 61_000]],
-    [[-35_000, 30_000]], // Empty chunks cannot renew the idle timer.
+    [[1], 121_000],
+    [[121_000]],
+    [[20_000, 121_000]],
+    [[-55_000, 70_000]], // Empty chunks cannot renew the idle timer.
     [Array(8).fill(40_000)],
   ]) {
     const stalled = run(delays, headersMs);

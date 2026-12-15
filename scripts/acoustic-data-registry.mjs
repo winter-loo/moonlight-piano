@@ -581,13 +581,13 @@ export async function fetchRegisteredAsset(sourceId, asset, fetchImpl, signal = 
   return response;
 }
 
-async function downloadAttempt(sourceId, asset, fetchImpl) {
+async function downloadAttempt(sourceId, asset, fetchImpl, idleMs) {
   const idle = new AbortController();
   const signal = AbortSignal.any([idle.signal, AbortSignal.timeout(300_000)]);
   let timer;
   function progress() {
     clearTimeout(timer);
-    timer = setTimeout(() => idle.abort(new DOMException("download stalled", "TimeoutError")), 60_000);
+    timer = setTimeout(() => idle.abort(new DOMException("download stalled", "TimeoutError")), idleMs);
   }
   progress();
   try {
@@ -612,9 +612,10 @@ async function downloadAttempt(sourceId, asset, fetchImpl) {
 
 export async function downloadRegisteredBytes(sourceId, asset, fetchImpl, sleep = delay) {
   let retriedRateLimit = false;
+  let idleMs = 60_000;
   for (let attempt = 1; ; attempt++) {
     try {
-      return await downloadAttempt(sourceId, asset, fetchImpl);
+      return await downloadAttempt(sourceId, asset, fetchImpl, idleMs);
     } catch (error) {
       const limited = error.status === 429;
       const reset = ["ECONNRESET", "UND_ERR_SOCKET"].includes(error.cause?.code);
@@ -624,6 +625,7 @@ export async function downloadRegisteredBytes(sourceId, asset, fetchImpl, sleep 
         throw new RegistryError(`${sourceId}:${asset.id} download failed after ${attempt} attempts (${reason})`, "DOWNLOAD_FAILED");
       }
       let wait = 1000 * attempt;
+      if (error.name === "TimeoutError") idleMs = 120_000;
       if (limited || error.retryAfterMs !== undefined) {
         wait = error.retryAfterMs;
         if (!Number.isFinite(wait) || wait > MAX_RATE_LIMIT_WAIT_MS) {
