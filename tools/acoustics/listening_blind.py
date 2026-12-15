@@ -112,10 +112,13 @@ def fixed_gain_sources(series, registration):
     return records, formats[0], levels_bytes
 
 
-def prepare(series, protocol, output, repetitions, *, registration=DEFAULT_OUTPUT):
+def prepare(series, protocol, output, repetitions, *, registration=DEFAULT_OUTPUT, listener=None, playing=False):
     schedule = assignment(repetitions, secrets.SystemRandom())
     if output.exists():
         raise FileExistsError(output)
+    if playing and not listener:
+        raise ValueError("playing sessions require a participant")
+    prefix = f"{secrets.token_hex(12)}-" if listener else ""
     protocol_digest = file_hash(protocol)
     if not protocol.stat().st_size:
         raise ValueError("empty preregistration")
@@ -132,10 +135,12 @@ def prepare(series, protocol, output, repetitions, *, registration=DEFAULT_OUTPU
         trials = []
         key = []
         for index, (task, first_arm) in enumerate(schedule, 1):
-            trial = f"trial-{index:03d}"
+            trial = f"{prefix}trial-{index:03d}"
             second_arm = "second" if first_arm == "first" else "first"
             key.append({"trial": trial, "A": first_arm, "B": second_arm})
-            trials.append({"trial": trial, "behavior": task, "clips": list(TASKS[task])})
+            trials.append({"trial": trial, "behavior": task, "clips": [] if playing else list(TASKS[task])})
+            if playing:
+                continue
             for label, arm in (("A", first_arm), ("B", second_arm)):
                 folder = public / trial / label
                 folder.mkdir(parents=True)
@@ -175,6 +180,8 @@ def prepare(series, protocol, output, repetitions, *, registration=DEFAULT_OUTPU
                 for arm in ("first", "second")
             },
         }
+        if listener:
+            sealed.update(listener=listener, mode="playing" if playing else "playback")
         (private / "key.json").write_text(json.dumps(sealed, indent=2) + "\n", encoding="utf-8")
         stage.rename(output)
 
