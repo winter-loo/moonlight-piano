@@ -2,6 +2,20 @@
 
 This experiment separates a passive change in string loss from the hammer and pickup changes in #58. The instrument stays on `development-88-v2` by default. It compares a second parameter pack against the existing Moonlight model, using measurements from [Beici Liang’s Disklavier calibration recordings](https://doi.org/10.5281/zenodo.3242149), 2019, CC BY 4.0.
 
+## Check an isolated tuning edit
+
+From the repository root, use a new output filename. The first command raises C4 by three cents. The second reads the two files back without writing.
+
+```sh
+cargo run -p moonlight-model --example verify_key_edit -- fixtures/physical-keyboard/full-keyboard.mlpiano c4-plus-three.mlpiano 60 3
+cargo run -p moonlight-model --example verify_key_edit -- fixtures/physical-keyboard/full-keyboard.mlpiano c4-plus-three.mlpiano 60
+cargo test -p moonlight-model --example verify_key_edit
+```
+
+The edit shifts both the string target and its entry in `unloaded_tuning_cents` by the same interval. It preserves their existing difference and refuses to overwrite files. Before writing, the tool compiles both packs at 44.1 and 48 kHz, compares the other 87 keys and shared settings, and checks the actual fundamental shift against the target shift. The comparison also accepts isolated action, course or decay edits with unchanged tuning. Use the original calibration workflow for deliberate unloaded-only bridge compensation.
+
+For C4 the JSON reports 16 changed modes, unchanged courses and action, and a three-cent fundamental shift at both rates. This checks compiled parameters. The sounding pitch through the coupled board and the decay trial below still require separate measurements.
+
 ## Reproduce the trial
 
 Use the analysis environment in [the objective reports](objective-acoustic-reports.md), including `tools/acoustics/requirements.txt`. From the project root run the following commands. On Windows the executable ends in `.exe`.

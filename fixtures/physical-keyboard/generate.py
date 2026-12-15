@@ -10,6 +10,49 @@ from pathlib import Path
 LINE_GAIN = 0.5
 
 
+BASE_PACK = Path(__file__).with_name("full-keyboard.mlpiano")
+ELASTIC_CALIBRATION = Path(__file__).with_name("elastic-calibration.json")
+MIDI_KEYS = {str(n): n for n in range(21, 109)}
+
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON field: {key}")
+        result[key] = value
+    return result
+
+
+def _finite_float(token):
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError(f"non-finite JSON number: {token}")
+    return value
+
+
+def read_calibration(path):
+    data = json.loads(path.read_bytes(), object_pairs_hook=_unique_object,
+                      parse_float=_finite_float, parse_constant=_finite_float)
+    if not isinstance(data, dict):
+        raise ValueError(f"expected a calibration object in {path}")
+    return data
+
+
+def _midi_values(data, field):
+    values = data.get(field)
+    if not isinstance(values, dict):
+        raise ValueError(f"expected a MIDI map in {field}")
+    for key, value in values.items():
+        if key not in MIDI_KEYS or type(value) not in (int, float):
+            raise ValueError(f"invalid {field} entry for MIDI {key}")
+        yield MIDI_KEYS[key], value
+
+
+def _bounded(value, low, high):
+    return type(value) in (int, float) and low <= value <= high
+
+
 def interpolate(note, anchors):
     for (left, a), (right, b) in zip(anchors, anchors[1:]):
         if note <= right:
@@ -61,10 +104,12 @@ def string_scale():
 
 
 def calibrated_dispersions(scale, anchors):
+    if not isinstance(anchors, dict) or not anchors or any(
+            type(note) is not int or note not in scale or type(b) not in (int, float)
+            or not 0 < b < 0.1 for note, b in anchors.items()):
+        raise ValueError("dispersion anchors require MIDI 21–108 and finite B between 0 and 0.1")
     from scipy.interpolate import PchipInterpolator
 
-    if not anchors or any(note not in scale or not 0 < b < 0.1 for note, b in anchors.items()):
-        raise ValueError("dispersion anchors require MIDI 21–108 and finite B between 0 and 0.1")
     fitted = dict(scale)
     for low, high in ((21, 32), (33, 51), (52, 108)):
         knots = {n: math.log(b/scale[n]) for n, b in anchors.items() if low <= n <= high}
@@ -83,10 +128,16 @@ def calibrated_dispersions(scale, anchors):
 
 
 def model(dispersion_anchors=None, treble_felt=False, tuning_correction=None, bass_radiation=False):
-    calibration = json.loads(Path(__file__).with_name("elastic-calibration.json").read_bytes())
-    unloaded_tuning = calibration["unloadedTuningCents"]
-    if len(unloaded_tuning) != 88 or not all(math.isfinite(value) for value in unloaded_tuning):
-        raise ValueError("expected 88 finite unloaded tuning values in MIDI order")
+    calibration = read_calibration(ELASTIC_CALIBRATION)
+    unloaded_tuning = calibration.get("unloadedTuningCents")
+    if (not isinstance(unloaded_tuning, list) or len(unloaded_tuning) != 88
+            or not all(_bounded(value, -100, 100) for value in unloaded_tuning)):
+        raise ValueError("expected 88 unloaded tuning values within ±100 cents in MIDI order")
+    if not _bounded(calibration.get("boardPortStiffnessNPerM"), 1e-5, 1e7):
+        raise ValueError("invalid board port stiffness")
+    damper = calibration.get("c4DamperStrength")
+    if not _bounded(damper, 0, 4) or damper == 0:
+        raise ValueError("the C4 damper interpolation requires a strength above zero and at most 4")
     lines = ["MOONLIGHT_PHYSICAL_KEYBOARD_V1", "instrument_id=development-88-v2",
              row("output_gain", 0.022 * LINE_GAIN), "unison_width=1", "damper_clearance_lift=0.75"]
     for n in range(1, 17):
@@ -135,10 +186,13 @@ def model(dispersion_anchors=None, treble_felt=False, tuning_correction=None, ba
                          else smooth_ratio(note, 60, 86, 0.55, 1))
         # The release fit used the serialized twelve-digit damper strengths as its input.
         nominal_strength = float(f"{rest_strength * min(1.0, max(0.0, (90-note)/4)):.12g}")
-        c4_ratio = calibration["c4DamperStrength"] / 0.55
+        c4_ratio = damper / 0.55
         correction = (smooth_ratio(note, 36, 60, 1, c4_ratio) if note <= 60
                       else smooth_ratio(note, 60, 86, c4_ratio, 1))
-        lines.append(row("damper", note, nominal_strength * correction))
+        strength = nominal_strength * correction
+        if not 0 <= strength <= 4:
+            raise ValueError(f"invalid interpolated damper strength at MIDI {note}")
+        lines.append(row("damper", note, strength))
         # Share the fundamental damping budget across the reciprocal ports.
         # Projection scales by 1/count on each course at its common bridge.
         port_ratio = smooth_ratio(note, 21, 60, 1/3, 1)
@@ -163,13 +217,12 @@ def model(dispersion_anchors=None, treble_felt=False, tuning_correction=None, ba
     lines.append(row("unloaded_tuning_cents", *unloaded_tuning))
     if tuning_correction is not None:
         base = ("\n".join(lines)+"\n").encode("ascii")
-        if hashlib.sha256(base).hexdigest() != tuning_correction["basePackSha256"]:
+        if hashlib.sha256(base).hexdigest() != tuning_correction.get("basePackSha256"):
             raise ValueError("unloaded tuning correction belongs to a different instrument pack")
         corrected = unloaded_tuning.copy()
-        for key, delta in tuning_correction["offsetCentsByMidiNote"].items():
-            note = int(key)
-            if str(note) != key or not 21 <= note <= 108 or not math.isfinite(delta):
-                raise ValueError(f"invalid unloaded tuning correction for MIDI {key}")
+        for note, delta in _midi_values(tuning_correction, "offsetCentsByMidiNote"):
+            if not -200 <= delta <= 200:
+                raise ValueError(f"invalid unloaded tuning correction for MIDI {note}")
             cents = float(f"{corrected[note-21]:.12g}") + delta
             if not -100 <= cents <= 100:
                 raise ValueError(f"unloaded tuning out of range at MIDI {note}")
@@ -178,20 +231,34 @@ def model(dispersion_anchors=None, treble_felt=False, tuning_correction=None, ba
     return "\n".join(lines)+"\n"
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dispersion-calibration", type=Path, help="JSON with equivalent string B anchors by MIDI note")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--treble-felt", action="store_true", help="use the measured-response trial with parallel linear felt above MIDI 96")
     parser.add_argument("--bass-radiation", action="store_true", help="add measured upper-bass radiation weights on up to eight additional transverse orders")
     parser.add_argument("--unloaded-tuning-correction", type=Path, help="apply measured bare-string pitch offsets for this exact base pack")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     anchors = None
-    if (args.treble_felt or args.dispersion_calibration or args.unloaded_tuning_correction or args.bass_radiation) and args.output is None:
+    alternate = args.treble_felt or args.dispersion_calibration or args.unloaded_tuning_correction or args.bass_radiation
+    if alternate and args.output is None:
         parser.error("select an --output pack path for an alternate calibration")
+    output = args.output or BASE_PACK
+    protected = [ELASTIC_CALIBRATION, args.dispersion_calibration, args.unloaded_tuning_correction, Path(__file__)]
+    if alternate:
+        protected.append(BASE_PACK)
+    for path in protected:
+        if path and (output.resolve() == path.resolve() or
+                     (output.exists() and path.exists() and output.samefile(path))):
+            parser.error(f"output would overwrite the baseline or a generator input: {path}")
     if args.dispersion_calibration:
-        values = json.loads(args.dispersion_calibration.read_bytes())["anchors"]
-        anchors = {int(note): b for note, b in values.items()}
-    output = args.output or Path(__file__).with_name("full-keyboard.mlpiano")
-    correction = json.loads(args.unloaded_tuning_correction.read_bytes()) if args.unloaded_tuning_correction else None
+        data = read_calibration(args.dispersion_calibration)
+        if "velocity" in data and (type(data["velocity"]) is not int or not 1 <= data["velocity"] <= 127):
+            raise ValueError("invalid calibration velocity")
+        anchors = dict(_midi_values(data, "anchors"))
+    correction = read_calibration(args.unloaded_tuning_correction) if args.unloaded_tuning_correction else None
     output.write_bytes(model(anchors, args.treble_felt, correction, args.bass_radiation).encode("ascii"))
+
+
+if __name__ == "__main__":
+    main()
