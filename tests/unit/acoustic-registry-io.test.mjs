@@ -454,6 +454,23 @@ test("slow headers do not consume the body's idle budget, but stalls and trickle
   }
 });
 
+test("a closed response socket discards partial bytes and retries only within the budget", async t => {
+  const { bytes, registry } = await setup(t);
+  const asset = registry.sources[0].assets[0];
+  const interrupted = () => new Response(new ReadableStream({
+    start(controller) { controller.enqueue(new Uint8Array([9])); },
+    pull(controller) { controller.error(new TypeError("terminated", { cause: { code: "UND_ERR_SOCKET" } })); },
+  }));
+  const waits = [];
+  const download = fetchImpl => downloadRegisteredBytes("fixture-0", asset, fetchImpl, ms => waits.push(ms));
+  const data = await download(async () => waits.length ? new Response(bytes) : interrupted());
+  assert.deepEqual(data, bytes);
+  assert.deepEqual(waits, [1000]);
+  waits.length = 0;
+  await assert.rejects(download(interrupted), /after 3 attempts/);
+  assert.deepEqual(waits, [1000, 2000]);
+});
+
 test("a reset and a dated server retry restart the same download within the attempt cap", async t => {
   const { bytes, registry } = await setup(t);
   t.mock.method(Date, "now", () => Date.UTC(2026, 11, 12));

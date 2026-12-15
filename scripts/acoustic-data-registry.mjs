@@ -617,7 +617,7 @@ export async function downloadRegisteredBytes(sourceId, asset, fetchImpl, sleep 
       return await downloadAttempt(sourceId, asset, fetchImpl);
     } catch (error) {
       const limited = error.status === 429;
-      const reset = error.cause?.code === "ECONNRESET";
+      const reset = ["ECONNRESET", "UND_ERR_SOCKET"].includes(error.cause?.code);
       if (!limited && !reset && error.name !== "TimeoutError" && ![500, 502, 503, 504].includes(error.status)) throw error;
       const reason = reset ? "connection reset" : error.name === "TimeoutError" ? "request timeout" : `HTTP ${error.status}`;
       if (attempt === 3 || (limited && retriedRateLimit)) {
