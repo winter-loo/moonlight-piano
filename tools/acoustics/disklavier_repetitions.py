@@ -1,4 +1,4 @@
-"""Compare dry and pedalled releases in recorded repeated-note sequences."""
+"""Measure releases and repeated attacks in dry and pedalled Disklavier sequences."""
 import argparse
 import hashlib
 import json
@@ -17,6 +17,9 @@ SOURCE = "qmul-disklavier-repetitions"
 DEPTHS = (0, 64, 96, 127)
 CASES = {"c4-v96": (60, 96), "c2-v96": (36, 96), "c7-v96": (96, 96), "c4-v49": (60, 49),
          "c4-v80": (60, 80)}
+ATTACK_SHIFTS_MS = (-5, 0, 5)
+BEFORE_MS = (-30, -10)
+AFTER_MS = (10, 30)
 
 
 def read_gestures(path, selected_note=60, selected_velocity=96):
@@ -58,6 +61,64 @@ def read_gestures(path, selected_note=60, selected_velocity=96):
 def signature(events):
     origin = events[0][0]
     return [(on-origin, off-origin, strike, release) for on, off, strike, release in events]
+
+
+def attack_levels(samples, frame, rate, window, fits):
+    readings = []
+    for shift, eligible in zip(ATTACK_SHIFTS_MS, fits, strict=True):
+        if not eligible:
+            readings.append(None)
+            continue
+        start, end = (frame + round((t + shift) * rate / 1000) for t in window)
+        if not 0 <= start < end <= len(samples):
+            raise ValueError("repeated-attack window outside excerpt")
+        power = float(np.mean(np.square(samples[start:end], dtype=np.float64)))
+        readings.append(10 * np.log10(power) if power > 0 else None)
+    return readings
+
+
+def level_change(new, old):
+    paired = [a - b if a is not None and b is not None else None for a, b in zip(new, old, strict=True)]
+    ranges = (None, None)
+    if None not in paired:
+        ranges = ([min(paired), max(paired)], [min(new) - max(old), max(new) - min(old)])
+    return dict(byShiftDb=paired, pairedRangeDb=ranges[0], independentRangeDb=ranges[1])
+
+
+def repeated_attacks(samples, first_frame, source_start, pattern, tick_seconds, rate):
+    """Keep the first acoustic onset and all subsequent intervals on one clock."""
+    if len(pattern) < 2 or tick_seconds <= 0 or rate <= 0:
+        raise ValueError("expected repeated strikes on a positive time base")
+    first_on, first_off, *_ = pattern[0]
+    if first_off <= first_on:
+        raise ValueError("invalid first key hold")
+
+    def post_fits(hold):
+        return [(AFTER_MS[1] + shift) / 1000 <= hold for shift in ATTACK_SHIFTS_MS]
+
+    first_fits = post_fits((first_off - first_on) * tick_seconds)
+    anchor = attack_levels(samples, first_frame, rate, AFTER_MS, first_fits)
+    rows = []
+    for index, (previous, current) in enumerate(zip(pattern, pattern[1:]), 2):
+        prev_on, prev_off, _, prev_release = previous
+        on, off, velocity, _ = current
+        gap = (on - prev_off) * tick_seconds
+        interval = (on - prev_on) * tick_seconds
+        hold = (off - on) * tick_seconds
+        if gap < 0 or hold <= 0 or interval <= 0:
+            raise ValueError("invalid repeated key sequence")
+        frame = first_frame + round((on - first_on) * tick_seconds * rate)
+        pre_fits = [(BEFORE_MS[0] + shift) / 1000 >= -gap for shift in ATTACK_SHIFTS_MS]
+        fits = post_fits(hold)
+        pre = attack_levels(samples, frame, rate, BEFORE_MS, pre_fits)
+        post = attack_levels(samples, frame, rate, AFTER_MS, fits)
+        rows.append(dict(strike=index, intervalSeconds=interval, precedingKeyUpSeconds=gap,
+                         velocity=velocity, precedingReleaseVelocity=prev_release,
+                         predictedSourceFrame=source_start + frame, heldSeconds=hold,
+                         preWindowFitsKeyState=pre_fits, postWindowFitsKeyState=fits,
+                         preRmsDbfs=pre, postRmsDbfs=post,
+                         attackMinusResidual=level_change(post, pre), attackMinusFirst=level_change(post, anchor)))
+    return dict(firstPostWindowFitsKeyState=first_fits, firstAttackPostRmsDbfs=anchor, strikes=rows)
 
 
 def measure(raw, case="c4-v96"):
@@ -103,6 +164,7 @@ def measure(raw, case="c4-v96"):
         rows.append(dict(cc64=depth, midiFirstOnTick=events[0][0], sourceStartFrame=start,
                          audioAttackFrame=start+attack, audioMinusMidiSeconds=(start+attack)/RATE-command,
                          eventsRelativeTicks=pattern, rmsDbfs=readings,
+                         repeatedAttacks=repeated_attacks(samples, attack, start, pattern, tick_seconds, RATE),
                          releasedMinusHeldDb=np.subtract(readings["released"],readings["held"]).tolist()))
     dry = np.array(rows[0]["releasedMinusHeldDb"])
     for row in rows:
@@ -111,6 +173,10 @@ def measure(raw, case="c4-v96"):
                 role="calibration", midiNote=note, strikeVelocity=velocity, rateHz=RATE, midiSecondsPerTick=tick_seconds,
                 python=platform.python_version(), tools={k:version(k) for k in ("mido", "numpy", "soundfile")},
                 rmsWindowsAfterObservedAttackSeconds=windows, shiftsSeconds=SHIFTS,
+                repeatedAttackMethod=dict(beforeMs=BEFORE_MS, afterMs=AFTER_MS, shiftsMs=ATTACK_SHIFTS_MS,
+                    timing="Original MIDI intervals from the first detected attack. Later acoustic arrivals are not independently aligned.",
+                    scale="Stereo RMS in dBFS. Null denotes zero power, a window crossing a key event, or an undefined difference; eligibility is recorded for each shift.",
+                    uncertainty="Paired ranges shift both windows together. Independent ranges allow different shifts. One take per condition."),
                 matchedNoteCount=14, finalReleaseExcluded=True, eventFields=["onTick","offTick","velocity","releaseVelocity"],
                 measurement="Stereo mean-square over both channels, no gain adjustment. Each condition has one recorded sequence.",
                 inputSha256={k:a["integrity"]["sha256"] for k,a in assets.items()},
