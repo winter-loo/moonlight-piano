@@ -115,10 +115,13 @@ jobs:
           done
           node scripts/acoustic-data-registry.mjs ingest --source vienna-4x22-chopin-op38-p01
           python3 -m tools.acoustics.vienna
+          python3 -m tools.acoustics.vienna_repedal
           python3 -m tools.acoustics.disklavier
           python3 -m tools.acoustics.disklavier_dynamics
           python3 -m tools.acoustics.disklavier_treble
           python3 -m tools.acoustics.disklavier_scale
+          node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-88
+          python3 -m tools.acoustics.disklavier_keys --dispersion-output work/acoustic-analysis/reference-disklavier-dispersion.json
           node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-c4
           python3 -m tools.acoustics.plath
           node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-registers

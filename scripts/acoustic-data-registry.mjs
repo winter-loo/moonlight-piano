@@ -879,6 +879,7 @@ const ZENODO_DEPOSITS = new Map([
   }],
   ["10.5281/zenodo.3242149", {
     root: "https://zenodo.org/records/3242149/",
+    archive: "files/88notes_v96_no-pedal.zip",
     file: /^files\/(?:isolated-note_(?:no-pedal|pedal)|repeated-note_(?:no-pedal|anticipatory-pedal))\.(mid|aif)(?:\?bytes=\d+-\d+)?$/,
   }],
   ["10.5281/zenodo.3271370", {
@@ -914,6 +915,7 @@ function validatePinnedAssetUrl(value, origin = {}) {
     const deposit = ZENODO_DEPOSITS.get(distributionDoi);
     if (deposit) {
       if (value === deposit.root + "export/datacite-xml") return null;
+      if (deposit.archive && value === deposit.root + deposit.archive) return null;
       if (typeof value === "string" && value.startsWith(deposit.root) &&
           deposit.file.test(value.slice(deposit.root.length))) return null;
       return "URL must identify a reviewed file or license record in the declared Zenodo deposit";
