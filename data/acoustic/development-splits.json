@@ -88,6 +88,7 @@
       "ishizaka-teldex-microphones:mic-06",
       "ishizaka-teldex-microphones:mic-10",
       "ishizaka-teldex-microphones:mic-11",
+      "qmul-disklavier-88:dry-88",
       "qmul-disklavier-pedalling:dry-master"
     ],
     "developmentValidation": [],
