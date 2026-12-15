@@ -561,7 +561,7 @@ export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
   if (!response.ok) {
     const error = new RegistryError(`${sourceId}:${asset.id} download failed with HTTP ${response.status}`, "DOWNLOAD_FAILED");
     error.status = response.status;
-    if (response.status === 429) error.retryAfterMs = rateLimitWait(response.headers);
+    if (response.status === 429 || response.headers.has("retry-after")) error.retryAfterMs = rateLimitWait(response.headers);
     // A failure cancelling the error body must not turn a rate limit into a short timeout retry.
     await response.body?.cancel().catch(() => {});
     throw error;
@@ -596,19 +596,20 @@ export async function downloadRegisteredBytes(sourceId, asset, fetchImpl, sleep 
       return Buffer.concat(chunks, size);
     } catch (error) {
       const limited = error.status === 429;
-      if (!limited && error.name !== "TimeoutError" && ![500, 502, 503, 504].includes(error.status)) throw error;
-      const reason = error.name === "TimeoutError" ? "request timeout" : `HTTP ${error.status}`;
+      const reset = error.cause?.code === "ECONNRESET";
+      if (!limited && !reset && error.name !== "TimeoutError" && ![500, 502, 503, 504].includes(error.status)) throw error;
+      const reason = reset ? "connection reset" : error.name === "TimeoutError" ? "request timeout" : `HTTP ${error.status}`;
       if (attempt === 3 || (limited && retriedRateLimit)) {
         throw new RegistryError(`${sourceId}:${asset.id} download failed after ${attempt} attempts (${reason})`, "DOWNLOAD_FAILED");
       }
       let wait = 1000 * attempt;
-      if (limited) {
+      if (limited || error.retryAfterMs !== undefined) {
         wait = error.retryAfterMs;
         if (!Number.isFinite(wait) || wait > MAX_RATE_LIMIT_WAIT_MS) {
           const problem = wait > MAX_RATE_LIMIT_WAIT_MS ? `exceeds ${MAX_RATE_LIMIT_WAIT_MS / 1000} seconds` : "is invalid";
-          throw new RegistryError(`${sourceId}:${asset.id} HTTP 429 Retry-After ${problem}, stopping download`, "DOWNLOAD_FAILED");
+          throw new RegistryError(`${sourceId}:${asset.id} ${reason} Retry-After ${problem}, stopping download`, "DOWNLOAD_FAILED");
         }
-        retriedRateLimit = true;
+        if (limited) retriedRateLimit = true;
       }
       console.warn(`${sourceId}:${asset.id} ${reason} on attempt ${attempt}, retrying in ${wait} ms`);
       await sleep(wait);

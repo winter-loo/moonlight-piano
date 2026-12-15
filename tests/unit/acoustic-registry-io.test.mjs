@@ -5,8 +5,8 @@ import path from "node:path";
 import test from "node:test";
 
 import {
-  buildProvenanceReport, gitBlobSha1, ingestAllSources, ingestSource,
-  loadAndValidateRegistry, sha256, teldexRecord,
+  buildProvenanceReport, downloadRegisteredBytes, gitBlobSha1, ingestAllSources, ingestSource,
+  loadAndValidateRegistry, sha256, teldexRecord, verifyAssetBuffer,
 } from "../../scripts/acoustic-data-registry.mjs";
 
 test("Teldex archived license is bound to the reviewed source and never fetched in CI", async t => {
@@ -354,6 +354,58 @@ test("a timed out body and temporary HTTP failure restart the same registered do
   const result = await ingestAllSources({ ...fixture, fetchImpl });
   assert.equal(attempts, 3);
   assert.equal(result[0].receipt.assets[0].sha256, sha256(fixture.bytes));
+});
+
+test("a temporary rate limit defers the exact registered download and still checks its bytes", async t => {
+  const { bytes, registry } = await setup(t);
+  const source = registry.sources[0];
+  const asset = source.assets[0];
+  const waits = [];
+  const calls = [];
+  const capture = async url => {
+    calls.push(url);
+    if (calls.length === 1) return new Response("busy", { status: 429, headers: { "Retry-After": "19" } });
+    return new Response(bytes);
+  };
+  const data = await downloadRegisteredBytes(source.id, asset, capture, ms => waits.push(ms));
+  assert.deepEqual(waits, [19000]);
+  assert.deepEqual(calls, [asset.url, asset.url]);
+  verifyAssetBuffer(source.id, asset, data);
+  data[0] ^= 1;
+  assert.throws(() => verifyAssetBuffer(source.id, asset, data), /git-sha1 changed/);
+});
+
+test("rate limits stop at the retry budget and never retry before a long server deadline", async t => {
+  const { registry } = await setup(t);
+  const asset = registry.sources[0].assets[0];
+  const waits = [];
+  const limited = async () => new Response(null, { status: 429 });
+  await assert.rejects(downloadRegisteredBytes("fixture-0", asset, limited, ms => waits.push(ms)),
+    /after 2 attempts .*HTTP 429/);
+  assert.deepEqual(waits, [60000]);
+  for (const header of ["3600", new Date(Date.now() + 3600_000).toUTCString()]) {
+    const defer = async () => new Response(null, { status: 429, headers: { "Retry-After": header } });
+    await assert.rejects(downloadRegisteredBytes("fixture-0", asset, defer, assert.fail), /HTTP 429/);
+  }
+});
+
+test("a reset and a dated server retry restart the same download within the attempt cap", async t => {
+  const { bytes, registry } = await setup(t);
+  t.mock.method(Date, "now", () => Date.UTC(2026, 11, 12));
+  const waits = [];
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls++;
+    if (calls === 1) throw new TypeError("fetch failed", { cause: { code: "ECONNRESET" } });
+    if (calls === 2) return new Response(null, {
+      status: 503, headers: { "Retry-After": new Date(Date.now() + 45_000).toUTCString() },
+    });
+    return new Response(bytes);
+  };
+  const data = await downloadRegisteredBytes("fixture-0", registry.sources[0].assets[0], fetchImpl, ms => waits.push(ms));
+  assert.equal(calls, 3);
+  assert.deepEqual(waits, [1000, 45_000]);
+  assert.deepEqual(data, bytes);
 });
 
 test("blocked sources are not fetched and cannot be explicitly ingested", async (t) => {
