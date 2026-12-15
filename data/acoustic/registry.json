@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "registryId": "moonlight-acoustic-evidence-v1",
-  "updatedAt": "2026-12-03",
+  "updatedAt": "2026-12-13",
   "sources": [
     {
       "id": "salamander-tonejs-c4",
@@ -1594,6 +1594,66 @@
             "algorithm": "git-sha1",
             "value": "cb73f20e381f2e9385f45b2b7d4257595576b97e",
             "sha256": "175369284f43140ba688eaa07dcbb438cab68d87685bab7c2b4a9f074f96ed72"
+          },
+          "commitPolicy": "never-commit"
+        }
+      ]
+    },
+    {
+      "id": "qmul-disklavier-88",
+      "title": "QMUL dry key excerpts from A0 through C8 on a Yamaha Disklavier grand",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Beici Liang",
+        "instrument": "Yamaha Disklavier grand piano, Yamaha recording studio, Milton Keynes",
+        "canonicalUrl": "https://doi.org/10.5281/zenodo.3242149",
+        "distributionRepository": "Zenodo",
+        "distributionDoi": "10.5281/zenodo.3242149"
+      },
+      "retrievedAt": "2026-12-13",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license",
+        "attribution": "Beici Liang, Dataset for Analysing Effects of Piano Pedalling Techniques, Zenodo (2019), DOI 10.5281/zenodo.3242149, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Keep the complete 88-note archive in calibration. Zenodo lists MD5 bd871d07d1bc0a5d1db729252b1b7821.",
+        "Check all 88 MIDI pitch labels, retain native channels and gain, measure spectral peaks, and compare the 21 overlapping pitches to the isolated dry master before interpreting coverage.",
+        "The v96 filenames and the stated mezzo-forte condition disagree. No corresponding 88-event MIDI was supplied. Leave strike velocities and hold times unknown."
+      ],
+      "assets": [
+        {
+          "id": "license",
+          "kind": "text",
+          "role": "license-evidence",
+          "fileName": "deposit.xml",
+          "url": "https://zenodo.org/records/3242149/export/datacite-xml",
+          "expectedBytes": 4639,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0b2f11e8031ee08026e77114ff34180dcddfb3be",
+            "sha256": "92229ee512af5bbdde89b2a82f41f5d8105c1fef490be514f48ba240be19576a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "dry-88",
+          "kind": "zip",
+          "role": "calibration",
+          "fileName": "88notes_v96_no-pedal.zip",
+          "url": "https://zenodo.org/records/3242149/files/88notes_v96_no-pedal.zip",
+          "expectedBytes": 12408821,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "30ad24f02baa167dd6e1dd6bdbddd3631322c8c2",
+            "sha256": "3ee362f247bfce9e2b0b3f9e2f9f4acf92e4918377491370ed6cbab7a80cbbac"
           },
           "commitPolicy": "never-commit"
         }
