@@ -91,8 +91,14 @@ minutes stops the download. Wait for the publisher to lift the limit before
 running the command again. Each retry starts at the registered URL and repeats
 the same range and redirect checks. A second 429 fails the command. Timeouts
 and HTTP 500, 502, 503 and 504 retain the one- and two-second retry delays.
+The initial limit is 60 seconds for headers and for each gap between nonempty
+body chunks. After a timeout, later attempts for that asset allow 120 seconds
+of inactivity. Each attempt still ends after five minutes at most. A socket
+closure or timeout discards partial bytes and uses the same three-attempt budget.
 
 For an expanded source, ingestion verifies every registered file before writing the current receipt. If the immutable original receipt covers a verified subset, its bytes stay at the original path and the expanded receipt uses the asset-manifest digest in its filename. The provenance report selects the receipt for the registered asset set. This lets prior checkouts and later calibration runs use the same raw-data directory.
+
+For a complete local copy, run `node scripts/acoustic-data-registry.mjs verify-local --source qmul-disklavier-pedalling` to verify the 43 files and issue the matching receipt. This command checks the registered size, Git blob digest and SHA-256 for every file, including the license. Missing files, links and altered bytes fail without a network fallback. Local verification does not issue a new origin binding. Network ingestion requires one before reusing cached assets.
 
 The provenance report is written as Markdown and JSON under
 `work/acoustic-data/`; those reports and receipts can be attached to a model-pack

@@ -263,6 +263,27 @@ test("malformed, stale or forged receipts cannot authorize reuse or be silently 
   }
 });
 
+test("local verification checks every registered byte without downloading or repairing files", async t => {
+  const f = await setup(t);
+  const options = { ...f, sourceId: "fixture-0" };
+  const original = await ingestSource({ ...options, fetchImpl: async () => new Response(f.bytes) });
+  await rm(original.bindingPath);
+  await rm(original.receiptPath);
+  const local = { ...options, localOnly: true, fetchImpl: async () => assert.fail("unexpected download") };
+  const raw = path.join(f.outputRoot, "raw/fixture-0/C4.mp3");
+  for (const wrong of [f.bytes.subarray(1), Buffer.alloc(f.bytes.length)]) {
+    await writeFile(raw, wrong);
+    await assert.rejects(ingestSource(local), { code: "INTEGRITY_MISMATCH" });
+    await assert.rejects(readFile(original.receiptPath), { code: "ENOENT" });
+    assert.deepEqual(await readFile(raw), wrong);
+  }
+  await rm(raw);
+  await assert.rejects(ingestSource(local), { code: "ENOENT" });
+  await writeFile(raw, f.bytes);
+  assert.deepEqual(await ingestSource(local), { receipt: original.receipt, receiptPath: original.receiptPath });
+  await assert.rejects(readFile(original.bindingPath), { code: "ENOENT" });
+});
+
 test("an expanded source preserves its prior receipt and reports the complete new asset set", async t => {
   const f = await setup(t);
   const options = { ...f, fetchImpl: async () => new Response(f.bytes) };
@@ -387,6 +408,72 @@ test("rate limits stop at the retry budget and never retry before a long server 
     const defer = async () => new Response(null, { status: 429, headers: { "Retry-After": header } });
     await assert.rejects(downloadRegisteredBytes("fixture-0", asset, defer, assert.fail), /HTTP 429/);
   }
+});
+
+test("slow headers do not consume the body's idle budget, but stalls and trickles still stop", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.method(AbortSignal, "timeout", ms => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(new DOMException("timeout", "TimeoutError")), ms);
+    return controller.signal;
+  });
+  const asset = { id: "take", url: "https://example.com/take", expectedBytes: 8 };
+  const run = (gaps, headersMs = 45_000) => {
+    let attempts = 0;
+    const fetch = async (_, { signal }) => {
+      attempts++;
+      t.mock.timers.tick(headersMs);
+      signal.throwIfAborted();
+      return {
+        status: 200, ok: true, headers: new Headers(),
+        body: (async function* () {
+          for (const gap of gaps) {
+            t.mock.timers.tick(Math.abs(gap));
+            signal.throwIfAborted();
+            yield gap < 0 ? Buffer.alloc(0) : Buffer.from([1]);
+          }
+        })(),
+      };
+    };
+    const result = downloadRegisteredBytes("fixture", asset, fetch, async () => {});
+    return { result, count: () => attempts };
+  };
+  const active = run(Array(8).fill(10_000));
+  assert.deepEqual(await active.result, Buffer.alloc(8, 1));
+  assert.equal(active.count(), 1);
+  for (const [gaps, headersMs] of [[Array(8).fill(1), 73_000], [[85_000, ...Array(7).fill(1)], 0]]) {
+    const slow = run(gaps, headersMs);
+    assert.deepEqual(await slow.result, Buffer.alloc(8, 1));
+    assert.equal(slow.count(), 2);
+  }
+  for (const [delays, headersMs] of [
+    [[1], 121_000],
+    [[121_000]],
+    [[20_000, 121_000]],
+    [[-55_000, 70_000]], // Empty chunks cannot renew the idle timer.
+    [Array(8).fill(40_000)],
+  ]) {
+    const stalled = run(delays, headersMs);
+    await assert.rejects(stalled.result, /after 3 attempts .*timeout/);
+    assert.equal(stalled.count(), 3);
+  }
+});
+
+test("a closed response socket discards partial bytes and retries only within the budget", async t => {
+  const { bytes, registry } = await setup(t);
+  const asset = registry.sources[0].assets[0];
+  const interrupted = () => new Response(new ReadableStream({
+    start(controller) { controller.enqueue(new Uint8Array([9])); },
+    pull(controller) { controller.error(new TypeError("terminated", { cause: { code: "UND_ERR_SOCKET" } })); },
+  }));
+  const waits = [];
+  const download = fetchImpl => downloadRegisteredBytes("fixture-0", asset, fetchImpl, ms => waits.push(ms));
+  const data = await download(async () => waits.length ? new Response(bytes) : interrupted());
+  assert.deepEqual(data, bytes);
+  assert.deepEqual(waits, [1000]);
+  waits.length = 0;
+  await assert.rejects(download(interrupted), /after 3 attempts/);
+  assert.deepEqual(waits, [1000, 2000]);
 });
 
 test("a reset and a dated server retry restart the same download within the attempt cap", async t => {

@@ -312,12 +312,12 @@ export async function loadAndValidateRegistry(options = {}) {
   return validateRegistryDocument(registry, policy, splits, holdout, clearances);
 }
 
-export async function ingestSource({ sourceId, outputRoot, fetchImpl = fetch, registryOptions = {} }) {
+export async function ingestSource({ sourceId, outputRoot, fetchImpl = fetch, registryOptions = {}, localOnly = false }) {
   const validated = await loadAndValidateRegistry(registryOptions);
   const source = validated.registry.sources.find((candidate) => candidate.id === sourceId);
   if (!source) throw new RegistryError(`unknown source: ${sourceId}`, "SOURCE_NOT_FOUND");
   if (source.status === "blocked") throw new RegistryError(`blocked source cannot be ingested: ${sourceId}`, "SOURCE_BLOCKED");
-  return ingestValidatedSource({ source, outputRoot, fetchImpl });
+  return ingestValidatedSource({ source, outputRoot, fetchImpl, localOnly });
 }
 
 export async function ingestAllSources({ outputRoot, fetchImpl = fetch, registryOptions = {} }) {
@@ -345,7 +345,7 @@ export async function teldexRecord(source) {
   return { ...record.verification, localPath: null, evidenceRecordSha256: RECORD_HASH };
 }
 
-async function ingestValidatedSource({ source, outputRoot, fetchImpl }) {
+async function ingestValidatedSource({ source, outputRoot, fetchImpl, localOnly = false }) {
   await mkdir(outputRoot, { recursive: true });
   const outputDirectory = await realpath(outputRoot);
   const rawDirectory = path.join(outputDirectory, "raw", source.id);
@@ -360,7 +360,7 @@ async function ingestValidatedSource({ source, outputRoot, fetchImpl }) {
   const prior = await receiptHistory(receiptDirectory, source, true);
   const reusable = new Set(prior?.binding ? prior.receipt.assets.map(asset => asset.assetId) : []);
   const receipts = [];
-  const archived = source.id === TELDEX_ID && process.env.MOONLIGHT_TELDEX_RECORD === "1"
+  const archived = !localOnly && source.id === TELDEX_ID && process.env.MOONLIGHT_TELDEX_RECORD === "1"
     ? await teldexRecord(source) : null;
   for (const asset of source.assets) {
     if (archived && asset.id === archived.assetId) {
@@ -371,7 +371,8 @@ async function ingestValidatedSource({ source, outputRoot, fetchImpl }) {
       throw new RegistryError("asset exceeds the 256 MiB ingestion budget", "ASSET_TOO_LARGE");
     }
     const localPath = confinedPath(rawDirectory, asset.fileName);
-    let buffer = reusable.has(asset.id) ? await verifiedLocalAsset(source.id, asset, localPath) : null;
+    let buffer = localOnly || reusable.has(asset.id) ? await verifiedLocalAsset(source.id, asset, localPath) : null;
+    if (buffer === null && localOnly) throw new RegistryError("missing local asset: " + asset.id, "ENOENT");
     if (buffer === null) {
       buffer = await downloadRegisteredBytes(source.id, asset, fetchImpl);
       verifyAssetBuffer(source.id, asset, buffer);
@@ -399,6 +400,7 @@ async function ingestValidatedSource({ source, outputRoot, fetchImpl }) {
     assets: receipts,
   };
   const receiptPath = await storeReceipt(receiptDirectory, source, receipt);
+  if (localOnly) return { receipt, receiptPath };
   // Old checkouts compare receipt bytes exactly. Keep the location binding separate.
   const bindingPath = receiptPath + ".verified.json";
   const binding = {
@@ -533,7 +535,7 @@ function rateLimitWait(headers) {
   return Math.max(1000, until - now, Number.isFinite(serverTime) ? until - serverTime : 0);
 }
 
-export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
+export async function fetchRegisteredAsset(sourceId, asset, fetchImpl, signal = AbortSignal.timeout(60_000)) {
   const range = asset.byteRange;
   const end = range && range.start + asset.expectedBytes - 1;
   const archiveFile = TELDEX_ASSETS.has(asset.url) && asset.url.startsWith(TELDEX_PREFIX);
@@ -543,7 +545,7 @@ export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
       ...(range && { Range: `bytes=${range.start}-${end}` }),
     },
     redirect: archiveFile ? "manual" : "error",
-    signal: AbortSignal.timeout(60_000),
+    signal,
   };
   let response = await fetchImpl(asset.url, options);
   if (archiveFile && [301, 302, 303, 307, 308].includes(response.status)) {
@@ -579,30 +581,51 @@ export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
   return response;
 }
 
+async function downloadAttempt(sourceId, asset, fetchImpl, idleMs) {
+  const idle = new AbortController();
+  const signal = AbortSignal.any([idle.signal, AbortSignal.timeout(300_000)]);
+  let timer;
+  function progress() {
+    clearTimeout(timer);
+    timer = setTimeout(() => idle.abort(new DOMException("download stalled", "TimeoutError")), idleMs);
+  }
+  progress();
+  try {
+    const response = await fetchRegisteredAsset(sourceId, asset, fetchImpl, signal);
+    progress();
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of response.body) {
+      if (!chunk.length) continue;
+      size += chunk.length;
+      if (size > asset.expectedBytes) {
+        throw new RegistryError("download exceeds registered byte count", "INTEGRITY_MISMATCH");
+      }
+      progress();
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks, size);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function downloadRegisteredBytes(sourceId, asset, fetchImpl, sleep = delay) {
   let retriedRateLimit = false;
+  let idleMs = 60_000;
   for (let attempt = 1; ; attempt++) {
     try {
-      const response = await fetchRegisteredAsset(sourceId, asset, fetchImpl);
-      const chunks = [];
-      let size = 0;
-      for await (const chunk of response.body) {
-        size += chunk.length;
-        if (size > asset.expectedBytes) {
-          throw new RegistryError("download exceeds registered byte count", "INTEGRITY_MISMATCH");
-        }
-        chunks.push(chunk);
-      }
-      return Buffer.concat(chunks, size);
+      return await downloadAttempt(sourceId, asset, fetchImpl, idleMs);
     } catch (error) {
       const limited = error.status === 429;
-      const reset = error.cause?.code === "ECONNRESET";
+      const reset = ["ECONNRESET", "UND_ERR_SOCKET"].includes(error.cause?.code);
       if (!limited && !reset && error.name !== "TimeoutError" && ![500, 502, 503, 504].includes(error.status)) throw error;
       const reason = reset ? "connection reset" : error.name === "TimeoutError" ? "request timeout" : `HTTP ${error.status}`;
       if (attempt === 3 || (limited && retriedRateLimit)) {
         throw new RegistryError(`${sourceId}:${asset.id} download failed after ${attempt} attempts (${reason})`, "DOWNLOAD_FAILED");
       }
       let wait = 1000 * attempt;
+      if (error.name === "TimeoutError") idleMs = 120_000;
       if (limited || error.retryAfterMs !== undefined) {
         wait = error.retryAfterMs;
         if (!Number.isFinite(wait) || wait > MAX_RATE_LIMIT_WAIT_MS) {
@@ -797,16 +820,20 @@ export function provenanceReportMarkdown(report) {
   return `${lines.join("\n")}\n`;
 }
 
+async function readExistingFile(filePath, length) {
+  const info = await lstat(filePath);
+  if (!info.isFile() || info.isSymbolicLink() || info.size !== length) {
+    throw new RegistryError("existing ingestion file is unsafe or changed", "INTEGRITY_MISMATCH");
+  }
+  return readFile(filePath);
+}
+
 async function writeOrVerifyFile(filePath, bytes) {
   try {
     await writeFile(filePath, bytes, { flag: "wx" });
   } catch (error) {
     if (error.code !== "EEXIST") throw error;
-    const info = await lstat(filePath);
-    if (!info.isFile() || info.isSymbolicLink() || info.size !== bytes.length) {
-      throw new RegistryError("existing ingestion file is unsafe or changed", "INTEGRITY_MISMATCH");
-    }
-    if (!(await readFile(filePath)).equals(bytes)) {
+    if (!(await readExistingFile(filePath, bytes.length)).equals(bytes)) {
       throw new RegistryError("existing ingestion bytes changed", "INTEGRITY_MISMATCH");
     }
   }
@@ -977,11 +1004,12 @@ async function cli() {
     console.log(`validated ${result.registry.sources.length} acoustic source(s)`);
     return;
   }
-  if (command === "ingest") {
+  if (command === "ingest" || command === "verify-local") {
     if (!options.source) throw new RegistryError("--source is required", "CLI_INVALID");
     const outputRoot = path.resolve(options.output ?? path.join(ROOT, "work/acoustic-data"));
-    const { receiptPath } = await ingestSource({ sourceId: options.source, outputRoot });
-    console.log(`ingested ${options.source}; receipt=${receiptPath}`);
+    const localOnly = command === "verify-local";
+    const { receiptPath } = await ingestSource({ sourceId: options.source, outputRoot, localOnly });
+    console.log(`${localOnly ? "verified" : "ingested"} ${options.source} receipt=${receiptPath}`);
     return;
   }
   if (command === "ingest-all") {
@@ -1016,7 +1044,7 @@ async function cli() {
     console.log(`sealed holdout commitment ${receipt.manifestCommitmentSha256}`);
     return;
   }
-  throw new RegistryError("usage: acoustic-data-registry.mjs <validate|ingest|ingest-all|report|seal-holdout> [options]", "CLI_INVALID");
+  throw new RegistryError("usage: acoustic-data-registry.mjs <validate|ingest|ingest-all|verify-local|report|seal-holdout> [options]", "CLI_INVALID");
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

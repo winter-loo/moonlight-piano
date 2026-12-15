@@ -672,3 +672,33 @@ python -m unittest discover -s tests/acoustics -p test_receiver.py -v
 ```
 
 Extract the [reference and current results, standalone oracle, plan and generated report](evidence/silent-receiver-windows.zip). With the project root on `PYTHONPATH`, run `python -B DIRECTORY/receiver_audit.py --check-windows fresh.json`. The independent integer-cycle projection verifies the analytic signals. All 22 central comparisons passed, including missing targets and changes confined to the preceding or following second. Left-only and right-only targets both measured −24.0824 dBFS after channel pooling. In the separate quantized fixture, opposite-polarity targets with twofold amplitude change yielded 6.0206 dB at all three placements. These results establish estimator behavior only.
+
+## When sustain begins before, with or after the key
+
+Beici Liang's [QMUL Disklavier deposit](https://doi.org/10.5281/zenodo.3242149) (2019, CC BY 4.0) includes 567 isolated pedalled strikes. These are calibration performances on the same piano. The [comparison plan](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7656769270) covers MIDI 24–104 every four semitones, velocities 49, 80 and 96 and sustain values 64, 96 and 127. For each pitch, velocity and depth, subtract the take with sustain pressed 0.5 s before the note. The alternatives press sustain at the note (key first in the file) or 0.5 s later. The key releases at +1 s, velocity 85. The pedal lifts at +2 s. Even the later press precedes key release.
+
+All events share the [registered +0.500 s recording origin correction](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7656851967). The analysis retains a second set of readings on the uncorrected MIDI clock. It never moves a window to a detected attack. The 44.1 kHz stereo windows cover 0.10–0.35, 0.65–0.90, 1.20–1.45 and 1.65–1.90 s from key down. Earlier and later estimates use a common ±25 ms displacement.
+
+Here the level is the 1.20–1.45 s reading after key release. The relative column subtracts each take's own 0.10–0.35 s reading before comparing takes. This also removes any difference already present in that early window. Each row contains 63 pairs. Span is the largest within-pair change across the three shifts. Sign changes count relative contrasts on both sides of zero.
+
+| CC64 | Pedal command | Median change (dB) | Median relative change (dB) | Largest relative span (dB) | Sign changes | Flagged pairs |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 64 | At strike | −0.691 | −0.734 | 3.385 | 5 | 31 |
+| 64 | 500 ms later | −1.551 | −1.655 | 5.952 | 6 | 31 |
+| 96 | At strike | −0.380 | −0.081 | 1.783 | 8 | 9 |
+| 96 | 500 ms later | −3.394 | −2.446 | 2.926 | 5 | 7 |
+| 127 | At strike | −0.365 | +0.166 | 1.642 | 7 | 7 |
+| 127 | 500 ms later | −3.265 | −2.158 | 3.097 | 6 | 7 |
+
+There are 48 flagged strikes across 92 of the 378 comparisons. The central sustained detector was over 50 ms from the corrected origin on 45 anticipatory and two synchronous takes. On MIDI 80, velocity 49, CC64 96, synchronous, one sustained landmark was missing. All flagged cases remain in the fixed-time results. The strongest-rise detector can also select a later transient. The three shifts quantify timing sensitivity, and the single take per condition leaves between-performance variability unknown. Controller timing cannot identify damper displacement, independent sympathetic transfer or repedalling.
+
+The 18 adjacent ranges of the 673,489,586-byte AIFF are checked as one stream against the deposit MD5 and the registered SHA-256. The header and nine previously measured excerpts match the same byte locations. The raw recording stays in ignored local storage. An independent signed PCM24 decoder recovered all 13,608 stereo level readings, both clocks included. The audit checked 9,072 signed contrasts and 48 medians. The archived Windows run had zero discrepancy in the window measurements.
+
+Reproduce from the repository root with the analysis dependencies installed.
+
+```sh
+node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling
+python -m tools.acoustics.disklavier_timing --raw work/acoustic-data/raw/qmul-disklavier-pedalling --output-dir work/acoustic-analysis
+```
+
+When all registered files already exist, `verify-local` can replace `ingest` in the first command. The [derived reports, independent decoder and nine earlier controls](evidence/disklavier-timing.zip) contain no source audio. Extract them under `work/timing-check`. Run `python work/timing-check/check_timing.py work/acoustic-data/raw/qmul-disklavier-pedalling work/acoustic-analysis/reference-disklavier-timing.json work/timing-check/verify_prior.json work/timing-check/recheck.json`. The input report digest includes local command paths and tool versions. CI retains a timing-only artifact at the checked-out revision even if a later unrelated source fails.
