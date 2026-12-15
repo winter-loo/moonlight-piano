@@ -257,6 +257,7 @@ def analyze_note(samples, rate, conditions, *, rendered_rate=None, config=None):
                             'nominalSearchPriorHz': nominal, 'resolutionHz': frequency_resolution},
             'partials': partials, 'inharmonicity': inharmonicity,
             'attack': {'onsetSeconds': onset, 'rise10To90Seconds': attack,
+                       'crossing10Seconds': max(0., float(times[crossing10[0]] - envelope_step/2)),
                        'resolutionSeconds': envelope_step},
             'stableAnalysisInterval': {'startSeconds': float(analysis_start),
                                        'endSeconds': float(analysis_end)},

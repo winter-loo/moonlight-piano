@@ -3,6 +3,7 @@ import numpy as np
 from scipy import signal
 
 from .analysis import _audio, _db
+from .receiver import receiver_windows
 
 
 def cross_spectrum_features(a, b, rate):
@@ -76,26 +77,34 @@ def compare_pedal_states(reference, changed):
 
 
 def measure_sympathetic_resonance(samples, rate, *, target_hz, start_seconds, end_seconds,
-                                 target_was_struck, baseline=None):
+                                 target_was_struck, baseline=None, guarded_nyquist_hz=None):
     """Measure energy near an explicitly unstruck open string, not infer intent."""
-    audio = _audio(samples, rate)[:, 0]
+    audio = _audio(samples, rate)
     if target_was_struck is not False:
         raise ValueError('explicit evidence that the target string was not struck is required')
+    if any(type(x) not in (int, float) for x in (target_hz, start_seconds, end_seconds)):
+        raise ValueError('numeric receiver frequency and interval are required')
     if not 20 < target_hz < rate*.49 or not 0 <= start_seconds < end_seconds <= len(audio)/rate:
         raise ValueError('invalid resonance band or time window')
-    if end_seconds-start_seconds < .02:
+    if round(end_seconds * rate) - round(start_seconds * rate) < (rate + 49) // 50:
         raise ValueError('resonance observation must be at least 20ms')
     band = signal.butter(3, [target_hz-5, target_hz+5], fs=rate, btype='bandpass', output='sos')
-    filtered = signal.sosfiltfilt(band, audio)
+    filtered = signal.sosfiltfilt(band, audio[:, 0])
     interval = slice(round(start_seconds*rate), round(end_seconds*rate))
     rms = float(np.sqrt(np.mean(filtered[interval]**2)))
     result = {'status': 'measured', 'targetHz': target_hz, 'bandWidthHz': 10,
               'startSeconds': start_seconds, 'endSeconds': end_seconds, 'rmsDbfs': _db(rms),
-              'limitation': 'band energy may include overlapping partials; causal resonance needs a controlled baseline'}
+              'limitation': 'Whole-record zero-phase filter, first channel only. Adjacent events and overlapping '
+                            'partials can contribute. Band energy alone cannot identify sympathetic resonance.'}
+    dry = None
     if baseline is not None:
-        dry = _audio(baseline, rate)[:, 0]
-        if len(dry) != len(audio):
-            raise ValueError('baseline interval mismatch')
-        base = signal.sosfiltfilt(band, dry)[interval]
+        dry = _audio(baseline, rate)
+        if dry.shape != audio.shape:
+            raise ValueError('baseline interval or channel mismatch')
+        base = signal.sosfiltfilt(band, dry[:, 0])[interval]
         result['baselineDifferenceDb'] = _db(rms)-_db(np.sqrt(np.mean(base**2)))
+    ceiling = rate * .49 if guarded_nyquist_hz is None else guarded_nyquist_hz
+    if not 0 < ceiling < rate / 2:
+        raise ValueError('invalid guarded receiver bandwidth')
+    result['windowAnalysis'] = receiver_windows(audio, dry, rate, target_hz, start_seconds, end_seconds, ceiling)
     return result
