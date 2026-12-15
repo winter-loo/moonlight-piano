@@ -20,7 +20,8 @@ jobs:
   evidence:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Cold retrieval of the full pedal take and repetition excerpts can exceed 15 min.
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
