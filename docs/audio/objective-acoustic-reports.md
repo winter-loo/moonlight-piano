@@ -309,6 +309,22 @@ After the last logged key-off, the Vienna sustain controller falls from 107 to 6
 
 The 80-to-63 segment gets louder while the pedal rises. Elapsed decay, earlier ringing strings and room sound contribute to the measured level. A physical damping curve needs controlled repetitions and pedal calibration. The same Vienna reproduction command above writes the trajectory to `pedalAfterLastKeyOff`. Each event includes its original tick, raw controller value and estimated WAV time. The array of RMS measurements follows the order in `shiftsSeconds`.
 
+### Does this performance isolate a pedal catch?
+
+Run `python -m tools.acoustics.vienna_repedal` after the Vienna ingestion above. The JSON and Markdown reports share the stem `work/acoustic-analysis/reference-vienna-repedal`. This [registered analysis](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7659620918) uses the cross-piano validation split. No calibration parameters depend on it.
+
+On the original MIDI clock, take the first CC64 value below a threshold and the next value at or above it. Each downward crossing counts once, including simultaneous changes and lifts without a return. For each pair, map both ticks through the first-note anchor and the fitted DAT clock. Record the minimum, held keys, CC67 changes, surrounding key edges, and releases from 500 ms before the lift through the return. Count a release under prior sustain only if its tick lies strictly inside the preceding high interval. Mark restrikes of that pitch by the return.
+
+Compare stereo RMS 100–50 ms before the lift with 50–100 ms after the return. Shift both windows together by −17.327, 0 and +17.327 ms and keep all three signed changes. Only complete triplets enter the medians. A short return follows a lift by more than zero and at most 250 ms. For an isolated change, also require a prior sustained release, an empty keyboard at both crossings and no other key edges, CC67 changes or extra threshold crossings in the full interval extended by the clock uncertainty.
+
+| CC64 threshold | Lifts | Short returns | With key edges in the expanded interval | With keys held at either crossing | Isolated | Median level change for short returns at the central clock |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 48 | 142 | 82 | 82 | 82 | 0 | +3.513 dB |
+| 64 | 145 | 61 | 61 | 60 | 0 | +6.823 dB |
+| 80 | 144 | 49 | 49 | 49 | 0 | +7.076 dB |
+
+The thresholds describe overlapping events. Each has one final lift without a return. Every short change overlaps key activity, so the positive median changes describe the musical mixture. No isolated change, calibrated damper travel or matched performance with the return omitted is available here. [Audit files](evidence/vienna-repedal.zip) include an independent PCM16 and MIDI check. From the repository root, run the extracted `verify_vienna.py` with the registered raw directory and the newly generated JSON path.
+
 ## Steinway D early decay at string and audience microphone positions
 
 The bitKlavier team recorded a Steinway D with its lid open in Princeton's Taplin Auditorium in January 2021. An Earthworks omni pair inside the piano near the hammers supplies the Piano Bar view. The audience view uses a Schoeps CMC64 ORTF pair at the stage edge, approximately nine feet above the stage. Andrés Villalta recorded Matt Wang, with Dan Trueman producing. The recording guide documents an 18-channel Pro Tools session at 96 kHz/24 bit. Both Princeton deposits license the released audio under CC BY 4.0. [Recording, editing and credits](https://bitklavier.com/the-bitklavier-grand/) · [Piano Bar deposit](https://doi.org/10.34770/r75s-9j74) · [House ORTF deposit](https://doi.org/10.34770/5d16-w750) · [License](https://creativecommons.org/licenses/by/4.0/)

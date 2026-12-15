@@ -20,7 +20,8 @@ jobs:
   evidence:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Cold retrieval of the full pedal take and repetition excerpts can exceed 15 min.
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
@@ -112,6 +113,7 @@ jobs:
           done
           node scripts/acoustic-data-registry.mjs ingest --source vienna-4x22-chopin-op38-p01
           python3 -m tools.acoustics.vienna
+          python3 -m tools.acoustics.vienna_repedal
           python3 -m tools.acoustics.disklavier
           python3 -m tools.acoustics.disklavier_dynamics
           python3 -m tools.acoustics.disklavier_treble

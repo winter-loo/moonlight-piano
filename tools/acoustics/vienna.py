@@ -106,7 +106,7 @@ def measure_pedal_tail(pedal, last_off, tick_seconds, clock, radius, audio, rate
                 windowSeconds=2 * half_window, shiftsSeconds=[-radius, 0.0, radius], events=events)
 
 
-def original_performance(path, notes, match_soft, match_tick_seconds, clock, radius, audio, rate):
+def original_events(path):
     midi = mido.MidiFile(path)
     pending = defaultdict(deque)
     keys = defaultdict(list)
@@ -129,6 +129,11 @@ def original_performance(path, notes, match_soft, match_tick_seconds, clock, rad
     if any(pending.values()) or len(tempos) != 1 or tempos[0][0] != 0:
         raise ValueError("expected paired notes and a single tempo at time zero")
     tick_seconds = tempos[0][1] / (1e6 * midi.ticks_per_beat)
+    return midi.ticks_per_beat, tick_seconds, keys, controllers
+
+
+def original_performance(path, notes, match_soft, match_tick_seconds, clock, radius, audio, rate):
+    ticks_per_beat, tick_seconds, keys, controllers = original_events(path)
     score_anchor = notes[0][1]
     original_anchor = min(row[0] for group in keys.values() for row in group)
     targets = defaultdict(list)
@@ -174,7 +179,7 @@ def original_performance(path, notes, match_soft, match_tick_seconds, clock, rad
         else:
             event["windowStatus"] = "outside complete recorded interval"
         events.append(event)
-    return dict(ticksPerBeat=midi.ticks_per_beat, secondsPerTick=tick_seconds, firstNoteTick=original_anchor,
+    return dict(ticksPerBeat=ticks_per_beat, secondsPerTick=tick_seconds, firstNoteTick=original_anchor,
                 matchAnchorTick=score_anchor, matchedNoteCount=len(note_errors), noteAnchor="first matching strike",
                 noteEdgeMaxResidualSeconds=np.max(np.abs(note_errors), axis=0).tolist(),
                 noteEdgeOrder=["key-on", "key-off"], releaseVelocities=sorted(releases),
