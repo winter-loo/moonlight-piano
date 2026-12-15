@@ -535,7 +535,7 @@ function rateLimitWait(headers) {
   return Math.max(1000, until - now, Number.isFinite(serverTime) ? until - serverTime : 0);
 }
 
-export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
+export async function fetchRegisteredAsset(sourceId, asset, fetchImpl, signal = AbortSignal.timeout(60_000)) {
   const range = asset.byteRange;
   const end = range && range.start + asset.expectedBytes - 1;
   const archiveFile = TELDEX_ASSETS.has(asset.url) && asset.url.startsWith(TELDEX_PREFIX);
@@ -545,7 +545,7 @@ export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
       ...(range && { Range: `bytes=${range.start}-${end}` }),
     },
     redirect: archiveFile ? "manual" : "error",
-    signal: AbortSignal.timeout(60_000),
+    signal,
   };
   let response = await fetchImpl(asset.url, options);
   if (archiveFile && [301, 302, 303, 307, 308].includes(response.status)) {
@@ -581,21 +581,40 @@ export async function fetchRegisteredAsset(sourceId, asset, fetchImpl) {
   return response;
 }
 
+async function downloadAttempt(sourceId, asset, fetchImpl) {
+  const idle = new AbortController();
+  const signal = AbortSignal.any([idle.signal, AbortSignal.timeout(300_000)]);
+  let timer;
+  function progress() {
+    clearTimeout(timer);
+    timer = setTimeout(() => idle.abort(new DOMException("download stalled", "TimeoutError")), 60_000);
+  }
+  progress();
+  try {
+    const response = await fetchRegisteredAsset(sourceId, asset, fetchImpl, signal);
+    progress();
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of response.body) {
+      if (!chunk.length) continue;
+      size += chunk.length;
+      if (size > asset.expectedBytes) {
+        throw new RegistryError("download exceeds registered byte count", "INTEGRITY_MISMATCH");
+      }
+      progress();
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks, size);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function downloadRegisteredBytes(sourceId, asset, fetchImpl, sleep = delay) {
   let retriedRateLimit = false;
   for (let attempt = 1; ; attempt++) {
     try {
-      const response = await fetchRegisteredAsset(sourceId, asset, fetchImpl);
-      const chunks = [];
-      let size = 0;
-      for await (const chunk of response.body) {
-        size += chunk.length;
-        if (size > asset.expectedBytes) {
-          throw new RegistryError("download exceeds registered byte count", "INTEGRITY_MISMATCH");
-        }
-        chunks.push(chunk);
-      }
-      return Buffer.concat(chunks, size);
+      return await downloadAttempt(sourceId, asset, fetchImpl);
     } catch (error) {
       const limited = error.status === 429;
       const reset = error.cause?.code === "ECONNRESET";

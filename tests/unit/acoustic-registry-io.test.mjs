@@ -410,6 +410,50 @@ test("rate limits stop at the retry budget and never retry before a long server 
   }
 });
 
+test("slow headers do not consume the body's idle budget, but stalls and trickles still stop", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.method(AbortSignal, "timeout", ms => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(new DOMException("timeout", "TimeoutError")), ms);
+    return controller.signal;
+  });
+  const asset = { id: "take", url: "https://example.com/take", expectedBytes: 8 };
+  const run = (gaps, headersMs = 45_000) => {
+    let attempts = 0;
+    const fetch = async (_, { signal }) => {
+      attempts++;
+      t.mock.timers.tick(headersMs);
+      signal.throwIfAborted();
+      return {
+        status: 200, ok: true, headers: new Headers(),
+        body: (async function* () {
+          for (const gap of gaps) {
+            t.mock.timers.tick(Math.abs(gap));
+            signal.throwIfAborted();
+            yield gap < 0 ? Buffer.alloc(0) : Buffer.from([1]);
+          }
+        })(),
+      };
+    };
+    const result = downloadRegisteredBytes("fixture", asset, fetch, async () => {});
+    return { result, count: () => attempts };
+  };
+  const active = run(Array(8).fill(10_000));
+  assert.deepEqual(await active.result, Buffer.alloc(8, 1));
+  assert.equal(active.count(), 1);
+  for (const [delays, headersMs] of [
+    [[1], 61_000],
+    [[61_000]],
+    [[20_000, 61_000]],
+    [[-35_000, 30_000]], // Empty chunks cannot renew the idle timer.
+    [Array(8).fill(40_000)],
+  ]) {
+    const stalled = run(delays, headersMs);
+    await assert.rejects(stalled.result, /after 3 attempts .*timeout/);
+    assert.equal(stalled.count(), 3);
+  }
+});
+
 test("a reset and a dated server retry restart the same download within the attempt cap", async t => {
   const { bytes, registry } = await setup(t);
   t.mock.method(Date, "now", () => Date.UTC(2026, 11, 12));

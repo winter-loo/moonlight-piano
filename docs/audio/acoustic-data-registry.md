@@ -91,6 +91,8 @@ minutes stops the download. Wait for the publisher to lift the limit before
 running the command again. Each retry starts at the registered URL and repeats
 the same range and redirect checks. A second 429 fails the command. Timeouts
 and HTTP 500, 502, 503 and 504 retain the one- and two-second retry delays.
+Each attempt allows 60 seconds for headers, then 60 seconds between nonempty
+body chunks, with a five-minute total cap. A retry discards all partial bytes.
 
 For an expanded source, ingestion verifies every registered file before writing the current receipt. If the immutable original receipt covers a verified subset, its bytes stay at the original path and the expanded receipt uses the asset-manifest digest in its filename. The provenance report selects the receipt for the registered asset set. This lets prior checkouts and later calibration runs use the same raw-data directory.
 
