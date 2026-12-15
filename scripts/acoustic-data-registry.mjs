@@ -878,7 +878,7 @@ const ZENODO_DEPOSITS = new Map([
   }],
   ["10.5281/zenodo.3242149", {
     root: "https://zenodo.org/records/3242149/",
-    file: /^files\/(?:isolated-note_(?:no-pedal|pedal)|repeated-note_(?:no-pedal|anticipatory-pedal))\.(mid|aif)(?:\?bytes=\d+-\d+)?$/,
+    file: /^files\/(?:chord_no-pedal\.(?:mid|aif)|(?:isolated-note_(?:no-pedal|pedal)|repeated-note_(?:no-pedal|anticipatory-pedal))\.(?:mid|aif)(?:\?bytes=\d+-\d+)?)$/,
   }],
   ["10.5281/zenodo.3271370", {
     root: "https://zenodo.org/records/3271370/",

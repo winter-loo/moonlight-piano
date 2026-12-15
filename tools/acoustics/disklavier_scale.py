@@ -52,20 +52,20 @@ def verify_ranges(path, source, parent):
     return checked
 
 
-def held_windows(audio, onset, key_off):
+def held_windows(audio, onset, key_off, *, shifts=SHIFTS):
     if onset is None:
         return {}
     windows = {}
     for label, (start, stop) in WINDOWS.items():
         readings = []
-        for shift in SHIFTS:
+        for shift in shifts:
             lo, hi = (onset + round((t + shift) * RATE) for t in (start, stop))
             readings.append(window_features(audio[lo:hi], minimum_hz=20) if 0 <= lo < hi < key_off else None)
         windows[label] = readings
     return windows
 
 
-def measure(raw):
+def measure(raw, *, shifts=SHIFTS):
     source, assets, paths = verified_source(raw, SOURCE, {"license", "dry-master", "dry-events"})
     matched = verify_ranges(paths["dry-master"], source, assets["dry-master"])
     rows = []
@@ -85,18 +85,18 @@ def measure(raw):
                 landmarks = onset_landmarks(audio, 2 * RATE)
                 key_off = round(strike["keyOffSeconds"] * RATE) - first
                 for entry in landmarks:
-                    entry["windows"] = held_windows(audio, entry["frame"], key_off)
+                    entry["windows"] = held_windows(audio, entry["frame"], key_off, shifts=shifts)
                     if entry["frame"] is not None:
                         entry["frame"] += first
                 rows.append(dict(**strike, observedAttackFrame=landmarks[1]["frame"], detectorReadings=landmarks,
                                  strongestRiseFrame=first + strongest,
                                  strongestRiseTailCrossesMidiRelease=bool(
-                                     first + strongest + round((WINDOWS["tail"][1] + max(SHIFTS)) * RATE)
+                                     first + strongest + round((WINDOWS["tail"][1] + max(shifts)) * RATE)
                                      >= round(strike["keyOffSeconds"] * RATE))))
     files = ("disklavier_scale.py", "disklavier.py", "disklavier_dynamics.py")
     return dict(source=SOURCE, role="calibration", sourceUrl=source["origin"]["canonicalUrl"],
                 attribution=source["license"]["attribution"], nativeRateHz=RATE, notes=NOTES, velocities=VELOCITIES,
-                windowsSecondsAfterAcousticAttack=WINDOWS, shiftsSeconds=SHIFTS, centroidBandHz=[20, 10000],
+                windowsSecondsAfterAcousticAttack=WINDOWS, shiftsSeconds=shifts, centroidBandHz=[20, 10000],
                 tools=dict(python=platform.python_version(), numpy=np.__version__, soundfile=sf.__version__,
                            libsndfile=sf.__libsndfile_version__),
                 onsetMethod="First of three consecutive 5-ms stereo RMS blocks above the threshold. "
@@ -106,7 +106,8 @@ def measure(raw):
                 matchedDryRanges=matched,
                 analysisSha256={name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
                                 for name in files},
-                uncertainty="One performance per commanded note and velocity. Each window shifts by ±5 ms. "
+                uncertainty="One performance per commanded note and velocity. "
+                            f"Window offsets in ms: {', '.join(f'{s*1000:g}' for s in shifts)}. "
                             "The microphone gain stays fixed; physical hammer speed, microphone sensitivity "
                             "and repetition variability were not measured. Unsampled keys and velocities are unknown.",
                 strikes=rows)
@@ -114,7 +115,7 @@ def measure(raw):
 
 def markdown(report):
     rows = {(r["midiNote"], r["velocity"]): r for r in report["strikes"]}
-    center = SHIFTS.index(0)
+    center = report["shiftsSeconds"].index(0)
     lines = ["# Disklavier dry scale", "", report["attribution"], "",
              "Early hold is 100–250 ms after the detected acoustic attack. Late hold is 540–720 ms. "
              "A dash marks an unavailable measurement.", "",

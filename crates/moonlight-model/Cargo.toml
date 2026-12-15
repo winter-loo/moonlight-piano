@@ -10,3 +10,7 @@ moonlight-physics = { path = "../moonlight-physics" }
 
 [lib]
 path = "src/lib.rs"
+
+[[example]]
+name = "verify_key_edit"
+test = true
