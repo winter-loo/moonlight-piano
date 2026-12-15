@@ -53,6 +53,8 @@ jobs:
           python3 -m tools.acoustics.fixtures
           python3 -m tools.acoustics.cli --manifest work/acoustic-analysis/fixtures/job.json --output work/acoustic-analysis/synthetic --rendered-rate 48000
           python3 -m tools.acoustics.cli --manifest work/acoustic-analysis/fixtures/job.json --output work/acoustic-analysis/synthetic-native-96k --rendered-rate 96000
+          python3 -m tools.acoustics.fixtures --receiver-pair --output work/acoustic-analysis/receiver-fixtures
+          python3 -m tools.acoustics.cli --manifest work/acoustic-analysis/receiver-fixtures/job.json --output work/acoustic-analysis/receiver-pair
       - name: Verify both Disklavier sources and measure all five repetition cases
         run: |
           node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling
@@ -161,6 +163,8 @@ jobs:
             work/acoustic-analysis/source-revision.txt
             work/acoustic-analysis/synthetic.json
             work/acoustic-analysis/synthetic.md
+            work/acoustic-analysis/receiver-pair.json
+            work/acoustic-analysis/receiver-pair.md
             work/acoustic-analysis/synthetic-native-96k.json
             work/acoustic-analysis/synthetic-native-96k.md
             work/acoustic-analysis/reference-*.json

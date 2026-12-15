@@ -20,6 +20,7 @@ import soundfile as sf
 from . import __version__
 from .analysis import AnalysisConfig, analyze_note, MAX_DECODED_SCALARS
 from .comparison import compare_microphones, compare_pedal_states, measure_sympathetic_resonance
+from .receiver import receiver_conditions
 
 MAX_FILE_BYTES = 256 * 1024 * 1024
 ROLES = {'calibration', 'development-validation', 'cross-piano-validation', 'synthetic-validation'}
@@ -151,7 +152,16 @@ def create_report(job_path, *, rendered_rate=48000, config=None, command=None):
                 value = measure_sympathetic_resonance(
                     b, rate, baseline=a, target_hz=item['targetHz'],
                     start_seconds=item['startSeconds'], end_seconds=item['endSeconds'],
-                    target_was_struck=item['targetWasStruck'])
+                    target_was_struck=item.get('targetWasStruck'),
+                    guarded_nyquist_hz=measurements[reference['id']]['commonGuardedNyquistHz'])
+                value['receiverControl'] = receiver_conditions(
+                    reference, changed, item,
+                    attacks=(measurements[reference['id']]['attack'], measurements[changed['id']]['attack']))
+                control = value['receiverControl']
+                if 'driverReleaseSeconds' in control:
+                    release_frame = round(control['driverReleaseSeconds'] * rate)
+                    for row in value['windowAnalysis']['windows']:
+                        row['afterDriverRelease'] = row['firstFrame'] >= release_frame
         comparisons.append({'kind': item['kind'], 'reference': reference['id'], 'changed': changed['id'],
                             'measurement': value})
     tool_hash = hashlib.sha256()
@@ -207,9 +217,31 @@ def markdown(report):
         lines += ['## Controlled comparisons', '']
         for item in report['comparisons']:
             # Cross spectra live in JSON; do not flood the human summary.
-            value = {key: value for key, value in item['measurement'].items() if key != 'crossSpectrum'}
-            lines += [f"### {item['kind']}: {item['reference']} → {item['changed']}", '',
-                      f"`{json.dumps(value, sort_keys=True)}`", '']
+            value = {key: value for key, value in item['measurement'].items()
+                     if key not in ('crossSpectrum', 'windowAnalysis')}
+            lines += [f"### {item['kind']}: {item['reference']} → {item['changed']}", '']
+            if item['kind'] == 'sympathetic':
+                band = item['measurement']['windowAnalysis']
+                control = value.pop('receiverControl')
+                lines += [f"Receiver control **{control['status']}**. Window analysis **{band['status']}**.", '',
+                          f"`{json.dumps(control, sort_keys=True)}`", '',
+                          'Historical whole-record diagnostic (first channel only)', '',
+                          f"`{json.dumps(value, sort_keys=True)}`", '',
+                          'Receiver band within each observation window', '']
+                if not band['windows']:
+                    lines += [band['reason'], '']
+                    continue
+                lines += ['| Shift (ms) | Reference (dBFS) | Changed (dBFS) | Change (dB) | After release | Status |',
+                          '| ---: | ---: | ---: | ---: | --- | --- |']
+                for row in band['windows']:
+                    levels = [row.get(arm, {}).get('pooledDbfs') for arm in ('reference', 'changed')]
+                    values = ['—' if v is None else f'{v:.4f}' for v in [*levels, row.get('differenceDb')]]
+                    after = {True: 'yes', False: 'no', None: 'unknown'}[row.get('afterDriverRelease')]
+                    lines.append(f"| {row['shiftMs']} | {' | '.join(values)} | {after} | {row.get('reason', row['status'])} |")
+                lines += ['', 'The three timing placements overlap. Channel powers are averaged before conversion '
+                              'to dB. Per-channel levels and frame ranges are in the JSON.', '']
+            else:
+                lines += [f"`{json.dumps(value, sort_keys=True)}`", '']
     lines += ['## Limitations', ''] + ['- '+item for item in report['limitations']]
     return '\n'.join(lines)+'\n'
 
