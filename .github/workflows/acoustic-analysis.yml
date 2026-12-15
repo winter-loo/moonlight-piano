@@ -128,6 +128,7 @@ jobs:
           done
           node scripts/acoustic-data-registry.mjs ingest --source vienna-4x22-chopin-op38-p01
           python3 -m tools.acoustics.vienna
+          python3 -m tools.acoustics.vienna_repedal
           python3 -m tools.acoustics.disklavier
           python3 -m tools.acoustics.disklavier_dynamics
           python3 -m tools.acoustics.disklavier_treble
