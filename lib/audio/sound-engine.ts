@@ -84,6 +84,7 @@ export type SoundEngineSnapshot = {
   ready: boolean;
   profile: string;
   activeVoices: number;
+  keyboardSwitchBlockers?: number;
   pedals: SoundEnginePedals;
   parameters: Readonly<Record<string, number>>;
   board?: { energy: number; active: number; balance: number; modes: readonly number[]; frame: number; receiverEnergy: number; receiverLift: number; receiverHammerInput: number };

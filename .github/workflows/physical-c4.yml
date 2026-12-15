@@ -21,6 +21,14 @@ on:
       - "fixtures/physical-keyboard/**"
       - "tools/acoustics/analysis.py"
       - "tools/acoustics/requirements.txt"
+      - "tools/acoustics/*keyboard*.py"
+      - "tools/acoustics/disklavier*.py"
+      - "tests/acoustics/test_keyboard_provenance.py"
+      - "docs/audio/evidence/full-keyboard/keyboard-decay-*.zip"
+      - "docs/audio/evidence/full-keyboard/native-switch.zip"
+      - "docs/audio/evidence/full-keyboard/keyboard-decay-provenance.json"
+      - "data/acoustic/**"
+      - "scripts/acoustic-data-registry.mjs"
       - "docs/audio/physical-c4-tracer.md"
       - ".github/workflows/physical-c4.yml"
   pull_request:
@@ -41,6 +49,14 @@ on:
       - "fixtures/physical-keyboard/**"
       - "tools/acoustics/analysis.py"
       - "tools/acoustics/requirements.txt"
+      - "tools/acoustics/*keyboard*.py"
+      - "tools/acoustics/disklavier*.py"
+      - "tests/acoustics/test_keyboard_provenance.py"
+      - "docs/audio/evidence/full-keyboard/keyboard-decay-*.zip"
+      - "docs/audio/evidence/full-keyboard/native-switch.zip"
+      - "docs/audio/evidence/full-keyboard/keyboard-decay-provenance.json"
+      - "data/acoustic/**"
+      - "scripts/acoustic-data-registry.mjs"
       - "docs/audio/physical-c4-tracer.md"
       - ".github/workflows/physical-c4.yml"
   workflow_dispatch:
@@ -73,6 +89,16 @@ jobs:
       - name: Install pinned acoustic analysis dependencies
         run: |
           python3 -m pip install --only-binary=:all: -r tools/acoustics/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify both frozen development packages and replay their failed calibration
+        run: |
+          cargo test -p moonlight-model --example verify_keyboard
+          cargo build -p moonlight-model --example verify_keyboard
+          python3 -m unittest discover -s tests/acoustics -p test_keyboard_provenance.py -v
+          python3 -m tools.acoustics.keyboard_provenance --verifier target/debug/examples/verify_keyboard --check-receipt > work/keyboard-provenance.json
+          cat work/keyboard-provenance.json
       - name: Rebuild the calibrated 88-key instrument pack
         run: |
           python3 fixtures/physical-keyboard/generate.py
@@ -112,6 +138,7 @@ jobs:
         with:
           name: physical-c4-${{ github.sha }}
           path: |
+            work/keyboard-provenance.json
             work/keyboard-calibrations/*.mlpiano
             work/board-review/resonance-review.json
             work/board-review/resonance/48000/*/octave-reference.wav

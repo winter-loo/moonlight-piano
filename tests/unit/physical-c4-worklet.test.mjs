@@ -1,3 +1,4 @@
+import { getEventListeners } from "node:events";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -31,15 +32,15 @@ test("physical engine start waits for the AudioWorklet ready message and rejects
   const originalNode = globalThis.AudioWorkletNode;
   const originalFetch = globalThis.fetch;
 
-  class FakeAudioWorkletNode {
+  class FakeAudioWorkletNode extends EventTarget {
     static instances = [];
 
     constructor() {
+      super();
       this.port = {
         onmessage: null,
         postMessage() {},
       };
-      this.onprocessorerror = null;
       FakeAudioWorkletNode.instances.push(this);
     }
 
@@ -155,15 +156,15 @@ test("disposing during startup rejects the pending start and ignores a late read
   const originalNode = globalThis.AudioWorkletNode;
   const originalFetch = globalThis.fetch;
 
-  class FakeAudioWorkletNode {
+  class FakeAudioWorkletNode extends EventTarget {
     static instances = [];
 
     constructor() {
+      super();
       this.port = {
         onmessage: null,
         postMessage() {},
       };
-      this.onprocessorerror = null;
       FakeAudioWorkletNode.instances.push(this);
     }
 
@@ -229,7 +230,7 @@ test("disposing during startup rejects the pending start and ignores a late read
   assert.equal(engine.snapshot().state, "disposed");
   assert.equal(engine.snapshot().ready, false);
   assert.equal(node.port.onmessage, null);
-  assert.equal(node.onprocessorerror, null);
+  assert.equal(getEventListeners(node, "processorerror").length, 0);
 
   staleHandler({
     data: { type: "ready", memoryBytes: 65_536 },
@@ -248,8 +249,9 @@ test("disposing while WASM fetch is pending cancels startup before a worklet nod
   const originalFetch = globalThis.fetch;
   let nodeCount = 0;
 
-  class FakeAudioWorkletNode {
+  class FakeAudioWorkletNode extends EventTarget {
     constructor() {
+      super();
       nodeCount += 1;
     }
   }
@@ -320,16 +322,16 @@ test("failed worklet initialization releases its graph before retry", async (t) 
   const originalNode = globalThis.AudioWorkletNode;
   const originalFetch = globalThis.fetch;
 
-  class FakeAudioWorkletNode {
+  class FakeAudioWorkletNode extends EventTarget {
     static instances = [];
 
     constructor() {
+      super();
       this.disconnectCount = 0;
       this.port = {
         onmessage: null,
         postMessage() {},
       };
-      this.onprocessorerror = null;
       FakeAudioWorkletNode.instances.push(this);
     }
 
@@ -405,7 +407,7 @@ test("failed worklet initialization releases its graph before retry", async (t) 
   assert.equal(firstNode.disconnectCount >= 1, true);
   assert.equal(gains[0].disconnectCount >= 1, true);
   assert.equal(firstNode.port.onmessage, null);
-  assert.equal(firstNode.onprocessorerror, null);
+  assert.equal(getEventListeners(firstNode, "processorerror").length, 0);
   assert.equal(engine.snapshot().ready, false);
 
   const retry = engine.start();

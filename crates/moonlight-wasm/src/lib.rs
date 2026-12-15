@@ -5,8 +5,9 @@
 use std::cell::RefCell;
 
 use moonlight_dsp::{
-    BasicPianoEngine, CaptureLayout, CapturePose, FullKeyboardEngine, KeyboardEngine, OctaveEngine,
-    PianoEngine, PianoEvent, PianoEventKind, MAX_BLOCK_FRAMES, MAX_EVENTS_PER_BLOCK,
+    BasicPianoEngine, CaptureLayout, CapturePose, FullKeyboardEngine, KeyboardEngine,
+    KeyboardSwitchBlockers, OctaveEngine, PianoEngine, PianoEvent, PianoEventKind, ProcessError,
+    MAX_BLOCK_FRAMES, MAX_EVENTS_PER_BLOCK,
 };
 use moonlight_model::{parse_model_pack, parse_physical_keyboard, parse_rigid_octave};
 
@@ -24,6 +25,7 @@ pub struct WasmEvent {
 struct WasmEngine {
     engine: Core,
     active_voices: u32,
+    blockers: KeyboardSwitchBlockers,
     // ABI 8 appends the current grand hammer shift position.
     // All fields describe the last rendered block. Basic mode leaves them zeroed.
     hammer_diagnostics: [f64; 19],
@@ -47,7 +49,7 @@ thread_local! {
 
 #[no_mangle]
 pub extern "C" fn moonlight_engine_abi_version() -> u32 {
-    8
+    moonlight_model::WASM_ENGINE_ABI
 }
 
 #[no_mangle]
@@ -76,6 +78,7 @@ fn install(engine: Core) -> i32 {
             key_snapshot: [0.0; 3],
             board_snapshot: vec![0.0; snapshot_len],
             active_voices: 0,
+            blockers: KeyboardSwitchBlockers::default(),
             hammer_diagnostics: [0.0; 19],
             events: [WasmEvent::default(); MAX_EVENTS_PER_BLOCK],
             output: [0.0; MAX_BLOCK_FRAMES * 2],
@@ -192,8 +195,12 @@ fn load_keyboard(
         include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano")
     };
     let seed = (u64::from(seed_hi) << 32) | u64::from(seed_lo);
-    let Ok(pack) = parse_physical_keyboard(text, rate) else {
-        return 1;
+    let pack = match parse_physical_keyboard(text, rate) {
+        Ok(pack) => pack,
+        Err(moonlight_model::ModelError::PackageChecksumMismatch) => return 3,
+        Err(moonlight_model::ModelError::IncompatibleKeyboardAbi) => return 4,
+        Err(moonlight_model::ModelError::InvalidPackageManifest) => return 5,
+        Err(_) => return 1,
     };
     let Ok(engine) = FullKeyboardEngine::new_with_capture(&pack, rate, seed, pose) else {
         return 2;
@@ -294,6 +301,21 @@ pub extern "C" fn moonlight_active_voices_ptr() -> *const u32 {
         let slot = slot.borrow();
         slot.as_ref()
             .map_or(std::ptr::null(), |state| &state.active_voices)
+    })
+}
+
+/// Optional ABI 8 diagnostic. Read the u32 after rendering and reacquire after
+/// successful initialization. Null for engines without whole-keyboard state.
+#[no_mangle]
+pub extern "C" fn moonlight_keyboard_switch_blockers_ptr() -> *const u32 {
+    ENGINE.with(|slot| {
+        let slot = slot.borrow();
+        match slot.as_ref() {
+            Some(state) if matches!(state.engine, Core::Full(_)) => {
+                std::ptr::from_ref(&state.blockers).cast()
+            }
+            _ => std::ptr::null(),
+        }
     })
 }
 
@@ -455,14 +477,23 @@ pub extern "C" fn moonlight_process_block(
                     &mut remaining[..frame_count as usize],
                 )
                 .is_ok(),
-            Core::Full(engine) => engine
-                .process_stereo_block(
+            Core::Full(engine) => {
+                let batch = &events[..event_count as usize];
+                let result = engine.process_stereo_block(
                     block_start,
-                    &events[..event_count as usize],
+                    batch,
                     output,
                     &mut remaining[..frame_count as usize],
-                )
-                .is_ok(),
+                );
+                match &result {
+                    Ok(report) => state.blockers.observe(engine, report, batch),
+                    Err(ProcessError::NonFiniteOutput) => {
+                        state.blockers = KeyboardSwitchBlockers::default();
+                    }
+                    Err(_) => {}
+                }
+                result.is_ok()
+            }
             Core::Basic(engine) => engine
                 .process_stereo_block(
                     block_start,
@@ -529,6 +560,104 @@ pub extern "C" fn moonlight_process_block(
 mod tests {
     use super::*;
     use moonlight_model::parse_model_pack;
+
+    #[test]
+    fn keyboard_switch_diagnostic_tracks_applied_events_and_preserves_the_last_valid_block() {
+        assert_eq!(moonlight_basic_init(48_000), 0);
+        assert!(moonlight_keyboard_switch_blockers_ptr().is_null());
+        assert_eq!(moonlight_keyboard_init(48_000, 17, 0), 0);
+        let pointer = moonlight_keyboard_switch_blockers_ptr();
+        assert!(!pointer.is_null());
+        let event = |kind, note, value| WasmEvent {
+            frame_offset: 0,
+            kind,
+            note,
+            value,
+        };
+        let reset = event(3, 0, 0.);
+        let mut start = 0;
+        let mut check = |batch: &[WasmEvent], accepted: bool, expected| {
+            ENGINE.with(|slot| {
+                slot.borrow_mut().as_mut().unwrap().events[..batch.len()].copy_from_slice(batch);
+            });
+            let status = moonlight_process_block(start, 0, 8, batch.len() as u32);
+            assert_eq!(status == 0, accepted);
+            assert_eq!(moonlight_keyboard_switch_blockers_ptr(), pointer);
+            ENGINE.with(|slot| {
+                assert_eq!(slot.borrow().as_ref().unwrap().blockers.mask(), expected);
+            });
+            start += 8;
+        };
+        check(&[], true, 0);
+        check(&[event(7, 60, 0.), event(7, 64, 0.)], true, 1);
+        check(&[event(2, 60, 0.), event(4, 0, 0.01)], true, 3);
+        check(&[event(8, 0, 1.), event(9, 0, 0.5)], true, 15);
+        check(&[reset, event(1, 0, 0.5)], false, 15);
+        check(&[event(6, 0, 0.5)], true, 31);
+        check(&[reset, event(5, 0, 1.)], true, 16);
+        check(&[], true, 16);
+        check(&[event(5, 0, 1.), reset], true, 0);
+        check(&[event(1, 60, 0.9)], true, 1);
+        check(&[event(2, 60, 0.5)], true, 0);
+    }
+
+    #[test]
+    fn failed_package_replacement_preserves_sounding_keyboard_sample_for_sample() {
+        use moonlight_model::{encode_keyboard_package, KeyboardOrigin, KEYBOARD_PACK_MAX_BYTES};
+
+        let input = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let origin = KeyboardOrigin {
+            voicing_id: "test".into(),
+            capture_id: "dry".into(),
+            generator: "test-v1".into(),
+            source_license: "test-fixture".into(),
+            provenance_sha256: "0".repeat(64),
+        };
+        let package =
+            encode_keyboard_package(&input.replace("\r\n", "\n"), 48_000, &origin).unwrap();
+        let load = |bytes: &[u8]| {
+            KEYBOARD_PACK.with(|slot| *slot.borrow_mut() = bytes.to_vec());
+            moonlight_keyboard_init_pack(48_000, 17, 0)
+        };
+        let render = |bytes: &[u8], interrupt: bool| {
+            assert_eq!(load(bytes), 0);
+            ENGINE.with(|slot| {
+                slot.borrow_mut().as_mut().unwrap().events[0] = WasmEvent {
+                    frame_offset: 0,
+                    kind: 1,
+                    note: 60,
+                    value: 0.8,
+                };
+            });
+            assert_eq!(moonlight_process_block(0, 0, 128, 1), 0);
+            if interrupt {
+                let changed = package.replacen("capture_id=dry", "capture_id=wet", 1);
+                assert_eq!(load(changed.as_bytes()), 3);
+                assert_eq!(load(b"MOONLIGHT_PHYSICAL_KEYBOARD_V2\n"), 5);
+                assert_eq!(load(&[0xff]), 1);
+                assert!(
+                    moonlight_keyboard_pack_buffer(KEYBOARD_PACK_MAX_BYTES as u32 + 1).is_null()
+                );
+                assert_eq!(moonlight_keyboard_init_pack(48_000, 17, 0), 1);
+                assert_eq!(moonlight_keyboard_init_capture(48_000, 17, 0, 0, 3, 0), 1);
+            }
+            assert_eq!(moonlight_process_block(128, 0, 128, 0), 0);
+            ENGINE.with(|slot| {
+                let state = slot.borrow();
+                let out = &state.as_ref().unwrap().output;
+                let mut samples = Vec::new();
+                for start in [0, MAX_BLOCK_FRAMES] {
+                    let channel = &out[start..start + 128];
+                    assert!(channel.iter().any(|&s| s != 0.0));
+                    samples.extend(channel.iter().map(|x| x.to_bits()));
+                }
+                samples
+            })
+        };
+        let control = render(input.as_bytes(), false);
+        assert_eq!(render(package.as_bytes(), false), control);
+        assert_eq!(render(package.as_bytes(), true), control);
+    }
 
     #[test]
     fn wasm_block_path_matches_direct_core_exactly() {

@@ -12,7 +12,7 @@ import {
 } from "@/lib/audio/engine-registry";
 import { scheduleMetronome } from "@/lib/audio/scheduler";
 import { createC4VelocitySweep, type C4SweepKind } from "@/lib/audio/c4-velocity-sweep";
-import { PhysicalC4WorkletEngine } from "@/lib/audio/physical-c4-worklet-engine";
+import { PhysicalC4WorkletEngine, preflightKeyboardPack } from "@/lib/audio/physical-c4-worklet-engine";
 import comparison from "@/lib/audio/unison-comparison.json";
 import { NOW, atSampleFrame, type KeyboardCapture, type SoundEngine, type SoundEngineSnapshot } from "@/lib/audio/sound-engine";
 import { PracticeTransport, type TransportSnapshot } from "@/lib/engine/transport";
@@ -35,6 +35,19 @@ const EMPTY_SNAPSHOT: TransportSnapshot = { state: "idle", beat: -1, audioTime: 
 
 const comparisonGains: Readonly<Record<string, Readonly<Record<string, number>>>> = comparison.gains;
 
+function keyboardSwitchStatus(mask?: number) {
+  if (mask === undefined || !Number.isInteger(mask) || mask < 0 || mask > 31) return "换琴条件未知。";
+  if (mask === 0) return "上次检测时没有按住琴键、踩住踏板或持续调整参数。";
+  const reasons = [
+    (mask & 1) && "琴键按下（含静默按键）",
+    (mask & 2) && "延音踏板",
+    (mask & 4) && "选择延音踏板",
+    (mask & 8) && "弱音踏板",
+    (mask & 16) && "同音弦宽度或音板耦合自动化（重置后解除）",
+  ].filter(Boolean).join("、");
+  return `上次检测到${reasons}，需要延后换琴。`;
+}
+
 export function EngineLab() {
   const transportRef = useRef<PracticeTransport | null>(null);
   const comparisonRef = useRef<PhysicalC4WorkletEngine | null>(null);
@@ -48,7 +61,8 @@ export function EngineLab() {
   const [selectedEngineId, setSelectedEngineId] = useState<BrowserSoundEngineId>("basic-piano");
   const [keyboardPack, setKeyboardPack] = useState<File>();
   const [keyboardCapture, setKeyboardCapture] = useState<KeyboardCapture>();
-  const packWorkerRef = useRef<Worker | null>(null);
+  const packCheckRef = useRef<AbortController | null>(null);
+  const cancelRestartRef = useRef<(() => void) | null>(null);
   const [checkingPack, setCheckingPack] = useState(false);
   const isPhysicalKeyboard = selectedEngineId === "physical-keyboard";
   const supportsUnaCorda = selectedEngineId !== "basic-piano" && selectedEngineId !== "physical-c4" && selectedEngineId !== "physical-octave";
@@ -124,7 +138,7 @@ export function EngineLab() {
       const next = transport.snapshot();
       setSnapshot(next);
       setEngineSnapshot(engine.snapshot());
-      if (next.state === "completed") return;
+      if (next.state === "completed" || next.state === "stopped") return;
       rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
@@ -145,20 +159,55 @@ export function EngineLab() {
   }, [disposeEngine]);
 
   const start = useCallback(async () => {
+    cancelRestartRef.current?.();
     const attempt = labAttemptRef.current + 1;
     labAttemptRef.current = attempt;
     setStartupError(null);
+    const replacing = selectedEngineId === "physical-keyboard" && engineRef.current?.snapshot().ready;
+    const transport = new PracticeTransport({ bpm: 60, totalBeats: 8, countInBeats: 1, clock: "audio" });
     try {
-      await stopLab();
+      if (!replacing) await stopLab();
       if (labAttemptRef.current !== attempt) return;
-      const transport = new PracticeTransport({ bpm: 60, totalBeats: 8, countInBeats: 1 });
-      transportRef.current = transport;
+      if (!replacing) transportRef.current = transport;
       const context = await transport.start();
       if (labAttemptRef.current !== attempt) {
         await transport.stop();
         return;
       }
-      const engine = await activateEngine(selectedEngineId, context);
+      let engine: SoundEngine;
+      if (replacing) {
+        // A new device can change the route since selection. Keep the live
+        // graph subscribed until the actual replacement reports ready.
+        const candidate = createBrowserSoundEngine("physical-keyboard", {
+          context, ownsContext: false, keyboardPack, keyboardCapture,
+        });
+        cancelRestartRef.current = () => {
+          cancelRestartRef.current = null;
+          void Promise.allSettled([candidate.dispose(), transport.stop()]);
+        };
+        await candidate.start();
+        if (labAttemptRef.current !== attempt) return;
+        const status = candidate.snapshot();
+        if (!status.ready || status.state !== "running" || transport.context !== context || context.state !== "running") {
+          throw new Error(status.lastError ?? "新音频引擎未能启动，请检查音频设备后重试。");
+        }
+        // Detach the old graph and publish the replacement in the same turn.
+        // Closing the previous device can take longer than starting the new one.
+        cancelRestartRef.current = null;
+        void stopLab().catch(error => {
+          if (labAttemptRef.current === attempt && engineRef.current === candidate) {
+            setStartupError(`旧音频设备未能完全关闭，${errorMessage(error)}`);
+          }
+        });
+        engine = candidate;
+        transportRef.current = transport;
+        engineRef.current = engine;
+        unsubscribeEngineRef.current = engine.subscribe(setEngineSnapshot);
+        setEngineSnapshot(engine.snapshot());
+        setUnisonWidth(1);
+      } else {
+        engine = await activateEngine(selectedEngineId, context);
+      }
       if (labAttemptRef.current !== attempt) {
         await engine.dispose();
         return;
@@ -173,17 +222,21 @@ export function EngineLab() {
     } catch (error) {
       if (labAttemptRef.current !== attempt) return;
       const message = errorMessage(error);
-      await stopLab();
+      if (replacing && transportRef.current !== transport) {
+        if (cancelRestartRef.current) cancelRestartRef.current();
+        else await transport.stop();
+      } else await stopLab();
       if (labAttemptRef.current !== attempt) return;
       if (message !== "Sound engine was disposed during startup.") {
         setStartupError(message);
       }
     }
-  }, [activateEngine, runAnimation, selectedEngineId, stopLab]);
+  }, [activateEngine, keyboardCapture, keyboardPack, runAnimation, selectedEngineId, stopLab]);
 
   const selectEngine = useCallback(async (id: BrowserSoundEngineId) => {
-    packWorkerRef.current?.terminate();
-    packWorkerRef.current = null;
+    cancelRestartRef.current?.();
+    packCheckRef.current?.abort();
+    packCheckRef.current = null;
     setCheckingPack(false);
     const attempt = labAttemptRef.current + 1;
     labAttemptRef.current = attempt;
@@ -260,10 +313,18 @@ export function EngineLab() {
     changeUnisonWidth(unisonWidth);
     const trial = new PhysicalC4WorkletEngine({ context, mode: "unison", outputGain: gain });
     comparisonRef.current = trial;
+    const comparisonClock = () => {
+      if (comparisonRef.current !== trial) return;
+      const status = trial.snapshot();
+      if (status.ready && engineRef.current?.snapshot().ready) return status.clock;
+      cancelComparison();
+      if (status.lastError) setStartupError(status.lastError);
+    };
     try {
       await trial.start();
-      if (comparisonRef.current !== trial) return;
-      const start = trial.clock().currentSampleFrame + 1024;
+      const clock = comparisonClock();
+      if (!clock) return;
+      const start = clock.currentSampleFrame + 1024;
       const at = (seconds: number) => atSampleFrame(start + Math.round(seconds * context.sampleRate));
       trial.dispatch([
         { type: "parameter", parameterId: "unison-width", value: unisonWidth, time: at(0) },
@@ -271,8 +332,9 @@ export function EngineLab() {
         { type: "note-off", note: comparison.note, releaseVelocity: 0.5, sourceId: "matched-a4", time: at(comparison.releaseSeconds) },
       ]);
       const finish = () => {
-        if (comparisonRef.current !== trial) return;
-        const remaining = start + comparison.durationSeconds * context.sampleRate - trial.clock().currentSampleFrame;
+        const current = comparisonClock();
+        if (!current) return;
+        const remaining = start + comparison.durationSeconds * context.sampleRate - current.currentSampleFrame;
         if (remaining <= 0) { cancelComparison(); return; }
         releaseTimersRef.current.push(window.setTimeout(finish, Math.max(100, remaining / context.sampleRate * 1000)));
       };
@@ -310,7 +372,7 @@ export function EngineLab() {
       time: NOW,
     })));
     releaseTimersRef.current.push(window.setTimeout(() => {
-      if (engineRef.current !== engine) return;
+      if (engineRef.current !== engine || !engine.snapshot().ready) return;
       engine.dispatch(notes.map((note, index) => ({
         type: "note-off" as const,
         sourceId: sources[index],
@@ -377,8 +439,9 @@ export function EngineLab() {
   const playScale = useCallback(() => {
     const engine = engineRef.current;
     if (!engine || selectedEngineId === "physical-c4") return;
-    const clock = engine.clock();
-    const start = clock.currentSampleFrame + 3 * (engine.snapshot().parameters.blockSize || 128);
+    const { ready, clock, parameters } = engine.snapshot();
+    if (!ready) return;
+    const start = clock.currentSampleFrame + 3 * (parameters.blockSize || 128);
     const step = Math.round(clock.sampleRate * 0.24);
     const notes = isOctave ? Array.from({ length: 13 }, (_, i) => 60 + i) : [21, 33, 45, 57, 60, 69, 81, 93, 108];
     engine.dispatch(notes.flatMap((note, index) => {
@@ -393,7 +456,7 @@ export function EngineLab() {
 
   const setPedal = useCallback((type: "sustain" | "sostenuto" | "una-corda", position: number) => {
     const engine = engineRef.current;
-    if (!engine) return;
+    if (!engine?.snapshot().ready) return;
     engine.dispatch({ type, position, time: NOW });
   }, []);
 
@@ -401,16 +464,11 @@ export function EngineLab() {
     const transport = transportRef.current;
     const engine = engineRef.current;
     if (!transport || !engine?.snapshot().ready) return;
-    const state = transport.snapshot().state;
-    // The timing probe finishes after eight beats, but listening and velocity
-    // sweeps can continue. Keep control of the shared audio clock afterward.
-    if (state === "completed") {
-      if (engine.clock().state === "suspended") await engine.resume();
-      else await engine.suspend();
-    } else if (state === "paused") await transport.resume();
-    else await transport.pause();
+    if (engine.clock().state === "suspended") await engine.resume();
+    else await engine.suspend();
+    if (transportRef.current !== transport || engineRef.current !== engine) return;
     setSnapshot(transport.snapshot());
-    if (engineRef.current === engine) setEngineSnapshot(engine.snapshot());
+    setEngineSnapshot(engine.snapshot());
   }, []);
 
   useEffect(() => {
@@ -426,49 +484,54 @@ export function EngineLab() {
   }, [record]);
 
   const stopCurrentLab = useCallback(async () => {
+    cancelRestartRef.current?.();
     labAttemptRef.current += 1;
+    packCheckRef.current?.abort();
+    packCheckRef.current = null;
+    setCheckingPack(false);
     await stopLab();
   }, [stopLab]);
 
-  function selectKeyboardPack(file?: File) {
-    packWorkerRef.current?.terminate();
-    packWorkerRef.current = null;
+  async function selectKeyboardPack(file: File | undefined, capture: KeyboardCapture | undefined) {
+    if (cancelRestartRef.current) {
+      labAttemptRef.current += 1;
+      cancelRestartRef.current();
+    }
+    packCheckRef.current?.abort();
+    packCheckRef.current = null;
     setCheckingPack(false);
     setStartupError(null);
     if (!file) {
       setKeyboardPack(undefined);
+      setKeyboardCapture(capture);
       return;
     }
+    const check = new AbortController();
+    packCheckRef.current = check;
+    setCheckingPack(true);
     try {
       const liveContext = transportRef.current?.context;
       const context = liveContext && liveContext.state !== "closed" ? liveContext : new AudioContext();
       const sampleRate = context.sampleRate;
       if (context !== liveContext) void context.close();
-      const worker = new Worker("/audio/validate-keyboard-pack.js");
-      packWorkerRef.current = worker;
-      setCheckingPack(true);
-      const finish = (error?: string) => {
-        if (packWorkerRef.current !== worker) return;
-        worker.terminate();
-        packWorkerRef.current = null;
-        setCheckingPack(false);
-        if (error) setStartupError(error);
-        else setKeyboardPack(file);
-      };
-      worker.onmessage = ({ data }) => finish(data.ok ? undefined : data.message);
-      worker.onerror = () => finish("无法运行模型校验器，请刷新后重试。");
-      worker.postMessage({ file, sampleRate });
+      await preflightKeyboardPack(file, sampleRate, capture, check.signal);
+      if (packCheckRef.current !== check) return;
+      setKeyboardPack(file);
+      setKeyboardCapture(capture);
     } catch (error) {
-      packWorkerRef.current?.terminate();
-      packWorkerRef.current = null;
-      setCheckingPack(false);
-      setStartupError(errorMessage(error));
+      if (packCheckRef.current === check) setStartupError(errorMessage(error));
+    } finally {
+      if (packCheckRef.current === check) {
+        packCheckRef.current = null;
+        setCheckingPack(false);
+      }
     }
   }
 
   useEffect(() => () => {
-    packWorkerRef.current?.terminate();
-    packWorkerRef.current = null;
+    cancelRestartRef.current?.();
+    packCheckRef.current?.abort();
+    packCheckRef.current = null;
     labAttemptRef.current += 1;
     void stopLab();
   }, [stopLab]);
@@ -508,7 +571,8 @@ export function EngineLab() {
           <p>{BROWSER_SOUND_ENGINES.find((engine) => engine.id === selectedEngineId)?.description}</p>
           {isPhysicalKeyboard && <>
             <label>下次启动的拾音机位
-              <select value={keyboardCapture ?? ""} onChange={event => setKeyboardCapture((event.target.value || undefined) as KeyboardCapture | undefined)}>
+              <select value={keyboardCapture ?? ""} disabled={checkingPack} onChange={event =>
+                void selectKeyboardPack(keyboardPack, (event.target.value || undefined) as KeyboardCapture | undefined)}>
                 <option value="">开发模型原始混音</option>
                 {([["performer", "演奏者"], ["inside", "琴内"], ["audience", "听众席"]] as const).map(([id, label]) => (
                   <optgroup key={id} label={label}>
@@ -533,11 +597,12 @@ export function EngineLab() {
               <input type="file" accept=".mlpiano" onChange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = "";
-                if (file) selectKeyboardPack(file);
+                if (file) void selectKeyboardPack(file, keyboardCapture);
               }} />
             </label>
             <p role="status">{checkingPack ? "正在校验模型文件…" : `下次启动模型：${keyboardPack?.name ?? "内置模型"}`}</p>
-            {(keyboardPack || checkingPack) && <button type="button" onClick={() => selectKeyboardPack()}>恢复内置模型</button>}
+            <p>{keyboardSwitchStatus(engineSnapshot?.keyboardSwitchBlockers)}更换模型仍需重新启动。</p>
+            {(keyboardPack || checkingPack) && <button type="button" onClick={() => void selectKeyboardPack(undefined, keyboardCapture)}>恢复内置模型</button>}
           </>}
           <dl>
             <div><dt>状态</dt><dd>{engineSnapshot?.state ?? "未启动"}</dd></div>

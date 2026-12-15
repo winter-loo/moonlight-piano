@@ -13,6 +13,8 @@ pub const OCTAVE_LAST: u8 = 72;
 pub const KEYBOARD_MAGIC: &str = "MOONLIGHT_PHYSICAL_KEYBOARD_V1";
 pub const KEYBOARD_FIRST: u8 = 21;
 pub const KEYBOARD_PORTS: usize = 88;
+pub(super) const MAX_COURSES: usize = 3;
+pub(super) const MAX_BOARD_MODES: usize = 512;
 
 #[derive(Clone, Copy, Debug)]
 pub struct StringCourse {
@@ -26,6 +28,16 @@ pub struct StringCourse {
 }
 
 impl StringCourse {
+    pub fn t60_seconds(&self, partial_t60: f64, secondary: bool) -> f64 {
+        partial_t60
+            * self.decay_ratio
+            * if secondary {
+                self.secondary_decay_ratio
+            } else {
+                1.0
+            }
+    }
+
     pub fn frequency_hz(&self, partial_hz: f64, secondary: bool) -> f64 {
         let cents = self.detune_cents
             + if secondary {
@@ -84,6 +96,7 @@ pub struct KeyboardBoard<const P: usize> {
 #[derive(Clone, Debug)]
 pub struct PhysicalKeyboard<const P: usize> {
     keys: Vec<OctaveKey>,
+    pub manifest: Option<super::KeyboardManifest>,
     pub contact_static_compliance: bool,
     pub bridge_resistance: Option<f64>,
     pub unison_ports: Option<[f64; P]>,
@@ -138,15 +151,24 @@ pub fn parse_physical_keyboard(
     if text.len() > super::KEYBOARD_PACK_MAX_BYTES {
         return Err(ModelError::KeyboardPackTooLarge);
     }
+    if text.starts_with(super::KEYBOARD_PACKAGE_MAGIC) {
+        return super::package::decode(text, rate);
+    }
     parse_keyboard(text, rate, KEYBOARD_FIRST, KEYBOARD_MAGIC)
 }
 
-fn parse_keyboard<const P: usize>(
+pub(super) fn parse_keyboard<const P: usize>(
     text: &str,
     rate: u32,
     first: u8,
     magic: &str,
 ) -> Result<PhysicalKeyboard<P>, ModelError> {
+    if magic == KEYBOARD_MAGIC && !(8_000..=384_000).contains(&rate) {
+        return Err(ModelError::InvalidMode {
+            index: 0,
+            reason: "unsupported keyboard sample rate",
+        });
+    }
     let mut lines = text
         .lines()
         .map(str::trim)
@@ -209,7 +231,14 @@ fn parse_keyboard<const P: usize>(
                     "contact_only_discretization",
                 )?;
             }
-            "instrument_id" => set_once(&mut id, value.trim().to_owned(), "instrument_id")?,
+            "instrument_id" => {
+                let name = value.trim();
+                // Bound the shared name before it is copied into every key.
+                if magic == KEYBOARD_MAGIC && !super::package::identifier(name) {
+                    return Err(ModelError::InvalidInstrumentId);
+                }
+                set_once(&mut id, name.to_owned(), "instrument_id")?;
+            }
             "output_gain" => set_once(&mut gain, parse_f64(value.trim())?, "output_gain")?,
             "partial_counts" if magic == KEYBOARD_MAGIC => {
                 let mut counts = [0_usize; P];
@@ -229,7 +258,7 @@ fn parse_keyboard<const P: usize>(
             }
             "board_mode" => {
                 // The model supplies the order. This cap bounds untrusted input at load time.
-                if board_modes.len() >= 512 {
+                if board_modes.len() >= MAX_BOARD_MODES {
                     return Err(ModelError::InvalidModeCount);
                 }
                 let mut values = value.split(',').map(str::trim);
@@ -292,7 +321,7 @@ fn parse_keyboard<const P: usize>(
                 let group = courses
                     .get_mut(usize::from(index))
                     .ok_or(ModelError::InvalidNote)?;
-                if group.len() >= 3 {
+                if group.len() >= MAX_COURSES {
                     return Err(ModelError::InvalidModeCount);
                 }
                 group.push(StringCourse {
@@ -440,6 +469,19 @@ fn parse_keyboard<const P: usize>(
             if outside(solver_guard) {
                 break;
             }
+            if full
+                && courses[usize::from(note - first)].iter().any(|course| {
+                    [false, true].into_iter().any(|secondary| {
+                        !moonlight_physics::unison::POLARIZATION_T60_SECONDS
+                            .contains(&course.t60_seconds(t60 * decay, secondary))
+                    })
+                })
+            {
+                return Err(ModelError::InvalidMode {
+                    index: i,
+                    reason: "invalid effective string decay",
+                });
+            }
             if !outside(pickup_guard) {
                 radiating_count += 1;
             }
@@ -499,6 +541,7 @@ fn parse_keyboard<const P: usize>(
     Ok(PhysicalKeyboard {
         board,
         keys,
+        manifest: None,
         contact_static_compliance: contact_static_compliance.unwrap_or(false),
         bridge_resistance,
         unison_ports,
