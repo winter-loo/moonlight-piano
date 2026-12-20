@@ -20,10 +20,11 @@ if actual != expected:
 # The concrete mono and stereo render entry points are checked in the independent object audit.
 # StringGroup owns a fixed boxed slice prepared in compile_group. Its storage
 # module contains type declarations only. Render methods borrow the elements.
+# Direct pickup polarity is folded into each existing radiation scalar in compile_group.
 # capture.rs allocates fixed column histories at startup. Control points use fixed-size stack geometry.
 audited_setup = {
     'capture.rs': 'd3a4cd6f0fe2cab34906660f456794148fef0db170d4b0d646d4ec46fe127680',
-    'lib.rs': 'c759764d6b96cb462586926818c28773d599bd8730daa34fd53458da27c2ed0a',
+    'lib.rs': 'bb50cd37785bd0f2753f87640bfd7585382527394b6e1b9fd49bdc7ca5b00c76',
     'unison/storage.rs': '1a8318fcd25878e86ee43bfe87d48a0da8d2ecaacdf5fd5d8aa085c251698386',
 }
 for filename, expected_hash in audited_setup.items():
