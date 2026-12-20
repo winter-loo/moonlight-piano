@@ -13,6 +13,44 @@ use moonlight_model::parse_model_pack;
 
 const MODEL: &str = include_str!("../../../fixtures/physical-c4/minimal-c4.mlpiano");
 const WARMUP: usize = 256;
+const RESTRIKE_INTERVAL: usize = 32;
+
+#[derive(Default)]
+struct Phase {
+    count: usize,
+    misses: usize,
+    peak: f64,
+    peak_block: usize,
+}
+
+fn phases(ratios: &[f64]) -> [Phase; 3] {
+    let mut groups: [Phase; 3] = Default::default();
+    for (index, &ratio) in ratios.iter().enumerate() {
+        let offset = (WARMUP + index) % RESTRIKE_INTERVAL;
+        let group = &mut groups[offset.min(2)];
+        if group.count == 0 || ratio > group.peak {
+            group.peak = ratio;
+            group.peak_block = index;
+        }
+        group.count += 1;
+        group.misses += usize::from(ratio >= 1.0);
+    }
+    groups
+}
+
+fn phase_report(ratios: &[f64]) -> String {
+    ["strike", "second", "later"]
+        .into_iter()
+        .zip(phases(ratios))
+        .map(|(name, group)| {
+            format!(
+                r#""{name}":{{"observations":{},"deadlineMisses":{},"max":{},"peakBlock":{}}}"#,
+                group.count, group.misses, group.peak, group.peak_block
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}
 
 fn quote(value: &str) -> String {
     let mut output = String::from("\"");
@@ -128,7 +166,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         21 => &[release, pedal(0.0)],
                         _ => &[],
                     }
-                } else if block % 32 == 0 {
+                } else if block % RESTRIKE_INTERVAL == 0 {
                     &[reset, note]
                 } else {
                     &[]
@@ -165,12 +203,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(trace) = &mut trace {
                 trace.write_case(sample_rate, block_size, &ratios)?;
             }
+            let by_phase = if damper_scene {
+                String::new()
+            } else {
+                format!(r#""byPhase":{{{}}},"#, phase_report(&ratios))
+            };
             ratios.sort_by(f64::total_cmp);
             let state = engine.state_counts();
             cases.push(format!(
                 concat!(
                     "{{\"sampleRateHz\":{},\"blockFrames\":{},\"observations\":{},",
-                    "\"p50\":{:.9},\"p99\":{:.9},\"p9999\":{:.9},\"max\":{:.9},",
+                    "\"p50\":{},\"p99\":{},\"p9999\":{},\"max\":{},",
+                    "{}",
                     "\"deadlineMisses\":{},\"activeModesPeak\":{},\"configuredModes\":{},",
                     "\"activeStrings\":{},\"stateBytes\":{},\"outputBytes\":{},",
                     "\"measurementBufferBytes\":{},\"checksum\":{}}}"
@@ -182,6 +226,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 percentile(&ratios, 0.99),
                 percentile(&ratios, 0.9999),
                 ratios[ratios.len() - 1],
+                by_phase,
                 ratios.iter().filter(|ratio| **ratio >= 1.0).count(),
                 max_modes,
                 state.configured_modes,
@@ -251,6 +296,21 @@ fn fingerprint(bytes: &[u8]) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn phases_preserve_partial_cycles_and_the_first_peak() {
+        let mut ratios = [0.0; 33];
+        ratios[0] = 1.0;
+        ratios[1] = 0.9999999999;
+        ratios[2] = 1.2;
+        ratios[31] = 1.2;
+        ratios[32] = 1.4;
+        let [strike, second, later] = phases(&ratios);
+        assert_eq!((strike.count, strike.misses, strike.peak_block), (2, 2, 32));
+        assert_eq!((second.count, second.misses, second.peak_block), (1, 0, 1));
+        assert_eq!((later.count, later.misses, later.peak_block), (30, 2, 2));
+        assert_eq!(later.peak, 1.2);
+    }
 
     #[test]
     fn nearest_rank_percentiles_use_real_observations() {

@@ -59,6 +59,19 @@ p99.99 is essentially the maximum: `tailResolutionSufficient=false` explicitly
 marks the tail as under-resolved; it is not a confidence guarantee. The benchmark keeps the same C4
 state active via bounded repeated excitation; it is not a full-piano load claim.
 
+The C4 report groups each case by position in the 32-block restrike cycle.
+`byPhase.strike` includes the reset and note-on, `second` covers the next block,
+and `later` covers the other 30. Positions describe the input sequence. They
+cannot establish when hammer contact ends or why a thread was delayed.
+`peakBlock` is the first maximum, indexed from zero after warmup, matching
+the optional Windows trace. The host scans the existing timings before sorting,
+outside the measured loop. Ratios retain round-trip precision.
+
+The checker reconciles phase counts, misses, peak locations and maxima with
+each case. Archived reports without phase fields remain readable. All original
+thresholds apply to the full case, including every delayed block. A failure
+lists each affected rate and block size with the observed violations.
+
 Every report records CPU, architecture, OS, compiler/host target, source revision,
 scalar-f64 path, executable/model size, model fingerprint, fixed engine memory,
 output memory, and separately allocated timing observation memory. Timings are

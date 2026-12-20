@@ -52,6 +52,30 @@ class ReportContract(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(json.loads(result.stdout)['validated'])
 
+    def test_phase_counts_peaks_and_deadlines_reconcile(self):
+        current = fixture('smoke')
+        for case in current['cases']:
+            case['byPhase'] = {
+                name: dict(observations=count, deadlineMisses=0, max=.4, peakBlock=i)
+                for i, (name, count) in enumerate([('strike', 3125), ('second', 3125), ('later', 93750)])
+            }
+        row = current['cases'][0]
+        row.update(max=1.1, deadlineMisses=1)
+        row['byPhase']['second'].update(max=1.1, deadlineMisses=1)
+        self.assertEqual(self.run_check(current).returncode, 0)
+        failed = self.run_check(current, enforce_budget=True)
+        self.assertIn('44100/64', failed.stderr)
+        self.assertIn('second=1', failed.stderr)
+        for edit in [dict(peakBlock=32), dict(peakBlock=100001), dict(peakBlock=True),
+                     dict(observations=3124), dict(max=1.2), dict(deadlineMisses=2),
+                     dict(max=float('nan')), dict(deadlineMisses=True)]:
+            invalid = copy.deepcopy(current)
+            invalid['cases'][0]['byPhase']['second'].update(edit)
+            with self.subTest(edit=edit):
+                self.assertNotEqual(self.run_check(invalid).returncode, 0)
+        del row['byPhase']
+        self.assertNotEqual(self.run_check(current).returncode, 0)
+
     def test_no_baseline_is_not_reported_as_zero_regressions(self):
         result = self.run_check(fixture('smoke'))
         summary = json.loads(result.stdout)
