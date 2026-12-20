@@ -24,10 +24,12 @@ if actual != expected:
 # Contact radiation poles and projections are compiled into a boxed slice at startup.
 # BoardKeyboard borrows that slice. A render or reset only updates the existing states.
 # The board pickup selection is a copied bool. Both readings use the same free step.
+# Per-key springs and slope projections are validated and built at startup.
+# All bridge operations reuse the compiled scalars and fixed spring array.
 # capture.rs allocates fixed column histories at startup. Control points use fixed-size stack geometry.
 audited_setup = {
     'capture.rs': 'd3a4cd6f0fe2cab34906660f456794148fef0db170d4b0d646d4ec46fe127680',
-    'lib.rs': 'c7e087c45577b084f97ab99f8f54a738fd0194784f6ac5c8ee3fee2b11efce7b',
+    'lib.rs': '4162c9bbd16dca9f8e851295f28395e765d31295b4033296638004899ec89bcc',
     'unison/storage.rs': '1a8318fcd25878e86ee43bfe87d48a0da8d2ecaacdf5fd5d8aa085c251698386',
 }
 for filename, expected_hash in audited_setup.items():

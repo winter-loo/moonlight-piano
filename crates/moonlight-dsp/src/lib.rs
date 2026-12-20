@@ -318,6 +318,37 @@ enum OctaveState {
     Unison(Box<[unison::UnisonKey]>),
 }
 
+fn compile_bridge_springs<const P: usize>(
+    scalar: Option<f64>,
+    profile: Option<[f64; P]>,
+) -> Result<Option<Box<[moonlight_physics::soundboard::BridgeSpring; P]>>, ProcessError> {
+    use moonlight_physics::soundboard::BridgeSpring;
+    let stiffness = match (scalar, profile) {
+        (None, None) => return Ok(None),
+        (Some(k), None) => [k; P],
+        (None, Some(values)) => values,
+        (Some(_), Some(_)) => {
+            return Err(ProcessError::InvalidModel(ModelError::DuplicateField(
+                "board_port_stiffness_n_per_m".into(),
+            )))
+        }
+    };
+    let mut springs = Vec::with_capacity(P);
+    for (index, k) in stiffness.into_iter().enumerate() {
+        springs.push(BridgeSpring::new(k).ok_or(ProcessError::InvalidModel(
+            ModelError::InvalidMode {
+                index,
+                reason: "invalid bridge spring",
+            },
+        ))?);
+    }
+    springs
+        .into_boxed_slice()
+        .try_into()
+        .map(Some)
+        .map_err(|_| ProcessError::InvalidModel(ModelError::InvalidModeCount))
+}
+
 fn compile_group<const N: usize>(
     key: &moonlight_model::OctaveKey,
     rate: u32,
@@ -325,8 +356,15 @@ fn compile_group<const N: usize>(
     damper_clearance_lift: Option<f64>,
     contact_static_compliance: bool,
     bridge_slope_pickup: bool,
+    slope_limit: f64,
 ) -> Result<unison::StringGroup<N>, ProcessError> {
     use moonlight_physics::unison::{Polarization, UnisonPartial};
+    if !(1.0..=moonlight_model::MAX_MODES as f64).contains(&slope_limit) {
+        return Err(ProcessError::InvalidModel(ModelError::InvalidMode {
+            index: 0,
+            reason: "invalid board slope limit",
+        }));
+    }
     let count = key
         .model
         .mode_count
@@ -400,6 +438,11 @@ fn compile_group<const N: usize>(
         } else {
             0.0
         };
+        // Use one reciprocal projection for bridge velocity, impulse and inverse
+        // mass. The direct pickup above remains independent of the mechanical load.
+        let order = (i + 1) as f64;
+        let slope = order / (1.0 + (order * order - 1.0) / (slope_limit * slope_limit)).sqrt();
+        let bridge_shape = bridge_shape * slope;
         partials.push(unison::Partial {
             model,
             radiation,
@@ -472,15 +515,16 @@ impl<const P: usize> KeyboardEngine<P> {
                 let clearance = octave.damper_clearance_lift;
                 let compliance = octave.contact_static_compliance;
                 let pickup = octave.bridge_slope_pickup;
+                let limit = octave.board.as_ref().map_or(1.0, |board| board.slope_limit);
                 let group = match key.courses.len() {
                     1 => unison::Courses::Single(compile_group(
-                        key, rate, bridge, clearance, compliance, pickup,
+                        key, rate, bridge, clearance, compliance, pickup, limit,
                     )?),
                     2 => unison::Courses::Double(compile_group(
-                        key, rate, bridge, clearance, compliance, pickup,
+                        key, rate, bridge, clearance, compliance, pickup, limit,
                     )?),
                     3 => unison::Courses::Triple(compile_group(
-                        key, rate, bridge, clearance, compliance, pickup,
+                        key, rate, bridge, clearance, compliance, pickup, limit,
                     )?),
                     _ => return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount)),
                 };
@@ -513,17 +557,10 @@ impl<const P: usize> KeyboardEngine<P> {
                     } else {
                         compile_hammer_radiation(&spec.hammer_radiation, rate)?
                     };
-                    let springs = spec
-                        .port_stiffness_n_per_m
-                        .map(|k| {
-                            moonlight_physics::soundboard::BridgeSpring::new(k)
-                                .map(|s| Box::new([s; P]))
-                                .ok_or(ProcessError::InvalidModel(ModelError::InvalidMode {
-                                    index: 0,
-                                    reason: "invalid bridge spring",
-                                }))
-                        })
-                        .transpose()?;
+                    let springs = compile_bridge_springs(
+                        spec.port_stiffness_n_per_m,
+                        spec.port_stiffness_profile_n_per_m,
+                    )?;
                     moonlight_physics::soundboard::Soundboard::new(
                         &spec.modes,
                         1.0 / f64::from(rate),
@@ -953,6 +990,99 @@ mod unison_contact_tests {
     }
 
     #[test]
+    fn end_slope_is_reciprocal_and_does_not_rescale_the_direct_pickup() {
+        use moonlight_physics::soundboard::BridgePort;
+        let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let pack = moonlight_model::parse_physical_keyboard(text, 48_000).unwrap();
+        let key = &pack.keys()[60 - 21];
+        let compile = |limit| {
+            compile_group::<6>(
+                key,
+                48_000,
+                pack.unison_ports.unwrap()[60 - 21],
+                pack.damper_clearance_lift,
+                pack.contact_static_compliance,
+                true,
+                limit,
+            )
+        };
+        assert!(compile(f64::NAN).is_err());
+        let original = compile(1.0).unwrap();
+        let mut group = compile(4.0).unwrap();
+        let impulse = 0.00003;
+        group.apply_impulse(impulse);
+        let mut velocity = 0.0;
+        let mut energy = 0.0;
+        for (i, (a, b)) in original
+            .partials
+            .iter()
+            .zip(group.partials.iter())
+            .enumerate()
+        {
+            let order = (i + 1) as f64;
+            assert_eq!(b.radiation, a.radiation);
+            let expected = a.bridge_shape * order / (1.0 + (order * order - 1.0) / 16.0).sqrt();
+            assert_eq!(b.bridge_shape, expected);
+            velocity += b.bridge_shape * b.model.bridge_velocity_mps();
+            energy += b.model.coordinate_energies_j().iter().sum::<f64>();
+        }
+        assert!(group.inverse_mass_per_kg() > original.inverse_mass_per_kg());
+        assert!((velocity - group.velocity_mps()).abs() < 1e-12);
+        assert!((energy - 0.5 * impulse * velocity).abs() < 1e-15);
+    }
+
+    #[test]
+    fn loading_a_uniform_spring_profile_preserves_existing_samples() {
+        let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let mut pack = moonlight_model::parse_physical_keyboard(text, 48_000).unwrap();
+        let render = |model: &PhysicalKeyboard<KEYBOARD_PORTS>| {
+            let mut engine = FullKeyboardEngine::new(model, 48_000, 17)?;
+            let mut x = [0.0; 512];
+            engine.process_block(
+                0,
+                &[PianoEvent {
+                    frame: 0,
+                    kind: PianoEventKind::NoteOn {
+                        note: 60,
+                        velocity: 0.8,
+                    },
+                }],
+                &mut x,
+            )?;
+            Ok::<_, ProcessError>((x, engine.board_diagnostics().unwrap()))
+        };
+        let original = render(&pack).unwrap();
+        let board = pack.board.as_mut().unwrap();
+        board.port_stiffness_profile_n_per_m =
+            Some([board.port_stiffness_n_per_m.unwrap(); KEYBOARD_PORTS]);
+        assert!(render(&pack).is_err());
+        pack.board.as_mut().unwrap().port_stiffness_n_per_m = None;
+        let uniform = render(&pack).unwrap();
+        assert_eq!(original.0, uniform.0);
+        assert_eq!(original.1.spring_energy_j, uniform.1.spring_energy_j);
+        let stiffness = |pack: &mut PhysicalKeyboard<KEYBOARD_PORTS>, k| {
+            pack.board
+                .as_mut()
+                .unwrap()
+                .port_stiffness_profile_n_per_m
+                .as_mut()
+                .unwrap()[60 - 21] = k;
+        };
+        stiffness(&mut pack, f64::NAN);
+        assert!(matches!(
+            render(&pack),
+            Err(ProcessError::InvalidModel(ModelError::InvalidMode {
+                index: 39,
+                ..
+            }))
+        ));
+        stiffness(&mut pack, 400.0);
+        let profile = render(&pack).unwrap();
+        assert_ne!(original.0, profile.0);
+        assert!(profile.1.system_balance_error_j.abs() < 1e-10);
+    }
+
+    #[test]
     fn treble_contact_modes_receive_hammer_work_outside_the_pickup_and_board_passband() {
         use moonlight_physics::soundboard::BridgePort;
         let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
@@ -966,6 +1096,7 @@ mod unison_contact_tests {
                 pack.damper_clearance_lift,
                 pack.contact_static_compliance,
                 pack.bridge_slope_pickup,
+                1.0,
             )
             .unwrap();
             group.apply_impulse(0.001);

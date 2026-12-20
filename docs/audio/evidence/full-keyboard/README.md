@@ -1374,3 +1374,58 @@ python scripts/review-full-keyboard.py --notes 32 33 34 60 78 84 96 108 --veloci
 python scripts/review-full-keyboard.py --notes 21 32 33 36 45 48 50 55 60 64 72 76 80 84 96 104 108 --rates 48000 --velocities 80 --model voicing.mlpiano --output work/voicing-spot
 python -m unittest discover -s tests/acoustics -p test_voicing_evidence.py
 ~~~
+
+## Register-dependent bridge springs and passive transfer
+
+[Bridge measurements](bridge-loading.zip) compare the K2 voicing above with three opt-in trials. The default pack is unchanged. The generator uses no recorded audio at runtime.
+
+* An optional `board_port_stiffness_profile_n_per_m` specifies one positive spring stiffness per key, A0 through C8. The parser rejects a simultaneous scalar stiffness. Repeating the old scalar in all 88 positions reproduces its output.
+* For radiating partial order `n`, `board_slope_limit=L` multiplies the alternating bridge projection by `n / sqrt(1 + (n² − 1)/L²)`. The same projection enters the bridge velocity, reaction and inverse mass. The direct pickup remains independent. The first partial stays at unity, contact-only modes stay isolated, and the default L of one preserves all earlier projections.
+* W0 uses L = 4. For the sum of course masses M and the design fundamental f, let D = M (2πf)². Each spring is min(400, 50 + 0.012 D) N/m. A first-order load estimate and a smooth register correction adjust the unloaded tuning. A common board pickup trim and a frequency curve control the additional output. W35 increases the central damper coefficient by 35% with tapered edges. W1 adds tuning offsets to W35.
+
+The initial 48 kHz velocity-80 scan had 26 of 88 keys outside one cent. A0 was 3.943 cents flat. [Tuning corrections](../../../../fixtures/physical-keyboard/bridge-tuning.json) freeze the negative of each error larger than 0.45 cents in magnitude, rounded to 0.001 cent, for 36 keys. The digest covers the ordered MIDI note and signed error pairs. The repeated scan measures the effect of that correction on the calibration keys. A further 18 keys at velocities 24 and 120 at both 44.1 and 48 kHz exercise rate and velocity sensitivity.
+
+All 160 W1 measurements resolved within one cent. The largest absolute deviation was 0.4681 cents on MIDI 34 at velocity 24 and 48 kHz. The largest system energy balance residual in this scan was 5.71 × 10⁻¹³ J or less.
+
+The silent-key test uses the earlier 450 ms release, an unfiltered mechanical trace, and a separate, high-passed stereo difference. The table shows the central alignment. Each connected test measures the maximum energy on the silently held key relative to hammer input. The last two columns give the RMS difference between the two takes at 750–1450 ms relative to the resting control at 150–300 ms.
+
+| Driver → silent key | K2 energy, dB | W1 energy, dB | K2 difference, dB | W1 difference, dB |
+| --- | ---: | ---: | ---: | ---: |
+| C4 → C5 | −68.70 | −37.85 | −72.15 | −37.76 |
+| C3 → C4 | −70.41 | −48.34 | −77.19 | −49.44 |
+| G3 → D5 | −93.90 | −61.49 | −95.63 | −57.23 |
+
+Both the receiver energy and the output difference increased on all three intervals. Disconnecting the board yields identical sample streams and zero receiver energy for each pair on each pack. These tests establish a causal path inside the model. The magnitude still needs an independent recorded reference.
+
+The stronger transfer has costs. With C4 held at velocity 96 and no pedal, the level at 4 s relative to 0.2 s falls from −27.38 dB in K2 to **−42.31 dB** in W1. The largest adjacent stereo step at velocity 80 rises from 0.78 to **2.72 dB** between MIDI 46 and 47. The maximum mono loss rises from 1.29 to 1.52 dB. W35 and W1 both pass the separate 2 dB dry C4 release check. At velocities 49, 80 and 96 their signed errors in dB are (+1.724, +1.679, −0.036) and (+1.717, +1.672, −0.043). The largest raw peak across the four full-keyboard bursts is 0.314 for each. The hold and balance regressions keep W1 experimental.
+
+### Reproduction
+
+Build the three release binaries and generate `voicing.mlpiano` as above. The same registered dry masters and raw-data directory are required. The sustain report uses the C4 hold in `resonance_decay`, with 200 ms windows and shifts of −5, 0 and +5 ms. Use the separate receiver probe for the interval table because the older sustain tool uses an earlier release.
+
+~~~sh
+for arm in initial damped tuned
+do
+  python fixtures/physical-keyboard/bridge_trial.py --variant "$arm" --output "$arm.mlpiano"
+done
+for arm in initial tuned
+do
+  python scripts/review-full-keyboard.py --model "$arm.mlpiano" --rates 48000 --velocities 80 --output "work/$arm-88"
+done
+python scripts/review-full-keyboard.py --model tuned.mlpiano --notes 21 24 32 33 34 36 42 48 52 55 60 72 78 84 88 92 96 108 --velocities 24 120 --output work/tuned-spot
+python -m tools.acoustics.attack_trial --renderer "$renderer" --trial damped.mlpiano --output damped-attack.json
+for arm in damped tuned
+do
+  python -m tools.acoustics.radiation_trial --renderer "$renderer" --trial "$arm.mlpiano" --output "$arm-release.json"
+done
+python -m tools.acoustics.keyboard_balance --probe "$probe" --baseline voicing.mlpiano --trial tuned.mlpiano --output tuned-balance.json
+python -m tools.acoustics.resonance_decay --renderer "$renderer" --baseline voicing.mlpiano --trial tuned.mlpiano --output hold-comparison.json
+for arm in voicing tuned
+do
+  for pair in 60-72 48-60 55-74
+  do
+    python -m tools.acoustics.receiver_transfer --probe target/release/examples/receiver_probe --pack "$arm.mlpiano" --driver "${pair%-*}" --receiver "${pair#*-}" --output "$arm-receiver-$pair.json"
+  done
+done
+python -m unittest discover -s tests/acoustics -p 'test_bridge_*.py'
+~~~

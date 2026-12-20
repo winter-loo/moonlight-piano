@@ -79,6 +79,10 @@ pub struct KeyboardBoard<const P: usize> {
     pub hammer_radiation: Vec<HammerRadiationMode<P>>,
     pub port_resistance: [f64; P],
     pub port_stiffness_n_per_m: Option<f64>,
+    /// One spring per port in ascending key order, exclusive with scalar stiffness.
+    pub port_stiffness_profile_n_per_m: Option<[f64; P]>,
+    /// High-order limit of the mechanical end-slope projection, relative to mode one.
+    pub slope_limit: f64,
     pub midpoint_pickup: bool,
     pub output_gain: f64,
 }
@@ -204,6 +208,8 @@ fn parse_keyboard<const P: usize>(
     let mut hammer_radiation = Vec::new();
     let mut board_resistance = None;
     let mut board_stiffness = None;
+    let mut stiffness_profile = None;
+    let mut slope_limit = None;
     let mut unloaded_tuning = None;
     let mut board_gain = None;
     let last = first + (P - 1) as u8;
@@ -230,6 +236,26 @@ fn parse_keyboard<const P: usize>(
                     BridgeSpring::MAX_STIFFNESS,
                 )?,
                 "board_port_stiffness_n_per_m",
+            )?,
+            "board_port_stiffness_profile_n_per_m" if magic == KEYBOARD_MAGIC => {
+                let mut profile = [0.0; P];
+                for (k, cell) in profile.iter_mut().zip(fields::<P>(value)?) {
+                    *k = bounded(
+                        cell,
+                        BridgeSpring::MIN_STIFFNESS,
+                        BridgeSpring::MAX_STIFFNESS,
+                    )?;
+                }
+                set_once(
+                    &mut stiffness_profile,
+                    profile,
+                    "board_port_stiffness_profile_n_per_m",
+                )?;
+            }
+            "board_slope_limit" if magic == KEYBOARD_MAGIC => set_once(
+                &mut slope_limit,
+                bounded(value.trim(), 1.0, super::MAX_MODES as f64)?,
+                "board_slope_limit",
             )?,
             "contact_only_discretization" if magic == KEYBOARD_MAGIC => {
                 let enabled = match value.trim() {
@@ -549,6 +575,11 @@ fn parse_keyboard<const P: usize>(
             felt_linear_stiffness_n_per_m: felt_linear[usize::from(note - first)].unwrap_or(0.0),
         });
     }
+    if board_stiffness.is_some() && stiffness_profile.is_some() {
+        return Err(ModelError::DuplicateField(
+            "board_port_stiffness_n_per_m".into(),
+        ));
+    }
     let board = match (board_modes.is_empty(), board_resistance, board_gain) {
         (true, None, None) if board_stiffness.is_none() => None,
         (false, Some(port_resistance), Some(output_gain)) if coupled => Some(KeyboardBoard {
@@ -556,6 +587,8 @@ fn parse_keyboard<const P: usize>(
             hammer_radiation,
             port_resistance,
             port_stiffness_n_per_m: board_stiffness,
+            port_stiffness_profile_n_per_m: stiffness_profile,
+            slope_limit: slope_limit.unwrap_or(1.0),
             midpoint_pickup: midpoint_pickup.unwrap_or(false),
             output_gain,
         }),
@@ -616,6 +649,55 @@ mod tests {
             parse(&row.repeat(65), 48_000),
             Err(ModelError::InvalidModeCount)
         ));
+    }
+
+    #[test]
+    fn keyboard_bridge_profile_has_exactly_one_bounded_value_per_key() {
+        let base = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let scalar = "board_port_stiffness_n_per_m=50";
+        let values = (1..=KEYBOARD_PORTS)
+            .map(|n| n.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        let profile = format!("board_port_stiffness_profile_n_per_m={values}");
+        let parse =
+            |replacement: &str| parse_physical_keyboard(&base.replace(scalar, replacement), 48_000);
+        let original = parse(scalar).unwrap().board.unwrap();
+        assert_eq!(original.port_stiffness_n_per_m, Some(50.0));
+        assert!(original.port_stiffness_profile_n_per_m.is_none());
+        assert_eq!(original.slope_limit, 1.0);
+        let board = parse(&format!("{profile}\nboard_slope_limit=4"))
+            .unwrap()
+            .board
+            .unwrap();
+        assert_eq!(board.slope_limit, 4.0);
+        assert!(board.port_stiffness_n_per_m.is_none());
+        assert_eq!(
+            board.port_stiffness_profile_n_per_m.unwrap(),
+            std::array::from_fn(|i| (i + 1) as f64)
+        );
+        for invalid in [
+            format!("{scalar}\n{profile}"),
+            format!("{profile}\n{scalar}"),
+            format!("{profile}\n{profile}"),
+            format!("{profile},89"),
+            profile.replace(",88", ""),
+            profile.replace(",53,", ",NaN,"),
+            profile.replace(",53,", ",0,"),
+            profile.replace(",53,", ",10000001,"),
+            "board_slope_limit=4\nboard_slope_limit=4".into(),
+            "board_slope_limit=inf".into(),
+            "board_slope_limit=0.99".into(),
+            "board_slope_limit=24.01".into(),
+        ] {
+            assert!(parse(&invalid).is_err(), "accepted {invalid}");
+        }
+        for extra in [profile.as_str(), "board_slope_limit=2"] {
+            assert!(matches!(
+                parse_rigid_octave(&format!("{MODEL}\n{extra}"), 48_000),
+                Err(ModelError::UnknownField(_))
+            ));
+        }
     }
 
     #[test]

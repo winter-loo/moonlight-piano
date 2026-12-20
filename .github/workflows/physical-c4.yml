@@ -84,6 +84,7 @@ jobs:
           python3 fixtures/physical-keyboard/touch_trial.py --output work/keyboard-calibrations/touch.mlpiano
           python3 fixtures/physical-keyboard/touch_trial.py --midpoint --output work/keyboard-calibrations/touch-midpoint.mlpiano
           python3 fixtures/physical-keyboard/voicing_trial.py --output work/keyboard-calibrations/voicing.mlpiano
+          python3 fixtures/physical-keyboard/bridge_trial.py --output work/keyboard-calibrations/bridge-tuned.mlpiano
           python3 fixtures/physical-keyboard/generate.py --bass-radiation --output work/keyboard-calibrations/bass-radiation.mlpiano
           python3 fixtures/physical-keyboard/generate.py --dispersion-calibration fixtures/physical-keyboard/disklavier-dispersion.json --output work/keyboard-calibrations/measured-dispersion.mlpiano
           python3 fixtures/physical-keyboard/generate.py --treble-felt --output work/keyboard-calibrations/treble-felt.mlpiano
