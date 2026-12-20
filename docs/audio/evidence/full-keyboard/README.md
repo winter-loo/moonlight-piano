@@ -1229,3 +1229,74 @@ python -m tools.acoustics.radiation_trial --renderer target/release/moonlight-re
 python -m tools.acoustics.radiation_trial --renderer target/release/moonlight-render --trial resonance.mlpiano --output revised-release.json
 python -m unittest discover -s tests/acoustics -p test_resonance_decay.py
 ~~~
+
+## Hammer contact and frequency-dependent board radiation
+
+[Measurements, scores and attribution](attack-radiation.zip) cover the resonance pack above (F), the combined trial (G) and its second pickup and contact balance (H). The shipping defaults are unchanged. **Keep both trials experimental.** H moderates the hard-strike peak, but interpolation, upper-band decay and tuning still fail checks.
+
+### Signal paths
+
+* The felt experiment changes stiffness, dissipation and strike position along the keyboard. The board experiment changes the relative string and board pickup and adds 198 reciprocally coupled bending modes from 58 to 5060 Hz to the original 14. The spacing increases above 1080 Hz. The loss factor varies around 0.026 and the spatial wave number scales with the square root of frequency. See [Boutillon and Ege on soundboard mobility](https://arxiv.org/pdf/1305.3057) and [Chabassier, Chaigne and Joly on piano modelling](https://www.numdam.org/item/M2AN_2014__48_5_1241_0/) for the physical context. The geometry, numerical values and microphone projections here are engineering choices.
+* Combining the two also increases the bass partial count from 16 to 24, tapering to 16 by MIDI 54, and changes treble sustain and damper strength. The original courses, polarizations, unison and bridge port settings remain in place. This combination has more changes than the two individual controls. Only the `without-contact-radiation` control isolates the contact readout in G.
+* The optional keyboard row `hammer_radiation_mode=frequencyHz,t60Seconds,left,right,shape21,...,shape108` represents one damped contact-pressure response. At load time each of at most 64 rows must meet the frequency guard, a T60 of 0.001–1 s, signed pickup magnitudes up to 0.001 and signed key projections up to 1. The trials use 40 rows spanning 65–9972 Hz. The two existing microphone capture paths continue to observe the shared board alone.
+* Per sample, average each hammer's contact force over the solver substeps, including zero-force substeps. Sum the projected forces to get F for each row. With σ = ln(1000)/T60 and ω = 2πf, advance z to exp((−σ+iω)/rate) × (z + F). The velocity scaled by sample rate is Re(z) − σ Im(z)/ω. Its first difference times the signed stereo gains gives the pressure contribution. The sample duration in the contact impulse cancels the time denominator in the acceleration. The observer adds no impulse or work to the mechanics. It responds to recontacts and overlapping keys and resets with the instrument.
+
+The checked-in CSV fixes a single stereo projection per extra mode shared by all keys. It was selected offline using 125 ms of model velocities at velocity 80 across the keyboard. The bounded optimization used energy, spectral and spatial smoothness costs. H also constrains early energy, the first four partial regions, adjacent mono levels and stereo width. The two fits reached their iteration caps (120 and 210). No convergence claim is made. Rescaling each mode's entire spatial vector and pickups by the same factor and its mass by the factor squared preserves reciprocal mobility. H multiplies G's direct pickup by 0.79, reduces the high contact slope exponent from 1.90 to 1.35 and lowers its roll-off frequency from 5600 to 4650 Hz. Both contact bands share the measured force. There is no added attack sample, noise, limiter or room effect.
+
+### Registered dry strikes
+
+Source credit goes to Beici Liang, [Dataset for Analysing Effects of Piano Pedalling Techniques](https://doi.org/10.5281/zenodo.3242149), Zenodo (2019), CC BY 4.0. The licensed dry master and event list are verified before analysis. Each row uses velocities 49, 80 and 96. Recordings use the measured onset from the scale analysis at 44.1 kHz. The independent 48 kHz model renders start at note-on. Measure 0–50, 100–250 and 400–600 ms, shifting every window by −5, 0 and +5 ms. The model has exact silence before note-on. Recorded pre-onset samples are retained.
+
+The table shows mean absolute error at the center alignment. Spectra sum Hann-windowed stereo power over 20 Hz to 10 kHz. Band distance is half the L1 distance between power shares with internal cuts at 500, 1000, 2000 and 4000 Hz. A smaller value means less power differs between bands. Rise time spans the first 1% and 50% crossings of the 125 ms peak in 1 ms power blocks. Partial error averages the available first four bands centered at multiples of the equal-tempered fundamental with a half-fundamental radius. The archive retains all shifts and individual readings.
+
+| Notes and arm | Attack band distance | Attack centroid, Hz | Rise, ms | Attack partials, dB | Body band distance |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Development F | 0.172 | 136.8 | 7.10 | 5.07 | 0.133 |
+| Felt only | 0.133 | 92.3 | 6.86 | 4.55 | 0.116 |
+| Board and pickup only | 0.191 | 102.4 | 5.24 | 4.97 | 0.085 |
+| G without contact readout | 0.121 | 82.8 | 6.71 | 4.72 | 0.056 |
+| Development G | 0.120 | 86.5 | 5.19 | 4.79 | 0.056 |
+| Development H | 0.113 | 65.8 | 5.14 | 3.99 | 0.067 |
+| Interpolation F | 0.154 | 84.4 | 6.22 | 3.56 | 0.102 |
+| Interpolation G | 0.230 | 154.3 | 5.44 | 5.72 | 0.178 |
+| Interpolation H | 0.203 | 128.4 | 4.17 | 4.18 | 0.161 |
+| Ends F | 0.281 | 483.4 | 9.21 | 8.92 | 0.228 |
+| Ends G | 0.234 | 265.4 | 5.63 | 6.95 | 0.165 |
+| Ends H | 0.258 | 246.9 | 5.33 | 6.78 | 0.161 |
+
+The development notes are 36, 44, 52, 60, 68, 76 and 84. Interpolation uses 40, 48, 56, 64, 72 and 80. The ends are 24, 28, 32, 88, 92, 96, 100 and 104. The last two groups were inspected after G was frozen and are regression checks for H. All belong to the calibration material. At −5 ms G narrowly beats H on development attack band distance (0.111 vs 0.112). F beats both on the interpolation group at every shift. H's attack centroid, averaged across the three velocities, is about 233 Hz low at MIDI 64 and 256 Hz low at MIDI 72. The sealed test set was not used.
+
+### Peak, balance and sustain checks
+
+* `anchor.csv` and `probe.csv` run for 13.3 and 16.5 s at 48 kHz with 128-frame blocks. Apply one eight-note anchor gain per pack. G reached +1.20 dBFS at an initial −29 LUFS anchor target. Lowering the **entire** set to −32 LUFS gave F, G and H gains of +30.860, +33.122 and +32.985 dB. For each C4 strike start at 0.5, 2, 3.5 and 5 s, interpolate the first 6000 PCM24 frames using `scipy.signal.resample_poly(x, 4, 1, axis=0)` and find the largest absolute sample across channels. At velocity 120 the estimated peaks were −6.30, −1.80 and −7.95 dBFS at 1.71, 0.41 and 32.34 ms. These are windowed 4× estimates. The listening gain must never be applied to the raw full-key stress test.
+* Five C4 library views in `cross-check.json` give a descriptive 6.5–12.1 dB range for the 0–50 ms sample peak above 100–250 ms RMS. Align to the first 1 ms block within 40 dB of the maximum block over 825 ms, padding missing pre-roll with zero. At velocity 120 G and H give 17.9 and 12.2 dB. At 64 they give 11.9 and 13.0 dB. The files include different placements on shared instruments and lack matched velocity. Their range is unsuitable as an acceptance threshold.
+* From the first 125 ms at velocity 80, the largest step in stereo RMS between neighboring keys was 1.20, 1.46 and 1.04 dB for F, G and H. Maximum loss when folding to (L+R)/2 was 0.35, 2.51 and 1.51 dB. This checks level only. It cannot certify register timbre or tuning.
+* Repeat the preceding C4 sustain and silent receiver protocols. At 4 s, F, G and H were −27.99, −27.48 and −29.22 dB. H falls to −40.23 dB at 5 s and recovers to −37.22 dB at 6 s. The disconnected pair is sample-identical in all three. The connected residuals are −75.99, −72.08 and −72.58 dB relative to the driver. Audibility is unresolved.
+* The first pass at the H pickup with G's damper had a 3.24 dB worst release error. After testing two nearby settings, the central damper multiplier was changed from 0.746 to 0.668 of F. The worst C4 release error across the three calibration velocities is 0.96 dB for G and 1.22 dB for H. Four raw full-key, full-pedal bursts per pack at 44.1 and 48 kHz peak at 0.735 and 0.414 respectively, below 0.98. The release files use the stock baseline. The other comparisons use F.
+* For the six-note group from the two-band decay check above, the wide and upper band errors were 5.18/4.75 dB for F, 4.21/5.69 for G and 3.97/5.78 for H. Both trials fail the requirement for improvement in both bands at all shifts. These results do not justify replacing F. Real-time operation and perceptual equivalence remain open.
+
+### H at high velocity
+
+At velocity 120 the dominant fundamental of MIDI 84 is 1.235 cents flat at both 44.1 and 48 kHz. MIDI 60 and 108 stay within one cent. Against a separate 4× render, the common-band relative RMS errors for 60, 84 and 108 were 0.1380, 0.0262 and 0.1591 at 44.1 kHz, then 0.1268, 0.0241 and 0.1407 at 48 kHz. Restricting the 4× model to the device's partial band reduced the MIDI 108 errors to 0.1234 and 0.1190. The unrestricted reference fractions of power above the device Nyquist at that key were 0.000328 and 0.000117. A waveform residual includes integration and mechanical bandwidth differences. These six comparisons leave alias safety open. The full data are in `balanced-oversampling.json`.
+
+### Reproduction
+
+Build the release renderer as above and use fresh paths. The attack command generates the three controls internally. For the remaining four checks repeat the loop with both packs as shown. The example uses a POSIX shell and the repository acoustic Python environment.
+
+~~~sh
+cargo build --release -p moonlight-dsp --example full_keyboard_probe
+renderer=target/release/moonlight-render
+probe=target/release/examples/full_keyboard_probe
+python fixtures/physical-keyboard/radiation_trial.py --resonance --output F.mlpiano
+python -m tools.acoustics.attack_trial --renderer "$renderer" --jobs 2 --output attack.json
+for arm in combined balanced
+do
+  python fixtures/physical-keyboard/attack_trial.py --variant "$arm" --output "$arm.mlpiano"
+  python -m tools.acoustics.radiation_trial --renderer "$renderer" --trial "$arm.mlpiano" --output "$arm-release.json"
+  python -m tools.acoustics.resonance_decay --renderer "$renderer" --baseline F.mlpiano --trial "$arm.mlpiano" --output "$arm-decay.json"
+  python -m tools.acoustics.unison_decay --renderer "$renderer" --baseline F.mlpiano --trial "$arm.mlpiano" --output "$arm-bands.json"
+  python -m tools.acoustics.keyboard_balance --probe "$probe" --baseline F.mlpiano --trial "$arm.mlpiano" --output "$arm-balance.json"
+done
+python scripts/review-full-keyboard.py --notes 60 84 108 --velocities 120 --reference --matched-band --model balanced.mlpiano --output work/attack-over
+python -m unittest discover -s tests/acoustics -p test_attack_trial.py
+~~~

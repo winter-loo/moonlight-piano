@@ -192,7 +192,7 @@ impl<const N: usize> StringGroup<N> {
         sounded: bool,
         width: f64,
         tuning_changed: bool,
-    ) -> f64 {
+    ) -> (f64, f64) {
         let previous_lift = action.damper_lift;
         let lift_changed = action.move_damper();
         if tuning_changed {
@@ -208,12 +208,13 @@ impl<const N: usize> StringGroup<N> {
             }
         }
         if !sounded {
-            return 0.0;
+            return (0.0, 0.0);
         }
         if !action.hammer_active {
-            return self.free_frame::<BOARD>(action);
+            return (self.free_frame::<BOARD>(action), 0.0);
         }
         let h = action.step_seconds;
+        let mut contact = 0.0;
         for _ in 0..HAMMER_SUBSTEPS {
             let mut before = 0.0;
             let mut free_position = 0.0;
@@ -228,6 +229,7 @@ impl<const N: usize> StringGroup<N> {
             }
             let compression = action.hammer_position - before;
             let force = action.advance_hammer(compression, free_position, compliance);
+            contact += force;
             let mut energy = 0.0;
             let mut position = 0.0;
             for motion in motions.into_iter().flatten() {
@@ -248,7 +250,7 @@ impl<const N: usize> StringGroup<N> {
                 self.bridge_velocity += p.bridge_shape * velocity;
             }
         }
-        output
+        (output, contact / HAMMER_SUBSTEPS as f64)
     }
 
     fn strike_position(&mut self, action: &mut KeyAction, shift: Option<f32>) -> f64 {
@@ -319,7 +321,7 @@ impl UnisonKey {
         self.action.apply_event(event, position);
         self.sounded |= self.action.hammer_active;
     }
-    fn frame<const BOARD: bool>(&mut self) -> f64 {
+    fn frame<const BOARD: bool>(&mut self) -> (f64, f64) {
         let changing = self.width != self.target_width;
         if changing {
             let increment = 50.0 * self.action.step_seconds * HAMMER_SUBSTEPS as f64;
@@ -329,7 +331,7 @@ impl UnisonKey {
                 (self.width - increment).max(self.target_width)
             };
         }
-        let value = match &mut self.group {
+        let (value, contact) = match &mut self.group {
             Courses::Single(group) => {
                 group.frame::<BOARD>(&mut self.action, self.sounded, self.width, changing)
             }
@@ -340,7 +342,7 @@ impl UnisonKey {
                 group.frame::<BOARD>(&mut self.action, self.sounded, self.width, changing)
             }
         };
-        self.gain * value
+        (self.gain * value, contact)
     }
 }
 
@@ -418,7 +420,7 @@ impl RenderInstrument for UnisonKeyboard<'_> {
         }
     }
     fn render_frame(&mut self) -> f64 {
-        self.keys.iter_mut().map(UnisonKey::frame::<false>).sum()
+        self.keys.iter_mut().map(|key| key.frame::<false>().0).sum()
     }
     fn key_down(&self) -> bool {
         self.keys.iter().any(|key| key.action.key_down)
@@ -436,8 +438,37 @@ pub struct CouplingControl {
     pub increment: f64,
 }
 
+/// Read-only projection of hammer reaction onto a damped radiating mode.
+/// The mechanical integrator has already applied the complete contact impulse.
+pub struct HammerRadiator<const P: usize> {
+    pub projections: [f64; P],
+    pub pickups: [f64; 2],
+    pub pole: [f64; 2],
+    pub loss_over_omega: f64,
+    pub phase: [f64; 2],
+    pub previous_velocity: f64,
+    pub force: f64,
+}
+
+impl<const P: usize> HammerRadiator<P> {
+    pub(super) fn pressure_step(&mut self) -> f64 {
+        let [c, s] = self.pole;
+        // The frame duration in the impulse F dt cancels the division by dt
+        // in the acceleration readout. State is velocity scaled by rate.
+        let a = self.phase[0] + self.force;
+        let b = self.phase[1];
+        self.force = 0.0;
+        self.phase = [c * a - s * b, s * a + c * b];
+        let velocity = self.phase[0] - self.loss_over_omega * self.phase[1];
+        let pressure = velocity - self.previous_velocity;
+        self.previous_velocity = velocity;
+        pressure
+    }
+}
+
 pub struct BoardKeyboard<'a, const P: usize = 13> {
     pub capture: Option<&'a mut DryCapture>,
+    pub hammer_radiation: &'a mut [HammerRadiator<P>],
     pub strings: UnisonKeyboard<'a>,
     pub board: BoardState<P, &'a mut [Mode<P>]>,
     pub springs: Option<&'a mut [BridgeSpring; P]>,
@@ -470,15 +501,31 @@ impl<const P: usize> BoardKeyboard<'_, P> {
                 key.action.diagnostics.bridge_work_joules += work.string_work_j;
                 *self.dissipated += work.loss_j;
             }
-            dry += key.frame::<true>();
+            let (sound, force) = key.frame::<true>();
+            dry += sound;
+            if force != 0.0 {
+                for mode in self.hammer_radiation.iter_mut() {
+                    if let Some(weight) = mode.projections.get(port) {
+                        mode.force += weight * force;
+                    }
+                }
+            }
         }
         *self.dissipated += self.board.step();
         if let Some(capture) = &mut self.capture {
             return capture.microphone_output(self.board.mode_velocities_mps());
         }
-        self.board
+        let mut stereo = self
+            .board
             .stereo_velocity_mps()
-            .map(|v| dry + self.gain * v)
+            .map(|v| dry + self.gain * v);
+        for mode in self.hammer_radiation.iter_mut() {
+            let pressure = mode.pressure_step();
+            for (out, weight) in stereo.iter_mut().zip(mode.pickups) {
+                *out += pressure * weight;
+            }
+        }
+        stereo
     }
 
     pub fn process_block(
@@ -543,6 +590,11 @@ impl<const P: usize> RenderInstrument for BoardKeyboard<'_, P> {
     fn reset(&mut self) {
         self.strings.reset();
         self.board.reset();
+        for mode in self.hammer_radiation.iter_mut() {
+            mode.force = 0.0;
+            mode.phase = [0.0; 2];
+            mode.previous_velocity = 0.0;
+        }
         if let Some(capture) = &mut self.capture {
             capture.reset();
         }

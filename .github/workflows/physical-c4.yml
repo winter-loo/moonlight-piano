@@ -79,6 +79,8 @@ jobs:
           git diff --exit-code -- fixtures/physical-keyboard/full-keyboard.mlpiano
           mkdir -p work/keyboard-calibrations
           python3 fixtures/physical-keyboard/radiation_trial.py --resonance --output work/keyboard-calibrations/resonance.mlpiano
+          python3 fixtures/physical-keyboard/attack_trial.py --output work/keyboard-calibrations/attack.mlpiano
+          python3 fixtures/physical-keyboard/attack_trial.py --variant balanced --output work/keyboard-calibrations/attack-balanced.mlpiano
           python3 fixtures/physical-keyboard/generate.py --bass-radiation --output work/keyboard-calibrations/bass-radiation.mlpiano
           python3 fixtures/physical-keyboard/generate.py --dispersion-calibration fixtures/physical-keyboard/disklavier-dispersion.json --output work/keyboard-calibrations/measured-dispersion.mlpiano
           python3 fixtures/physical-keyboard/generate.py --treble-felt --output work/keyboard-calibrations/treble-felt.mlpiano

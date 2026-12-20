@@ -231,6 +231,7 @@ pub struct KeyboardEngine<const P: usize> {
 
 struct InstalledBoard<const P: usize> {
     capture: Option<unison::DryCapture>,
+    hammer_radiation: Box<[unison::HammerRadiator<P>]>,
     model: moonlight_physics::soundboard::Soundboard<P>,
     springs: Option<Box<[moonlight_physics::soundboard::BridgeSpring; P]>>,
     gain: f64,
@@ -257,6 +258,7 @@ impl<const P: usize> InstalledBoard<P> {
     ) -> unison::BoardKeyboard<'a, P> {
         unison::BoardKeyboard {
             capture: self.capture.as_mut(),
+            hammer_radiation: &mut self.hammer_radiation,
             strings: unison::UnisonKeyboard { keys },
             board: self.model.borrow_mut(),
             springs: self.springs.as_deref_mut(),
@@ -265,6 +267,37 @@ impl<const P: usize> InstalledBoard<P> {
             coupling: &mut self.coupling,
         }
     }
+}
+
+fn compile_hammer_radiation<const P: usize>(
+    modes: &[moonlight_model::HammerRadiationMode<P>],
+    rate: u32,
+) -> Result<Box<[unison::HammerRadiator<P>]>, ProcessError> {
+    use std::f64::consts::TAU;
+    if modes.len() > moonlight_model::HammerRadiationMode::<P>::MAX_COUNT {
+        return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount));
+    }
+    modes
+        .iter()
+        .enumerate()
+        .map(|(index, mode)| {
+            mode.validate(index, rate)
+                .map_err(ProcessError::InvalidModel)?;
+            let loss = 1000.0_f64.ln() / mode.t60_seconds;
+            let omega = TAU * mode.frequency_hz;
+            let radius = (-loss / f64::from(rate)).exp();
+            let (sin, cos) = (omega / f64::from(rate)).sin_cos();
+            Ok(unison::HammerRadiator {
+                projections: mode.hammer_shapes,
+                pickups: mode.pickups,
+                pole: [radius * cos, radius * sin],
+                loss_over_omega: loss / omega,
+                phase: [0.0; 2],
+                previous_velocity: 0.0,
+                force: 0.0,
+            })
+        })
+        .collect()
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -472,6 +505,12 @@ impl<const P: usize> KeyboardEngine<P> {
                 .board
                 .as_ref()
                 .map(|spec| {
+                    // The geometric microphone path observes only the shared board.
+                    let hammer_radiation = if capture.is_some() {
+                        Box::default()
+                    } else {
+                        compile_hammer_radiation(&spec.hammer_radiation, rate)?
+                    };
                     let springs = spec
                         .port_stiffness_n_per_m
                         .map(|k| {
@@ -491,6 +530,7 @@ impl<const P: usize> KeyboardEngine<P> {
                     .map(|model| {
                         Box::new(InstalledBoard {
                             capture,
+                            hammer_radiation,
                             model,
                             springs,
                             gain: spec.output_gain,
@@ -687,6 +727,7 @@ impl<const P: usize> KeyboardEngine<P> {
             counts.active_modes += board.model.mode_energies_j().filter(|v| *v > 0.0).count();
             counts.state_bytes +=
                 std::mem::size_of_val(board.as_ref()) + board.model.mode_storage_bytes();
+            counts.state_bytes += std::mem::size_of_val(board.hammer_radiation.as_ref());
             if let Some(capture) = &board.capture {
                 counts.state_bytes += capture.storage_bytes();
             }
@@ -836,6 +877,32 @@ mod octave_tail_tests {
 mod unison_contact_tests {
     use super::*;
     use moonlight_physics::unison::{Polarization, UnisonPartial};
+
+    #[test]
+    fn hammer_radiation_impulse_matches_the_damped_velocity_difference() {
+        for rate in [44_100, 48_000, 96_000] {
+            let mut spec = moonlight_model::HammerRadiationMode {
+                frequency_hz: 1873.0,
+                t60_seconds: 0.064,
+                pickups: [0.0001, -0.0001],
+                hammer_shapes: [1.0],
+            };
+            let mut modes = compile_hammer_radiation(std::slice::from_ref(&spec), rate).unwrap();
+            let omega = std::f64::consts::TAU * spec.frequency_hz;
+            let sigma = 1000.0_f64.ln() / spec.t60_seconds;
+            let mut v = 0.0;
+            modes[0].force = 1.0;
+            for i in 1..=rate / 8 {
+                let t = f64::from(i) / f64::from(rate);
+                let next =
+                    (-sigma * t).exp() * ((omega * t).cos() - sigma / omega * (omega * t).sin());
+                assert!((modes[0].pressure_step() - (next - v)).abs() < 1e-12);
+                v = next;
+            }
+            spec.hammer_shapes[0] = f64::NAN;
+            assert!(compile_hammer_radiation(&[spec], rate).is_err());
+        }
+    }
 
     #[test]
     fn bridge_slope_pickup_reverses_only_even_radiating_orders_and_preserves_motion() {

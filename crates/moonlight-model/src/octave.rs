@@ -76,9 +76,39 @@ pub const OCTAVE_PORTS: usize = (OCTAVE_LAST - OCTAVE_FIRST + 1) as usize;
 #[derive(Clone, Debug)]
 pub struct KeyboardBoard<const P: usize> {
     pub modes: Vec<BoardMode<P>>,
+    pub hammer_radiation: Vec<HammerRadiationMode<P>>,
     pub port_resistance: [f64; P],
     pub port_stiffness_n_per_m: Option<f64>,
     pub output_gain: f64,
+}
+
+/// One pole pair of the contact-force to stereo pressure transfer.
+/// The gains include the inverse modal mass and the microphone trim.
+#[derive(Clone, Debug)]
+pub struct HammerRadiationMode<const P: usize> {
+    pub frequency_hz: f64,
+    pub t60_seconds: f64,
+    pub pickups: [f64; 2],
+    pub hammer_shapes: [f64; P],
+}
+
+impl<const P: usize> HammerRadiationMode<P> {
+    pub const MAX_COUNT: usize = 64;
+
+    pub fn validate(&self, index: usize, rate: u32) -> Result<(), ModelError> {
+        let cutoff = 0.5 * f64::from(rate) * NYQUIST_GUARD_RATIO;
+        if !(0.1..cutoff).contains(&self.frequency_hz)
+            || !(0.001..=1.0).contains(&self.t60_seconds)
+            || !self.pickups.iter().all(|v| (-0.001..=0.001).contains(v))
+            || !self.hammer_shapes.iter().all(|v| (-1.0..=1.0).contains(v))
+        {
+            return Err(ModelError::InvalidMode {
+                index,
+                reason: "invalid hammer radiation mode",
+            });
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -169,6 +199,7 @@ fn parse_keyboard<const P: usize>(
     let mut width = None;
     let mut damper_clearance_lift = None;
     let mut board_modes = Vec::new();
+    let mut hammer_radiation = Vec::new();
     let mut board_resistance = None;
     let mut board_stiffness = None;
     let mut unloaded_tuning = None;
@@ -235,6 +266,32 @@ fn parse_keyboard<const P: usize>(
                 }
                 let [decay, weight] = fields(value)?;
                 partials.push((bounded(decay, 0.001, 120.0)?, bounded(weight, 0.0, 4.0)?));
+            }
+            "hammer_radiation_mode" if magic == KEYBOARD_MAGIC => {
+                if hammer_radiation.len() >= HammerRadiationMode::<P>::MAX_COUNT {
+                    return Err(ModelError::InvalidModeCount);
+                }
+                let mut values = value.splitn(5, ',').map(str::trim);
+                let mut next = || {
+                    values
+                        .next()
+                        .ok_or_else(|| ModelError::InvalidFloat(value.to_owned()))
+                };
+                let frequency_hz = parse_f64(next()?)?;
+                let t60_seconds = parse_f64(next()?)?;
+                let pickups = [parse_f64(next()?)?, parse_f64(next()?)?];
+                let mut hammer_shapes = [0.0; P];
+                for (shape, cell) in hammer_shapes.iter_mut().zip(fields::<P>(next()?)?) {
+                    *shape = parse_f64(cell)?;
+                }
+                let mode = HammerRadiationMode {
+                    frequency_hz,
+                    t60_seconds,
+                    pickups,
+                    hammer_shapes,
+                };
+                mode.validate(hammer_radiation.len(), rate)?;
+                hammer_radiation.push(mode);
             }
             "board_mode" => {
                 // The model supplies the order. This cap bounds untrusted input at load time.
@@ -488,6 +545,7 @@ fn parse_keyboard<const P: usize>(
         (true, None, None) if board_stiffness.is_none() => None,
         (false, Some(port_resistance), Some(output_gain)) if coupled => Some(KeyboardBoard {
             modes: board_modes,
+            hammer_radiation,
             port_resistance,
             port_stiffness_n_per_m: board_stiffness,
             output_gain,
@@ -521,6 +579,35 @@ fn parse_keyboard<const P: usize>(
 mod tests {
     use super::*;
     const MODEL: &str = include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano");
+
+    #[test]
+    fn hammer_radiation_requires_a_complete_rate_safe_bounded_keyboard_projection() {
+        let base = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let shapes = ["-0.5"; KEYBOARD_PORTS].join(",");
+        let row = format!("\nhammer_radiation_mode=22000,0.12,0.0002,-0.0001,{shapes}\n");
+        let parse = |extra: &str, rate| parse_physical_keyboard(&format!("{base}{extra}"), rate);
+        let pack = parse(&row, 48_000).unwrap();
+        let modes = pack.board.unwrap().hammer_radiation;
+        assert_eq!(modes.len(), 1);
+        assert_eq!(modes[0].hammer_shapes, [-0.5; KEYBOARD_PORTS]);
+        assert!(parse_rigid_octave(&format!("{MODEL}{row}"), 48_000).is_err());
+        assert!(parse(&row, 44_100).is_err());
+        for bad in [
+            row.replace("22000", "NaN"),
+            row.replace("0.12", "0"),
+            row.replace("-0.0001", "-0.002"),
+            row.replace("-0.5", "1.1"),
+            row.replacen(",-0.5", "", 1),
+            row.replace(&shapes, &format!("{shapes},0")),
+        ] {
+            assert!(parse(&bad, 48_000).is_err());
+        }
+        assert!(parse(&row.repeat(64), 48_000).is_ok());
+        assert!(matches!(
+            parse(&row.repeat(65), 48_000),
+            Err(ModelError::InvalidModeCount)
+        ));
+    }
 
     #[test]
     fn bridge_slope_pickup_is_opt_in_and_keyboard_only() {

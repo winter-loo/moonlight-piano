@@ -10,9 +10,10 @@ const MODEL: &str = include_str!("../../../fixtures/physical-keyboard/full-keybo
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1).peekable();
     let strike_trace = args.next_if(|arg| arg == "--strike-trace").is_some();
+    let radiation_trace = args.next_if(|arg| arg == "--radiation-trace").is_some();
     let board_field = args.next_if(|arg| arg == "--board-field").is_some();
     let bridge_line = board_field || args.next_if(|arg| arg == "--bridge-line").is_some();
-    if strike_trace && bridge_line {
+    if (strike_trace && radiation_trace) || ((strike_trace || radiation_trace) && bridge_line) {
         return Err("select one trace at a time".into());
     }
     let shift: f32 = if args.next_if(|arg| arg == "--grand-shift").is_some() {
@@ -59,7 +60,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     {
         return Err("matched reference retained a different number of coordinates".into());
     }
-    let len = if rate > 48000 {
+    let len = if radiation_trace {
+        rate as usize / 8
+    } else if rate > 48000 {
         rate as usize / 5
     } else {
         rate as usize
@@ -116,14 +119,18 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let mut left = [0.0; 256];
     let mut right = [0.0; 256];
-    let mut mode_trace = if board_field {
+    let mut mode_trace = if board_field || radiation_trace {
         Some(BufWriter::new(File::create(dir.join("board-modes.f64le"))?))
     } else {
         None
     };
     let mut max_error = 0.0_f64;
     let mut peak_string_j = 0.0_f64;
-    let block_size = if bridge_line { 1 } else { left.len() };
+    let block_size = if bridge_line || radiation_trace {
+        1
+    } else {
+        left.len()
+    };
     for start in (0..len).step_by(block_size) {
         let n = block_size.min(len - start);
         let batch = &events[events.partition_point(|e| e.frame < start as u64)

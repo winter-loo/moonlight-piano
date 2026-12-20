@@ -83,6 +83,17 @@ fn note(frame: u64) -> PianoEvent {
     }
 }
 
+fn projected_hammer_pack(rate: u32) -> moonlight_model::PhysicalKeyboard<88> {
+    let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+    let mut shape = ["0"; 88];
+    shape[60 - 21] = "1";
+    let row = format!(
+        "hammer_radiation_mode=380,0.12,0.00018,-0.00009,{}",
+        shape.join(",")
+    );
+    moonlight_model::parse_physical_keyboard(&format!("{text}\n{row}\n"), rate).unwrap()
+}
+
 #[test]
 fn observer_detects_allocation_and_deallocation_negative_control() {
     let layout = Layout::from_size_align(128, 8).unwrap();
@@ -135,12 +146,98 @@ fn state_bytes_cover_the_engine_and_all_owned_allocations() {
         let filter = capture.capture_info().unwrap().1;
         let with_capture = observe(capture);
         assert_eq!(with_capture.1 - base.1, filter);
-        measurements.extend([base, with_capture]);
+        let with_hammer =
+            observe(FullKeyboardEngine::new(&projected_hammer_pack(rate), rate, 17).unwrap());
+        assert!(with_hammer.0 > base.0);
+        measurements.extend([base, with_capture, with_hammer]);
     }
     println!("(reported, observed) bytes = {measurements:?}");
     for (reported, observed) in measurements {
         assert_eq!(reported, observed);
     }
+}
+
+#[test]
+fn hammer_radiation_observes_contact_without_changing_mechanics_or_capture() {
+    use moonlight_dsp::{CaptureLayout, CapturePose, FullKeyboardEngine};
+    for rate in [44_100, 48_000] {
+        let pack = projected_hammer_pack(rate);
+        let mut dry = pack.clone();
+        dry.board.as_mut().unwrap().hammer_radiation.clear();
+        for pose in [
+            None,
+            CapturePose::named("performer", CaptureLayout::SpacedOmni),
+        ] {
+            let mut a = FullKeyboardEngine::new_with_capture(&dry, rate, 17, pose).unwrap();
+            let mut b = FullKeyboardEngine::new_with_capture(&pack, rate, 17, pose).unwrap();
+            let mut l = [0.; 512];
+            let mut r = l;
+            let mut u = l;
+            let mut v = l;
+            let events = [note(19)];
+            a.process_stereo_block(0, &events, &mut l, &mut r).unwrap();
+            let watch = Watch::start();
+            let rendered = b.process_stereo_block(0, &events, &mut u, &mut v);
+            let counters = watch.finish();
+            rendered.unwrap();
+            assert_eq!(counters, (0, 0));
+            assert_eq!(a.key_diagnostics(60), b.key_diagnostics(60));
+            assert!(a
+                .board_mode_velocities()
+                .unwrap()
+                .eq(b.board_mode_velocities().unwrap()));
+            if pose.is_some() {
+                assert_eq!((l, r), (u, v));
+            } else {
+                assert_eq!(l[..19], u[..19]);
+                assert_ne!(l, u);
+                for i in 0..l.len() {
+                    assert!((u[i] - l[i] + 2.0 * (v[i] - r[i])).abs() < 1e-8);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn hammer_radiation_handles_silent_keys_restrike_reset_and_block_boundaries() {
+    use moonlight_dsp::FullKeyboardEngine;
+    let pack = projected_hammer_pack(48_000);
+    let events = [
+        PianoEvent {
+            frame: 0,
+            kind: PianoEventKind::SilentKeyDown { note: 60 },
+        },
+        note(65),
+        note(124),
+        PianoEvent {
+            frame: 321,
+            kind: PianoEventKind::Reset,
+        },
+        PianoEvent {
+            frame: 321,
+            kind: PianoEventKind::SilentKeyDown { note: 60 },
+        },
+        note(386),
+    ];
+    let play = |block| {
+        let mut engine = FullKeyboardEngine::new(&pack, 48_000, 17).unwrap();
+        let mut samples = [0.0; 600];
+        for (index, output) in samples.chunks_mut(block).enumerate() {
+            let start = (index * block) as u64;
+            let from = events.partition_point(|e| e.frame < start);
+            let to = events.partition_point(|e| e.frame < start + output.len() as u64);
+            engine
+                .process_block(start, &events[from..to], output)
+                .unwrap();
+        }
+        samples
+    };
+    let x = play(600);
+    assert_eq!(x, play(37));
+    assert_eq!(x[..65], [0.; 65]);
+    assert!(x[65..124].iter().any(|s| *s != 0.0));
+    assert_eq!(x[..124], x[321..445]);
 }
 
 #[test]
