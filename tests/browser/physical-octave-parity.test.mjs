@@ -67,6 +67,7 @@ for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison
         const candidate = capture
           ? original.replace(/^board_port_stiffness_n_per_m=.+$/m, "board_port_stiffness_n_per_m=25")
           : original.replace(/^output_gain=.+$/m, "output_gain=0.044")
+            + "\nboard_pickup=midpoint-velocity-v1"
             + `\nhammer_radiation_mode=705,0.095,0.00014,-0.00008,${shapes.join(",")}\n`;
         assert.notEqual(candidate, original);
         packBytes = Buffer.from(candidate);

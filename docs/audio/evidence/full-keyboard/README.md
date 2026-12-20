@@ -1300,3 +1300,77 @@ done
 python scripts/review-full-keyboard.py --notes 60 84 108 --velocities 120 --reference --matched-band --model balanced.mlpiano --output work/attack-over
 python -m unittest discover -s tests/acoustics -p test_attack_trial.py
 ~~~
+
+## Light touch, readout timing and shared stereo voicing
+
+[Touch and voicing measurements](touch-and-voicing.zip) compare the balanced (H), touch (I), midpoint (J) and voicing (K2) trials. All use the same key and course counts. None changes the default instrument. The 39 dry strikes on the 13 development and interpolation pitches are now **calibration data** for K2. The 24 previously inspected end-register strikes provide a regression check. Source and licence are the same Beici Liang dataset credited above. No listening reference is used for the fit.
+
+### Separating the changes
+
+* I adds a linear spring at light felt compression. Its stiffness approaches the hammer mass times (π × fundamental frequency)² by MIDI 78, with another 25% increase toward the top. This sets a half-period for the undamped linear term against a rigid stop. The existing nonlinear force still acts. I also moves the middle strike line away from the seventh partial node, changes the center damper multiplier from 0.668 to 0.650 and applies the checked-in unloaded tuning offsets.
+* J changes only the board observer. The optional full-keyboard row `board_pickup=midpoint-velocity-v1` samples velocity at the midpoint of the free step after the bridge impulse. Modal evolution and the bridge work calculation are unchanged. In the C4 release test the 3.1–3.5 s residual fell from −142.92 to −202.22 dBFS at 44.1 kHz and from −139.40 to −212.32 at 48 kHz. This is a numerical check. Both residuals were already extremely small.
+* K2 uses J with one shared pair of signed gains per added board and contact mode. The offline fit used modal velocity and contact-pressure traces, stereo projections, attack and body spectra, the change between them, level steps across 88 keys at velocity 80, and a regularization cost. Two bounded optimization passes ran for 130 and 195 iterations. The CSV freezes the result. Where the projection exceeds the pickup limit, divide its two gains and all 88 port shapes by the same factor and the mass by its square. This preserves port mobility. No gain depends on the MIDI velocity or the playing note.
+
+### Measurements and limitations
+
+At 48 kHz, repeat the registered nine velocities on C2, C4 and C6 using one −32 LUFS anchor gain per arm. The C6 body level step from velocity 8 to 16 was 0.19 dB for H and 1.96 dB for I. The step from 32 to 48 was 18.01 and 4.31 dB respectively. All three body ladders increased at every step for both arms at each alignment. The 88-key velocity-80 scan found nine H fundamentals outside one cent, with a 6.70-cent maximum. All 88 passed in I. Including 32 additional I checks at velocities 24 and 120 and both rates, the worst error was 0.721 cent. **K2 failed** the one-cent check at MIDI 33 in a 17-note spot scan.
+
+For each strike take the signed fall in spectral centroid from 0–50 to 100–250 ms. The table lists mean absolute error in this fall against the dry recording, followed by mean attack band distance. Each cell uses the center alignment. The archive includes both 5 ms shifts.
+
+| Group | H, Hz / distance | I, Hz / distance | J, Hz / distance | K2, Hz / distance |
+| --- | ---: | ---: | ---: | ---: |
+| Development | 89.81 / .113 | 107.44 / .140 | 104.76 / .144 | 46.95 / .061 |
+| Interpolation | 87.71 / .203 | 103.85 / .195 | 106.18 / .211 | 60.80 / .087 |
+| Ends | 180.84 / .258 | 197.65 / .273 | 199.35 / .289 | 197.30 / .283 |
+
+The end-register checks favor H. Development rise-time error also increased from 5.14 to 7.57 ms in K2. The largest adjacent stereo RMS step fell from 1.04 to 0.78 dB, while the mean step rose from 0.298 to 0.361 dB. The maximum fold-down loss fell from 1.51 to 1.29 dB. The anchored velocity-120 C4 peak reached −6.90 dBFS with 4× interpolation.
+
+| Trial | Signed C4 release error at velocities 49 / 80 / 96, dB | Largest raw burst peak |
+| --- | ---: | ---: |
+| I | +1.253 / +0.562 / −1.403 | .41044 |
+| J | +0.640 / −0.071 / **−2.037** | .40873 |
+| K2 | +1.034 / +1.282 / −0.398 | .33026 |
+
+J fails the 2 dB release bound. All four burst configurations per trial remain below 0.98. For the six-note decay regression, the wide / upper errors were 3.97 / 5.78 dB for H, 3.76 / 5.52 for I and 3.61 / 5.70 for K2. I improves on H at every shift in both bands. At +5 ms K2 gives 5.7024 dB against 5.6886 for H in the upper band and fails that requirement.
+
+In the receiver probe, press C5 silently at 20 ms in one take, strike C4 at 100 ms in both, then release C4 at 450 ms. Compare the sample difference at 750–1450 ms to the 150–300 ms resting-control level. Apply an 18 Hz fourth-order causal Butterworth high-pass before measuring audio. Also record the unfiltered receiver string energy and work every 96 frames. With the board disconnected both takes are sample-identical and the receiver gains zero energy. Connected, the peak energy on the silently held key is −68.70 dB relative to hammer input in both J and K2. The audio differences are −70.09 and −72.15 dB. Changing the observer can change the difference signal without increasing energy transfer. This experiment uses a later release and different filtering from the earlier silent-key check.
+
+These results leave tuning, register consistency, real-time certification and perceptual acceptance open.
+
+### Reproduction
+
+Use the renderer and full-keyboard probe from the previous section and a fresh directory for each run. The examples use the repository root. Build H as `balanced.mlpiano` as above. The individual output files must not already exist.
+
+~~~sh
+cargo build --release -p moonlight-dsp --example receiver_probe
+python fixtures/physical-keyboard/touch_trial.py --output touch.mlpiano
+python fixtures/physical-keyboard/touch_trial.py --midpoint --output midpoint.mlpiano
+python fixtures/physical-keyboard/voicing_trial.py --output voicing.mlpiano
+python -m tools.acoustics.board_readout --renderer "$renderer" --output board-readout.json
+for arm in touch midpoint voicing
+do
+  python -m tools.acoustics.attack_trial --renderer "$renderer" --trial "$arm.mlpiano" --output "$arm-attack.json"
+  python -m tools.acoustics.radiation_trial --renderer "$renderer" --trial "$arm.mlpiano" --output "$arm-release.json"
+done
+for arm in touch voicing
+do
+  python -m tools.acoustics.keyboard_balance --probe "$probe" --baseline balanced.mlpiano --trial "$arm.mlpiano" --output "$arm-balance.json"
+  python -m tools.acoustics.unison_decay --renderer "$renderer" --baseline balanced.mlpiano --trial "$arm.mlpiano" --output "$arm-bands.json"
+done
+for arm in midpoint voicing
+do
+  python -m tools.acoustics.receiver_transfer --probe target/release/examples/receiver_probe --pack "$arm.mlpiano" --output "$arm-receiver.json"
+done
+python -m tools.acoustics.listening_replay gain-anchor.mid --rate 48000 --output anchor.csv
+python -m tools.acoustics.listening_replay touch.mid --rate 48000 --output touch.csv
+for arm in balanced touch
+do
+  "$renderer" --model "$arm.mlpiano" --events anchor.csv --sample-rate 48000 --block-size 128 --duration 13.3 --float-reference --output-dir "$arm-anchor"
+  "$renderer" --model "$arm.mlpiano" --events touch.csv --sample-rate 48000 --block-size 128 --duration 41 --float-reference --output-dir "$arm-touch"
+  python -m tools.acoustics.touch_ladder --anchor "$arm-anchor/keyboard-float.wav" --touch "$arm-touch/keyboard-float.wav" --output "$arm-ladder.json"
+  python scripts/review-full-keyboard.py --rates 48000 --velocities 80 --model "$arm.mlpiano" --output "work/$arm-88"
+done
+python scripts/review-full-keyboard.py --notes 32 33 34 60 78 84 96 108 --velocities 24 120 --model touch.mlpiano --output work/touch-spot
+python scripts/review-full-keyboard.py --notes 21 32 33 36 45 48 50 55 60 64 72 76 80 84 96 104 108 --rates 48000 --velocities 80 --model voicing.mlpiano --output work/voicing-spot
+python -m unittest discover -s tests/acoustics -p test_voicing_evidence.py
+~~~

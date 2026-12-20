@@ -23,10 +23,11 @@ if actual != expected:
 # Direct pickup polarity is folded into each existing radiation scalar in compile_group.
 # Contact radiation poles and projections are compiled into a boxed slice at startup.
 # BoardKeyboard borrows that slice. A render or reset only updates the existing states.
+# The board pickup selection is a copied bool. Both readings use the same free step.
 # capture.rs allocates fixed column histories at startup. Control points use fixed-size stack geometry.
 audited_setup = {
     'capture.rs': 'd3a4cd6f0fe2cab34906660f456794148fef0db170d4b0d646d4ec46fe127680',
-    'lib.rs': '676047f99623153a150d732bbef273458fd06815692cf2a4f9ad8cf6f49eb84f',
+    'lib.rs': 'c7e087c45577b084f97ab99f8f54a738fd0194784f6ac5c8ee3fee2b11efce7b',
     'unison/storage.rs': '1a8318fcd25878e86ee43bfe87d48a0da8d2ecaacdf5fd5d8aa085c251698386',
 }
 for filename, expected_hash in audited_setup.items():

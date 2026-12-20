@@ -51,6 +51,8 @@ def spectrum(y, rate, note):
     bands = [share(a, b) for a, b in zip(BANDS, BANDS[1:])]
     return dict(centroidHz=float(power @ hz), bandShares=bands,
                 fundamentalDb=db(share(.5*f0, 1.5*f0)), above1kDb=db(share(1000, 10000)),
+                seventhEighthDb=[db(share((i-.5)*f0, (i+.5)*f0)) for i in (7, 8)
+                                  if (i+.5)*f0 <= BANDS[-1]],
                 firstFourDb=[db(share((i-.5)*f0, (i+.5)*f0)) for i in range(1, 5)
                              if (i+.5)*f0 <= BANDS[-1]])
 
@@ -135,11 +137,14 @@ def summarize(rows, arm):
     return means
 
 
-def measure(exe, raw, jobs):
+def measure(exe, raw, jobs, trial_pack=None):
     capture, observed = references(raw)
-    base = runpy.run_path(str(BASE.with_name("radiation_trial.py")))["build"](resonance=True)
-    trial = runpy.run_path(str(BASE.with_name("attack_trial.py")))
-    packs = {"resonance": base, **{v: trial["build"](v) for v in trial["VARIANTS"]}}
+    if trial_pack is None:
+        base = runpy.run_path(str(BASE.with_name("radiation_trial.py")))["build"](resonance=True)
+        trial = runpy.run_path(str(BASE.with_name("attack_trial.py")))
+        packs = {"resonance": base, **{v: trial["build"](v) for v in trial["VARIANTS"]}}
+    else:
+        packs = {"trial": trial_pack.read_bytes()}
     result = dict(role="calibration", attribution=capture["attribution"], inputSha256=capture["inputSha256"],
                   rendererSha256=sha256(exe.read_bytes()).hexdigest(),
                   source=SOURCE, nativeRateHz=RATE, modelRateHz=RATE_MODEL, shiftsMs=SHIFTS_MS,
@@ -151,7 +156,9 @@ def measure(exe, raw, jobs):
             models[arm] = Path(tmp) / (arm + ".mlpiano")
             models[arm].write_bytes(blob)
         for group, notes in NOTES.items():
-            arms = list(packs) if group == "development" else ["resonance", "combined", "balanced"]
+            arms = list(packs)
+            if trial_pack is None and group != "development":
+                arms = ["resonance", "combined", "balanced"]
             tasks = {(n, v, arm): pool.submit(replay, exe, models[arm], n, v)
                      for n in notes for v in VELOCITIES for arm in arms}
             rows = []
@@ -167,11 +174,12 @@ def measure(exe, raw, jobs):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--renderer", type=Path, required=True)
+    parser.add_argument("--trial", type=Path, help="measure just this pack on the same 63 strikes")
     parser.add_argument("--raw", type=Path, default=ROOT / "work/acoustic-data/raw" / SOURCE)
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    report = measure(args.renderer, args.raw, args.jobs)
+    report = measure(args.renderer, args.raw, args.jobs, args.trial)
     with args.output.open("x", encoding="utf8", newline="\n") as output:
         json.dump(report, output, allow_nan=False, indent=2)
         output.write("\n")

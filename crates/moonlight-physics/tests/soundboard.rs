@@ -33,6 +33,34 @@ fn strings() -> UnisonPartial<2> {
     .unwrap()
 }
 
+#[test]
+fn midpoint_reads_the_free_motion_after_port_impulses_without_changing_work() {
+    let mut board = Soundboard::new(&modes(), H, [8.0; 2]).unwrap();
+    let mut old = Soundboard::new(&modes(), H, [8.0; 2]).unwrap();
+    let mut drivers = [strings(), strings()];
+    let mut difference: f64 = 0.;
+    for frame in 0..1024 {
+        for (driver, panel) in drivers.iter_mut().zip([&mut board, &mut old]) {
+            driver
+                .free_motion()
+                .advance(if frame < 48 { 23. } else { 0. });
+            panel.couple(frame % 2, driver).unwrap();
+        }
+        let before = board.stereo_velocity_mps();
+        let (loss, mid) = board.borrow_mut().step_with_midpoint_pickup();
+        assert_eq!(loss, old.step());
+        assert!(board.mode_velocities_mps().eq(old.mode_velocities_mps()));
+        assert!(board.mode_energies_j().eq(old.mode_energies_j()));
+        for ((left, right), v) in before.into_iter().zip(old.stereo_velocity_mps()).zip(mid) {
+            assert!((v - (left + right) * 0.5).abs() < 1e-14);
+            difference = difference.max((v - right).abs());
+        }
+    }
+    assert!(difference > 1e-7);
+    board.reset();
+    assert_eq!(board.step_with_midpoint_pickup(), (0., [0.; 2]));
+}
+
 struct Probe {
     max_board_energy: f64,
     max_receiver_energy: f64,

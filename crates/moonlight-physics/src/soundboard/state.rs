@@ -159,9 +159,27 @@ impl<const P: usize, M: AsRef<[Mode<P>]> + AsMut<[Mode<P>]>> BoardState<P, M> {
 
     /// Advance the free, damped board once and return internal damping loss.
     pub fn step(&mut self) -> f64 {
+        self.advance(|_, _| {})
+    }
+
+    /// Sample the actual displacement change per second during the free step.
+    /// At equilibrium the endpoint velocities can bracket zero after a bridge
+    /// impulse, even when the panel's displacement has stopped changing.
+    pub fn step_with_midpoint_pickup(&mut self) -> (f64, [f64; 2]) {
+        let mut stereo = [0.0; 2];
+        let loss = self.advance(|pickups, mid| {
+            for (out, weight) in stereo.iter_mut().zip(pickups) {
+                *out += weight * mid;
+            }
+        });
+        (loss, stereo)
+    }
+
+    fn advance(&mut self, mut observe: impl FnMut([f64; 2], f64)) -> f64 {
         let mut loss = 0.0;
         for mode in self.modes.as_mut() {
             let mid = mode.velocity_factor * mode.velocity + mode.position_factor * mode.position;
+            observe(mode.pickups, mid);
             mode.position += self.step_seconds * mid;
             mode.velocity = 2.0 * mid - mode.velocity;
             loss += self.step_seconds * mode.resistance * mid * mid;

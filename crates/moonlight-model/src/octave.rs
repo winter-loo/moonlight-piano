@@ -79,6 +79,7 @@ pub struct KeyboardBoard<const P: usize> {
     pub hammer_radiation: Vec<HammerRadiationMode<P>>,
     pub port_resistance: [f64; P],
     pub port_stiffness_n_per_m: Option<f64>,
+    pub midpoint_pickup: bool,
     pub output_gain: f64,
 }
 
@@ -192,6 +193,7 @@ fn parse_keyboard<const P: usize>(
     let mut partial_counts = None;
     let mut contact_static_compliance = None;
     let mut bridge_slope_pickup = None;
+    let mut midpoint_pickup = None;
     let mut strings = Vec::new();
     let mut courses: [Vec<StringCourse>; P] = std::array::from_fn(|_| Vec::new());
     let mut bridge_resistance = None;
@@ -248,6 +250,12 @@ fn parse_keyboard<const P: usize>(
                     return Err(ModelError::UnknownField(line.to_owned()));
                 }
                 set_once(&mut bridge_slope_pickup, true, "direct_pickup")?;
+            }
+            "board_pickup" if magic == KEYBOARD_MAGIC => {
+                if value.trim() != "midpoint-velocity-v1" {
+                    return Err(ModelError::UnknownField(line.to_owned()));
+                }
+                set_once(&mut midpoint_pickup, true, "board_pickup")?;
             }
             "instrument_id" => set_once(&mut id, value.trim().to_owned(), "instrument_id")?,
             "output_gain" => set_once(&mut gain, parse_f64(value.trim())?, "output_gain")?,
@@ -548,6 +556,7 @@ fn parse_keyboard<const P: usize>(
             hammer_radiation,
             port_resistance,
             port_stiffness_n_per_m: board_stiffness,
+            midpoint_pickup: midpoint_pickup.unwrap_or(false),
             output_gain,
         }),
         _ => {
@@ -607,6 +616,18 @@ mod tests {
             parse(&row.repeat(65), 48_000),
             Err(ModelError::InvalidModeCount)
         ));
+    }
+
+    #[test]
+    fn midpoint_board_pickup_is_opt_in_and_keyboard_only() {
+        let base = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let field = "\nboard_pickup=midpoint-velocity-v1\n";
+        let parse = |extra: &str| parse_physical_keyboard(&format!("{base}{extra}"), 48_000);
+        assert!(!parse("").unwrap().board.unwrap().midpoint_pickup);
+        assert!(parse(field).unwrap().board.unwrap().midpoint_pickup);
+        assert!(parse(&field.repeat(2)).is_err());
+        assert!(parse("\nboard_pickup=unspecified\n").is_err());
+        assert!(parse_rigid_octave(&format!("{MODEL}{field}"), 48_000).is_err());
     }
 
     #[test]

@@ -234,6 +234,7 @@ struct InstalledBoard<const P: usize> {
     hammer_radiation: Box<[unison::HammerRadiator<P>]>,
     model: moonlight_physics::soundboard::Soundboard<P>,
     springs: Option<Box<[moonlight_physics::soundboard::BridgeSpring; P]>>,
+    midpoint_pickup: bool,
     gain: f64,
     dissipated: f64,
     coupling: unison::CouplingControl,
@@ -262,6 +263,7 @@ impl<const P: usize> InstalledBoard<P> {
             strings: unison::UnisonKeyboard { keys },
             board: self.model.borrow_mut(),
             springs: self.springs.as_deref_mut(),
+            midpoint_pickup: self.midpoint_pickup,
             gain: self.gain,
             dissipated: &mut self.dissipated,
             coupling: &mut self.coupling,
@@ -533,6 +535,7 @@ impl<const P: usize> KeyboardEngine<P> {
                             hammer_radiation,
                             model,
                             springs,
+                            midpoint_pickup: spec.midpoint_pickup,
                             gain: spec.output_gain,
                             coupling: unison::CouplingControl {
                                 amount: 1.0,

@@ -472,6 +472,7 @@ pub struct BoardKeyboard<'a, const P: usize = 13> {
     pub strings: UnisonKeyboard<'a>,
     pub board: BoardState<P, &'a mut [Mode<P>]>,
     pub springs: Option<&'a mut [BridgeSpring; P]>,
+    pub midpoint_pickup: bool,
     pub gain: f64,
     pub dissipated: &'a mut f64,
     pub coupling: &'a mut CouplingControl,
@@ -511,14 +512,17 @@ impl<const P: usize> BoardKeyboard<'_, P> {
                 }
             }
         }
-        *self.dissipated += self.board.step();
         if let Some(capture) = &mut self.capture {
+            *self.dissipated += self.board.step();
             return capture.microphone_output(self.board.mode_velocities_mps());
         }
-        let mut stereo = self
-            .board
-            .stereo_velocity_mps()
-            .map(|v| dry + self.gain * v);
+        let (loss, pickup) = if self.midpoint_pickup {
+            self.board.step_with_midpoint_pickup()
+        } else {
+            (self.board.step(), self.board.stereo_velocity_mps())
+        };
+        *self.dissipated += loss;
+        let mut stereo = pickup.map(|v| dry + self.gain * v);
         for mode in self.hammer_radiation.iter_mut() {
             let pressure = mode.pressure_step();
             for (out, weight) in stereo.iter_mut().zip(mode.pickups) {

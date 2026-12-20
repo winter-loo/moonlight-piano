@@ -200,6 +200,47 @@ fn hammer_radiation_observes_contact_without_changing_mechanics_or_capture() {
 }
 
 #[test]
+fn midpoint_is_a_stereo_readout_and_leaves_capture_and_mechanics_alone() {
+    use moonlight_dsp::{CaptureLayout, CapturePose, FullKeyboardEngine};
+    for rate in [44_100, 48_000] {
+        let original = projected_hammer_pack(rate);
+        let mut shifted = original.clone();
+        shifted.board.as_mut().unwrap().midpoint_pickup = true;
+        for pose in [
+            None,
+            CapturePose::named("performer", CaptureLayout::SpacedOmni),
+        ] {
+            let create = |pack| FullKeyboardEngine::new_with_capture(pack, rate, 17, pose).unwrap();
+            let (mut a, mut b) = (create(&original), create(&shifted));
+            let (mut l, mut r, mut u, mut v) = ([0.; 256], [0.; 256], [0.; 256], [0.; 256]);
+            let events = [note(17)];
+            a.process_stereo_block(0, &events, &mut l, &mut r).unwrap();
+            let watch = Watch::start();
+            let rendered = b.process_stereo_block(0, &events, &mut u, &mut v);
+            let counters = watch.finish();
+            rendered.unwrap();
+            assert_eq!(counters, (0, 0));
+            assert_eq!(a.key_diagnostics(60), b.key_diagnostics(60));
+            assert_eq!(
+                a.board_diagnostics().unwrap().dissipated_j,
+                b.board_diagnostics().unwrap().dissipated_j
+            );
+            assert!(a
+                .board_mode_velocities()
+                .unwrap()
+                .eq(b.board_mode_velocities().unwrap()));
+            if pose.is_some() {
+                assert_eq!((l, r), (u, v));
+            } else {
+                assert_eq!(l[..17], u[..17]);
+                assert_ne!(l, u);
+                assert_ne!(r, v);
+            }
+        }
+    }
+}
+
+#[test]
 fn hammer_radiation_handles_silent_keys_restrike_reset_and_block_boundaries() {
     use moonlight_dsp::FullKeyboardEngine;
     let pack = projected_hammer_pack(48_000);
