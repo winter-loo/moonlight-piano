@@ -1084,3 +1084,26 @@ cargo test --release -p moonlight-dsp --test sympathetic
 cargo build --release -p moonlight-offline
 python docs/audio/evidence/full-keyboard/receiver_contrast.py target/release/moonlight-render receiver-run.json
 ~~~
+
+## Opt-in felt and radiation experiment
+
+[Measurements](radiation-trial.json) compare the unchanged development-88-v2 pack with a [separate generated pack](../../../../fixtures/physical-keyboard/radiation_trial.py). Only the trial changes. Its cubic stiffness multiplier is 16 up through C4 and returns to 1 by C6 with a smoothstep in log space. The damping coefficient scales by the multiplier to the power 3/4. The direct pickup weights order n by 0.8 n / sqrt(1 + (n/7)^4), emphasizing higher orders before rolling off. This is an empirical velocity readout, without a measured acoustic radiation transfer function. The strings, board modes, dampers and solver are unchanged.
+
+| C4 velocity | Power centroid (Hz) | Power ≥1 kHz (%) | Released minus held (dB) |
+| --- | ---: | ---: | ---: |
+| 49 | 265 / 516 / 579 | 0.0028 / 9.48 / 18.69 | −28.00 / −28.00 / −27.76 |
+| 80 | 274 / 584 / 651 | 0.0159 / 15.75 / 24.69 | −28.05 / −28.28 / −29.31 |
+| 96 | 279 / 603 / 676 | 0.0383 / 17.20 / 26.81 | −28.07 / −28.36 / −28.04 |
+
+Each cell gives baseline / trial / recording. The source is Beici Liang, [Dataset for Analysing Effects of Piano Pedalling Techniques](https://doi.org/10.5281/zenodo.3242149), Zenodo (2019), CC BY 4.0. Derived measurements use the dry isolated and repetition recordings from the acoustic registry. The first 400 ms uses a symmetric Hann window and summed stereo FFT power through native Nyquist (44.1 kHz recording, 48 kHz render). The isolated strikes supply recorded spectra. The first strike in each dry repetition sequence supplies the release comparison and the model events. Off at frame 19300 with release velocity 85. Subtract stereo RMS levels at 100–250 ms from 540–720 ms, relative to recorded acoustic onset or model note-on. The central time alignment uses one take per velocity. Timing, instrument and pickup differences remain.
+
+The initial direct/board gains of 0.0055/2.4 failed the 0.98 peak check at about 2.36. At 0.001375/0.6 the dry v96 release was −25.25 dB. With 0.001375/0.34 the worst absolute release deviation across the three velocities is 1.02 dB. At v96 the baseline still matches that release more closely. All four 60 ms pedal-down bursts (88 simultaneous or distributed across eight frames, velocity 127, 44.1 and 48 kHz) now peak below 0.59. These short checks do not bound later peaks. High-band energy remains low on all three strikes. C4 informed the changes and provides no independent validation of other notes, pedal response, or perceptual equivalence.
+
+From the repository root, install the acoustic Python dependencies and populate both registered QMUL sources under `work/acoustic-data/raw`. With a fresh output name, run the following. On Windows use the renderer with its .exe suffix. The measurements used the f5e52c1 release renderer. The generator checks the LF-normalized baseline hash and refuses to overwrite a file.
+
+~~~sh
+cargo build --offline --release -p moonlight-offline --bin moonlight-render
+python fixtures/physical-keyboard/radiation_trial.py --output voice.mlpiano
+python -m tools.acoustics.radiation_trial --renderer target/release/moonlight-render --trial voice.mlpiano --output trial.json
+python -m unittest discover -s tests/acoustics -p test_radiation_trial.py
+~~~
