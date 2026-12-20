@@ -1107,3 +1107,35 @@ python fixtures/physical-keyboard/radiation_trial.py --output voice.mlpiano
 python -m tools.acoustics.radiation_trial --renderer target/release/moonlight-render --trial voice.mlpiano --output trial.json
 python -m unittest discover -s tests/acoustics -p test_radiation_trial.py
 ~~~
+
+## Asymmetric unison decay experiment
+
+[Rendered evidence](unison-decay.json) · [Analysis](../../../../tools/acoustics/unison_decay.py) · [Pack generator](../../../../fixtures/physical-keyboard/radiation_trial.py)
+
+The control is the previous **radiation trial** from edd2f50. The new opt-in pack changes only the instrument identifier and the detuning of three-string notes (MIDI 52–108). For nominal offsets (−d, 0, d) in cents, add (s, −2s, s) times d and multiply by r. This preserves the mean in cents within rounding. At s = 0.12 and r = 0.62 the two gaps are 0.64 and 1.36 times the new half-span. The physical keyboard default is unchanged.
+
+The idealized sum of three equal-amplitude sinusoids spaced by Δf has an envelope proportional to 1 + 2 cos(2πΔf t). For the old C4 fourth partial the nominal spacing is about 0.69 Hz, predicting a null near 0.48 s. Coupling, unequal losses and dispersion affect the actual dip. The direct pickup sums multiple string velocities coherently.
+
+Selection used MIDI 52, 60 and 72 at velocity 96. At central alignment the mean absolute error across both bands and all four late windows was 3.62 dB for the control. The (s, r) trials (0.1, 1), (0.2, 1), (−0.2, 1), (0.12, 0.3) and (0.12, 0.62) gave 3.07, 2.45, 2.47, 3.14 and 2.18 dB. The last was frozen before testing the other notes. The holdouts are specific to this experiment. Earlier keyboard work may have used these recordings.
+
+| Group | Lower bound 0.5 × f0, control → trial | Lower bound 3.5 × f0, control → trial |
+| --- | ---: | ---: |
+| Selection | 2.29 → 1.75 | 4.95 → 2.61 |
+| Held-out MIDI 56, 64, 68, 76, 80, 84 at v96 | 6.98 → 6.02 | 5.98 → 4.83 |
+| C4 at v49 and v80 | 1.52 → 1.88 | 4.05 → 1.98 |
+
+Each cell is mean absolute error in dB relative to Beici Liang's [QMUL Disklavier dry master](https://doi.org/10.5281/zenodo.3242149), CC BY 4.0. For each strike use equal-tempered f0 and an exclusive upper bound of 10.5 × f0 in both bands. Sum stereo channel powers from symmetric Hann FFTs normalized by window length times window energy. Reference each band's 400–600, 700–900, 1000–1200 and 1250–1400 ms levels to its own 100–250 ms level. Use the central scale onset detector on dry recordings and MIDI note-on on renders. All windows precede key release. Repeat with the windows moved together by ±5 ms. The JSON stores rows in shift order, columns in band order and individual strikes at zero shift. Each render is an isolated 1.46 s hold at 48 kHz with 128-frame blocks. The master is 44.1 kHz. One take per gesture and a single instrument limit the conclusions.
+
+The six-note average fell for both bands at all three alignments. Individually the upper band worsened on MIDI 56, 80 and 84. MIDI 80 still has 14.02 dB upper-band error. The two extra C4 velocities regressed in the wider band. The separate dry C4 release check from the preceding section increased from 1.02 to 1.78 dB maximum absolute error. The four all-key burst peaks remained below 0.59.
+
+**Adverse observation.** Play dry C4 v96 with a 0.5 s lead-in, 8 s hold and release velocity 64. Project each channel on 4 × 261.625565 Hz with a 200 ms symmetric Hann window every 10 ms and sum squared magnitudes. Relative to the mean power for centers at 100–250 ms after note-on, the first prominent dip moved from −20.5 dB at 0.45 s to −39.2 dB at 0.66 s. This is a local cancellation in a single partial. Its timing alone cannot establish a beat rate. Even with improved aggregate decay the trial is unsuitable as a replacement. Short diagnostic runs redistributing the outer strings' inverse decay ratios by ±35% of the three-string mean reduced this dip but increased error in one of the two bands in either direction. No loss changes were adopted.
+
+Run with the same renderer and sources as above, including the verified dry master. Use fresh output paths. The last command repeats the release and burst checks against development-88-v2, so compare the trial column to the preceding section's trial column.
+
+~~~sh
+python fixtures/physical-keyboard/radiation_trial.py --output radiation.mlpiano
+python fixtures/physical-keyboard/radiation_trial.py --unison --output unison.mlpiano
+python -m tools.acoustics.unison_decay --renderer target/release/moonlight-render --baseline radiation.mlpiano --trial unison.mlpiano --output decay.json
+python -m tools.acoustics.radiation_trial --renderer target/release/moonlight-render --trial unison.mlpiano --output checks.json
+python -m unittest discover -s tests/acoustics -p test_unison_decay.py
+~~~

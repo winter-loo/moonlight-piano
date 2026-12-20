@@ -20,7 +20,19 @@ def radiation(order):
     return 0.8 * order / math.sqrt(1 + (order/7)**4)
 
 
-def build():
+def space_triplet(value, skew, span):
+    fields = value.split(",")
+    note, cents = int(fields[0]), float(fields[1])
+    if note < 52:
+        return value
+    # In the pinned scale each triplet is centered at zero with outer offsets ±d.
+    d = 0.85 + 0.65 * (note - 21) / 87
+    adjustment = skew if cents else -2 * skew
+    fields[1] = f"{(cents + d * adjustment) * span:.12g}"
+    return ",".join(fields)
+
+
+def build(*, unison=False):
     text = BASE.read_text(encoding="ascii")
     if hashlib.sha256(text.encode("ascii")).hexdigest() != BASE_HASH:
         raise ValueError("expected the original development-88-v2 pack")
@@ -30,7 +42,9 @@ def build():
     for line in lines:
         field, value = line.split("=", 1)
         if field == "instrument_id":
-            value = "development-88-radiation-v1"
+            value = "development-88-unison-v1" if unison else "development-88-radiation-v1"
+        elif field == "course" and unison:
+            value = space_triplet(value, skew=0.12, span=0.62)
         elif field == "output_gain":
             value = "0.001375"
         elif field == "board_output_gain":
@@ -51,7 +65,8 @@ def build():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--unison", action="store_true", help="use the asymmetric three-string tuning trial")
     args = parser.parse_args()
-    data = build()
+    data = build(unison=args.unison)
     with args.output.open("xb") as output:
         output.write(data)
