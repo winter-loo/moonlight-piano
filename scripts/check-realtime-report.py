@@ -9,6 +9,33 @@ from pathlib import Path
 MATRIX = {(rate, frames) for rate in (44100, 48000) for frames in (64, 128, 256, 512)}
 IDENTITY = ('deviceId', 'cpu', 'architecture', 'os', 'compiler', 'kernel', 'scene', 'warmupBlocks')
 BUDGETS = {'p50': .25, 'p99': .45, 'p9999': .70}
+PHASES = ('strike', 'second', 'later')
+
+
+def validate_phases(case, warmup):
+    groups = case.get('byPhase')
+    if not isinstance(groups, dict) or set(groups) != set(PHASES):
+        raise ValueError('incomplete phase breakdown')
+    total = case['observations']
+    first = [(offset - warmup) % 32 for offset in (0, 1)]
+    counts = [len(range(start, total, 32)) for start in first]
+    counts.append(total - sum(counts))
+    for i, name in enumerate(PHASES):
+        group = groups[name]
+        if not isinstance(group, dict) or any(type(group.get(key)) is not int
+                for key in ('observations', 'deadlineMisses', 'peakBlock')):
+            raise ValueError(f'invalid {name} counts')
+        peak, misses, index = group.get('max'), group['deadlineMisses'], group['peakBlock']
+        if group['observations'] != counts[i] or not 0 <= misses <= counts[i]:
+            raise ValueError(f'inconsistent {name} observations')
+        if not 0 <= index < total or min((index + warmup) % 32, 2) != i:
+            raise ValueError(f'invalid {name} peak block')
+        if (type(peak) not in (float, int) or not math.isfinite(peak) or peak < 0
+                or (peak >= 1) != (misses > 0)):
+            raise ValueError(f'invalid {name} deadline evidence')
+    if (max(g['max'] for g in groups.values()) != case['max']
+            or sum(g['deadlineMisses'] for g in groups.values()) != case['deadlineMisses']):
+        raise ValueError('phase evidence contradicts overall timing')
 
 
 def validate(report):
@@ -38,6 +65,7 @@ def validate(report):
     trace_bytes = report.get('cycleTraceBufferBytes', 0)
     if type(tracing) is not bool or type(trace_bytes) is not int or (tracing and report['os'] != 'windows'):
         raise ValueError('invalid thread cycle trace metadata')
+    has_phases = any('byPhase' in case for case in cases)
     for case in cases:
         for key in ('observations', 'stateBytes', 'outputBytes', 'measurementBufferBytes', 'configuredModes'):
             if type(case.get(key)) is not int or case[key] <= 0:
@@ -57,6 +85,8 @@ def validate(report):
             raise ValueError('invalid deadline count')
         if (case['max'] >= 1.0) != (case['deadlineMisses'] > 0):
             raise ValueError('deadline count contradicts maximum ratio')
+        if has_phases:
+            validate_phases(case, report['warmupBlocks'])
         if type(case.get('activeModesPeak')) is not int or not 0 < case['activeModesPeak'] <= case['configuredModes']:
             raise ValueError('benchmark did not exercise active state')
         if report['mode'] == 'dedicated' and case['observations'] < 100000:
@@ -65,10 +95,18 @@ def validate(report):
 
 
 def enforce_budget(report):
+    failures = []
     for row in report['cases']:
-        if row['deadlineMisses'] or row['max'] >= 1.0 or any(
-                row[key] > budget for key, budget in BUDGETS.items()):
-            raise ValueError('absolute realtime contract failed; benefit report cannot waive it')
+        reasons = [f'{key}={row[key]}' for key, budget in BUDGETS.items() if row[key] > budget]
+        if row['deadlineMisses'] or row['max'] >= 1.0:
+            reasons.append(f"misses={row['deadlineMisses']} max={row['max']}")
+            if 'byPhase' in row:
+                reasons.extend(f"{name}={row['byPhase'][name]['deadlineMisses']}" for name in PHASES)
+        if reasons:
+            failures.append(f"{row['sampleRateHz']}/{row['blockFrames']} " + ' '.join(reasons))
+    if failures:
+        raise ValueError('absolute realtime contract failed; benefit report cannot waive it\n'
+                         + '\n'.join(failures))
 
 
 def compare(candidate, baseline):
