@@ -289,6 +289,7 @@ fn compile_group<const N: usize>(
     bridge: f64,
     damper_clearance_lift: Option<f64>,
     contact_static_compliance: bool,
+    bridge_slope_pickup: bool,
 ) -> Result<unison::StringGroup<N>, ProcessError> {
     use moonlight_physics::unison::{Polarization, UnisonPartial};
     let count = key
@@ -349,17 +350,25 @@ fn compile_group<const N: usize>(
                 reason: "invalid coupled partial",
             })
         })?;
+        // Normalized end slopes have alternating signs in a sine modal basis.
+        let bridge_shape = if !radiates {
+            0.0
+        } else if i % 2 == 0 {
+            1.0
+        } else {
+            -1.0
+        };
+        let radiation = if bridge_slope_pickup {
+            mode.amplitude * bridge_shape
+        } else if radiates {
+            mode.amplitude
+        } else {
+            0.0
+        };
         partials.push(unison::Partial {
             model,
-            radiation: if radiates { mode.amplitude } else { 0.0 },
-            // Normalized end slopes have alternating signs in a sine modal basis.
-            bridge_shape: if !radiates {
-                0.0
-            } else if i % 2 == 0 {
-                1.0
-            } else {
-                -1.0
-            },
+            radiation,
+            bridge_shape,
             damper_rate: key.damper_strength * 48.0 * (mode.frequency_hz / fundamental).sqrt(),
         });
     }
@@ -427,15 +436,16 @@ impl<const P: usize> KeyboardEngine<P> {
             if let Some(bridge) = resistance {
                 let clearance = octave.damper_clearance_lift;
                 let compliance = octave.contact_static_compliance;
+                let pickup = octave.bridge_slope_pickup;
                 let group = match key.courses.len() {
                     1 => unison::Courses::Single(compile_group(
-                        key, rate, bridge, clearance, compliance,
+                        key, rate, bridge, clearance, compliance, pickup,
                     )?),
                     2 => unison::Courses::Double(compile_group(
-                        key, rate, bridge, clearance, compliance,
+                        key, rate, bridge, clearance, compliance, pickup,
                     )?),
                     3 => unison::Courses::Triple(compile_group(
-                        key, rate, bridge, clearance, compliance,
+                        key, rate, bridge, clearance, compliance, pickup,
                     )?),
                     _ => return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount)),
                 };
@@ -828,6 +838,51 @@ mod unison_contact_tests {
     use moonlight_physics::unison::{Polarization, UnisonPartial};
 
     #[test]
+    fn bridge_slope_pickup_reverses_only_even_radiating_orders_and_preserves_motion() {
+        let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let make = |text: &str| {
+            let pack = moonlight_model::parse_physical_keyboard(text, 48_000).unwrap();
+            FullKeyboardEngine::new(&pack, 48_000, 17).unwrap()
+        };
+        let mut original = make(text);
+        let mut signed = make(&format!("{text}\ndirect_pickup=bridge-slope-v1\n"));
+        fn treble(engine: &FullKeyboardEngine) -> &unison::StringGroup<6> {
+            let OctaveState::Unison(keys) = &engine.realtime else {
+                unreachable!()
+            };
+            let unison::Courses::Triple(group) = &keys.last().unwrap().group else {
+                unreachable!()
+            };
+            group
+        }
+        let a = treble(&original);
+        let b = treble(&signed);
+        for (index, (before, after)) in a.partials.iter().zip(b.partials.iter()).enumerate() {
+            assert_eq!(before.bridge_shape, after.bridge_shape);
+            let sign = if index % 2 == 0 { 1.0 } else { -1.0 };
+            assert_eq!(after.radiation, sign * before.radiation);
+        }
+        let strike = [PianoEvent {
+            frame: 0,
+            kind: PianoEventKind::NoteOn {
+                note: 60,
+                velocity: 0.8,
+            },
+        }];
+        let mut a = [0.0; 256];
+        let mut b = [0.0; 256];
+        original.process_block(0, &strike, &mut a).unwrap();
+        signed.process_block(0, &strike, &mut b).unwrap();
+        assert_ne!(a, b);
+        assert_eq!(original.key_diagnostics(60), signed.key_diagnostics(60));
+        assert!(original.board_diagnostics().unwrap().energy_j > 0.0);
+        assert!(original
+            .board_mode_velocities()
+            .unwrap()
+            .eq(signed.board_mode_velocities().unwrap()));
+    }
+
+    #[test]
     fn treble_contact_modes_receive_hammer_work_outside_the_pickup_and_board_passband() {
         use moonlight_physics::soundboard::BridgePort;
         let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
@@ -840,6 +895,7 @@ mod unison_contact_tests {
                 *pack.unison_ports.as_ref().unwrap().last().unwrap(),
                 pack.damper_clearance_lift,
                 pack.contact_static_compliance,
+                pack.bridge_slope_pickup,
             )
             .unwrap();
             group.apply_impulse(0.001);

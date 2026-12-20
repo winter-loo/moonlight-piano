@@ -32,10 +32,12 @@ def space_triplet(value, skew, span):
     return ",".join(fields)
 
 
-def build(*, unison=False):
+def build(*, unison=False, bridge_pickup=False):
     text = BASE.read_text(encoding="ascii")
     if hashlib.sha256(text.encode("ascii")).hexdigest() != BASE_HASH:
         raise ValueError("expected the original development-88-v2 pack")
+    if bridge_pickup and not unison:
+        raise ValueError("the bridge pickup trial requires the unison trial")
     header, *lines = text.splitlines()
     rows = [header]
     order = 0
@@ -43,6 +45,8 @@ def build(*, unison=False):
         field, value = line.split("=", 1)
         if field == "instrument_id":
             value = "development-88-unison-v1" if unison else "development-88-radiation-v1"
+            if bridge_pickup:
+                value = "development-88-bridge-v1"
         elif field == "course" and unison:
             value = space_triplet(value, skew=0.12, span=0.62)
         elif field == "output_gain":
@@ -59,6 +63,8 @@ def build(*, unison=False):
             if ratio != 1:
                 value = f"{note},{float(stiffness)*ratio},{float(damping)*ratio**0.75}"
         rows.append(f"{field}={value}")
+        if field == "instrument_id" and bridge_pickup:
+            rows.append("direct_pickup=bridge-slope-v1")
     return ("\n".join(rows) + "\n").encode("ascii")
 
 
@@ -66,7 +72,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--unison", action="store_true", help="use the asymmetric three-string tuning trial")
+    parser.add_argument("--bridge-pickup", action="store_true", help="also apply bridge-end polarity to the direct pickup")
     args = parser.parse_args()
-    data = build(unison=args.unison)
+    data = build(unison=args.unison or args.bridge_pickup, bridge_pickup=args.bridge_pickup)
     with args.output.open("xb") as output:
         output.write(data)

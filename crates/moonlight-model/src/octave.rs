@@ -85,6 +85,8 @@ pub struct KeyboardBoard<const P: usize> {
 pub struct PhysicalKeyboard<const P: usize> {
     keys: Vec<OctaveKey>,
     pub contact_static_compliance: bool,
+    /// Project the direct pickup onto signed bridge slopes at compile time.
+    pub bridge_slope_pickup: bool,
     pub bridge_resistance: Option<f64>,
     pub unison_ports: Option<[f64; P]>,
     pub unison_width: f64,
@@ -159,6 +161,7 @@ fn parse_keyboard<const P: usize>(
     let mut partials = Vec::new();
     let mut partial_counts = None;
     let mut contact_static_compliance = None;
+    let mut bridge_slope_pickup = None;
     let mut strings = Vec::new();
     let mut courses: [Vec<StringCourse>; P] = std::array::from_fn(|_| Vec::new());
     let mut bridge_resistance = None;
@@ -208,6 +211,12 @@ fn parse_keyboard<const P: usize>(
                     enabled,
                     "contact_only_discretization",
                 )?;
+            }
+            "direct_pickup" if magic == KEYBOARD_MAGIC => {
+                if value.trim() != "bridge-slope-v1" {
+                    return Err(ModelError::UnknownField(line.to_owned()));
+                }
+                set_once(&mut bridge_slope_pickup, true, "direct_pickup")?;
             }
             "instrument_id" => set_once(&mut id, value.trim().to_owned(), "instrument_id")?,
             "output_gain" => set_once(&mut gain, parse_f64(value.trim())?, "output_gain")?,
@@ -500,6 +509,7 @@ fn parse_keyboard<const P: usize>(
         board,
         keys,
         contact_static_compliance: contact_static_compliance.unwrap_or(false),
+        bridge_slope_pickup: bridge_slope_pickup.unwrap_or(false),
         bridge_resistance,
         unison_ports,
         unison_width: width.unwrap_or(1.0),
@@ -511,6 +521,38 @@ fn parse_keyboard<const P: usize>(
 mod tests {
     use super::*;
     const MODEL: &str = include_str!("../../../fixtures/physical-octave/middle-octave.mlpiano");
+
+    #[test]
+    fn bridge_slope_pickup_is_opt_in_and_keyboard_only() {
+        let base = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let field = "\ndirect_pickup=bridge-slope-v1\n";
+        let text = format!("{base}{field}");
+        assert!(
+            !parse_physical_keyboard(base, 48_000)
+                .unwrap()
+                .bridge_slope_pickup
+        );
+        assert!(
+            parse_physical_keyboard(&text, 48_000)
+                .unwrap()
+                .bridge_slope_pickup
+        );
+        assert!(matches!(
+            parse_physical_keyboard(&format!("{text}{field}"), 48_000),
+            Err(ModelError::DuplicateField(_))
+        ));
+        assert!(matches!(
+            parse_physical_keyboard(&format!("{base}\ndirect_pickup=unknown\n"), 48_000),
+            Err(ModelError::UnknownField(_))
+        ));
+        assert!(matches!(
+            parse_rigid_octave(&format!("{MODEL}{field}"), 48_000),
+            Err(ModelError::UnknownField(_))
+        ));
+        assert!(
+            parse_physical_keyboard(&text.replace("partial=6,1", "partial=6,-1"), 48_000).is_err()
+        );
+    }
 
     #[test]
     fn full_keyboard_contact_discretization_is_explicit_and_optional() {

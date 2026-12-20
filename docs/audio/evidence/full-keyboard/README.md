@@ -1139,3 +1139,41 @@ python -m tools.acoustics.unison_decay --renderer target/release/moonlight-rende
 python -m tools.acoustics.radiation_trial --renderer target/release/moonlight-render --trial unison.mlpiano --output checks.json
 python -m unittest discover -s tests/acoustics -p test_unison_decay.py
 ~~~
+
+## Direct pickup polarity at the bridge
+
+[Probe results](bridge-pickup.json) · [Measurement code](../../../../tools/acoustics/bridge_pickup.py) · [Pack generator](../../../../fixtures/physical-keyboard/radiation_trial.py)
+
+The preceding asymmetric unison trial is the control. The new 88-key pack opts into `direct_pickup=bridge-slope-v1`. At initialization this multiplies each radiating partial's direct output by its existing signed bridge shape. Even orders reverse, odd orders retain their sign and contact-only modes stay silent. The mechanical projection and its reciprocal impulse already use this convention. The model still validates unsigned magnitudes and keeps the previous pickup for packs without the field. The microphone-only path bypasses the direct mix. Older binaries will reject the new field. Use a renderer built from this change.
+
+**Readout check.** For each of nine strikes, compare three fresh one-second renders at 48 kHz with seed 17. The third pack has only odd orders in the direct pickup and its board pickup gain is zero. All three keep the complete mechanics. Every recorded board-side attachment velocity (88 ports, float32), board mode velocity (14 modes, float64) and mechanics report had the same bytes across arms. Rebuild the board term B by applying the pack's stereo weights and gain to its modal velocities. With control M and odd-only O, the predicted signed mix is 2(O + B) − M. The maximum sample error was 6.64 × 10⁻¹⁰ or less across the nine cases. The script allows four float32 epsilons times the largest signal peak.
+
+The JSON reports the board/direct power ratio and the mixed power divided by the sum of component powers in dB. The second value includes the interference cross term. This measures output interaction in a specific digital mix. The recorded piano has no synchronized bridge phase labels.
+
+| C4 v96 | Control board/direct | Control interference | Signed interference |
+| --- | ---: | ---: | ---: |
+| 0–50 ms | −28.66 | +0.03 | −0.004 |
+| 100–250 ms | −16.70 | +0.45 | −0.20 |
+| 400–600 ms | −13.37 | +0.91 | −0.63 |
+| 800–950 ms | −5.48 | +1.56 | −0.15 |
+
+**Recorded comparison.** The probe releases at 750 ms with release velocity 0.6. Only the first three windows enter the dry comparison. The fourth is a model-only release diagnostic. Use the [QMUL Disklavier dry master](https://doi.org/10.5281/zenodo.3242149) by Beici Liang, Zenodo (2019), CC BY 4.0. Align at the central scale-detector onset on the recording and at note-on on the render with silence before it. Each case gets equal weight. Shift the three windows together by −5, 0 and +5 ms. Levels use stereo mean square. Attack crest uses the maximum absolute channel sample relative to stereo RMS.
+
+| Mean absolute error vs recording, central alignment | Control | Signed |
+| --- | ---: | ---: |
+| 0–50 ms minus 100–250 ms | 1.84 dB | 1.90 dB |
+| 0–50 ms crest | 1.93 dB | 2.10 dB |
+| 400–600 ms minus 100–250 ms | 1.84 dB | 2.05 dB |
+
+The attack crest ordering reverses at +5 ms. Treat the small differences cautiously. For the eight-second C4 hold described above, the first fourth-partial dip remains at 0.66 s and −39.2 dB to the displayed precision. Reversing all three strings together at a given order preserves the cancellation within that order. The 60 ms all-key burst maximum fell from 0.5894 to 0.0748 across the four rate/spread cases, but this phase-sensitive peak is a poor proxy for musical sound. The new pickup remains an experimental control.
+
+Run from the repository root with the acoustic dependencies and verified dry master in place. Append .exe on Windows. The probe writes temporary traces and deletes them when each comparison completes. Use a fresh JSON path.
+
+~~~sh
+cargo test --release -p moonlight-model -p moonlight-dsp --lib bridge_slope_pickup
+cargo build --release -p moonlight-dsp --example full_keyboard_probe
+python fixtures/physical-keyboard/radiation_trial.py --unison --output previous.mlpiano
+python fixtures/physical-keyboard/radiation_trial.py --bridge-pickup --output bridge.mlpiano
+python -m tools.acoustics.bridge_pickup --probe target/release/examples/full_keyboard_probe --original previous.mlpiano --signed bridge.mlpiano --output bridge-pickup-run.json
+python -m unittest discover -s tests/acoustics -p test_bridge_pickup.py
+~~~
