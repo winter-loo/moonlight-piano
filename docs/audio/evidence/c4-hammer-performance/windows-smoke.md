@@ -175,3 +175,38 @@ All 24 paired CPU comparisons passed. Later blocks improved in all 32 pairs. The
 **Absolute timing failed.** Control missed five deadlines (two strikes, one second block, two later blocks) and failed three of four sweeps. The candidate missed nine (two strikes, two second blocks, five later blocks) and failed all four sweeps. Peak elapsed ratios were 3.4531 and 2.7135 respectively on the shared machine. Lower CPU work does not establish lower deadline risk. A reserved-device run is still required.
 
 Use the [28-file archive](isolated-pair.zip) with the reproduction procedure above at e2749f8. The LF source patch is the measured implementation and the scorer reproduces the result from 262,144 observations. For the optional Windows static inspection, generate the object audit in `symbol-checks` with `check_symbols.py`. The executable-specific `check_layout.py TRIAL FRESH.json` uses Capstone 5.0.7 and pefile 2024.8.26, the original timed executables and matching object files. Executables are excluded from the archive. Rebuilt code can have different addresses. Use the recorded hashes and layout observations for that comparison. Archive SHA-256 is `953c694e1d7552386af396e7659f0e0649c23e2f0a19988dbe8a5e418f23e2fb`.
+
+## Windows restrike phases, 2026-12-20
+
+[Shared-host report](windows-phases.json) at 6066916, Rust 1.82.0 release,
+Windows x86-64. The absolute budget **failed** in four of eight cases.
+The maximum ratio was 1.932406875 at 44.1 kHz / 64 frames.
+All cases had 100,000 observations following 256 warmup blocks.
+
+| Position | Blocks | Deadline misses | Misses per 100,000 blocks |
+| --- | ---: | ---: | ---: |
+| Reset and strike | 25,000 | 2 | 8 |
+| Second block | 25,000 | 2 | 8 |
+| Remaining blocks | 750,000 | 7 | 0.93 |
+
+The counts pool different block durations. They describe one run with thread
+cycle instrumentation. These sparse events cannot identify a cause or establish
+a device baseline. The first two positions deserve separate inspection despite
+their small share of all blocks.
+
+Run from a clean checkout of the measured commit in PowerShell with a fresh
+output directory. The final command should reject the committed report.
+
+```powershell
+$env:MOONLIGHT_SOURCE_REVISION = git rev-parse HEAD
+New-Item -ItemType Directory work/restrike-check
+cargo run --release -p moonlight-bench -- --mode smoke --device-id shared-win-development --blocks 100000 --windows-cycle-trace work/restrike-check/cycle.csv --output work/restrike-check/shared.json
+python scripts/check-realtime-report.py docs/audio/evidence/c4-hammer-performance/windows-phases.json --enforce-budget
+```
+
+The original local CSV (SHA-256
+`414177e3854938b53a517ad59430a5e7e93812a5a601e0926c1fd7bd73cd76ea`)
+was checked independently. Group each case by min(block modulo 32, 2).
+All 24 counts, miss totals, maxima within 1e-12 and first peak indices matched.
+The CSV stays local. The JSON SHA-256 is
+`7e0e2d1919830d405447e89d65b45d66b033caf15eb43b76ace7cfe97d71c73d`.
