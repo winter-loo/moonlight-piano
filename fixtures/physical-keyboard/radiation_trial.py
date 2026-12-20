@@ -32,10 +32,45 @@ def space_triplet(value, skew, span):
     return ",".join(fields)
 
 
-def build(*, unison=False, bridge_pickup=False):
+def resonance_blend(note):
+    # Keep the string changes out of the deep bass and undamped treble.
+    x = max(0.0, min(1.0, (note - 36) / 16, (90 - note) / 18))
+    return x*x*(3 - 2*x)
+
+
+def resonance_row(field, value):
+    if field == "instrument_id":
+        return "development-88-resonance-v2"
+    fields = value.split(",")
+    if field == "course":
+        amount = resonance_blend(int(fields[0]))
+        if amount:
+            # Split the two polarizations, retain the secondary motion longer
+            # and project more of it at the reciprocal bridge port.
+            fields[4] = f"{float(fields[4]) * (1 + 2*amount):.12g}"
+            fields[5] = f"{float(fields[5]) * (1 + amount):.12g}"
+            fields[7] = f"{float(fields[7]) + 15*amount:.12g}"
+    elif field == "unison_ports":
+        for i, resistance in enumerate(fields):
+            amount = resonance_blend(i + 21)
+            if amount:
+                fields[i] = f"{float(resistance) * (1 - 0.5*amount):.12g}"
+    elif field == "board_mode":
+        # A lighter modal mass increases the response to an impulse. The
+        # shorter free decay keeps it from dominating after damper contact.
+        fields[1] = f"{float(fields[1]) * 0.65:.12g}"
+        fields[2] = f"{float(fields[2]) / 2:.12g}"
+    else:
+        return value
+    return ",".join(fields)
+
+
+def build(*, unison=False, bridge_pickup=False, resonance=False):
     text = BASE.read_text(encoding="ascii")
     if hashlib.sha256(text.encode("ascii")).hexdigest() != BASE_HASH:
         raise ValueError("expected the original development-88-v2 pack")
+    if resonance:
+        bridge_pickup = unison = True
     if bridge_pickup and not unison:
         raise ValueError("the bridge pickup trial requires the unison trial")
     header, *lines = text.splitlines()
@@ -62,6 +97,8 @@ def build(*, unison=False, bridge_pickup=False):
             ratio = felt_ratio(int(note))
             if ratio != 1:
                 value = f"{note},{float(stiffness)*ratio},{float(damping)*ratio**0.75}"
+        if resonance:
+            value = resonance_row(field, value)
         rows.append(f"{field}={value}")
         if field == "instrument_id" and bridge_pickup:
             rows.append("direct_pickup=bridge-slope-v1")
@@ -73,7 +110,9 @@ if __name__ == "__main__":
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--unison", action="store_true", help="use the asymmetric three-string tuning trial")
     parser.add_argument("--bridge-pickup", action="store_true", help="also apply bridge-end polarity to the direct pickup")
+    parser.add_argument("--resonance", action="store_true", help="test polarization and board mobility on the bridge pickup")
     args = parser.parse_args()
-    data = build(unison=args.unison or args.bridge_pickup, bridge_pickup=args.bridge_pickup)
+    data = build(unison=args.unison or args.bridge_pickup, bridge_pickup=args.bridge_pickup,
+                 resonance=args.resonance)
     with args.output.open("xb") as output:
         output.write(data)

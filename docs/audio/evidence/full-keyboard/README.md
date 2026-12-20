@@ -1177,3 +1177,55 @@ python fixtures/physical-keyboard/radiation_trial.py --bridge-pickup --output br
 python -m tools.acoustics.bridge_pickup --probe target/release/examples/full_keyboard_probe --original previous.mlpiano --signed bridge.mlpiano --output bridge-pickup-run.json
 python -m unittest discover -s tests/acoustics -p test_bridge_pickup.py
 ~~~
+
+## Polarized sustain and board response
+
+[Long C4 and silent receiver](resonance-decay.json) · [Two-band check](resonance-bands.json) · [Previous release](bridge-release.json) · [Revised release](resonance-release.json)
+
+The opt-in pack `development-88-resonance-v2` starts from the bridge pickup above. It changes the physical coefficients at load time. The default development pack, direct and board gains, bridge spring, hammer, dampers, output processing and real-time code are unchanged.
+
+* For key n, use u = x²(3−2x), with x the minimum of (n−36)/16 and (90−n)/18 clamped to [0,1]. Across MIDI 52–72 the polarization separation in cents triples, the secondary decay time doubles, the reciprocal bridge axis rotates by 15 degrees and the within-key dissipative port resistance halves. In the transitions the factors are 1+2u, 1+u, an offset of 15u degrees and 1−u/2. These are engineering choices. The projected motion of the two axes changes both interference and losses.
+* For all keys, halve the 14 modal masses at fixed natural frequencies and reduce board T60s to 65% of the control. The solver derives the corresponding modal stiffness and resistance. Halving the mass alone increases the response to an impulse. The soundboard still participates in reciprocal coupling on every step.
+
+### Sustaining a dry note
+
+At 48 kHz, hold MIDI 60 at velocity 96 from 0.50 to 8.50 seconds without pedal. Each cell is a stereo power change in dB from 100–300 ms after note-on, using 200 ms centered windows. Replaying the two model packs independently reproduced the listening renders' float WAV hashes.
+
+| Time after note-on | 1 s | 2 s | 3 s | 4 s | 5 s | 6 s | 7 s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Bridge pickup | −14.7 | −23.3 | −35.5 | −49.0 | −54.0 | −68.2 | −69.2 |
+| Resonance v2 | −13.7 | −20.0 | −23.4 | −28.0 | −39.6 | −36.3 | −41.8 |
+
+Mean change over the seven centers from 1.5 to 4.5 s at half-second intervals was +11.43 dB (+11.42 to +11.44 with ±5 ms shifts). Linear fits in dB at the half-second centers from 0.5–2 and 2–7.5 seconds gave −10.90 and −9.16 dB/s for the control, −8.89 and −4.40 dB/s for the trial. These describe the mixed signal. The dip around 5 s and subsequent recovery remain visible. A sum of beating partials can also change local slopes.
+
+Four C4 library observations span −23.8 to −31.1 dB at 4 s and −24.2 to −35.7 dB at 6 s. Alignment uses the first 5 ms block within 40 dB of the peak block's RMS. The registered sources are Alexander Holm's Salamander Grand Piano layers 1 and 16 (CC BY 3.0) and two Princeton bitKlavier Grand layer 8 views ([piano bar](https://doi.org/10.34770/r75s-9j74), [house ORTF](https://doi.org/10.34770/5d16-w750), CC BY 4.0). The JSON retains credits and asset hashes. The two views share an instrument. These levels lack matched velocity, release and pickup conditions.
+
+### Release and transfer
+
+A first parameter set with the same string changes and half board mass retained the original board T60s. Its three dry release errors exceeded 3 dB. Even doubling the C4 damper strength left a worst error of 3.38 dB. Instead, with the initial damper, scaling all board T60s by 0.85, 0.75 and 0.65 gave worst errors of 2.97, 1.78 and 0.96 dB. The last setting was chosen on these three strikes. See the earlier felt trial for the 100–250 and 540–720 ms windows and the Beici Liang QMUL Disklavier attribution.
+
+| Released minus held, dB | v49 | v80 | v96 |
+| --- | ---: | ---: | ---: |
+| Recorded | −27.76 | −29.31 | −28.04 |
+| Bridge pickup | −28.50 | −29.16 | −29.35 |
+| Initial resonance | −24.18 | −24.59 | −24.71 |
+| Resonance v2 | −27.59 | −28.68 | −29.00 |
+
+For the silent-key pair, hold C5 silently from 20 ms in one arm and leave it at rest in the other. Strike C4 at 100 ms and release it at 350 ms. Compare the stereo mean square of the sample difference from 0.75–1.45 s to the resting arm's 0.15–0.30 s driver level. Disconnecting the board gave identical samples throughout in both packs. With coupling the relative residual increased from −78.74 to −75.99 dB. The difference includes all changes to the mixed waveform. This full-band check has a different reference from the earlier narrow-band measurement. It cannot establish audibility or attribute the output to one string.
+
+Against the same QMUL dry master and alignment procedure as the unison study, the mean absolute error for the six reserved pitches fell from 6.02 to 5.18 dB in the wide band and 4.83 to 4.75 dB in the upper band. Both improved at all three alignments. For the three selection pitches the corresponding figures were 1.76 to 1.34 and 2.60 to 2.79 dB. For C4 at the two other velocities they were 1.96 to 0.70 and 1.98 to 2.19 dB. The upper-band regressions and small six-note change limit the result. The four 60 ms all-key pedal bursts peaked at 0.07184 or below. This evidence supports a listening trial only. Real-time certification and perceptual acceptance remain open.
+
+### Reproduction
+
+From the repository root use the acoustic Python environment and verified assets above in `work/acoustic-data/raw`. Choose fresh output paths. On Windows append .exe to the binary. In the two release reports, compare the **trial** columns because the baseline in each is the original development-88-v2 pack.
+
+~~~sh
+cargo build --offline --release -p moonlight-offline --bin moonlight-render
+python fixtures/physical-keyboard/radiation_trial.py --bridge-pickup --output bridge.mlpiano
+python fixtures/physical-keyboard/radiation_trial.py --resonance --output resonance.mlpiano
+python -m tools.acoustics.resonance_decay --renderer target/release/moonlight-render --baseline bridge.mlpiano --trial resonance.mlpiano --output sustain.json
+python -m tools.acoustics.unison_decay --renderer target/release/moonlight-render --baseline bridge.mlpiano --trial resonance.mlpiano --output bands.json
+python -m tools.acoustics.radiation_trial --renderer target/release/moonlight-render --trial bridge.mlpiano --output previous-release.json
+python -m tools.acoustics.radiation_trial --renderer target/release/moonlight-render --trial resonance.mlpiano --output revised-release.json
+python -m unittest discover -s tests/acoustics -p test_resonance_decay.py
+~~~
