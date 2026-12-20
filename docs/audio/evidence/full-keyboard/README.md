@@ -1061,3 +1061,26 @@ The late window improved at all placements. The early window worsened at all thr
 Extract this archive beside `reference-disklavier-timing.json` from [the recorded timing analysis at a1aade4](https://github.com/winter-loo/moonlight-piano/blob/a1aade4/docs/audio/evidence/disklavier-timing.zip). Run `python score_overlap.py reference-disklavier-timing.json trial.json rescored.json` with a fresh output name. Exit 1 after writing 54 contrasts and 69 failed checks is expected. The archive SHA-256 is `914071172c5dc7b65dec109f55c4e8904a8d26a1750e2efa508b26092f254fea`.
 
 For a fresh replay, use a clean copy of d32e98c. Run `cargo build --offline --release -p moonlight-offline --bin moonlight-render`, save the executable as `control`, apply `overlap.patch` with Git, rebuild and save as `candidate` (both with the .exe extension on Windows). Place both beside the scripts in a new directory with the patch and pack, leaving archived JSON files separate. Put the a1aade4 analysis tools on `PYTHONPATH`, install their Python dependencies, and run `python overlap_replay.py` followed by the scorer above. The output pins the new executable hashes. The timing shifts share one recording and cannot establish perceptual equivalence.
+
+## Receiver-band contrast on the 88-key development model
+
+[Results](receiver-contrast.json) and [script](receiver_contrast.py) use the f5e52c1 release renderer and the receiver estimator from main at 32b2b66. Each of 16 fresh processes renders 1.5 s of stereo float audio. The silent hold begins at 20 ms and lasts through the observation. The driver is struck at 100 ms and released at 350 ms, pedal up. Between paired renders only the silent hold changes. The measurement spans 0.75–1.45 s with a periodic Hann window and ±5 Hz around the receiver's equal-tempered fundamental. Separate windows displaced by ±5 ms show timing sensitivity.
+
+| Driver → receiver | Held minus resting level, dB | Level of waveform difference, dBFS |
+| --- | ---: | ---: |
+| C4 → C5, disconnected | 0 | Identical samples |
+| C4 → C5 | −0.118 | −120.06 |
+| C3 → C4 | −0.063 | −124.74 |
+| G3 → D5 | +41.618 | −161.04 |
+
+Central window at 48 kHz. The 44.1 kHz level changes agree within 0.003 dB. In the last row the resting level is about −203 dBFS. Its large relative increase leaves a very small absolute signal. Subtracting two band levels measures the change in total pickup energy in that band. Subtracting the waveforms before measuring isolates the change in the coupled output, including phase changes. Neither quantity identifies the energy of a single string or establishes audibility.
+
+A separate short 48 kHz Rust test checks C5 directly. With C5 held silently it receives no hammer input or contact. Only the connected board transfers energy after the C4 strike. All observations are synthetic development evidence. A matched acoustic recording is still required.
+
+From the repository root with the pinned analyzer commit available in Git history and the acoustic Python dependencies installed, use a fresh output path. On Windows append .exe to the renderer name. The recorded pack hash covers Windows CRLF bytes. The script hash uses LF.
+
+~~~sh
+cargo test --release -p moonlight-dsp --test sympathetic
+cargo build --release -p moonlight-offline
+python docs/audio/evidence/full-keyboard/receiver_contrast.py target/release/moonlight-render receiver-run.json
+~~~

@@ -4,6 +4,49 @@ use moonlight_model::parse_rigid_octave;
 const MODEL: &str = include_str!("../../../fixtures/physical-octave/board-octave.mlpiano");
 const RATE: u32 = 48000;
 
+#[test]
+fn full_keyboard_silent_c5_needs_the_bridge_and_never_receives_a_hammer_strike() {
+    use moonlight_dsp::FullKeyboardEngine;
+    use moonlight_model::parse_physical_keyboard;
+    let model = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+    let pack = parse_physical_keyboard(model, RATE).unwrap();
+    for connected in [false, true] {
+        let mut engine = FullKeyboardEngine::new(&pack, RATE, 17).unwrap();
+        let mut left = [0.0; 128];
+        let mut right = [0.0; 128];
+        let mut peak = 0.0_f64;
+        for block in 0..32 {
+            let frame = block * 128;
+            let event = match block {
+                0 => Some(PianoEventKind::BoardCoupling {
+                    amount: if connected { 1.0 } else { 0.0 },
+                }),
+                1 => Some(PianoEventKind::SilentKeyDown { note: 72 }),
+                16 => Some(PianoEventKind::NoteOn {
+                    note: 60,
+                    velocity: 0.78,
+                }),
+                _ => None,
+            };
+            let events = event.map(|kind| PianoEvent { frame, kind });
+            engine
+                .process_stereo_block(frame, events.as_slice(), &mut left, &mut right)
+                .unwrap();
+            let (lift, c5) = engine.key_diagnostics(72).unwrap();
+            assert_eq!((c5.input_energy_joules, c5.contact_count), (0.0, 0));
+            if block >= 16 {
+                assert_eq!(lift, 1.0);
+                assert!(engine.key_diagnostics(60).unwrap().1.input_energy_joules > 0.0);
+            }
+            if block < 16 || !connected {
+                assert_eq!(c5.string_energy_joules, 0.0);
+            }
+            peak = peak.max(c5.string_energy_joules);
+        }
+        assert_eq!(peak > 0.0, connected);
+    }
+}
+
 #[derive(Default, Debug)]
 struct Observation {
     peak_receiver_j: f64,

@@ -1,0 +1,426 @@
+{
+  "role": "synthetic-development",
+  "packSha256": "5cb9d3523d7ecf9b9949befc93443e2853e47080e2914ebb3860f825b1697d39",
+  "rendererSha256": "5d987783cce84235b6bd8c87d41e551f2304d4fa44a049c7595f421c053fba35",
+  "analyzer": "32b2b66b5b7333117012d11aebfd053f3bbe4755:tools/acoustics/receiver.py",
+  "analyzerSha256": "c0838ce147cdd5b84c2d2fc1f230d0ac90d36cc5a08bfc173263ad947dcf4b8f",
+  "scriptSha256": "10b86cf4edf920426ebac4498ac569a97957da9ec4210c96d9bd1b24cabfd4c6",
+  "cases": [
+    {
+      "rate": 44100,
+      "driver": 60,
+      "receiver": 72,
+      "connected": false,
+      "targetHz": 523.2511306011972,
+      "resting": {
+        "events": [
+          "0,board_coupling,0,0",
+          "0,sustain,0,0",
+          "4410,note_on,60,0.78",
+          "15435,note_off,60,0.7"
+        ],
+        "scoreSha256": "a4fd75a4b2a081791f392c887f0e875160626b186bc4cbca0e166a8a03b75e1d",
+        "floatWavSha256": "80421bffd6efbbb974211ea72cbfb5bc00c3332a4b2a519462ce38b64ca0c468"
+      },
+      "held": {
+        "events": [
+          "0,board_coupling,0,0",
+          "0,sustain,0,0",
+          "882,silent_key_down,72,0",
+          "4410,note_on,60,0.78",
+          "15435,note_off,60,0.7"
+        ],
+        "scoreSha256": "4508599251ba0c8f2084c7ee5f0e349f66b576f417dd182e8bdc531201adb552",
+        "floatWavSha256": "80421bffd6efbbb974211ea72cbfb5bc00c3332a4b2a519462ce38b64ca0c468"
+      },
+      "identicalSamples": true,
+      "windows": [
+        {
+          "shiftMs": -5,
+          "restingDbfs": -175.93346475742345,
+          "heldDbfs": -175.93346475742345,
+          "levelChangeDb": 0.0,
+          "residualDbfs": null
+        },
+        {
+          "shiftMs": 0,
+          "restingDbfs": -177.16148598833004,
+          "heldDbfs": -177.16148598833004,
+          "levelChangeDb": 0.0,
+          "residualDbfs": null
+        },
+        {
+          "shiftMs": 5,
+          "restingDbfs": -178.39951155094866,
+          "heldDbfs": -178.39951155094866,
+          "levelChangeDb": 0.0,
+          "residualDbfs": null
+        }
+      ]
+    },
+    {
+      "rate": 44100,
+      "driver": 60,
+      "receiver": 72,
+      "connected": true,
+      "targetHz": 523.2511306011972,
+      "resting": {
+        "events": [
+          "0,board_coupling,0,1",
+          "0,sustain,0,0",
+          "4410,note_on,60,0.78",
+          "15435,note_off,60,0.7"
+        ],
+        "scoreSha256": "b28ce71064a786c41bed56cfbf94332956e7d460401c34baa0d1bebbd6e811b5",
+        "floatWavSha256": "c4d20c0e50769847eb6cbb4fa2407f1f1b27da6389f43ef590e49c31e1d4854b"
+      },
+      "held": {
+        "events": [
+          "0,board_coupling,0,1",
+          "0,sustain,0,0",
+          "882,silent_key_down,72,0",
+          "4410,note_on,60,0.78",
+          "15435,note_off,60,0.7"
+        ],
+        "scoreSha256": "a6eb8710239ef610ebd2d517103b149b0f124426cb204e47051b0772107a24f2",
+        "floatWavSha256": "9f9e0d2528420f7b738e4fa42a53a1b18ef0f23e087d91af86fa0cffaa7827f7"
+      },
+      "identicalSamples": false,
+      "windows": [
+        {
+          "shiftMs": -5,
+          "restingDbfs": -115.39104603739116,
+          "heldDbfs": -115.53356242809139,
+          "levelChangeDb": -0.14251639070022293,
+          "residualDbfs": -120.00261377003636
+        },
+        {
+          "shiftMs": 0,
+          "restingDbfs": -115.7505530729031,
+          "heldDbfs": -115.8688268037684,
+          "levelChangeDb": -0.11827373086529747,
+          "residualDbfs": -120.06497975190351
+        },
+        {
+          "shiftMs": 5,
+          "restingDbfs": -116.11002913444997,
+          "heldDbfs": -116.2000011271065,
+          "levelChangeDb": -0.08997199265652966,
+          "residualDbfs": -120.12568528120303
+        }
+      ]
+    },
+    {
+      "rate": 44100,
+      "driver": 48,
+      "receiver": 60,
+      "connected": true,
+      "targetHz": 261.6255653005986,
+      "resting": {
+        "events": [
+          "0,board_coupling,0,1",
+          "0,sustain,0,0",
+          "4410,note_on,48,0.78",
+          "15435,note_off,48,0.7"
+        ],
+        "scoreSha256": "656e6edd55dcc249ebdd3018268c2bebe862bb867e60bd9d2930379887716c91",
+        "floatWavSha256": "323d905665ff27a284ee6eb7c1223fc104d53e29f0344f0e7cf08b372d04cbb0"
+      },
+      "held": {
+        "events": [
+          "0,board_coupling,0,1",
+          "0,sustain,0,0",
+          "882,silent_key_down,60,0",
+          "4410,note_on,48,0.78",
+          "15435,note_off,48,0.7"
+        ],
+        "scoreSha256": "b55a8bdb4b010676f77dd885408d75c15ac416b4cfbc1814f2b9a2ef05df5712",
+        "floatWavSha256": "5a6c1b664caa4c0e084da2ea122b9eb3b2fb8a4b7871842730c3d9d3de9df558"
+      },
+      "identicalSamples": false,
+      "windows": [
+        {
+          "shiftMs": -5,
+          "restingDbfs": -98.01989998591134,
+          "heldDbfs": -98.08920467300078,
+          "levelChangeDb": -0.06930468708944204,
+          "residualDbfs": -124.66912309052495
+        },
+        {
+          "shiftMs": 0,
+          "restingDbfs": -98.29395051949591,
+          "heldDbfs": -98.35651115819574,
+          "levelChangeDb": -0.06256063869983564,
+          "residualDbfs": -124.73440063005286
+        },
+        {
+          "shiftMs": 5,
+          "restingDbfs": -98.56790087958372,
+          "heldDbfs": -98.62297057376159,
+          "levelChangeDb": -0.055069694177873885,
+          "residualDbfs": -124.79946393749229
+        }
+      ]
+    },
+    {
+      "rate": 44100,
+      "driver": 55,
+      "receiver": 74,
+      "connected": true,
+      "targetHz": 587.3295358348151,
+      "resting": {
+        "events": [
+          "0,board_coupling,0,1",
+          "0,sustain,0,0",
+          "4410,note_on,55,0.78",
+          "15435,note_off,55,0.7"
+        ],
+        "scoreSha256": "28ad89a33ad5c6b80c8db34eeba55b34c5c275a69a48c7cb6d14bc607c6048eb",
+        "floatWavSha256": "a2cd55b0292156e5fcf5b49cc8a8d258105669b510d006115a1887d19b42a69e"
+      },
+      "held": {
+        "events": [
+          "0,board_coupling,0,1",
+          "0,sustain,0,0",
+          "882,silent_key_down,74,0",
+          "4410,note_on,55,0.78",
+          "15435,note_off,55,0.7"
+        ],
+        "scoreSha256": "a5922619d98da031bed895046b9fee51b612fe009ee20597df8566a521b0aaef",
+        "floatWavSha256": "76ef2566b193fa99be086625b95ebfbbaea428d873006e5d910ba15d237c923a"
+      },
+      "identicalSamples": false,
+      "windows": [
+        {
+          "shiftMs": -5,
+          "restingDbfs": -201.60314496901913,
+          "heldDbfs": -161.0456710658458,
+          "levelChangeDb": 40.55747390317333,
+          "residualDbfs": -161.02536982503776
+        },
+        {
+          "shiftMs": 0,
+          "restingDbfs": -202.673340838687,
+          "heldDbfs": -161.05724364025963,
+          "levelChangeDb": 41.61609719842738,
+          "residualDbfs": -161.03913291004295
+        },
+        {
+          "shiftMs": 5,
+          "restingDbfs": -203.7244556750231,
+          "heldDbfs": -161.06978991997812,
+          "levelChangeDb": 42.65466575504499,
+          "residualDbfs": -161.05361960919367
+        }
+      ]
+    },
+    {
+      "rate": 48000,
+      "driver": 60,
+      "receiver": 72,
+      "connected": false,
+      "targetHz": 523.2511306011972,
+      "resting": {
+        "events": [
+          "0,board_coupling,0,0",
+          "0,sustain,0,0",
+          "4800,note_on,60,0.78",
+          "16800,note_off,60,0.7"
+        ],
+        "scoreSha256": "9571d55763b9f213d3932a4ba18910574e31d4bea32d78b77d57d772302f6645",
+        "floatWavSha256": "da34cc5de0dd374234e83aa6f582068b9d57558d30794178af002f4789584489"
+      },
+      "held": {
+        "events": [
+          "0,board_coupling,0,0",
+          "0,sustain,0,0",
+          "960,silent_key_down,72,0",
+          "4800,note_on,60,0.78",
+          "16800,note_off,60,0.7"
+        ],
+        "scoreSha256": "02878294860cd391848295d42f8e6877a12a69d3acafc991fb1d7542ec7da2cd",
+        "floatWavSha256": "da34cc5de0dd374234e83aa6f582068b9d57558d30794178af002f4789584489"
+      },
+      "identicalSamples": true,
+      "windows": [
+        {
+          "shiftMs": -5,
+          "restingDbfs": -175.93158287322723,
+          "heldDbfs": -175.93158287322723,
+          "levelChangeDb": 0.0,
+          "residualDbfs": null
+        },
+        {
+          "shiftMs": 0,
+          "restingDbfs": -177.16237960687764,
+          "heldDbfs": -177.16237960687764,
+          "levelChangeDb": 0.0,
+          "residualDbfs": null
+        },
+        {
+          "shiftMs": 5,
+          "restingDbfs": -178.40323270296398,
+          "heldDbfs": -178.40323270296398,
+          "levelChangeDb": 0.0,
+          "residualDbfs": null
+        }
+      ]
+    },
+    {
+      "rate": 48000,
+      "driver": 60,
+      "receiver": 72,
+      "connected": true,
+      "targetHz": 523.2511306011972,
+      "resting": {
+        "events": [
+          "0,board_coupling,0,1",
+          "0,sustain,0,0",
+          "4800,note_on,60,0.78",
+          "16800,note_off,60,0.7"
+        ],
+        "scoreSha256": "515384ce032b06e879d78c3b11f732c970335af8ccda6db7e6aa3e90042698b9",
+        "floatWavSha256": "ec1d56048259386b82b6b1bb327ed4e613123e630e5bcee06633cbac36df838d"
+      },
+      "held": {
+        "events": [
+          "0,board_coupling,0,1",
+          "0,sustain,0,0",
+          "960,silent_key_down,72,0",
+          "4800,note_on,60,0.78",
+          "16800,note_off,60,0.7"
+        ],
+        "scoreSha256": "a06fa5675927ef5d7a5ddf8469d58688c0480e681ab760aad2e7316867e6b2c9",
+        "floatWavSha256": "b87c2c0faa60f4d0b4782936543880a1b2d281148aff8795869b76360bdd291c"
+      },
+      "identicalSamples": false,
+      "windows": [
+        {
+          "shiftMs": -5,
+          "restingDbfs": -115.38983328871412,
+          "heldDbfs": -115.53238604426937,
+          "levelChangeDb": -0.1425527555552577,
+          "residualDbfs": -120.00150881762974
+        },
+        {
+          "shiftMs": 0,
+          "restingDbfs": -115.75015746313902,
+          "heldDbfs": -115.86840850015156,
+          "levelChangeDb": -0.11825103701254136,
+          "residualDbfs": -120.0640170980559
+        },
+        {
+          "shiftMs": 5,
+          "restingDbfs": -116.1104505270697,
+          "heldDbfs": -116.20032152584501,
+          "levelChangeDb": -0.0898709987753108,
+          "residualDbfs": -120.12485757519556
+        }
+      ]
+    },
+    {
+      "rate": 48000,
+      "driver": 48,
+      "receiver": 60,
+      "connected": true,
+      "targetHz": 261.6255653005986,
+      "resting": {
+        "events": [
+          "0,board_coupling,0,1",
+          "0,sustain,0,0",
+          "4800,note_on,48,0.78",
+          "16800,note_off,48,0.7"
+        ],
+        "scoreSha256": "556a1e6c984ad8928f5f994dbfb345426236b9701b24f6f8bc658c74ad16f0cc",
+        "floatWavSha256": "fca82b273b14742e71cea62f6cd77eebbc1235cb6ef7aea91cdb00bcd8dc579b"
+      },
+      "held": {
+        "events": [
+          "0,board_coupling,0,1",
+          "0,sustain,0,0",
+          "960,silent_key_down,60,0",
+          "4800,note_on,48,0.78",
+          "16800,note_off,48,0.7"
+        ],
+        "scoreSha256": "f6dde6480634b4ee2f53b1b2225b1904fc98e618c79a06e90b18b145f6a781a6",
+        "floatWavSha256": "14d0be7cfc66cb0977dc02b81d26d3b2c468effe8f70af2f7e74ba5177958ab7"
+      },
+      "identicalSamples": false,
+      "windows": [
+        {
+          "shiftMs": -5,
+          "restingDbfs": -98.01905821863343,
+          "heldDbfs": -98.08844862404065,
+          "levelChangeDb": -0.06939040540721919,
+          "residualDbfs": -124.67015085651948
+        },
+        {
+          "shiftMs": 0,
+          "restingDbfs": -98.29373163469225,
+          "heldDbfs": -98.35637086821055,
+          "levelChangeDb": -0.06263923351829703,
+          "residualDbfs": -124.73557632734159
+        },
+        {
+          "shiftMs": 5,
+          "restingDbfs": -98.5683044425877,
+          "heldDbfs": -98.6234420457348,
+          "levelChangeDb": -0.055137603147102254,
+          "residualDbfs": -124.80078671779549
+        }
+      ]
+    },
+    {
+      "rate": 48000,
+      "driver": 55,
+      "receiver": 74,
+      "connected": true,
+      "targetHz": 587.3295358348151,
+      "resting": {
+        "events": [
+          "0,board_coupling,0,1",
+          "0,sustain,0,0",
+          "4800,note_on,55,0.78",
+          "16800,note_off,55,0.7"
+        ],
+        "scoreSha256": "af3d825e6667880ef0d42001e464a37831b9ec5c46a26900778986d73e0644a5",
+        "floatWavSha256": "4e8c2c025db50ef8797880c51e45e5910c9cbb65697e15dfc459928b661d40cc"
+      },
+      "held": {
+        "events": [
+          "0,board_coupling,0,1",
+          "0,sustain,0,0",
+          "960,silent_key_down,74,0",
+          "4800,note_on,55,0.78",
+          "16800,note_off,55,0.7"
+        ],
+        "scoreSha256": "681d343d222ad00bdf1a5cbb3cb85bda3dfe8acef91cdd6b19cdb6f308dc8fa3",
+        "floatWavSha256": "1bc641cc257c8cda4397f0bf99b960689dfa1d53b930f3ebda283efa06d71554"
+      },
+      "identicalSamples": false,
+      "windows": [
+        {
+          "shiftMs": -5,
+          "restingDbfs": -201.60202198972462,
+          "heldDbfs": -161.04435645540497,
+          "levelChangeDb": 40.55766553431965,
+          "residualDbfs": -161.02406465823645
+        },
+        {
+          "shiftMs": 0,
+          "restingDbfs": -202.67427771627285,
+          "heldDbfs": -161.05596156825695,
+          "levelChangeDb": 41.61831614801591,
+          "residualDbfs": -161.03786421993033
+        },
+        {
+          "shiftMs": 5,
+          "restingDbfs": -203.7276045376059,
+          "heldDbfs": -161.06854468010354,
+          "levelChangeDb": 42.65905985750237,
+          "residualDbfs": -161.05239068499372
+        }
+      ]
+    }
+  ]
+}
