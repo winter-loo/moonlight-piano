@@ -2712,3 +2712,57 @@ python -m tools.acoustics.receiver_transfer --probe "$receiver" --pack return.ml
 cargo test --locked -p moonlight-dsp --lib partial_orders_sum_to_string_energy_without_changing_the_sound
 python -m unittest discover -s tests/acoustics -p 'test_receiver_transfer.py'
 ~~~
+
+### Upper bridge mobility and the second order
+
+[Order transfer](order-transfer.zip) contains three held-key pairs for
+V34 (`return`), V36 (`board`) and V39 (`upper`). It also contains the raised
+neighbors and all six disconnected controls for V39. Both old packs
+reproduced the earlier PCM, energy traces and pressure statistics with
+the new observer. Each new disconnected pair has identical stereo
+output and zero receiver energy. Every shifted window puts the connected
+neighbor at least 26.24 dB below its intended receiver.
+
+[Ege and Boutillon](https://arxiv.org/abs/1210.5688) describe a change
+in bridge mobility at higher frequencies on the upright they measured.
+We tested an independent hypothesis on the development grand. Reduce
+modal mass towards 10% of the V34 value between 1120 and 2450 Hz, with
+smooth shoulders from 720 to 3900 Hz. Rescale both pickup coefficients
+by the same factor. All 88 ports still interact with the same board.
+These are experimental values, not measurements of a particular piano.
+
+The first three columns below show changes from V36 in dB at 650–1350 ms
+after the strike. The first compares mean receiver energy in order two
+relative to input work. The second compares the absolute pressure-band
+estimate, computed as full-window difference level plus 10 log10 of the
+Hann H2 fraction. It is not an isolated microphone for that string.
+The last column gives the V39 fundamental fraction of the difference.
+
+| Strike → receiver | Order two / input | H2 pressure | Difference / driver | H1 share |
+| --- | ---: | ---: | ---: | ---: |
+| C3 → C4 | +0.63 | +0.55 | −1.27 | 98.29% |
+| C4 → C5 | +9.60 | +9.74 | −0.82 | 95.69% |
+| G3 → D5 | +11.26 | +9.76 | +0.79 | 73.03% |
+
+**V39 fails.** The lower octave misses the 3 dB second-order objective.
+C4 driver pressure is −62.507 dBFS against −60.977 for V28, outside the
+1.5 dB guard. E2 misses the one-cent limit in all five checks on both
+V36 and V39. The release errors at 49, 80 and 96 are +1.036, +1.474 and
++0.001 dB on V39. A larger high band on two receivers does not establish
+perceptual equivalence or justify changing the default.
+
+~~~sh
+python fixtures/physical-keyboard/upper_mobility_trial.py --output upper.mlpiano
+for pair in 48-60 48-61 60-72 60-73 55-74 55-75
+do
+  python -m tools.acoustics.receiver_transfer --probe "$receiver" --pack upper.mlpiano \
+    --driver "${pair%-*}" --receiver "${pair#*-}" --spectrum --partials --output "upper-$pair.json"
+done
+python -m tools.acoustics.radiation_trial --renderer "$renderer" --trial upper.mlpiano --output upper-release.json
+for arm in board upper
+do
+  python scripts/review-full-keyboard.py --model "$arm.mlpiano" --rates 48000 --velocities 80 --notes 40 --output "$arm-e2"
+  python scripts/review-full-keyboard.py --model "$arm.mlpiano" --rates 44100 48000 --velocities 24 120 --notes 40 --output "$arm-e2-spots"
+done
+python -m unittest discover -s tests/acoustics -p 'test_upper_mobility.py'
+~~~
