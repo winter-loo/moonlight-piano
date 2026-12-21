@@ -2619,3 +2619,71 @@ do
 done
 python -m unittest discover -s tests/acoustics -p 'test_loaded_touch.py'
 ~~~
+
+### Board loading and the colour of sympathetic response
+
+[Board loading](board-loading.zip) compares V34 (`return`) with V36
+(`board`). Both are opt-in development packs. The latter changes the
+inertia, decay and interpolated bridge profiles on two families of modes.
+It preserves the left and right pickup coefficients per unit modal mass.
+The excitation, damper, unison and direct sound maps are unchanged.
+
+The listening question was whether a stronger transfer also filled out
+the spectrum after release. Measure pressure from the difference with and
+without the silently held receiver. The held key alone is silent in these
+renders. The following changes use a common raw gain, at the nominal
+trigger. All figures are in dB relative to V34.
+
+| Strike → receiver | Driver level | Difference / driver | Difference level | Peak receiver energy | Late receiver energy |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| C3 → C4 | −0.52 | +2.06 | +1.54 | +2.72 | +2.73 |
+| C4 → C5 | −1.56 | −0.42 | −1.98 | +0.54 | +0.02 |
+| G3 → D5 | −0.35 | +3.12 | +2.77 | +4.03 | +3.26 |
+
+The **absolute** change equals the sum of the two preceding columns up
+to rounding. At C4 → C5 the driver falls slightly more than 1.5 dB from
+V34. Against the older V28 control used in the transfer checks, the
+driver shifts are −0.06, −1.33 and −0.32 dB respectively. The low octave
+and twelfth gain 2.66 and 3.03 dB in absolute pressure and 3.94 and 4.02 dB
+in peak receiver energy over V28. The middle octave loses 0.02 dB in the
+ratio and gains 0.40 dB at peak. All raised controls sit at least 26.88 dB
+below the corresponding consonant pair over the three offsets. Disconnected
+runs have zero receiver energy and identical stereo output. Errors in the
+three dry release comparisons are +0.95, +1.38 and −0.09 dB.
+
+The additional spectral check is exploratory. The two windows span
+400–650 and 650–1350 ms after the strike. The driver releases at 350 ms.
+Apply the same 18 Hz high-pass, taper with a Hann window and sum squared
+FFT magnitudes across channels. Use a one-sided power spectrum including
+all bins in the denominator. Each band extends 3% on either side of the
+nominal harmonic, with a minimum of two frequency bins and a maximum of
+40% of the fundamental. The levels in `deltaDbfs` use untapered samples.
+
+| Strike → receiver | Late H1 (%) V34 → V36 | Late H2 (%) V34 → V36 |
+| --- | ---: | ---: |
+| C3 → C4 | 97.01 → 98.60 | 2.44 → 0.69 |
+| C4 → C5 | 99.86 → 99.64 | 0.14 → 0.36 |
+| G3 → D5 | 97.49 → 96.86 | 2.51 → 3.13 |
+
+The low octave gets stronger while its second band loses share. The
+middle octave still concentrates nearly all its power around the first
+harmonic. These are bands in a change of pressure at the pickup. Other
+vibrating parts can contribute, and an extremely quiet control can have
+large fractions. Only the independent mechanical trace measures energy
+in the receiver. No listening tolerance or release qualification follows.
+
+~~~sh
+python fixtures/physical-keyboard/board_loading_trial.py --output board.mlpiano
+python fixtures/physical-keyboard/loaded_release_trial.py --variant return --output return.mlpiano
+for arm in return board
+do
+  python -m tools.acoustics.radiation_trial --renderer "$renderer" --trial "$arm.mlpiano" --output "$arm-release.json"
+  for pair in 48-60 48-61 60-72 60-73 55-74 55-75
+  do
+    python -m tools.acoustics.receiver_transfer --probe "$receiver" --pack "$arm.mlpiano" \
+      --driver "${pair%-*}" --receiver "${pair#*-}" --spectrum --output "$arm-receiver-$pair.json"
+  done
+done
+python -m unittest discover -s tests/acoustics -p 'test_receiver_transfer.py'
+python -m unittest discover -s tests/acoustics -p 'test_board_loading.py'
+~~~
