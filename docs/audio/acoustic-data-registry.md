@@ -110,6 +110,25 @@ or release review. Raw audio remains excluded.
 An inspectable asset cannot appear in more than one role. The outer test commits
 no asset reference at all.
 
+The register decay study uses [Salamander Grand Piano v3 by Alexander Holm](https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404),
+licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+The 90 development-validation assets cover the 30 sampled positions from A0
+through C8 in minor thirds at layers 3, 8 and 13. These are layer numbers.
+The strike velocities, release times and pedal trajectories are unknown.
+They share an instrument and recording setup with the original six calibration
+assets. Keep the two sets separate and disclose any subsequent tuning using
+these observations. The register study contains no new independent piano or
+held-out player test.
+
+~~~sh
+node scripts/acoustic-data-registry.mjs ingest --source salamander-v3-flac --output work/acoustic-data
+node --test tests/unit/acoustic-data-registry.test.mjs
+~~~
+
+The expanded manifest produces a versioned receipt alongside any original
+six-note receipt. Keep both for earlier experiments. Never commit the FLACs
+or embed them in an instrument or a listening page.
+
 ## Immutable outer test
 
 `data/acoustic/holdout/protocol.json` defines an external-custodian protocol:

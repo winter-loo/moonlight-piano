@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "registryId": "moonlight-acoustic-evidence-v1",
-  "updatedAt": "2026-12-03",
+  "updatedAt": "2026-12-21",
   "sources": [
     {
       "id": "salamander-tonejs-c4",
@@ -76,7 +76,7 @@
         "distributionRepository": "sfzinstruments/SalamanderGrandPiano",
         "distributionCommit": "3382bf9496bba2486f5ab0de55a264d1dfc38404"
       },
-      "retrievedAt": "2026-12-02",
+      "retrievedAt": "2026-12-21",
       "license": {
         "spdx": "CC-BY-3.0",
         "evidenceAssetId": "license-readme",
@@ -95,7 +95,8 @@
         "verify expected byte length and Git blob SHA-1 before use",
         "record SHA-256 in the local ingestion receipt",
         "decode and analyze only inside ignored work/acoustic-data storage",
-        "never embed or redistribute the downloaded note recording in a runtime model pack"
+        "never embed or redistribute the downloaded note recording in a runtime model pack",
+        "extend the original six register and layer probes with the 30 recorded pitches at layers 3, 8 and 13 for development validation only. Layer labels are ordinal and have no measured MIDI velocity mapping"
       ],
       "assets": [
         {
@@ -193,6 +194,1266 @@
             "algorithm": "git-sha1",
             "value": "98a08b1e883461eee1090e460acecc1e517d33d4",
             "sha256": "be275b843d10a22e614e5f52bd414fe2cbdcbfd6165894b1dcca738e8cbf391a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n21-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A0v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A0v3.flac",
+          "expectedBytes": 2346995,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f412432623c8dd90eebe4b752ef58fcba876cffb",
+            "sha256": "b93ced0caea2f57efd6f8e271b5f14e8c4bd5c8c8447398f4e015c815b745642"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n21-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A0v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A0v8.flac",
+          "expectedBytes": 2685849,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "b287d339ba5b1935eaa15a52dd0e58a682961385",
+            "sha256": "f2745945c5a13a313f6d752f5391e203a4dfbddf4d973ddb009d69043452a1b4"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n21-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A0v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A0v13.flac",
+          "expectedBytes": 2814539,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "9a6d8072b524f0d4283a40d6c5886350e7ae9f67",
+            "sha256": "276ddf7c62f4b5680811a89a7fcff47453132a0715df3e5613c4c58184d8bb3d"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n24-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C1v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C1v3.flac",
+          "expectedBytes": 2472280,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "7ee6af95b68ccabbada25a78dd4de4d4a335e2d4",
+            "sha256": "1c7dcd2006a186dc1b39a519e9c175972ee0dc1aa1f08822d03f076f9198ddc0"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n24-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C1v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C1v8.flac",
+          "expectedBytes": 2514395,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0b00306a129aae190d5f67d3711b181693a5572e",
+            "sha256": "67212ec084c1de5e51d2a9b0bc6204fab808ea0e034f71cfbed94a8a8de2fb5a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n24-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C1v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C1v13.flac",
+          "expectedBytes": 2551193,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d4f78a7423984e5808cf9c9979b55509a3a67de2",
+            "sha256": "89efe11ec6d73ab3621c08214f44e1e78312e70218bee2c0b85bd9562f79b4fa"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n27-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#1v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%231v3.flac",
+          "expectedBytes": 2496013,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "b93f6cd0a50b1bd73af005993553e5613b44afd5",
+            "sha256": "bea88de4ffa572b611bba32e52e6826dc61dc4a1abb33e11e2b0648768e6a0ab"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n27-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#1v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%231v8.flac",
+          "expectedBytes": 2889777,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f1fe37b4781c702ff75cf1b084b137a0ca571ef6",
+            "sha256": "26bd314332181a0093c5a8a07b58f457c4215e19475f26b398e8e0300e60be7b"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n27-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#1v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%231v13.flac",
+          "expectedBytes": 2921669,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "489b01b0df80ba49bfa5db5c40e855fb737bfc10",
+            "sha256": "e037b153020973861bfbef7865c1080e7e1b27c0be87cad82e9e61bf8fe2fe8d"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n30-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#1v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%231v3.flac",
+          "expectedBytes": 2263896,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4fe9da08bed643cfd94ca495d2f15987983f897f",
+            "sha256": "5074f19b59a2fe58fb86826b9d93b9e4eebcc66053c50422068308f00bed0435"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n30-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#1v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%231v8.flac",
+          "expectedBytes": 2694821,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "3daaccc66c09a7aa3564e30b27a999c9f7fe5b0c",
+            "sha256": "72c390d53bbec6eba14beecc422e2b081ab27b7a377604cd6f4cee5fdb3cf7ae"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n30-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#1v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%231v13.flac",
+          "expectedBytes": 2727847,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "fb3cb9dd519ee10548f28a49a1351aab711a8503",
+            "sha256": "3fadde14ec3d3ed4aa728ea5ee66f4241bd90265ace2cc6f7c46633670958278"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n33-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A1v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A1v3.flac",
+          "expectedBytes": 2262291,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "59b1a4a9426949ac7c76640e8a5c7e0350900780",
+            "sha256": "25ae46408863b71f522c7ad5fea0088f46a69babef4e1a0c7be0bc9824b85571"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n33-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A1v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A1v8.flac",
+          "expectedBytes": 2707617,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "529ce51d5a90642ff2fc84a526564c5a971852e7",
+            "sha256": "357b13d2e918e6146c3ead9d016a867bb49133b370e58dcb0bc1f41a56023abf"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n33-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A1v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A1v13.flac",
+          "expectedBytes": 2779724,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "aab911e758d16a1872835fc0e5dd36d79789b31b",
+            "sha256": "f8a1c9ddd11f309a1231fd7e9f3f2182a70589428cbbf93ade703151f7f384b4"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n36-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C2v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C2v3.flac",
+          "expectedBytes": 2252210,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "88816eaec5086a8d2eb9c3607c7a95b3efbed333",
+            "sha256": "ef0ee9f9ce8d69280468727750827c4c7ef6258566369cdade8b9ac126701f3f"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n36-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C2v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C2v8.flac",
+          "expectedBytes": 2561685,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "377ae98aa10f4e1698b1a0492c24a5817a9293ec",
+            "sha256": "2fae21e19a214aeecd527a2235b106f66030df6ff51cfa789a5b4c6feb3d7357"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n36-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C2v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C2v13.flac",
+          "expectedBytes": 2624902,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "ab5b9f203cc41f6127dcd2b395baed55429ed4fe",
+            "sha256": "ebca9159fc960f12612f21166a0dae616510478cb6d3a2e8e1683ee626a8a664"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n39-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#2v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%232v3.flac",
+          "expectedBytes": 2435017,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "b332d02474833db1413d8d3c1d21fcc645651cbf",
+            "sha256": "7cc27d9689e0cdd43b5f58db0317fe315a3324a0e7ac617669f27177686f7a41"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n39-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#2v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%232v8.flac",
+          "expectedBytes": 2577675,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "378ef8fc0820f605b5645e4fd573bbde11350665",
+            "sha256": "662b21ad6ee7634777fe8b5952c70db1795a23bfc8557ecb35844ce8d12eba70"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n39-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#2v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%232v13.flac",
+          "expectedBytes": 2611764,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "8df4477b157ddf9e3914f8e7d92424a0d0b3883d",
+            "sha256": "4e4efcd51b21192bdafb8f32a800d02572c32ff873a9d6d859cdc4ffd49c8d3d"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n42-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#2v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%232v3.flac",
+          "expectedBytes": 2163309,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4063a36e1c194a8c662f99b012d9743be2519670",
+            "sha256": "87a0bdd7b3d1df04d7bb7fcedaf39ac3f74b7239656f565e841dff2ec5c7be18"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n42-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#2v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%232v8.flac",
+          "expectedBytes": 2331259,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "ffb5fdab4db9271b211c36fa2c2da6567d2ac86a",
+            "sha256": "05c649a7114f0845ee09716831242af9726b2429dad92eb170fc84e92f92a8e1"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n42-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#2v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%232v13.flac",
+          "expectedBytes": 2407608,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "6b6e041799bc7e22a4bf69c8d3fd605ba92c1dc0",
+            "sha256": "4faa87aff92ff7e8d9c61b881b9693f87a74cde97344a20d3a4abdffa3142301"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n45-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A2v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A2v3.flac",
+          "expectedBytes": 1838734,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "5322f6f0e301244438c3fe93dd24504bc437dddc",
+            "sha256": "9b65b973981c5e65923d335485686672e0547f9ca9e9c635c5749d6b0a581c2a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n45-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A2v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A2v8.flac",
+          "expectedBytes": 1901758,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d3859c5c2c2d54ffe7c50989bd38c39a4e0c2f05",
+            "sha256": "31dcdb3c1dea91943c4cccbb9f804dde2953ae1f16cb3990fe7def7acf60f944"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n45-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A2v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A2v13.flac",
+          "expectedBytes": 2011461,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d166edfa09c6292b772539a95960f9a11fd2fe2c",
+            "sha256": "39f8959a2344e1ec36d8fed2bf1091bb57f2d1b4953f1320582b3cb74788bd31"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n48-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C3v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C3v3.flac",
+          "expectedBytes": 1689056,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "6b8aebb0461ab8c8bb8168eda55df4771b92cd20",
+            "sha256": "4a0fd7ec75a9d9b6bf3cc03a0ec18dcfc2901a96ffd94fa573ecae41b419e124"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n48-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C3v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C3v8.flac",
+          "expectedBytes": 1741485,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "c2d2a2019e13bf292923667a3db1df8a47ea5cfc",
+            "sha256": "b9200830cdef54fe0eb92db928dea161cd26d1faf31c7a08a4f51c97549e05bf"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n48-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C3v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C3v13.flac",
+          "expectedBytes": 1803471,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "da9f7279ee6d75e5b5820f2e2cf5aa2001c7c5ed",
+            "sha256": "9ac83c8ca65ed68f5eb87029581741c25e0249674e20e792e778393e602e7b03"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n51-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#3v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%233v3.flac",
+          "expectedBytes": 1743106,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a36d81fd053966eae082046cbcdf87454420564d",
+            "sha256": "25ff52c8f24059d5d96ecc271cdf76d865b3b57d7fc9ffec0113b7d1d82201ec"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n51-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#3v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%233v8.flac",
+          "expectedBytes": 1770977,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "39c4deeac4149cb57627669f9aa7ffe2e7cf96dc",
+            "sha256": "900ad0d774e6cefd44c1081b66d50556b3121bf1d3f255c5329a9117447b9cff"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n51-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#3v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%233v13.flac",
+          "expectedBytes": 1790968,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0e86fb64462bfd0c173abcfde07d0267a823e858",
+            "sha256": "b0b95430fcd4a249d336060241bbaf8f7732855aa0c44472e001c33fde680a17"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n54-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#3v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%233v3.flac",
+          "expectedBytes": 1754406,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f5d078bd6fb4572846765c3e6842496a4c04117a",
+            "sha256": "af3a5e903335da49303d4accad92b6d22be77516248b406d478b8d712e4a2d03"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n54-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#3v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%233v8.flac",
+          "expectedBytes": 1805025,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "8b928e0affb6f03174588e8d1bce28b8d538f127",
+            "sha256": "116a760f8552491d361cae27ac06f4e46d226f9a50e5ea58f6c385fac7efca68"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n54-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#3v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%233v13.flac",
+          "expectedBytes": 1816533,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "764eb23513e15caf380a7e3e51783c4dc9d276da",
+            "sha256": "9d375514e85b2007cb5c8c69e1e6b5c6c490864289bc6596b292195968e281d5"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n57-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A3v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A3v3.flac",
+          "expectedBytes": 1660396,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "3ab462d27701c33d673c2bf12059ca74080b4f0b",
+            "sha256": "8c5608fb5b9963f07e9d65fe59bbe2a84a9160f922bb96a71ed235485e93a0ce"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n57-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A3v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A3v8.flac",
+          "expectedBytes": 1787465,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "b4620f98c824e392d397866958d2e0b95db3f7ee",
+            "sha256": "b02ed7c37d6b902552274c92d66911751ee52aac20b28618387e1388b1653ed4"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n57-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A3v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A3v13.flac",
+          "expectedBytes": 1814316,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "1979f26908f6a3d0f9f1e67e3d58e3722a194855",
+            "sha256": "9c94e94eb4b357dd7f0146520fc70b2cb79dd14bdfe78d954130e623f59e1ff2"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n60-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C4v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v3.flac",
+          "expectedBytes": 1697814,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "3af205934917e965a99fb4f6784c3ff7b7dd25c4",
+            "sha256": "c3cb4ce2d16885ab6dfd8250e0d447b56d51a187546f96e2ee2f95a4c93669fb"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n60-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C4v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v8.flac",
+          "expectedBytes": 1774472,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "5d1c81dd7ee1d21cbec2fa1f2f605c098cf19679",
+            "sha256": "36fb0535a1f21fe1dfc367c361dedda73710144e8c4940b40e97e6e5f8a3c694"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n60-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C4v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v13.flac",
+          "expectedBytes": 1768613,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "29f46c7a7d971465d86403fbf8a8f68ba475165c",
+            "sha256": "dfdcdedf982a04e45c6dbd088130aa713b94c59727d75d8a688e7ddabc44ecbd"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n63-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#4v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%234v3.flac",
+          "expectedBytes": 1448930,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "10b16b4f1f8eac28b7ac85c7f0b6b07c8e0a22c6",
+            "sha256": "f85d124728e8bd345848fe14d67957bbabaf16fe04609f9dbc2e76b39f49c647"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n63-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#4v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%234v8.flac",
+          "expectedBytes": 1652067,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d29ac26013b03f46ec0c787c05e494437cdd0213",
+            "sha256": "295179461449c598c44ad712977d47b41c0c25d9c782d349094e748dc06c0dfa"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n63-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#4v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%234v13.flac",
+          "expectedBytes": 1674994,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "99809ca657eadd3110369d33506fe92ea0cf8acf",
+            "sha256": "08d87e428d0734e1f3911ad9b913d868c378b13b7bc447a44d0185ba44f011ff"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n66-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#4v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%234v3.flac",
+          "expectedBytes": 1338739,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "41ce06664a2d8386444d01361ca1d9fd8e362c7c",
+            "sha256": "e6a4c96e16191062502c11f4041c2fb0e46693da614371aee09b632ac8f7de3c"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n66-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#4v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%234v8.flac",
+          "expectedBytes": 1495175,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "191f7ee347d4513c8c7f0f41222239cfdbf7f497",
+            "sha256": "be2dc339e8cec5f2f1da4ff583672dbc518bf5319547a08901b094617ac6998e"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n66-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#4v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%234v13.flac",
+          "expectedBytes": 1491508,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "46521483440f9fc333f42421a96324aa3ebbc1d9",
+            "sha256": "a313111332287aa1a09a1a89a7d7e92da7a4672a3ef72e5d082531e560f2a805"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n69-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A4v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A4v3.flac",
+          "expectedBytes": 1353378,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0d659f4cf5b153cb37c1eb53d151e3ce06fc4d4a",
+            "sha256": "9529b14e963a73a320d1a1f47915649e99d42832ca1d9d592624d9fb625b7544"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n69-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A4v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A4v8.flac",
+          "expectedBytes": 1382828,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f2d55a0077eca5782b8a70ae42bbe3230dc2cc26",
+            "sha256": "59529694455698d7fd212cde8eec4029eaae8e5e6d454bb48bf36428eaa8009b"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n69-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A4v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A4v13.flac",
+          "expectedBytes": 1468684,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "28586184a0027066d359726de05cf35ebe1b7443",
+            "sha256": "7fc924898c697f739b1ed705fbea7523dfc99ce818380eb54659bafa69e176a6"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n72-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C5v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C5v3.flac",
+          "expectedBytes": 1378629,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d133894f58fba392492dfdf74adb3781a4a0c17d",
+            "sha256": "a5cbfa00f5c72db28dee402f813aadb451c2fc85a365aef49caf0844c615328a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n72-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C5v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C5v8.flac",
+          "expectedBytes": 1516971,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "8f2a4baab012730693c1b173ce463056c22e42d0",
+            "sha256": "f663242a552aad54113f186a6dd90c907c81d1f6374887a23179814544f78d79"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n72-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C5v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C5v13.flac",
+          "expectedBytes": 1498911,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "25169a08ee7987ede03294e2a476b5dd3ea149ab",
+            "sha256": "f0a418b6aa64d15b63d565cfcdab99604f5615539935ac4daeed3a52780db11c"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n75-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#5v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%235v3.flac",
+          "expectedBytes": 1232031,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "207217b5ca20aebabe1a034d3259727b8c5436a7",
+            "sha256": "f182e55adb505b430079b4979011d9eebf04a18a377f17fe74f9ded5eb54a7e4"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n75-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#5v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%235v8.flac",
+          "expectedBytes": 1276573,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "2669ad6e47a5d17882db0960d2a05f162b2f0b1a",
+            "sha256": "f841ad0506994313f4202fbe3f07d917e60eeb10fb3461df3eae4fb9cd58432a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n75-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#5v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%235v13.flac",
+          "expectedBytes": 1308203,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a0dcb164cd598613921cbbe17e073a6b1c4ceba5",
+            "sha256": "5d1ad2e09946a9cc707bd5e0dc2e89870d841bc8b4cd6f4125370925f1b2b565"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n78-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#5v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%235v3.flac",
+          "expectedBytes": 1114230,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "af7bcba971958c30339591e7e698f99a3f6ab5b5",
+            "sha256": "4ad35db4c2fd6f871ceab9aa9e13fbc452f637dc6a2f036a4cbc3eaab447e33c"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n78-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#5v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%235v8.flac",
+          "expectedBytes": 1164441,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "1128d4579bb3a2d48ae1e53104377fd05d566463",
+            "sha256": "7757ef988e874313432a3b4ed586f0407fd4a9933b7ccc613b8ff96a2f83bc87"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n78-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#5v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%235v13.flac",
+          "expectedBytes": 1155608,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d5859daa8dcac2afe1bde330002a713d5dd13e85",
+            "sha256": "b673dd8e61549962ba3eff1a0cfe0dbfb08bc90797d284302456b1edc1ccff91"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n81-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A5v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A5v3.flac",
+          "expectedBytes": 698413,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4e1c6cb8e48e1978000855917a98e6f729f36714",
+            "sha256": "810e66dcec0ffa54d88b95a45bc0938d25347dc49132c5d736c4131d6294b77e"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n81-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A5v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A5v8.flac",
+          "expectedBytes": 1109347,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "06c2ab95dda24dfd66c6a29b2add45dca098163d",
+            "sha256": "c71f80ecee2dfc37519769ab97e2e92732bfce9314f6562ba884a737cfa018a9"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n81-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A5v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A5v13.flac",
+          "expectedBytes": 1107301,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e491c7b956593616d938de6120800aadd7d419c2",
+            "sha256": "fc90734fb997a0846ff319907ea44b448b20fcb2eb634bd58e8b186580dbd53c"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n84-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C6v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C6v3.flac",
+          "expectedBytes": 553119,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d19a36a6e1564c90c69992dd980d67634f731ec4",
+            "sha256": "d3db8d497c011a7de3429875c00fdf9864c7731d1621d98cb4989cf8706aa33c"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n84-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C6v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C6v8.flac",
+          "expectedBytes": 695617,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4728c69c56c82a98e54cf93a289afd282705317d",
+            "sha256": "e5d5db275007d4b0e35ce94b00e0b53f6c659707517ee1326bd77eeba119693b"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n84-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C6v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C6v13.flac",
+          "expectedBytes": 701778,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "86254f762e0052e7f5f784346edee354c5eba9cd",
+            "sha256": "15dd61cabba1265fb437260cc08f6c738664532df3957a4e5a927e617ce25eec"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n87-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#6v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%236v3.flac",
+          "expectedBytes": 749154,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "dd74c7b0a2f650166e50d7ebbe702abbdfc067e5",
+            "sha256": "9468b2b1f4d44b0a4cfebb1690a5b377ea10c543c7c265e08ff22f40c7736130"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n87-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#6v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%236v8.flac",
+          "expectedBytes": 778561,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "5eec895354095719acfa86d88f08488f3939b058",
+            "sha256": "ef9d6d285795ea2ed51c0d0261d7d4997d1041dadc53939363a080edc5dcdc4e"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n87-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#6v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%236v13.flac",
+          "expectedBytes": 805108,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "663435207d519e9746f6e8dddac22b61beab1716",
+            "sha256": "008ca38da86312821c8ae25a2218b429d930f4e4e063b49f86018b4f2dcf4484"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n90-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#6v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%236v3.flac",
+          "expectedBytes": 596575,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "31b8fa3230cb5ed8a570b349f7e383eda2f4725a",
+            "sha256": "0f83adb4b7530719c2e4c7dd4ff5b60acc359519aea998d60fe898ba88f5e294"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n90-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#6v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%236v8.flac",
+          "expectedBytes": 655340,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "ebf05faa5b7991a848b11e53fc6cebc66e26f1c2",
+            "sha256": "8dd12f1be1cad3bb4be36c5609ff8426640d6d37b3ef0b9b3eed3b159ae51088"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n90-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#6v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%236v13.flac",
+          "expectedBytes": 655144,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "bf6b7c589d05d90bd6b9b03093af5b732a561f5a",
+            "sha256": "14de48d1d305d81a2e69717c43398f51a39582118958db3c76a539556c7b9228"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n93-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A6v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A6v3.flac",
+          "expectedBytes": 565397,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "297ecf1d323fc87309365904f01b9f478d6a200b",
+            "sha256": "3bd958c8615d3cc4a00a9e3eb7d3645fc36ff1fef99d7ac2aa61f9b40226f586"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n93-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A6v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A6v8.flac",
+          "expectedBytes": 681474,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "54c51c1bb786f7d5714d83d912f20727d9906b4c",
+            "sha256": "6c49808b96392ddec4fd237a89af11fb70ed31da11a6022905f6eb3ae897c989"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n93-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A6v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A6v13.flac",
+          "expectedBytes": 670257,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0cf5110ce17275d17796d65d2c3448d7945b3501",
+            "sha256": "ad1277f1adcd52882c2c8355b8cb7951e6f351bfb6472b762b0347c294150a22"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n96-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C7v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C7v3.flac",
+          "expectedBytes": 434222,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0668ba7c00a3298a4f4b7f7a04b78908d14b109d",
+            "sha256": "3a2e768caf05b93a26dbe95af6e4f909693238fc1c6d88f56f1fdc1f19a195c7"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n96-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C7v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C7v8.flac",
+          "expectedBytes": 412115,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "65a6c3d80ffc3a40a3dffbf183972a10e316018e",
+            "sha256": "fbe68e0670fd7edd46923e983da11a97ca7d2b8826585258b81918f97e268b68"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n96-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C7v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C7v13.flac",
+          "expectedBytes": 470922,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f12aa030392dffc9915db76ccc4d8f2a1fbee79f",
+            "sha256": "4343d1ccfb8de415574dd58191599ef449a21c22d86440bff9efb753a062c6d0"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n99-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#7v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%237v3.flac",
+          "expectedBytes": 490560,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a0613beab4c8af61c5401c20395926b5e4e0dc2a",
+            "sha256": "f7d1659978f46346aa153be4037376527c1643da0ef2ecdb2d26f4ec1f5bf040"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n99-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#7v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%237v8.flac",
+          "expectedBytes": 485801,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "2abc0bba8df135f77a9697b05836ddc926d5b3da",
+            "sha256": "848aea2c59fe175ff0d4772d6828a5f71e1869ac0aadb5c4dd1e065e2cd8cc53"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n99-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#7v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%237v13.flac",
+          "expectedBytes": 483234,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "674f4ab43afd936d1b66ade21d8aa1124f3f45d9",
+            "sha256": "b62042150a0719f6bd7160353c106f31cd42efc4052e37e03596a8d0d64097e9"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n102-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#7v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%237v3.flac",
+          "expectedBytes": 551382,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "af810a740e405fadb7504ad07c88a630ae4ef7cd",
+            "sha256": "dfbf82d6397776ad9b3e91aee4a56ddfa5e7dbba8636b9ad32cba20fb1405322"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n102-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#7v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%237v8.flac",
+          "expectedBytes": 582250,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e19f9963d3ca10803e7612c4f601d8a42a16ef22",
+            "sha256": "4cc707928d34b8d56b23571d75eb8ce13c4161ae2f649a822b0fd407e0aa1131"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n102-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#7v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%237v13.flac",
+          "expectedBytes": 572098,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "84e4198cd478643da620db13bdfce7895631be33",
+            "sha256": "0b11d6be965af0386d67c15e13fd530d7e0bbf6edb25d5b9c68f5f72fa0d41ce"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n105-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A7v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A7v3.flac",
+          "expectedBytes": 366359,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "89a861d64bb78d8d221f0eb97da6be024bed7f39",
+            "sha256": "1c114edabb01a1f120ec98d519ae3969e0dcfcaddb53eaafd7024104e8a1d264"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n105-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A7v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A7v8.flac",
+          "expectedBytes": 392082,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e6709d06167bea4717bd68e489d267346fcc893c",
+            "sha256": "5da612cb53df006ec83101ecdf00f15b8c2a5f7d98a63eceb310ebfd2cb82ea8"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n105-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A7v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A7v13.flac",
+          "expectedBytes": 384467,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "eb3cb1106726448642164dc65d1285895f2d4c55",
+            "sha256": "a1064960ac609b84f85ce224e5cfeb71d94688e00c790697298200874fcaa135"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n108-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C8v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C8v3.flac",
+          "expectedBytes": 302459,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4a4556603298271bd45d97c2d1c15d18117cebd4",
+            "sha256": "c13dd87aceba7818e49d50b9ed90cdfbe638b0e3b7df1c3c83b9fa067ff0af78"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n108-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C8v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C8v8.flac",
+          "expectedBytes": 428472,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "48ebffd513821de09968fb36560d3d0a384b689c",
+            "sha256": "85e4b0349c420358a280aa38cee25948e950a5a13af31317018ae66f5b9ef73c"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n108-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C8v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C8v13.flac",
+          "expectedBytes": 443825,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "ce96f2ab9679d7fd28a45233a76c6f9eb2833129",
+            "sha256": "775cef5d8d2197ab967c3c764307bc26e349270138b01cdcece98cbc8646a921"
           },
           "commitPolicy": "never-commit"
         }

@@ -40,6 +40,27 @@ test("the committed registry and sealed-access protocol validate", async () => {
   assert.equal(result.holdout.access.reveal, "one-shot-after-candidate-freeze");
 });
 
+test("the Salamander development grid uses only recorded pitches and ordinal layers", async () => {
+  const [registry, , splits] = await fixtureDocuments();
+  const source = registry.sources.find(item => item.id === "salamander-v3-flac");
+  const validation = new Set(splits.roles.developmentValidation);
+  const names = ["C", "D#", "F#", "A"];
+  const hashes = new Set();
+  for (let midi = 21; midi <= 108; midi += 3) {
+    const pitch = names[(midi % 12) / 3] + (Math.floor(midi / 12) - 1);
+    for (const layer of [3, 8, 13]) {
+      const key = `n${midi}-v${layer}`;
+      const asset = source.assets.find(entry => entry.id === key);
+      assert.ok(validation.has(`${source.id}:${key}`));
+      assert.equal(asset.fileName, `${pitch}v${layer}.flac`);
+      assert.equal(decodeURIComponent(new URL(asset.url).pathname.split("/").at(-1)), asset.fileName);
+      assert.equal(asset.commitPolicy, "never-commit");
+      hashes.add(asset.integrity.sha256);
+    }
+  }
+  assert.equal(hashes.size, 90);
+});
+
 test("Princeton DOI sources bind each recording to its own catalogued deposit", async () => {
   const [registry, policy, splits, holdout] = await fixtureDocuments();
   const source = registry.sources.find(item => item.id === "bitklavier-grand-piano-bar");
