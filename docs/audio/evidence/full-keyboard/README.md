@@ -2766,3 +2766,61 @@ do
 done
 python -m unittest discover -s tests/acoustics -p 'test_upper_mobility.py'
 ~~~
+
+### Lower bridge profile and E2 tuning
+
+[Bridge profile](bridge-profile.zip) tests V40 (`profile`) against
+[V36](order-transfer.zip). The experiment asks whether all three receivers
+can retain more of their second order, including the low octave missed by
+V39. Nothing here qualifies the default instrument.
+
+The two mode families receive smooth, shared changes of inverse mass from
+105 to 985 Hz, with pickup per unit mass unchanged. The design calculation
+loads all 88 ports with the same original string map, opens the two keys
+of interest, and drives one of them harmonically. It evaluates receiver
+force near each of the first two coincidences, using five offsets in the
+neighborhood of the two participating partials. The complex frequency
+has real part 3 per second. Compare the sums of squared force magnitudes
+using the two board matrices. This approximation omits the nonlinear
+hammer transient and the actual return of the damper. Its output is a
+design estimate. The ten other intervals in the index have estimates only.
+
+The measured columns below use the independent full-engine replay after
+rounding the profiles to four decimals and adjusting unloaded E2. Changes
+are in dB. The driver column uses V28 as in the earlier checks. The rest
+use V36. The pressure proxy and windows follow the preceding section.
+
+| Strike → receiver | Force estimate, H2 | Order two / input | H2 pressure | Difference / driver | Driver vs V28 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| C3 → C4 | +6.08 | +8.14 | +6.43 | +0.45 | −0.70 |
+| C4 → C5 | +11.55 | +10.08 | +10.51 | −0.60 | −2.16 |
+| G3 → D5 | +13.11 | +11.55 | +10.22 | +1.55 | −1.21 |
+
+The smallest order-two increase across all three timing offsets is
+8.13 dB or more. All six disconnected controls retain identical stereo
+output and zero receiver motion. The weakest margin over the raised
+neighbor is 27.93 dB. But C4 **fails** the 1.5 dB driver guard. Across the
+two octaves, 96.34% and 94.36% of the difference still lies near the
+receiver fundamental. Increased second-order energy alone does not
+resolve this concentration or explain long-note decay.
+
+The unloaded E2 correction is the negative midrange of the five V39
+errors rounded to 0.001 cent (+1.247 cents). Its target is unchanged.
+All five errors are within 0.20 cent, with seven additional spot checks
+within one cent. G2 is close to the boundary at −0.980 cent. The dry
+release errors are +0.75, +1.02 and −0.48 dB. These checks do not cover
+all velocities, the late release slope, or every key.
+
+~~~sh
+python fixtures/physical-keyboard/bridge_profile_trial.py --output profile.mlpiano
+python -m tools.acoustics.bridge_profile --output linear.json
+for pair in 48-60 48-61 60-72 60-73 55-74 55-75
+do
+  python -m tools.acoustics.receiver_transfer --probe "$receiver" --pack profile.mlpiano \
+    --driver "${pair%-*}" --receiver "${pair#*-}" --spectrum --partials --output "profile-$pair.json"
+done
+python -m tools.acoustics.radiation_trial --renderer "$renderer" --trial profile.mlpiano --output profile-release.json
+python scripts/review-full-keyboard.py --model profile.mlpiano --rates 48000 --velocities 80 --notes 40 41 43 48 60 72 55 74 --output profile-pitch
+python scripts/review-full-keyboard.py --model profile.mlpiano --rates 44100 48000 --velocities 24 120 --notes 40 --output profile-e2
+python -m unittest discover -s tests/acoustics -p 'test_bridge_profile.py'
+~~~
