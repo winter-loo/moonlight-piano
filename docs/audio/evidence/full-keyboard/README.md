@@ -2291,3 +2291,55 @@ do
 done
 python -m unittest discover -s tests/acoustics -p 'test_radiation_projection.py'
 ~~~
+
+### Velocity response after changing the pickups
+
+[Projection touch measurements](projection-touch.zip) use the same V25
+(`projection`) and V28 (`concert`) packs and native renderer as the radiation
+comparison. Three measurements answer different questions.
+
+| Protocol | V25 | V28 |
+| --- | ---: | ---: |
+| Independent strikes at MIDI 36, 60, 84, flagged steps / 378 | 0 | 0 |
+| Largest level step in the first 120 ms (dB) | 0.450 | 0.446 |
+| Largest absolute centroid step relative to the preceding strike | 1.791% | 1.843% |
+| Continuous 27-strike pass, minimum body spacing (dB) | 1.958 | 1.947 |
+| Continuous pass, 4× oversampled peak at the fixed gain | 0.400 | 0.462 |
+
+Each fresh strike starts from rest. A non-increasing level, a change above
+0.5 dB or an absolute centroid change above 3% flags the step. The continuous
+pass uses one gain from the eight-note −32 LUFS anchor and 100–250 ms body
+windows. Its minimum includes the ±5 ms checks. The three notes leave the
+other 85 keys untested at one-step resolution.
+
+For the separate 63 QMUL calibration strikes (21 keys at 49, 80 and 96)
+the nominal-trigger mean absolute errors show a tradeoff.
+
+| Group | Rise time, ms V25 → V28 | 0–50 ms centroid, Hz | 100–250 ms centroid, Hz |
+| --- | ---: | ---: | ---: |
+| Development | 9.86 → 6.33 | 53.80 → 73.28 | 73.62 → 91.80 |
+| Interpolation | 9.00 → 5.72 | 101.06 → 136.38 | 61.69 → 93.13 |
+| Ends | 10.00 → 5.42 | 197.93 → 229.41 | 279.24 → 307.41 |
+
+The rise from 1% to 50% of the local peak power is closer to the recordings
+for V28. Both centroid errors increase in every group. V25 also remains ahead in development
+and interpolation late/body error. The archive retains per-strike spectra,
+within-key contrasts against velocity 96 and the timing shifts. These are
+development comparisons. Neither arm establishes perceptual equivalence.
+
+Rebuild the two packs above. With the licensed QMUL calibration data installed,
+use fresh paths for the following runs.
+
+~~~sh
+python -m tools.acoustics.listening_replay gain-anchor.mid --rate 48000 --output gain-steps.csv
+python -m tools.acoustics.listening_replay touch.mid --rate 48000 --output touch-steps.csv
+for arm in projection concert
+do
+  python -m tools.acoustics.attack_trial --renderer "$renderer" --trial "$arm.mlpiano" --output "$arm-attack.json"
+  python -m tools.acoustics.adjacent_touch --renderer "$renderer" --model "$arm.mlpiano" --notes 60 36 84 --output "$arm-adjacent.json"
+  "$renderer" --model "$arm.mlpiano" --events gain-steps.csv --sample-rate 48000 --block-size 128 --duration 13.3 --float-reference --output-dir "$arm-anchor"
+  "$renderer" --model "$arm.mlpiano" --events touch-steps.csv --sample-rate 48000 --block-size 128 --duration 41 --float-reference --output-dir "$arm-touch"
+  python -m tools.acoustics.touch_ladder --anchor "$arm-anchor/keyboard-float.wav" --touch "$arm-touch/keyboard-float.wav" --output "$arm-ladder.json"
+done
+python -m unittest discover -s tests/acoustics -p 'test_projection_touch.py'
+~~~
