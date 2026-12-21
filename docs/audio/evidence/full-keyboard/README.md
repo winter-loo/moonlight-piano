@@ -1811,6 +1811,31 @@ done
 python -m unittest discover -s tests/acoustics -p 'test_register_decay.py'
 ~~~
 
+### Frozen results at 48 kHz
+
+`register-decay.zip` contains the protocol, attributed measurements of all
+90 recordings and the three reports without duplicate reference data.
+The protocol's word “optical” refers to stereo pressure. Each report uses
+30 notes × 9 times. The bins count time windows within notes and cannot
+be treated as 270 independent performances.
+
+| Trial | Below | Inside | Above | Sensitive | Unresolved |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Body | 120 | 7 | 20 | 7 | 116 |
+| Pressure | 120 | 7 | 20 | 7 | 116 |
+| Polarization | 122 | 6 | 20 | 4 | 118 |
+
+At 2 s, eight of the nine pitches below C3 lie below the recorded range
+in all three runs. The median absolute distances from that range are
+10.89, 10.89 and 10.89 dB at the central placement. For MIDI 48–71, six
+pitches are below and two above in every run. Median distances are 7.25,
+7.25 and 7.65 dB. None of the seven pitches from MIDI 90 upward still
+has a complete comparison at 2 s. Counting those as matches or losses
+would skew the result. These two pressure changes leave the lower-register
+shortfall largely intact. Keep these recordings on the development-validation
+side of the split and use independent calibration measurements for further
+decay work.
+
 ## Sub-fundamental pressure during a strike
 
 [pressure-rise.zip](pressure-rise.zip) contains eight JSON files. The three

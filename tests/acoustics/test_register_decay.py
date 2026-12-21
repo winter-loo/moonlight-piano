@@ -1,7 +1,9 @@
 from hashlib import sha256
 from itertools import product
+import json
 import runpy
 import unittest
+from zipfile import ZipFile
 
 import numpy as np
 
@@ -9,6 +11,38 @@ from tools.acoustics import register_decay as rd
 
 
 class RegisterDecay(unittest.TestCase):
+    def test_replay_all_frozen_ordinal_comparisons(self):
+        base = rd.ROOT / "docs/audio/evidence/full-keyboard"
+        trial = runpy.run_path(str(rd.ROOT / "fixtures/physical-keyboard/pressure_trial.py"))
+        with ZipFile(base / "register-decay.zip") as archive:
+            def load(name):
+                return json.loads(archive.read(name + ".json"))
+
+            index, reference, protocol = load("index"), load("library"), load("protocol")
+            self.assertEqual(reference["source"], rd.SOURCE)
+            self.assertEqual(len(reference["rows"]), 90)
+            self.assertTrue(reference["attribution"])
+            self.assertEqual(sorted(protocol["notes"]), list(rd.NOTES))
+            self.assertEqual(index["renderer"], protocol["renderer"])
+            for label in trial["NAMES"]:
+                pack = sha256(trial["build"](label)).hexdigest()
+                self.assertEqual(pack, index["models"][label])
+                self.assertEqual(pack, protocol["models"][index["keys"][label]])
+                saved = load(label)
+                renders = saved["renders"]
+                for row in renders:
+                    self.assertLess(row["peak"], .98)
+                    self.assertEqual(row["frames"], 456000)
+                    self.assertEqual(row["onsetFrames"], [24000])
+                    self.assertIsNone(row["layer"])
+                replay = rd.report(reference, renders, pack, index["renderer"])
+                replay.pop("reference")
+                self.assertEqual(json.loads(json.dumps(replay)), saved)
+                counts = [g["counts"] for g in replay["byRegister"]]
+                self.assertEqual(sum(sum(group.values()) for group in counts), 270)
+                self.assertTrue(any(group.get("unresolved") for group in counts))
+                self.assertTrue(any(group.get("above") or group.get("below") for group in counts))
+
     def test_predeclared_full_keyboard_inputs(self):
         trial = runpy.run_path(str(rd.ROOT / "fixtures/physical-keyboard/pressure_trial.py"))
         versions = {
