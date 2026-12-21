@@ -33,9 +33,11 @@ if actual != expected:
 # capture.rs allocates fixed column histories at startup. Control points use fixed-size stack geometry.
 # lib.rs validates the two hammer offsets and copies them into each KeyAction at setup.
 # A strike evaluates the curve using only those scalars and the incoming velocity.
+# key_partial_energies_j borrows the active group between blocks. The iterator
+# sums fixed-size arrays on demand and is never called by the render path.
 audited_setup = {
     'capture.rs': 'd3a4cd6f0fe2cab34906660f456794148fef0db170d4b0d646d4ec46fe127680',
-    'lib.rs': '2553b79a227263665324854ac912741c454517663bb1f092ff65260c2239bc84',
+    'lib.rs': '6f9dcf5a2210519a2eb361a318384383693ef440d7ba19d1c5d4219faaefe78b',
     'unison/storage.rs': 'a2d07591b2ee4e4471163e193068d5e4e7ea6529d3af6e2b36c738e66f9186db',
 }
 for filename, expected_hash in audited_setup.items():
