@@ -1,0 +1,15 @@
+{
+  "source": "Beici Liang, Dataset for Analysing Effects of Piano Pedalling Techniques, Zenodo (2019), DOI 10.5281/zenodo.3242149, CC BY 4.0.",
+  "role": "calibration",
+  "velocity": 80,
+  "dryMasterSha256": "2248f9035c042d93df2a466f119531cc8570b445eb861bddd348f89cc34c5c1d",
+  "previousSha256": "7e7382c37e9cc83659f3d9d28c38273b2badb878632e5bcff1895cfde47a2277",
+  "anchors": {
+    "28": 0.0003671210274082382,
+    "36": 0.0001472795551233894,
+    "40": 0.00010835564497464437,
+    "44": 0.0001022609462483998,
+    "48": 0.00011679662026184582,
+    "52": 0.00030191219202747605
+  }
+}

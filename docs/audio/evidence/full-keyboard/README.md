@@ -1518,3 +1518,87 @@ python -m tools.acoustics.attack_trial --renderer "$renderer" --trial uniform.ml
 python -m tools.acoustics.radiation_trial --renderer "$renderer" --trial uniform.mlpiano --output uniform-release.json
 python -m unittest discover -s tests/acoustics -p 'test_partial_spacing.py'
 ~~~
+
+### Register response and additional low-register anchors
+
+`register-response.zip` contains the R3 stereo projection, B17 dispersion
+comparison and the associated measurements. The pack inputs are the CSV
+projections and JSON stiffness anchors under `fixtures/physical-keyboard`.
+These are development choices. Neither a commercial recording nor an
+impulse response from a reference instrument is in the archive.
+
+**Register contour.** Each velocity contributes one relative level observation
+per measured key. The median offset over MIDI 40–76 is removed separately
+for each velocity. Limit each residual to ±6 dB, smooth with a Gaussian of
+5.6 semitones standard deviation, and limit the resulting contour to ±3.7 dB.
+It is a fitting target for one fixed stereo projection. There is no per-note
+post-gain, sample switch or velocity-specific EQ. All 63 dry strikes, including
+the former interpolation and end groups, have informed calibration. The
+historical group names in the JSON do not imply an independent evaluation.
+
+Z13 and R3 differ in both spring compensation and radiation weights. Replaying
+the 88 keys at velocity 80 and 48 kHz, plus 18 probes at velocities 24 and 120
+at each of 44.1 and 48 kHz, yields the following results. The adjacent levels
+come from the separate 88-key balance sweep.
+
+| Variant | Outside ±1 cent or unresolved | Worst absolute cents | Largest adjacent stereo / mono step (dB) |
+| --- | ---: | ---: | ---: |
+| Z13 uniform | 0/160 | 0.6275 | 0.789 / 1.317 |
+| R3 register | 0/160 | 0.7542 | 0.955 / 1.425 |
+| B17, 18 selected v80 keys only | 0/18 | 0.7218 | unmeasured |
+
+R3 keeps the C4 released-minus-held deviations at +0.62, +1.03 and −0.57 dB
+for velocities 49, 80 and 96, with a highest burst sample of 0.2163. The
+stereo step increases compared with Z13. Errors at the ends also remain
+large. For example, the mean absolute body centroid error there is 276 Hz
+for R3 and 254 Hz for Z13. The silent-receiver contrast at C4→C5, C3→C4
+and G3→D5 is −46.6, −47.8 and −72.2 dB relative to the driver, respectively.
+All three disconnected controls null. No matching real silent-receiver
+measurement is available.
+
+**Dispersion only.** B17 keeps R3's observation and changes the stiffness
+coefficient B over MIDI 24–55. The source is Beici Liang, [Dataset for
+Analysing Effects of Piano Pedalling Techniques](https://doi.org/10.5281/zenodo.3242149),
+CC BY 4.0. The earlier 12-order analysis could not qualify MIDI 40, 44
+or 48. The new analysis reuses those exact PCM windows. It extends the
+series to order 17 and checks each overlapping peak within 0.00001 Hz.
+Each fit requires a measured first partial, at least three additional
+orders above 12, positive B, R² ≥ 0.95 and a maximum offset from an
+integer order below 0.39 times the measured fundamental. All nine
+placements per key (three velocities times three placements) must qualify
+and the range of their estimates must be less than 10% of the median.
+All 27 fits qualified here. The weakest R² was 0.9762. Earlier rejected
+12-order fits remain in `recorded-dispersion-surface.zip`.
+
+Use the central velocity-80 estimate for each of the three new anchors.
+MIDI 28, 36 and 52 reuse qualified earlier values and now also count as
+calibration. Interpolate log B with shape-preserving cubic Hermite curves
+within each register, holding the nearest endpoint outside its knots.
+The six-key comparison uses identical velocity-80 strikes at 48 kHz.
+Compare measured intervals to each signal's own first partial using
+`1200 log2(f_j / (j f_1))` before differencing with the recording.
+This avoids counting a change of search center as an improvement.
+
+| Window shift | Common higher partials | Mean absolute cents R3 / B17 | ≥10 cents R3 / B17 |
+| --- | ---: | ---: | ---: |
+| −5 ms | 73 | 7.49 / 2.69 | 18 / 0 |
+| 0 | 73 | 7.45 / 2.65 | 18 / 0 |
+| +5 ms | 73 | 7.40 / 2.63 | 18 / 0 |
+
+Each placement repeats the peak search with one common B for all three
+signals, using R3, B17 and their midpoint in turn. These three shared
+searches give the same table. The six R3 float WAV hashes also match the
+separately rendered attack sweep. Each arm misses seven reference peaks in
+the central window. MIDI 44 regresses from 2.81 to 4.10 cents. No
+full-keyboard or release qualification follows from this small B17 set.
+P12 (`--variant body`) is a separate R3 pickup experiment. It retains
+the original R3 dispersion.
+
+~~~sh
+python fixtures/physical-keyboard/loaded_trial.py --variant register --output register.mlpiano
+python fixtures/physical-keyboard/register_trial.py --output extended.mlpiano
+python -m tools.acoustics.register_dispersion --renderer "$renderer" --control register.mlpiano --trial extended.mlpiano --output dispersion.json
+python -m tools.acoustics.attack_trial --renderer "$renderer" --trial register.mlpiano --output register-attack.json
+python -m tools.acoustics.radiation_trial --renderer "$renderer" --trial register.mlpiano --output register-release.json
+python -m unittest discover -s tests/acoustics -p 'test_register_dispersion.py'
+~~~

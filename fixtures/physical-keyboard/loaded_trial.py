@@ -10,7 +10,8 @@ HERE = Path(__file__).resolve().parent
 SUSTAIN = runpy.run_path(str(HERE / "sustain_trial.py"))
 fmt = SUSTAIN["fmt"]
 curve = SUSTAIN["curve"]
-VARIANTS = ("uniform", "loaded")
+PROJECTIONS = {"register": "r3", "body": "p12"}
+VARIANTS = ("uniform", "loaded", *PROJECTIONS)
 COUPLING = ((21, .20), (33, .27), (48, .69), (56, 1.), (70, 1.),
             (80, .64), (92, .32), (108, .24))
 
@@ -33,7 +34,13 @@ def contact_modes():
 def build(variant="loaded"):
     if variant not in VARIANTS:
         raise ValueError("unknown loading trial")
-    base = SUSTAIN["build"]("selective") + ("\n".join(contact_modes()) + "\n").encode("ascii")
+    modes = ("\n".join(contact_modes()) + "\n").encode("ascii")
+    if variant in PROJECTIONS:
+        base = SUSTAIN["build"]("compensated") + modes
+        return SUSTAIN["apply_pickups"](base, HERE / f"{variant}-pickups.csv",
+                                        f"development-88-voicing-{PROJECTIONS[variant]}",
+                                        contact_modes=64)
+    base = SUSTAIN["build"]("selective") + modes
     uniform = SUSTAIN["apply_pickups"](base, HERE / "loaded-pickups.csv",
                                        "development-88-voicing-z13", contact_modes=64)
     if variant == "uniform":
