@@ -1810,3 +1810,55 @@ do
 done
 python -m unittest discover -s tests/acoustics -p 'test_register_decay.py'
 ~~~
+
+## Sub-fundamental pressure during a strike
+
+[pressure-rise.zip](pressure-rise.zip) contains eight JSON files. The three
+packs are exactly those defined above. This **calibration** experiment uses
+the dry QMUL Disklavier recording. It is separate from the ordinal-layer
+validation. Each subband observation is tied by SHA-256 to the matching
+whole-strike WAV in the 63-case reports. The body attack and release reports
+are in [body-response.zip](body-response.zip). The other two are in this
+archive. No waveform or library recording is embedded.
+
+At 14 notes from MIDI 52 to 104 in steps of four, use velocities 49, 80 and
+96. Keep 1 s of actual pre-onset recording when resampling from 44.1 to
+48 kHz. The model starts at note-on with zero prehistory. Measure stereo
+mean square in a 48 ms Hann window, zero-padded to 8192 points. Use bins from
+30 Hz up to, but excluding, the smallest of 195 Hz, 0.68 times the nominal
+fundamental and 62 Hz below that fundamental. This reduces leakage without
+separating physical sources. Reference all levels to 100–250 ms of full-band
+stereo. Shift both measurement and reference windows by −5, 0 and +5 ms.
+
+The table shows central mean absolute level errors in dB over five windows
+centered at 24, 62, 95, 150 and 225 ms. All three groups improve on this
+measure at all three shifts. The last column counts recorded windows more
+than 6 dB above the highest power measured at −750, −550, −350 and −150 ms.
+The archive retains both summaries. Pre-onset activity can include other
+keys or mechanical noise.
+
+| MIDI | Body | Pressure | Polarization | Above background |
+| --- | ---: | ---: | ---: | ---: |
+| 52–76 | 4.72 | 3.81 | 3.82 | 104 / 105 |
+| 80–88 | 7.14 | 5.08 | 5.08 | 45 / 45 |
+| 92–104 | 13.68 | 8.67 | 8.67 | 60 / 60 |
+
+There is a tradeoff. On the original 63-case partitions, the central mean
+absolute rise-time error increases from 6.00 to 7.33 ms in development and
+from 7.39 to 7.78 ms in interpolation for both changes. The ends stay at
+8.79 ms. The pressure trial reduces attack centroid error in each partition
+but increases fundamental-share error in the first two. The narrowed
+polarization split has little effect on subband energy. All three variants
+stay inside the 2 dB C4 release and 0.98 burst-peak limits. These measurements
+do not qualify a new default, identify sympathetic string energy or establish
+perceptual agreement.
+
+~~~sh
+for variant in body pressure polarization
+do
+  python -m tools.acoustics.attack_trial --renderer "$renderer" --trial "$variant.mlpiano" --output "$variant-attack.json"
+  python -m tools.acoustics.radiation_trial --renderer "$renderer" --trial "$variant.mlpiano" --output "$variant-release.json"
+  python -m tools.acoustics.pressure_rise --renderer "$renderer" --model "$variant.mlpiano" --output "$variant-subband.json"
+done
+python -m unittest discover -s tests/acoustics -p 'test_pressure_rise.py'
+~~~
