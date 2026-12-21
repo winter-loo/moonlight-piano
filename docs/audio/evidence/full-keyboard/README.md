@@ -2343,3 +2343,84 @@ do
 done
 python -m unittest discover -s tests/acoustics -p 'test_projection_touch.py'
 ~~~
+
+### Extra string modes below middle C
+
+[Bass bandwidth](bass-bandwidth.zip) separates increased string order from
+a change in hammer contact. V31 (`orders`) retains the V28 (`concert`)
+hammers and pickups. Its 88 partial counts sum to 2,504 instead of 1,736.
+Twenty-six keys exceed 32 orders, up to 96 on A0. V32 (`contact`) adds a
+continuous bass hammer profile between MIDI 28 and 60. The direct and
+board readouts, action and unison layout are shared.
+
+For the Plath calibration, compare the 2.5–6.3 kHz share of 18 Hz–10 kHz
+power. The table gives the mean absolute error in dB against the median
+of three recorded shares at each nominal trigger. All eight windows on
+each note pass the background check in this band.
+
+| MIDI | V28 | V31 | V32 |
+| ---: | ---: | ---: | ---: |
+| 36 | 88.74 | 7.60 | 3.47 |
+| 42 | 89.54 | 12.47 | 9.59 |
+| 48 | 12.84 | 10.99 | 7.64 |
+| 54 | 5.95 | 3.68 | 3.56 |
+| 60 | 4.72 | 4.72 | 4.72 |
+| 72 | 9.67 | 9.67 | 9.67 |
+
+The old low-string cutoff leaves almost no power in this band after the
+initial transient. For C2 at 175 ms the share moves from −65.09 dB to
+−32.30 and −27.34 dB. The measured median is −26.00 dB. By 1.625 s V32
+is still 9.49 dB below the median on C2 and 15.59 dB below it on C3.
+Very small model powers can produce very large dB errors. Those distances
+do not measure the perceived magnitude of a change.
+
+The two recorded pressure channels are resampled from 50 to 48 kHz.
+Sum channel powers after a 120 ms Hann window. Centers are 75, 175, 375,
+625, 875, 1125, 1375 and 1625 ms. A recorded band must exceed the loudest
+of three pre-trigger windows by 10 dB in every take at every trigger
+offset (−5, 0, +5 ms). Other bands remain in the denominator even when
+their comparison is unavailable. In particular the 6.3–10 kHz observations
+are mostly unresolved. The recording has no matched hammer velocity.
+
+Separately, use all nine QMUL pitches below MIDI 60 at velocities 49,
+80 and 96. The fixed 27-strike subset gives these nominal-trigger MAEs.
+
+| Measurement | V28 | V31 | V32 |
+| --- | ---: | ---: | ---: |
+| Rise time (ms) | 7.44 | 6.63 | 6.52 |
+| 0–50 ms centroid (Hz) | 101.31 | 96.37 | 110.01 |
+| 100–250 ms centroid (Hz) | 118.02 | 119.05 | 118.21 |
+| Late/body (dB) | 1.80 | 1.81 | 1.75 |
+
+V31 has the smallest attack centroid error at all three offsets. Modifying
+the hammers helps the held upper band but costs attack accuracy. The
+archive references the V28 rows in [projection touch](projection-touch.zip)
+and includes all 63 V32 strikes plus the 27 low-register V31 controls.
+
+For 16 alternating triplets at 44.1 and 48 kHz the V28 stereo samples,
+212 board-mode velocities and mechanical reports are byte-identical on
+both sides of the 96-order solver change. Median per-pair CPU time changed
+by −0.42% on the same V28 pack. On the new solver, V31 used 21.15% more
+CPU time than V28. Each 125 ms trace includes process startup and file I/O
+on a shared machine. These timings cannot establish real-time capacity.
+
+Rebuild V28 with the `concert` option above. Use fresh outputs and the
+licensed calibration files. For the V31 attack report, filter the ordinary
+63-strike run to MIDI below 60 and recompute the group means. To repeat
+the timing study, use the rates, notes, velocities and invocation order
+in `cost.json` with the full keyboard probes from the parent of `101e560`
+and from that commit.
+
+~~~sh
+for arm in orders contact
+do
+  python fixtures/physical-keyboard/bass_bandwidth_trial.py --variant "$arm" --output "$arm.mlpiano"
+  python -m tools.acoustics.attack_trial --renderer "$renderer" --trial "$arm.mlpiano" --output "$arm-attack.json"
+done
+for arm in concert orders contact
+do
+  python -m tools.acoustics.held_spectrum --renderer "$renderer" --model "$arm.mlpiano" --output "$arm-spectrum.json"
+done
+python -m unittest discover -s tests/acoustics -p 'test_held_spectrum.py'
+python -m unittest discover -s tests/acoustics -p 'test_bass_bandwidth.py'
+~~~
