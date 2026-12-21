@@ -2130,3 +2130,95 @@ python -m tools.acoustics.adjacent_touch --renderer "$renderer" --model touch.ml
 python -m tools.acoustics.touch_ladder --anchor "$anchor" --touch "$touch" --output ladder.json
 python -m unittest discover -s tests/acoustics -p 'test_adjacent_touch.py'
 ~~~
+
+### Register decay and a fixed stereo projection
+
+[The decay experiment](resistive-decay.zip) separates three decisions.
+
+1. V20 changes the unloaded decay, bridge and unison resistances, and
+   low-order damping of V8 with a smooth register profile. MIDI 34
+   receives a +1.03 cent unloaded correction. The profile was chosen
+   using the calibration measurements and isolated one-key sweeps.
+   Replay on the full 88-key mechanism. U47 (balanced) and V8 have
+   identical hammer speed at velocity 96. Neither the commercial
+   listening reference nor the development-validation layers supplied
+   target parameters.
+2. V21 reads the same motion through one fixed left/right pair per
+   oscillator. It retains all 88 port shapes and the first 14 board
+   pickups. The remaining 198 board and 64 hammer pickups use the
+   136 leading directions of the mean velocity covariance, scaled
+   by pickup size and normalized by each strike's stereo power.
+   Fit a smooth 88-key level contour and limit mono cancellation on
+   the first 125 ms at velocity 80. Use the stored map to reproduce
+   the candidate. This comparison isolates observation from loading.
+3. Store bridge projections contiguously per port and keep one shared
+   vector of velocities. Each successive port reads the previous
+   impulse immediately. The order of modes, arithmetic and coefficients
+   is unchanged. Repeat independent builds as described below.
+
+For each of 16 keys, start with 500 ms of silence, strike at 96 with
+the pedal up and stay down for 4.75 s. Use the 200 ms stereo RMS window
+centered at 200 ms as the denominator for that strike. Compare windows
+at 0.5 s intervals through 4.5 s with the [Plath concert grand](https://doi.org/10.5281/zenodo.3271370)
+pressure measurements in [bridge-decay.zip](bridge-decay.zip).
+The table gives mean absolute differences from the recorded median
+at the central placement. The archive separately checks the ranges
+over three takes and ±25 ms window shifts. A range overlap is descriptive.
+The instruments and strike conditions differ.
+
+| MIDI range | Comparable centers | U47 (dB) | V20 (dB) | Unresolved ranges |
+| --- | ---: | ---: | ---: | ---: |
+| 21–47 | 41 | 12.98 | 3.14 | 4 / 45 |
+| 48–71 | 31 | 6.91 | 4.51 | 6 / 36 |
+| 72–89 | 21 | 11.60 | 8.58 | 7 / 27 |
+| 90–108 | 5 | 12.04 | 9.34 | 31 / 36 |
+
+At 2 s the C2 reading moves from −20.58 to −11.30 dB against −11.28.
+C4 still holds too much energy at −14.52 dB against −25.27. MIDI 66
+gets worse across its available centers (3.84 → 5.69 dB). No usable
+central comparison survives at MIDI 108. Keep the missing measurements.
+The C4 release discrepancies are −0.17, −0.02 and −1.54 dB at the
+three velocities. With the V20 projection the held-receiver mechanical
+change relative to F12 is +2.06, +12.13 and +17.36 dB at C3→C4, C4→C5
+and G3→D5. The first driver falls 1.45 dB. Rerun these controls when
+the pickup changes.
+
+The maximum adjacent-key stereo step falls from 3.663 dB (81→82)
+to 0.553 dB (22→23) in V21, and the largest mono step falls from
+5.256 to 0.751 dB (31→32). Maximum mono loss drops from 2.078 to
+1.188 dB. Native probes agree on every key's maximum system energy
+error. These are calibration results for a single velocity.
+
+To reproduce the storage check, build the release `full_keyboard_probe`
+at 2c14057 and after the port-major change. Use the identical V20 pack,
+alternate run order as listed in `retained-layout.json` and run
+`full_keyboard_probe --radiation-trace --model decay.mlpiano RATE NOTE VELOCITY DIRECTORY`
+into empty directories. Compare SHA-256 for the 32-bit stereo trace,
+all 212 mode velocities at 64 bits and the mechanics report. Both
+the prototype and the revision retaining the original board type
+signatures match all 16 pairs at 44.1 and 48 kHz. On a shared Windows
+laptop the retained revision reduced median paired process CPU time
+by 9.01% (15/16 faster) and elapsed time by 8.04% (10/16 faster).
+The slowest elapsed comparison regressed by 39.89%. Timing includes
+startup and trace output. These observations cannot qualify a callback
+deadline on a reserved machine.
+
+~~~sh
+for variant in decay balanced
+do
+  python fixtures/physical-keyboard/resistive_decay_trial.py --variant "$variant" --output "$variant.mlpiano"
+done
+python fixtures/physical-keyboard/mobility_trial.py --variant balanced --output u47.mlpiano
+for model in u47 decay
+do
+  python -m tools.acoustics.held_pressure --renderer "$renderer" --model "$model.mlpiano" --output "$model-pressure.json"
+done
+python -m tools.acoustics.radiation_trial --renderer "$renderer" --trial decay.mlpiano --output decay-release.json
+python -m tools.acoustics.keyboard_balance --probe "$probe" --baseline decay.mlpiano --trial balanced.mlpiano --output balance.json
+for pair in "48 60" "60 72" "55 74" "48 61" "60 73" "55 75"
+do
+  set -- $pair
+  python -m tools.acoustics.receiver_transfer --probe "$receiver" --pack decay.mlpiano --driver "$1" --receiver "$2" --output "decay-$1-$2.json"
+done
+python -m unittest discover -s tests/acoustics -p 'test_held_pressure.py'
+~~~
