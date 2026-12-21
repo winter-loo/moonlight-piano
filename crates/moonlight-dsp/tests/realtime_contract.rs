@@ -509,6 +509,14 @@ fn eighty_eight_key_pedal_burst_retains_every_string_without_callback_allocation
     let loaded = format!(
         "{resistive}\nboard_port_stiffness_profile_n_per_m={stiffness}\nboard_slope_limit=4\nboard_pickup=midpoint-velocity-v1\n"
     );
+    let mut orders = ["16"; 88];
+    orders[..12].fill("32");
+    let extended = format!(
+        "{loaded}{}partial_counts={}\nlow_order_loss_db_per_s={}\n",
+        "partial=0.35,0.1\n".repeat(16),
+        orders.join(","),
+        ["18"; 88].join(","),
+    );
     for (rate, model) in [
         (44_100, text),
         (48_000, text),
@@ -516,6 +524,8 @@ fn eighty_eight_key_pedal_burst_retains_every_string_without_callback_allocation
         (48_000, resistive.as_str()),
         (44_100, loaded.as_str()),
         (48_000, loaded.as_str()),
+        (44_100, extended.as_str()),
+        (48_000, extended.as_str()),
     ] {
         let pack = moonlight_model::parse_physical_keyboard(model, rate).unwrap();
         let expected_strings: usize = pack.keys().iter().map(|k| k.courses.len()).sum();

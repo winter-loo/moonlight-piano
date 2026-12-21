@@ -34,21 +34,20 @@ def project(row, observer, pickup):
     return ",".join(f"{v:.12g}" for v in modes)
 
 
-def build():
-    base = runpy.run_path(str(HERE / "touch_trial.py"))["build"](midpoint=True)
-    with PICKUPS.open(encoding="ascii", newline="") as source:
+def apply_pickups(base, path, instrument_id, *, contact_modes=40):
+    with path.open(encoding="ascii", newline="") as source:
         reader = csv.reader(source)
         if next(reader, None) != ["observer", "frequencyHz", "left", "right"]:
             raise ValueError("invalid pickup header")
         pickups = list(reader)
-    if len(pickups) != 198 + 40:
-        raise ValueError("expected 198 board and 40 contact pickups")
+    if len(pickups) != 198 + contact_modes:
+        raise ValueError(f"expected 198 board and {contact_modes} contact pickups")
     rows = []
     board = hammer = 0
     for line in base.decode("ascii").splitlines():
         field, _, value = line.partition("=")
         if field == "instrument_id":
-            line = "instrument_id=development-88-listening-k2"
+            line = "instrument_id=" + instrument_id
         elif field == "board_mode":
             if board >= 14:
                 line = field + "=" + project(value, "board", pickups[board-14])
@@ -57,9 +56,14 @@ def build():
             line = field + "=" + project(value, "hammer", pickups[198+hammer])
             hammer += 1
         rows.append(line)
-    if (board, hammer) != (212, 40):
-        raise ValueError("unexpected oscillator counts in midpoint trial")
+    if (board, hammer) != (212, contact_modes):
+        raise ValueError("unexpected oscillator counts in voicing trial")
     return ("\n".join(rows) + "\n").encode("ascii")
+
+
+def build():
+    base = runpy.run_path(str(HERE / "touch_trial.py"))["build"](midpoint=True)
+    return apply_pickups(base, PICKUPS, "development-88-listening-k2")
 
 
 if __name__ == "__main__":

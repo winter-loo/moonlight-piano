@@ -26,10 +26,12 @@ if actual != expected:
 # The board pickup selection is a copied bool. Both readings use the same free step.
 # Per-key springs and slope projections are validated and built at startup.
 # All bridge operations reuse the compiled scalars and fixed spring array.
+# Coupled keys build only the action at startup. The larger modal state is
+# fixed-size and low-order losses are compiled before the first render.
 # capture.rs allocates fixed column histories at startup. Control points use fixed-size stack geometry.
 audited_setup = {
     'capture.rs': 'd3a4cd6f0fe2cab34906660f456794148fef0db170d4b0d646d4ec46fe127680',
-    'lib.rs': '4162c9bbd16dca9f8e851295f28395e765d31295b4033296638004899ec89bcc',
+    'lib.rs': '5b7c7a4592f3e25cde76d8a77b6f531be5f98834ba22549987f5000ba1836b96',
     'unison/storage.rs': '1a8318fcd25878e86ee43bfe87d48a0da8d2ecaacdf5fd5d8aa085c251698386',
 }
 for filename, expected_hash in audited_setup.items():

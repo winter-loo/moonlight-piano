@@ -1,8 +1,10 @@
 use crate::realtime::{
     process_block, BlockReport, KeyAction, PianoEvent, PianoEventKind, RenderError,
-    RenderInstrument, HAMMER_SUBSTEPS, MODE_CAPACITY,
+    RenderInstrument, HAMMER_SUBSTEPS,
 };
 use moonlight_physics::soundboard::{BoardState, BridgePort, BridgeSpring, Mode};
+
+pub(super) const COUPLED_MODE_CAPACITY: usize = 32;
 
 #[path = "unison/storage.rs"]
 mod storage;
@@ -219,7 +221,7 @@ impl<const N: usize> StringGroup<N> {
             let mut before = 0.0;
             let mut free_position = 0.0;
             let mut compliance = 0.5 * h * h / action.hammer_parameters.mass_kg;
-            let mut motions: [_; MODE_CAPACITY] = core::array::from_fn(|_| None);
+            let mut motions: [_; COUPLED_MODE_CAPACITY] = core::array::from_fn(|_| None);
             for (slot, p) in motions.iter_mut().zip(self.partials.iter_mut()) {
                 let motion = p.model.free_motion();
                 before += motion.contact_position_before_m;

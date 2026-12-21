@@ -72,6 +72,42 @@ pub struct PianoEngine {
     realtime: RealtimeState,
 }
 
+fn compile_action(
+    pack: &ModelPack,
+    sample_rate_hz: u32,
+    hammer: HammerParameters,
+) -> Result<realtime::KeyAction, ProcessError> {
+    pack.validate(sample_rate_hz)
+        .map_err(ProcessError::InvalidModel)?;
+    if !(8_000..=384_000).contains(&sample_rate_hz) {
+        return Err(ProcessError::InvalidModel(ModelError::InvalidMode {
+            index: 0,
+            reason: "sample rate outside supported range",
+        }));
+    }
+    validate_hammer(hammer)?;
+    Ok(realtime::KeyAction {
+        note: pack.note,
+        key_down: false,
+        pedal_lift: 0.0,
+        sostenuto_position: 0.0,
+        caught_by_sostenuto: false,
+        damper_lift: 0.0,
+        has_damper: true,
+        closing_speed: 40.0,
+        hammer_parameters: hammer,
+        felt_linear_n_per_m: 0.0,
+        velocity_log_ratio: (hammer.loudest_velocity_mps / hammer.softest_midi_velocity_mps).ln(),
+        step_seconds: 1.0 / (sample_rate_hz as f64 * HAMMER_SUBSTEPS as f64),
+        hammer_position: 0.0,
+        hammer_velocity: 0.0,
+        hammer_active: false,
+        contacted: false,
+        flight_seconds: 0.0,
+        diagnostics: HammerDiagnostics::default(),
+    })
+}
+
 impl PianoEngine {
     /// Non-realtime: validation, model parsing, and coefficient compilation.
     pub fn new(pack: &ModelPack, sample_rate_hz: u32, seed: u64) -> Result<Self, ProcessError> {
@@ -87,19 +123,11 @@ impl PianoEngine {
         _seed: u64,
         hammer: HammerParameters,
     ) -> Result<Self, ProcessError> {
-        pack.validate(sample_rate_hz)
-            .map_err(ProcessError::InvalidModel)?;
-        if !(8_000..=384_000).contains(&sample_rate_hz) {
-            return Err(ProcessError::InvalidModel(ModelError::InvalidMode {
-                index: 0,
-                reason: "sample rate outside supported range",
-            }));
-        }
-        validate_hammer(hammer)?;
+        let action = compile_action(pack, sample_rate_hz, hammer)?;
         if pack.mode_count > MODE_CAPACITY {
             return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount));
         }
-        let step_seconds = 1.0 / (sample_rate_hz as f64 * HAMMER_SUBSTEPS as f64);
+        let step_seconds = action.step_seconds;
         let fundamental_hz = 440.0 * 2.0_f64.powf((f64::from(pack.note) - 69.0) / 12.0);
         let mut modes = ModalBank::default();
         for (index, spec) in pack.modes.iter().take(pack.mode_count).enumerate() {
@@ -141,28 +169,7 @@ impl PianoEngine {
             mode_count: pack.mode_count,
             modes,
             compliance: 0.0,
-            action: realtime::KeyAction {
-                note: pack.note,
-                key_down: false,
-                pedal_lift: 0.0,
-                sostenuto_position: 0.0,
-                caught_by_sostenuto: false,
-                damper_lift: 0.0,
-                has_damper: true,
-                closing_speed: 40.0,
-                hammer_parameters: hammer,
-                felt_linear_n_per_m: 0.0,
-                velocity_log_ratio: (hammer.loudest_velocity_mps
-                    / hammer.softest_midi_velocity_mps)
-                    .ln(),
-                step_seconds,
-                hammer_position: 0.0,
-                hammer_velocity: 0.0,
-                hammer_active: false,
-                contacted: false,
-                flight_seconds: 0.0,
-                diagnostics: HammerDiagnostics::default(),
-            },
+            action,
         };
         realtime.reset();
         Ok(Self { realtime })
@@ -359,7 +366,7 @@ fn compile_group<const N: usize>(
     slope_limit: f64,
 ) -> Result<unison::StringGroup<N>, ProcessError> {
     use moonlight_physics::unison::{Polarization, UnisonPartial};
-    if !(1.0..=moonlight_model::MAX_MODES as f64).contains(&slope_limit) {
+    if !(1.0..=moonlight_model::MAX_BOARD_SLOPE_LIMIT).contains(&slope_limit) {
         return Err(ProcessError::InvalidModel(ModelError::InvalidMode {
             index: 0,
             reason: "invalid board slope limit",
@@ -369,7 +376,7 @@ fn compile_group<const N: usize>(
         .model
         .mode_count
         .saturating_add(key.contact_only_modes.len());
-    if count > MODE_CAPACITY {
+    if count > unison::COUPLED_MODE_CAPACITY {
         return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount));
     }
     let mut partials = Vec::with_capacity(count);
@@ -440,8 +447,7 @@ fn compile_group<const N: usize>(
         };
         // Use one reciprocal projection for bridge velocity, impulse and inverse
         // mass. The direct pickup above remains independent of the mechanical load.
-        let order = (i + 1) as f64;
-        let slope = order / (1.0 + (order * order - 1.0) / (slope_limit * slope_limit)).sqrt();
+        let slope = moonlight_model::normalized_bridge_slope(i + 1, slope_limit);
         let bridge_shape = bridge_shape * slope;
         partials.push(unison::Partial {
             model,
@@ -504,14 +510,15 @@ impl<const P: usize> KeyboardEngine<P> {
                 hammer.stiffness_newtons_per_cubic_meter = stiffness;
                 hammer.damping_newton_seconds_per_cubic_meter = damping;
             }
-            let mut state = PianoEngine::new_with_hammer(&key.model, rate, seed, hammer)?.realtime;
-            state.action.felt_linear_n_per_m = key.felt_linear_stiffness_n_per_m;
             let resistance = octave
                 .unison_ports
                 .as_ref()
                 .map(|ports| ports[index])
                 .or(octave.bridge_resistance);
             if let Some(bridge) = resistance {
+                let mut action = compile_action(&key.model, rate, hammer)?;
+                action.felt_linear_n_per_m = key.felt_linear_stiffness_n_per_m;
+                action.has_damper = key.damper_strength > 0.0;
                 let clearance = octave.damper_clearance_lift;
                 let compliance = octave.contact_static_compliance;
                 let pickup = octave.bridge_slope_pickup;
@@ -529,7 +536,7 @@ impl<const P: usize> KeyboardEngine<P> {
                     _ => return Err(ProcessError::InvalidModel(ModelError::InvalidModeCount)),
                 };
                 let mut voice = unison::UnisonKey {
-                    action: state.action,
+                    action,
                     group,
                     gain: key.model.output_gain,
                     sounded: false,
@@ -539,10 +546,12 @@ impl<const P: usize> KeyboardEngine<P> {
                     shift_position: 0.0,
                     applied_shift: 0.0,
                 };
-                voice.action.has_damper = key.damper_strength > 0.0;
                 voice.reset();
                 coupled.push(voice);
             } else {
+                let mut state =
+                    PianoEngine::new_with_hammer(&key.model, rate, seed, hammer)?.realtime;
+                state.action.felt_linear_n_per_m = key.felt_linear_stiffness_n_per_m;
                 keys.push(state);
             }
         }

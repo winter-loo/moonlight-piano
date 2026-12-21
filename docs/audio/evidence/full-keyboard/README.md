@@ -1429,3 +1429,92 @@ do
 done
 python -m unittest discover -s tests/acoustics -p 'test_bridge_*.py'
 ~~~
+
+## Selective decay and loaded partials · development only
+
+[Selective-loss measurements](selective-loss.zip) contain 19 JSON files. The archive identifies the packs and the per-arm executables. The development and interpolation groups, keyboard ends, velocity layers and all eleven decay cases have already informed these trials. Their old group names are retained to reproduce earlier comparisons. None constitutes fresh validation.
+
+### What changed
+
+* **Control (X42)** retains the tuned spring network and revises the middle-register load, damper and string decay. A shared [stereo pickup table](../../../../fixtures/physical-keyboard/sustain-pickups.csv) projects the same 198 added board modes and 40 force-driven modes. Shortening all partials on a string restores a usable C4 sustain curve but loses upper partials too quickly on other keys.
+* **Selective (Y0)** allows up to 32 partials in the explicitly extended coupled bass, returns to the independently measured dispersion anchors, and revises the bass felt, string lifetimes and port projections. This comparison spans multiple changes. The optional 88-value `low_order_loss_db_per_s` is nonnegative and bounded at 60. With partial order n starting at one, add L / (1 + (n − 1)⁴) dB/s to 60 / T₆₀ before the existing course and polarization ratios. The fundamental takes the full additional loss, the second half, the third 1/17. No post-render gain envelope is applied.
+* **Compensated (R0)** isolates a subsequent loading hypothesis. With explicit unloaded tuning and bridge springs, `bridge_compensation=partial-stiffness-v1` estimates the spring contribution in squared frequency. For radiating order n, the squared unloaded frequency is the nominal stiff-string squared frequency plus (unloaded fundamental² − target fundamental²) × sₙ². Here sₙ is the same normalized slope as the reciprocal bridge port. Modes above the pickup guard only participate in contact and keep their nominal frequencies. This is an approximation to dynamic loading. The X42 and Y0 archive predates this option and neither uses it.
+
+The version-one default pack, single-note renderer capacity, maximum slope limit of 24 and the existing output and solver guards remain unchanged. All new fields are opt-in. The coupled hammer solver uses a fixed 32-entry scratch array.
+
+### Measurements
+
+Dry Disklavier reference by Beici Liang, Queen Mary University of London, [Zenodo 3242149](https://doi.org/10.5281/zenodo.3242149), CC BY 4.0. Each entry below is mean absolute error in dB across four later windows relative to 100–250 ms, averaged across the named strikes. The two bands span 0.5–10.5 and 3.5–10.5 times the key frequency. The table uses the central alignment. The archive also contains ±5 ms results.
+
+| Group | K2 wide / upper | X42 wide / upper | Y0 wide / upper |
+| --- | ---: | ---: | ---: |
+| MIDI 52, 60, 72 at 96 | 2.64 / 4.04 | 4.78 / 11.13 | 2.48 / 2.13 |
+| MIDI 56, 64, 68, 76, 80, 84 at 96 | 3.61 / 5.70 | 7.25 / 23.94 | 3.46 / 2.86 |
+| MIDI 60 at 49 and 80 | 2.57 / 2.33 | 4.02 / 1.91 | 4.00 / 2.04 |
+
+Y0 reduces error against K2 in both bands at all three alignments on the six-note group. The lower-velocity C4 wide band still regresses. Across the development strikes, mean absolute attack centroid error rises from 57.46 Hz in X42 to 71.79 Hz in Y0. Body centroid error rises from 39.53 Hz to 103.77 Hz. Improved decay alone is insufficient to select a listening model.
+
+| Same MIDI, 48 kHz unless stated | X42 | Y0 |
+| --- | ---: | ---: |
+| Held C4 at 96, 4.0 s relative to 0.2 s, dB | −25.45 | −25.35 |
+| Dry C4 released-minus-held signed errors, 49 / 80 / 96, dB | +0.65 / +0.95 / −0.75 | +0.77 / +1.05 / −0.64 |
+| Largest stereo step between neighbours at 80, dB | 0.93 | 1.05 |
+| Largest mono loss, dB | 1.20 | 1.19 |
+| Largest raw burst peak, 44.1 and 48 kHz | 0.1903 | 0.2004 |
+| C4 → C5 / C3 → C4 / G3 → D5 silent difference, dB | −44.93 / −44.81 / −68.26 | −45.30 / −44.81 / −64.51 |
+
+The receiver test uses the preceding bridge experiment's 150–300 ms reference and 750–1450 ms difference windows. All six disconnected pairs null exactly and carry zero energy into the receiver. The 1-cent fundamental check at velocity 80 covers 18 notes in X42 and all 88 in Y0. The worst Y0 error is 0.6075 cents or less on MIDI 52. These checks do not cover other velocities or establish perceptual agreement.
+
+### Reproduction
+
+Use the same renderer, keyboard probe, receiver probe, licensed raw inputs and K2 `voicing.mlpiano` as above. The level curves in the archive use `resonance_decay.HOLD`, a 9.5 s float render at 48 kHz with 128-frame blocks, and `relative_levels(samples, 24000)`. The attack test renders all 63 strikes separately.
+
+~~~sh
+for arm in control selective compensated
+do
+  python fixtures/physical-keyboard/sustain_trial.py --variant "$arm" --output "$arm.mlpiano"
+done
+for arm in control selective
+do
+  python -m tools.acoustics.radiation_trial --renderer "$renderer" --trial "$arm.mlpiano" --output "$arm-release.json"
+  python -m tools.acoustics.attack_trial --renderer "$renderer" --trial "$arm.mlpiano" --output "$arm-attack.json"
+  python -m tools.acoustics.unison_decay --renderer "$renderer" --baseline voicing.mlpiano --trial "$arm.mlpiano" --output "$arm-bands.json"
+  python -m tools.acoustics.keyboard_balance --probe "$probe" --baseline voicing.mlpiano --trial "$arm.mlpiano" --output "$arm-balance.json"
+  for pair in 60-72 48-60 55-74
+  do
+    python -m tools.acoustics.receiver_transfer --probe target/release/examples/receiver_probe --pack "$arm.mlpiano" --driver "${pair%-*}" --receiver "${pair#*-}" --output "$arm-receiver-$pair.json"
+  done
+done
+python scripts/review-full-keyboard.py --model control.mlpiano --notes 21 24 32 33 34 36 42 48 52 55 60 72 78 84 88 92 96 108 --rates 48000 --velocities 80 --output work/control-spot
+python scripts/review-full-keyboard.py --model selective.mlpiano --rates 48000 --velocities 80 --output work/selective-88
+python -m unittest discover -s tests/acoustics -p 'test_sustain_evidence.py'
+~~~
+
+## Partial spacing under bridge load
+
+[Paired results and uniform-arm checks](loaded-spacing.zip) include the central comparison and ±5 ms shifts. [The generator](../../../../fixtures/physical-keyboard/loaded_trial.py) adds 24 force-driven pressure modes to the 40 shared by X42 and Y0. All 64 use hammer reaction from the solver. Their signals enter the microphones without feeding back into the bridge. A single [stereo map](../../../../fixtures/physical-keyboard/loaded-pickups.csv) is shared across keys, velocities and both arms. Z13 (`uniform`) applies the same unloaded pitch correction in cents to all partials. R1 (`loaded`) adds only the projected spring correction described above. The measuring tool rejects any other pack difference except the instrument ID.
+
+The earlier 63-strike calibration of Z13 includes all 16 control renders in this study. The new renderer reproduced all 16 control WAV digests exactly. The development group's attack / body centroid errors in Z13 are 48.67 / 58.22 Hz, versus 71.79 / 103.77 Hz in Y0. On the interpolated keys the attack error instead increases from 67.26 to 71.93 Hz. Z13's largest dry C4 release error is 1.03 dB or less. These observations describe Z13 alone.
+
+### Method and result
+
+Play MIDI 24 through 84 in steps of four at velocity 80. Use the same credited dry Disklavier scale. Resample its verified 44.1 kHz strikes to 48 kHz after including 100 ms of pre-onset audio. Sum Hann-windowed stereo power over 100–500 ms with a 131072-point FFT. For orders 1–32 up to 10.5 kHz, choose the strongest local peak near each nominal stiff-string partial. The search radius in Hz is min(0.29 × fundamental, max(0.024 × nominal, 5)). Interpolate in log power. Retain only peaks within 45 cents and within 40 dB of the strongest peak in that window.
+
+Subtract each signal's own fundamental deviation before comparing each higher order with the recording. Match the same orders across all three signals. The mean weights each matched order equally. Missing or weak partials can bias it, so the archive retains every detected peak including unmatched orders. MIDI 32 has no shared fundamental in any window and is excluded from spacing estimates. No pitch correction was applied to the audio.
+
+| Shift | Matched higher orders | Mean absolute cents, Z13 / R1 | At least 10 cents | At least 25 cents |
+| ---: | ---: | ---: | ---: | ---: |
+| −5 ms | 154 | 15.41 / 6.26 | 96 / 32 | 29 / 6 |
+| 0 | 153 | 15.38 / 6.30 | 96 / 32 | 29 / 6 |
+| +5 ms | 154 | 15.37 / 6.17 | 97 / 32 | 29 / 6 |
+
+At the central placement, 67 reference peaks are unmatched in Z13 and 47 in R1. The median absolute spacing error falls from 11.98 to 3.40 cents. MIDI 52 still has a mean error of 19.49 cents. MIDI 80 regresses from 0.85 to 1.50 cents. This is a calibration diagnostic on one dry recording per key. It does not replace the 1-cent fundamental gate, a separate test across sample rates and velocities, or human listening.
+
+~~~sh
+python fixtures/physical-keyboard/loaded_trial.py --variant uniform --output uniform.mlpiano
+python fixtures/physical-keyboard/loaded_trial.py --variant loaded --output loaded.mlpiano
+python -m tools.acoustics.partial_spacing --renderer "$renderer" --uniform uniform.mlpiano --loaded loaded.mlpiano --output spacing.json
+python -m tools.acoustics.attack_trial --renderer "$renderer" --trial uniform.mlpiano --output uniform-attack.json
+python -m tools.acoustics.radiation_trial --renderer "$renderer" --trial uniform.mlpiano --output uniform-release.json
+python -m unittest discover -s tests/acoustics -p 'test_partial_spacing.py'
+~~~

@@ -162,6 +162,14 @@ fn bounded(value: &str, min: f64, max: f64) -> Result<f64, ModelError> {
     Ok(number)
 }
 
+fn profile<const P: usize>(value: &str, min: f64, max: f64) -> Result<[f64; P], ModelError> {
+    let mut values = [0.0; P];
+    for (target, cell) in values.iter_mut().zip(fields::<P>(value)?) {
+        *target = bounded(cell, min, max)?;
+    }
+    Ok(values)
+}
+
 /// Non-realtime compilation. The first rigid-string partial is tuned to the
 /// requested pitch. Upper partials inherit dispersion and the Nyquist guard.
 pub fn parse_rigid_octave(text: &str, rate: u32) -> Result<RigidOctave, ModelError> {
@@ -211,6 +219,8 @@ fn parse_keyboard<const P: usize>(
     let mut stiffness_profile = None;
     let mut slope_limit = None;
     let mut unloaded_tuning = None;
+    let mut bridge_compensation = None;
+    let mut low_order_loss = None;
     let mut board_gain = None;
     let last = first + (P - 1) as u8;
     let mut damper_strength = [None; P];
@@ -221,13 +231,22 @@ fn parse_keyboard<const P: usize>(
             .split_once('=')
             .ok_or_else(|| ModelError::UnknownField(line.to_owned()))?;
         match name.trim() {
-            "unloaded_tuning_cents" if magic == KEYBOARD_MAGIC => {
-                let mut tuning = [0.0; P];
-                for (target, cell) in tuning.iter_mut().zip(fields::<P>(value)?) {
-                    *target = bounded(cell, -100.0, 100.0)?;
+            "unloaded_tuning_cents" if magic == KEYBOARD_MAGIC => set_once(
+                &mut unloaded_tuning,
+                profile::<P>(value, -100.0, 100.0)?,
+                "unloaded_tuning_cents",
+            )?,
+            "bridge_compensation" if magic == KEYBOARD_MAGIC => {
+                if value.trim() != "partial-stiffness-v1" {
+                    return Err(ModelError::UnknownField(line.to_owned()));
                 }
-                set_once(&mut unloaded_tuning, tuning, "unloaded_tuning_cents")?;
+                set_once(&mut bridge_compensation, true, "bridge_compensation")?;
             }
+            "low_order_loss_db_per_s" if magic == KEYBOARD_MAGIC => set_once(
+                &mut low_order_loss,
+                profile::<P>(value, 0.0, 60.0)?,
+                "low_order_loss_db_per_s",
+            )?,
             "board_port_stiffness_n_per_m" => set_once(
                 &mut board_stiffness,
                 bounded(
@@ -238,23 +257,19 @@ fn parse_keyboard<const P: usize>(
                 "board_port_stiffness_n_per_m",
             )?,
             "board_port_stiffness_profile_n_per_m" if magic == KEYBOARD_MAGIC => {
-                let mut profile = [0.0; P];
-                for (k, cell) in profile.iter_mut().zip(fields::<P>(value)?) {
-                    *k = bounded(
-                        cell,
-                        BridgeSpring::MIN_STIFFNESS,
-                        BridgeSpring::MAX_STIFFNESS,
-                    )?;
-                }
                 set_once(
                     &mut stiffness_profile,
-                    profile,
+                    profile::<P>(
+                        value,
+                        BridgeSpring::MIN_STIFFNESS,
+                        BridgeSpring::MAX_STIFFNESS,
+                    )?,
                     "board_port_stiffness_profile_n_per_m",
                 )?;
             }
             "board_slope_limit" if magic == KEYBOARD_MAGIC => set_once(
                 &mut slope_limit,
-                bounded(value.trim(), 1.0, super::MAX_MODES as f64)?,
+                bounded(value.trim(), 1.0, super::MAX_BOARD_SLOPE_LIMIT)?,
                 "board_slope_limit",
             )?,
             "contact_only_discretization" if magic == KEYBOARD_MAGIC => {
@@ -477,6 +492,14 @@ fn parse_keyboard<const P: usize>(
         ));
     }
     let coupled = bridge_resistance.is_some() || unison_ports.is_some();
+    let compensate = bridge_compensation.unwrap_or(false);
+    if compensate
+        && (unloaded_tuning.is_none() || (board_stiffness.is_none() && stiffness_profile.is_none()))
+    {
+        return Err(ModelError::MissingField(
+            "unloaded tuning and bridge springs",
+        ));
+    }
     if courses.iter().any(|group| group.is_empty() == coupled) {
         return Err(ModelError::MissingField(
             "complete course topology and unison_bridge",
@@ -503,7 +526,12 @@ fn parse_keyboard<const P: usize>(
             .as_ref()
             .map_or(tuning_cents, |tuning| tuning[usize::from(note - first)]);
         let pitch = pitch_hz(note, unloaded_cents);
-        let ideal_string_hz = pitch / (1.0 + inharmonicity).sqrt();
+        let target = if compensate {
+            pitch_hz(note, tuning_cents)
+        } else {
+            pitch
+        };
+        let ideal_string_hz = target / (1.0 + inharmonicity).sqrt();
         let mut model = ModelPack {
             schema_version: MODEL_SCHEMA_VERSION,
             instrument_id: id.clone(),
@@ -524,28 +552,54 @@ fn parse_keyboard<const P: usize>(
         let count = partial_counts
             .as_ref()
             .map_or(partials.len(), |counts| counts[usize::from(note - first)]);
+        let extra_loss = low_order_loss
+            .as_ref()
+            .map_or(0.0, |values| values[usize::from(note - first)]);
         for (i, &(t60, amplitude)) in partials[..count].iter().enumerate() {
-            let frequency_hz = rigid_string_frequency(ideal_string_hz, i as u32 + 1, inharmonicity)
+            let nominal = rigid_string_frequency(ideal_string_hz, i as u32 + 1, inharmonicity)
                 .map_err(|_| ModelError::InvalidMode {
                     index: i,
                     reason: "invalid rigid-string partial",
                 })?;
-            let outside = |guard| {
+            let outside = |frequency_hz, guard| {
                 frequency_hz >= guard
                     || (full
                         && courses[usize::from(note - first)]
                             .iter()
                             .any(|c| c.exceeds_guard(frequency_hz, guard)))
             };
-            if outside(solver_guard) {
+            // A common spring adds stiffness proportional to the squared port
+            // shape. Infer that load from the fundamental's tuning adjustment.
+            // Contact-only modes have no bridge port and keep their nominal pitch.
+            let frequency_hz = if !compensate || outside(nominal, pickup_guard) {
+                nominal
+            } else if i == 0 {
+                pitch
+            } else {
+                let slope = super::normalized_bridge_slope(i + 1, slope_limit.unwrap_or(1.0));
+                let tuned =
+                    (nominal * nominal + (pitch * pitch - target * target) * slope * slope).sqrt();
+                if outside(tuned, pickup_guard) {
+                    return Err(ModelError::InvalidMode {
+                        index: i,
+                        reason: "bridge compensation crosses the output guard",
+                    });
+                }
+                tuned
+            };
+            if outside(frequency_hz, solver_guard) {
                 break;
             }
-            if !outside(pickup_guard) {
+            if !outside(frequency_hz, pickup_guard) {
                 radiating_count += 1;
             }
+            // Add a nonnegative decay rate in dB/s before the course and
+            // polarization ratios. The second partial receives half the loss.
+            let nominal = t60 * decay;
+            let loss = extra_loss / (1.0 + (i as f64).powi(4));
             model.modes[i] = ModeSpec {
                 frequency_hz,
-                t60_seconds: t60 * decay,
+                t60_seconds: nominal / (1.0 + nominal * loss / 60.0),
                 amplitude,
             };
             model.mode_count += 1;
@@ -775,18 +829,73 @@ mod tests {
         ));
     }
     #[test]
+    fn extra_loss_is_local_to_the_key_and_falls_off_with_order() {
+        let base = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let parse = |values: &str| {
+            parse_physical_keyboard(
+                &format!("{base}\nlow_order_loss_db_per_s={values}\n"),
+                48_000,
+            )
+        };
+        let values = ["0"; KEYBOARD_PORTS].join(",");
+        let original = parse_physical_keyboard(base, 48_000).unwrap();
+        let zero = parse(&values).unwrap();
+        let mut losses = ["0"; KEYBOARD_PORTS];
+        losses[60 - 21] = "30";
+        losses[108 - 21] = "60";
+        let loaded = parse(&losses.join(",")).unwrap();
+        for ((base, flat), changed) in original.keys().iter().zip(zero.keys()).zip(loaded.keys()) {
+            assert_eq!(base.model.modes, flat.model.modes);
+            assert_eq!(base.contact_only_modes, flat.contact_only_modes);
+            let extra = match base.model.note {
+                60 => 30.0,
+                108 => 60.0,
+                _ => 0.0,
+            };
+            let before = base.model.modes[..base.model.mode_count]
+                .iter()
+                .chain(&base.contact_only_modes);
+            let after = changed.model.modes[..changed.model.mode_count]
+                .iter()
+                .chain(&changed.contact_only_modes);
+            assert_eq!(before.clone().count(), after.clone().count());
+            for (i, (a, b)) in before.zip(after).enumerate() {
+                assert_eq!(a.frequency_hz, b.frequency_hz);
+                assert_eq!(a.amplitude, b.amplitude);
+                let delta = 60.0 / b.t60_seconds - 60.0 / a.t60_seconds;
+                assert!((delta - extra / (1.0 + (i as f64).powi(4))).abs() < 1e-10);
+            }
+        }
+        for invalid in [
+            values.replacen('0', "-1", 1),
+            values.replacen('0', "60.01", 1),
+            values.replacen('0', "NaN", 1),
+            values[2..].to_owned(),
+            format!("{values},0"),
+            format!("{values}\nlow_order_loss_db_per_s={values}"),
+        ] {
+            assert!(parse(&invalid).is_err());
+        }
+        assert!(parse_rigid_octave(
+            &format!("{MODEL}\nlow_order_loss_db_per_s={values}"),
+            48_000
+        )
+        .is_err());
+    }
+
+    #[test]
     fn full_keyboard_requires_explicit_bounded_counts_for_extended_orders() {
         let base = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
-        let extra = "partial=0.3,1\n".repeat(8);
+        let extra = "partial=0.3,1\n".repeat(16);
         let pack = format!("{base}\n{extra}");
         assert!(parse_physical_keyboard(&pack, 48_000).is_err());
         let mut counts = ["16"; 88];
-        counts[0] = "24";
+        counts[0] = "32";
         let extended = format!("{pack}partial_counts={}\n", counts.join(","));
         let keyboard = parse_physical_keyboard(&extended, 48_000).unwrap();
-        assert_eq!(keyboard.keys()[0].model.mode_count, 24);
+        assert_eq!(keyboard.keys()[0].model.mode_count, 32);
         assert_eq!(keyboard.keys()[1].model.mode_count, 16);
-        for invalid in ["0", "25", "NaN"] {
+        for invalid in ["0", "33", "NaN"] {
             counts[0] = invalid;
             assert!(parse_physical_keyboard(
                 &format!("{pack}partial_counts={}", counts.join(",")),
@@ -941,6 +1050,60 @@ mod tests {
         ] {
             assert!(parse_rigid_octave(&damaged, 48000).is_err());
         }
+    }
+
+    #[test]
+    fn compensation_removes_the_projected_spring_load_from_radiating_modes_only() {
+        let base = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let plain = base
+            .lines()
+            .filter(|s| !s.starts_with("unloaded_tuning_cents="))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let law = "bridge_compensation=partial-stiffness-v1";
+        let trial = format!("{base}\nboard_slope_limit=4\n{law}");
+        let original = parse_physical_keyboard(&plain, 48_000).unwrap();
+        let uniform = parse_physical_keyboard(base, 48_000).unwrap();
+        let revised = parse_physical_keyboard(&trial, 48_000).unwrap();
+        let mut contacts = 0;
+        for ((before, flat), after) in original
+            .keys()
+            .iter()
+            .zip(uniform.keys())
+            .zip(revised.keys())
+        {
+            assert_eq!(before.target_pitch_hz(), after.target_pitch_hz());
+            assert_eq!(before.model.mode_count, after.model.mode_count);
+            assert_eq!(before.contact_only_modes, after.contact_only_modes);
+            contacts += after.contact_only_modes.len();
+            let fundamental = after.model.modes[0].frequency_hz;
+            assert!((fundamental - flat.model.modes[0].frequency_hz).abs() < 1e-10);
+            let offset = fundamental.powi(2) - before.target_pitch_hz().powi(2);
+            for i in 0..after.model.mode_count {
+                let a = before.model.modes[i];
+                let b = after.model.modes[i];
+                let n2 = ((i + 1) * (i + 1)) as f64;
+                let expected = a.frequency_hz.powi(2) + offset * n2 / (1. + (n2 - 1.) / 16.);
+                assert!((b.frequency_hz.powi(2) - expected).abs() < 1e-12 * expected);
+                assert_eq!(a.amplitude, b.amplitude);
+                assert_eq!(a.t60_seconds, b.t60_seconds);
+            }
+        }
+        assert!(contacts > 0);
+        let no_spring = trial
+            .lines()
+            .filter(|s| !s.starts_with("board_port_stiffness_n_per_m="))
+            .collect::<Vec<_>>()
+            .join("\n");
+        for bad in [
+            no_spring,
+            format!("{plain}\n{law}"),
+            format!("{trial}\n{law}"),
+            format!("{base}\nbridge_compensation=unknown"),
+        ] {
+            assert!(parse_physical_keyboard(&bad, 48_000).is_err());
+        }
+        assert!(parse_rigid_octave(&format!("{MODEL}\n{law}"), 48_000).is_err());
     }
 
     #[test]

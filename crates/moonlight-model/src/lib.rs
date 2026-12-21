@@ -17,8 +17,15 @@ pub const MODEL_MAGIC: &str = "MOONLIGHT_MODEL_V1";
 pub const KEYBOARD_PACK_MAX_BYTES: usize = 1024 * 1024;
 pub const MODEL_SCHEMA_VERSION: u32 = 1;
 const V1_DEFAULT_MODE_LIMIT: usize = 16;
-pub const MAX_MODES: usize = 24;
+pub const MAX_MODES: usize = 32;
+pub const MAX_BOARD_SLOPE_LIMIT: f64 = 24.0;
 pub const NYQUIST_GUARD_RATIO: f64 = 0.98;
+
+/// End-slope magnitude shared by the bridge load estimate and the actual port.
+pub fn normalized_bridge_slope(order: usize, limit: f64) -> f64 {
+    let n = order as f64;
+    n / (1.0 + (n * n - 1.0) / (limit * limit)).sqrt()
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ModeSpec {

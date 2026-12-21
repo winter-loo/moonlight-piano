@@ -65,11 +65,17 @@ for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison
         const original = await readFile(modelPath, "utf8");
         const shapes = Array.from({ length: 88 }, (_, index) => (index - 30) / 64);
         const stiffness = Array.from({ length: 88 }, (_, index) => 70 + 3 * index);
+        const counts = Array.from({ length: 88 }, (_, index) => index === 0 ? 32 : 16);
+        const loss = Array.from({ length: 88 }, (_, index) => index / 2);
         const candidate = capture
           ? original.replace(/^board_port_stiffness_n_per_m=.+$/m, "board_port_stiffness_n_per_m=25")
           : original.replace(/^output_gain=.+$/m, "output_gain=0.044")
             .replace(/^board_port_stiffness_n_per_m=.+$/m, `board_port_stiffness_profile_n_per_m=${stiffness.join(",")}`)
+            + "\n" + "partial=0.3,0.1\n".repeat(16)
+            + `partial_counts=${counts.join(",")}`
+            + `\nlow_order_loss_db_per_s=${loss.join(",")}`
             + "\nboard_slope_limit=4"
+            + "\nbridge_compensation=partial-stiffness-v1"
             + "\nboard_pickup=midpoint-velocity-v1"
             + `\nhammer_radiation_mode=705,0.095,0.00014,-0.00008,${shapes.join(",")}\n`;
         assert.notEqual(candidate, original);
