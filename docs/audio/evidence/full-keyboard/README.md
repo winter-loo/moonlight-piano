@@ -2424,3 +2424,56 @@ done
 python -m unittest discover -s tests/acoustics -p 'test_held_spectrum.py'
 python -m unittest discover -s tests/acoustics -p 'test_bass_bandwidth.py'
 ~~~
+
+### Pitch under load and register continuity
+
+[Register tuning](register-tuning.zip) keeps the two measurements from
+each native take together. Trigger each of 88 keys at velocity 80 and
+48 kHz from rest. Repeat 18 notes at velocities 24 and 120 at both 44.1
+and 48 kHz. Each run lasts one second, with key release at 0.75 s. Find
+the dominant fundamental over 100–700 ms. Read the first 6,000 frames of
+the 48 kHz velocity-80 takes separately for the adjacent level steps.
+Steps are the largest absolute difference in dB between neighboring keys.
+
+| Pack | Outside 1 cent or unresolved / 160 | Max absolute cents | Stereo step | Mono step |
+| --- | ---: | ---: | ---: | ---: |
+| U47 `balanced` | 5 | 1.151 | 3.544 | 5.033 |
+| V8 `touch` | 5 | 1.150 | 3.652 | 5.229 |
+| V20 `decay` | 0 | 0.743 | 3.663 | 5.256 |
+| V25 `projection` | 0 | 0.726 | 0.714 | 0.911 |
+| V28 `concert` | 0 | 0.617 | 0.744 | 1.035 |
+
+All ten earlier misses are MIDI 34. V20 adds 1.03 cents to that string's
+unloaded tuning and changes register loss. Its largest step is still
+81→82, as in U47 and V8. V25 moves the largest step to 23→24 in stereo
+and 22→23 in mono. V28 has both maxima at 22→23, with a worst loss on
+mono fold-down of 1.293 dB on MIDI 46.
+
+The 160 mechanical reports match byte for byte between V20, V25 and V28.
+Each pickup changes all 160 stereo waveforms, including the weights of
+nearby spectral lines in the pitch estimator. The last two pitch results
+do not imply a change in string tuning. In the separate U47 to V8 control
+46 reports and their stereo samples match. Peak absolute system energy
+error was at most 5.05 × 10⁻¹³ J across all 800 observations. The matrix
+does not cover every velocity or the real-time device gate.
+
+Rebuild each pack with the indicated variant, preserving the two different
+generators that both accept `balanced`. The probe executable is pinned
+by hash in each arm. Run the two grids separately and join on rate, note
+and velocity. Use `tools.acoustics.keyboard_balance.levels` on the first
+6,000 stereo frames as float64 for the short-window statistics.
+
+~~~sh
+for arm in balanced touch decay projection concert
+do
+  case "$arm" in
+    balanced|touch) fixture=mobility_trial ;;
+    *) fixture=resistive_decay_trial ;;
+  esac
+  python "fixtures/physical-keyboard/$fixture.py" --variant "$arm" --output "$arm.mlpiano"
+  python scripts/review-full-keyboard.py --model "$arm.mlpiano" --rates 48000 --velocities 80 --output "all-$arm"
+  python scripts/review-full-keyboard.py --model "$arm.mlpiano" --rates 44100 48000 --velocities 24 120 \
+    --notes 21 24 32 33 34 36 42 48 52 55 60 72 78 84 88 92 96 108 --output "spots-$arm"
+done
+python -m unittest discover -s tests/acoustics -p 'test_register_tuning.py'
+~~~
