@@ -62,24 +62,39 @@ pub struct Mode<const P: usize> {
     pub(super) resistance: f64,
     pub(super) velocity_factor: f64,
     pub(super) position_factor: f64,
-    pub(super) shape: [f64; P],
-    pub(super) acceleration_shape: [f64; P],
     pub(super) pickups: [f64; 2],
     pub(super) position: f64,
-    pub(super) velocity: f64,
 }
 
-pub struct BoardState<const P: usize, M> {
+/// Modal positions and velocities are mutable during a step. Both
+/// port-major projection matrices are shared by every borrow of the board.
+pub trait BoardStorage<const P: usize>: AsRef<[Mode<P>]> + AsMut<[Mode<P>]> {
+    type Velocities: AsRef<[f64]> + AsMut<[f64]>;
+    type Projection: AsRef<[f64]>;
+}
+
+impl<'a, const P: usize> BoardStorage<P> for &'a mut [Mode<P>] {
+    type Velocities = &'a mut [f64];
+    type Projection = &'a [f64];
+}
+
+pub struct BoardState<const P: usize, M: BoardStorage<P>> {
     pub(super) modes: M,
+    pub(super) velocities: M::Velocities,
+    pub(super) shapes: M::Projection,
+    pub(super) accelerations: M::Projection,
     pub(super) inverse_masses: [f64; P],
     pub(super) resistance_step: [f64; P],
     pub(super) step_seconds: f64,
 }
 
-impl<const P: usize, M: AsRef<[Mode<P>]> + AsMut<[Mode<P>]>> BoardState<P, M> {
+impl<const P: usize, M: BoardStorage<P>> BoardState<P, M> {
     pub fn borrow_mut(&mut self) -> BoardState<P, &mut [Mode<P>]> {
         BoardState {
             modes: self.modes.as_mut(),
+            velocities: self.velocities.as_mut(),
+            shapes: self.shapes.as_ref(),
+            accelerations: self.accelerations.as_ref(),
             inverse_masses: self.inverse_masses,
             resistance_step: self.resistance_step,
             step_seconds: self.step_seconds,
@@ -88,6 +103,9 @@ impl<const P: usize, M: AsRef<[Mode<P>]> + AsMut<[Mode<P>]>> BoardState<P, M> {
 
     pub fn mode_storage_bytes(&self) -> usize {
         core::mem::size_of_val(self.modes.as_ref())
+            + core::mem::size_of_val(self.velocities.as_ref())
+            + core::mem::size_of_val(self.shapes.as_ref())
+            + core::mem::size_of_val(self.accelerations.as_ref())
     }
 
     /// Implicit midpoint coupling of a string port with the local board velocity.
@@ -122,7 +140,9 @@ impl<const P: usize, M: AsRef<[Mode<P>]> + AsMut<[Mode<P>]>> BoardState<P, M> {
         if amount == 0.0 || (rh == 0.0 && spring.is_none()) {
             return Some(Exchange::default());
         }
-        let board_velocity: f64 = self.port_velocity_mps(port)?;
+        let row = self.port_row(port)?;
+        let board_velocity = self.project(self.shapes.as_ref().get(row.clone())?);
+        let accelerations = self.accelerations.as_ref().get(row)?;
         let board_inverse_mass = self.inverse_masses[port];
         let string_velocity = strings.velocity_mps();
         let string_inverse_mass = strings.inverse_mass_per_kg();
@@ -145,8 +165,8 @@ impl<const P: usize, M: AsRef<[Mode<P>]> + AsMut<[Mode<P>]>> BoardState<P, M> {
         };
         if impulse != 0.0 {
             strings.apply_impulse(-impulse);
-            for mode in self.modes.as_mut() {
-                mode.velocity += mode.acceleration_shape[port] * impulse;
+            for (velocity, a) in self.velocities.as_mut().iter_mut().zip(accelerations) {
+                *velocity += a * impulse;
             }
         }
         Some(Exchange {
@@ -177,54 +197,63 @@ impl<const P: usize, M: AsRef<[Mode<P>]> + AsMut<[Mode<P>]>> BoardState<P, M> {
 
     fn advance(&mut self, mut observe: impl FnMut([f64; 2], f64)) -> f64 {
         let mut loss = 0.0;
-        for mode in self.modes.as_mut() {
-            let mid = mode.velocity_factor * mode.velocity + mode.position_factor * mode.position;
+        for (mode, velocity) in self.modes.as_mut().iter_mut().zip(self.velocities.as_mut()) {
+            let mid = mode.velocity_factor * *velocity + mode.position_factor * mode.position;
             observe(mode.pickups, mid);
             mode.position += self.step_seconds * mid;
-            mode.velocity = 2.0 * mid - mode.velocity;
+            *velocity = 2.0 * mid - *velocity;
             loss += self.step_seconds * mode.resistance * mid * mid;
         }
         loss
     }
 
-    /// Board velocity at the bridge attachment used for reciprocal coupling.
-    pub fn port_velocity_mps(&self, port: usize) -> Option<f64> {
+    fn port_row(&self, port: usize) -> Option<core::ops::Range<usize>> {
         if port >= P {
             return None;
         }
-        Some(
-            self.modes
-                .as_ref()
-                .iter()
-                .map(|mode| mode.shape[port] * mode.velocity)
-                .sum(),
-        )
+        let n = self.velocities.as_ref().len();
+        Some(port * n..(port + 1) * n)
+    }
+
+    fn project(&self, shapes: &[f64]) -> f64 {
+        shapes
+            .iter()
+            .zip(self.velocities.as_ref())
+            .map(|(b, v)| b * v)
+            .sum()
+    }
+
+    /// Board velocity at the bridge attachment used for reciprocal coupling.
+    pub fn port_velocity_mps(&self, port: usize) -> Option<f64> {
+        Some(self.project(self.shapes.as_ref().get(self.port_row(port)?)?))
     }
 
     pub fn stereo_velocity_mps(&self) -> [f64; 2] {
         let mut output = [0.0; 2];
-        for mode in self.modes.as_ref() {
+        for (mode, velocity) in self.modes.as_ref().iter().zip(self.velocities.as_ref()) {
             for (sample, weight) in output.iter_mut().zip(mode.pickups) {
-                *sample += weight * mode.velocity;
+                *sample += weight * velocity;
             }
         }
         output
     }
 
     pub fn mode_velocities_mps(&self) -> impl ExactSizeIterator<Item = f64> + '_ {
-        self.modes.as_ref().iter().map(|mode| mode.velocity)
+        self.velocities.as_ref().iter().copied()
     }
 
     pub fn mode_energies_j(&self) -> impl ExactSizeIterator<Item = f64> + '_ {
-        self.modes.as_ref().iter().map(|m| {
-            0.5 * (m.mass * m.velocity * m.velocity + m.stiffness * m.position * m.position)
-        })
+        self.modes
+            .as_ref()
+            .iter()
+            .zip(self.velocities.as_ref())
+            .map(|(m, v)| 0.5 * (m.mass * v * v + m.stiffness * m.position * m.position))
     }
 
     pub fn reset(&mut self) {
+        self.velocities.as_mut().fill(0.0);
         for mode in self.modes.as_mut() {
             mode.position = 0.0;
-            mode.velocity = 0.0;
         }
     }
 }

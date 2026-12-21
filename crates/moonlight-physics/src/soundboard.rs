@@ -19,8 +19,13 @@ pub enum BoardError {
 }
 
 mod state;
-pub use state::{BoardState, BridgePort, BridgeSpring, Exchange, Mode};
+pub use state::{BoardState, BoardStorage, BridgePort, BridgeSpring, Exchange, Mode};
 pub type Soundboard<const P: usize> = BoardState<P, Box<[Mode<P>]>>;
+
+impl<const P: usize> BoardStorage<P> for Box<[Mode<P>]> {
+    type Velocities = Box<[f64]>;
+    type Projection = Box<[f64]>;
+}
 
 impl<const P: usize> Soundboard<P> {
     pub fn new(
@@ -39,8 +44,10 @@ impl<const P: usize> Soundboard<P> {
         }
         let h = step_seconds;
         let mut compiled = Vec::with_capacity(modes.len());
+        let mut shapes = vec![0.0; P * modes.len()];
+        let mut accelerations = vec![0.0; P * modes.len()];
         let mut inverse_masses = [0.0; P];
-        for m in modes {
+        for (i, m) in modes.iter().enumerate() {
             if !(1e-5..=1e4).contains(&m.mass_kg)
                 || !(0.1..0.5 / h).contains(&m.frequency_hz)
                 || !(0.001..=1000.0).contains(&m.t60_seconds)
@@ -55,13 +62,12 @@ impl<const P: usize> Soundboard<P> {
             let (stiffness, resistance) =
                 crate::midpoint_modal_coefficients(m.mass_kg, m.frequency_hz, m.t60_seconds, h);
             let inverse = 1.0 / (m.mass_kg + 0.5 * h * resistance + 0.25 * h * h * stiffness);
-            let acceleration_shape = m.bridge_shapes.map(|b| b / m.mass_kg);
-            for ((total, b), a) in inverse_masses
-                .iter_mut()
-                .zip(m.bridge_shapes)
-                .zip(acceleration_shape)
-            {
-                *total += b * a;
+            // Each port visits every mode twice before the next port can read its velocity.
+            for (port, (total, b)) in inverse_masses.iter_mut().zip(m.bridge_shapes).enumerate() {
+                let index = port * modes.len() + i;
+                shapes[index] = b;
+                accelerations[index] = b / m.mass_kg;
+                *total += b * accelerations[index];
             }
             compiled.push(Mode {
                 mass: m.mass_kg,
@@ -69,15 +75,15 @@ impl<const P: usize> Soundboard<P> {
                 resistance,
                 velocity_factor: m.mass_kg * inverse,
                 position_factor: -0.5 * h * stiffness * inverse,
-                shape: m.bridge_shapes,
-                acceleration_shape,
                 pickups: m.pickups,
                 position: 0.0,
-                velocity: 0.0,
             });
         }
         Ok(Self {
             modes: compiled.into_boxed_slice(),
+            velocities: vec![0.0; modes.len()].into_boxed_slice(),
+            shapes: shapes.into_boxed_slice(),
+            accelerations: accelerations.into_boxed_slice(),
             inverse_masses,
             resistance_step: resistance_ns_per_m.map(|r| r * h),
             step_seconds: h,

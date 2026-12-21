@@ -271,3 +271,43 @@ fn board_port_velocity_matches_a_pickup_with_the_same_mode_shapes() {
     assert_eq!(board.port_velocity_mps(1), Some(pickups[1]));
     assert_eq!(board.port_velocity_mps(2), None);
 }
+
+#[test]
+fn each_full_board_port_uses_the_original_mode_order_and_reciprocal_weights() {
+    let modes: Vec<_> = (0..212)
+        .map(|i| BoardMode {
+            mass_kg: 0.13 + 0.0004 * i as f64,
+            frequency_hz: 54.0 + 31.0 * i as f64,
+            t60_seconds: 0.82,
+            bridge_shapes: std::array::from_fn(|p| {
+                ((31 * i + 17 * p + i * p) % 193) as f64 / 96.0 - 1.0
+            }),
+            pickups: [0.31, -0.43],
+        })
+        .collect();
+    let mut board = Soundboard::new(&modes, H, [1.3; 88]).unwrap();
+    let mut velocity = vec![0.0; modes.len()];
+    let mut strings = strings();
+    strings.free_motion().advance(11.0);
+    for port in 0..88 {
+        let mut view = board.borrow_mut();
+        let projection: f64 = modes
+            .iter()
+            .zip(&velocity)
+            .map(|(m, v)| m.bridge_shapes[port] * v)
+            .sum();
+        assert_eq!(view.port_velocity_mps(port), Some(projection));
+        let impulse = view.couple(port, &mut strings).unwrap().impulse_ns;
+        assert_ne!(impulse, 0.0);
+        for (m, v) in modes.iter().zip(&mut velocity) {
+            *v += m.bridge_shapes[port] / m.mass_kg * impulse;
+        }
+        assert!(view.mode_velocities_mps().eq(velocity.iter().copied()));
+        assert_eq!(view.mode_storage_bytes(), 212 * (9 + 2 * 88) * 8);
+    }
+    assert_eq!(board.port_velocity_mps(usize::MAX), None);
+    board.step();
+    board.borrow_mut().reset();
+    assert!(board.mode_energies_j().all(|e| e == 0.0));
+    assert_eq!(board.stereo_velocity_mps(), [0.0; 2]);
+}
