@@ -2100,3 +2100,33 @@ do
 done
 python -m unittest discover -s tests/acoustics -p 'test_touch_response.py'
 ~~~
+
+### Fresh strikes and the continuous touch ladder
+
+[Velocity steps](velocity-steps.zip) uses two distinct protocols. In the
+first, start the V8 engine afresh for every note and velocity at 48 kHz
+with blocks of 128. Take stereo mean square over the full 120 ms and
+compute the stereo power centroid using the same Hann-window band as
+the attack trial. Subtract adjacent levels and divide the centroid
+difference by the lower-velocity centroid. Flag nonpositive level steps,
+changes over 0.5 dB or centroid changes over 3% in either direction.
+
+| Key | Smallest increase (dB) | Largest increase (dB) | Largest absolute centroid step | Flags / steps |
+| --- | ---: | ---: | ---: | ---: |
+| C2 | 0.066 | 0.353 | 1.975% | 0 / 126 |
+| C4 | 0.073 | 0.406 | 2.041% | 0 / 126 |
+| C6 | 0.089 | 0.448 | 0.364% | 0 / 126 |
+
+The second protocol replays the 27 strikes in `touch.mid` without resets,
+once per instrument. Apply the gain from `gain-anchor.mid` targeting
+−32 LUFS to the entire corresponding take. The minimum 100–250 ms
+body increase stays above 1.95 dB in both U47 and V8 across all three
+window placements (−5, 0 and +5 ms). The four-times oversampled peaks
+are 0.662 and 0.491. A nine-step ladder cannot certify the steps
+between those velocities. The dense scan covers three pitches only.
+
+~~~sh
+python -m tools.acoustics.adjacent_touch --renderer "$renderer" --model touch.mlpiano --notes 60 36 84 --output touch-adjacent.json
+python -m tools.acoustics.touch_ladder --anchor "$anchor" --touch "$touch" --output ladder.json
+python -m unittest discover -s tests/acoustics -p 'test_adjacent_touch.py'
+~~~
