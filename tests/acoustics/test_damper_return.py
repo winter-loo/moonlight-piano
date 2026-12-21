@@ -8,24 +8,67 @@ from zipfile import ZipFile
 
 import numpy as np
 
-from tools.acoustics import attack_trial, damper_return as trial
+from tools.acoustics import attack_trial, damper_return as trial, keyboard_balance
 
 
 HERE = attack_trial.BASE.parent
+EVIDENCE = HERE.parents[1] / "docs/audio/evidence/full-keyboard"
 DAMPER = runpy.run_path(str(HERE / "damper_trial.py"))
 CONTACT = DAMPER["apply_contact"]
 LOADED = runpy.run_path(str(HERE / "loaded_trial.py"))
 
 
 class DamperReturn(unittest.TestCase):
+    def test_body_pickup_changes_audio_but_preserves_unpedalled_mechanics(self):
+        with (ZipFile(EVIDENCE / "body-response.zip") as current,
+              ZipFile(EVIDENCE / "register-response.zip") as prior):
+            def body(name):
+                return json.loads(current.read(f"body-{name}.json"))
+
+            def register(name):
+                return json.loads(prior.read(f"register-{name}.json"))
+
+            index = json.loads(current.read("index.json"))
+            ids = index["arms"]["body"]
+            pickup = LOADED["build"]("body")
+            self.assertEqual(sha256(pickup).hexdigest(), index["parent"])
+            pack = CONTACT(pickup, "register", "development-88-damper-f12")
+            self.assertEqual(sha256(pack).hexdigest(), ids["model"])
+            sweep = body("tuning")
+            self.assertEqual((sweep["modelSha256"], sweep["probeSha256"]), (ids["model"], ids["probe"]))
+            self.assertEqual(len(sweep["rows"]), 160)
+            for a, b in zip(sweep["rows"], register("tuning")["rows"], strict=True):
+                for key in ("rate", "note", "velocity", "mechanicsSha256"):
+                    self.assertEqual(a[key], b[key])
+                self.assertNotEqual(a["pcm"], b["pcm"])
+                self.assertLessEqual(abs(a["dominantFundamentalErrorCents"]), 1.)
+            for pair in ("60-72", "48-60", "55-74"):
+                a, b = body("receiver-"+pair), register("receiver-"+pair)
+                self.assertEqual((a["packSha256"], a["probeSha256"]), (ids["model"], ids["receiver"]))
+                for mode in ("connected", "disconnected"):
+                    self.assertEqual(a[mode]["same"], mode == "disconnected")
+                    for state in ("held", "rest"):
+                        x, y = (data[mode]["rows"][state] for data in (a, b))
+                        self.assertNotEqual(x["audio"], y["audio"])
+                        for field in x.keys() - {"audio"}:
+                            self.assertEqual(x[field], y[field])
+            balance = body("balance")["models"]["trial"]
+            self.assertEqual(balance["allKeys"], keyboard_balance.summarize(balance["rows"], 21, 108))
+            self.assertGreater(balance["allKeys"]["monoDb"]["maxStepDb"], 1.5)
+            attacks = body("attack")
+            self.assertEqual(attacks["packSha256"]["trial"], ids["model"])
+            self.assertEqual(attacks["rendererSha256"], ids["renderer"])
+            for group in attacks["groups"].values():
+                self.assertEqual(attack_trial.summarize(group["rows"], "trial"),
+                                 group["meanAbsoluteErrors"]["trial"])
+
     def test_archived_measurements_against_the_pre_contact_keyboard(self):
-        evidence = HERE.parents[1] / "docs/audio/evidence/full-keyboard"
-        with ZipFile(evidence / "overlap-trial.zip") as archive:
+        with ZipFile(EVIDENCE / "overlap-trial.zip") as archive:
             initial = archive.read("pack.mlpiano")
             history = {tuple(row["key"][:3]): row for row in json.loads(archive.read("trial.json"))["rows"]
                        if row["arm"] == "control" and row["key"][3] == .5}
         self.assertEqual(initial, attack_trial.BASE.read_text(encoding="ascii").encode("ascii"))
-        with ZipFile(evidence / "damper-return.zip") as archive:
+        with ZipFile(EVIDENCE / "damper-return.zip") as archive:
             reference = trial.reference(archive.read("reference.json"))
             for name, base, variant in (("screen", initial, "f2check"),
                                         ("grid", LOADED["build"]("register"), "f2")):

@@ -1683,3 +1683,70 @@ python -m tools.acoustics.damper_return --renderer "$renderer" --suite screen --
 python -m tools.acoustics.damper_return --renderer "$renderer" --suite grid --reference damper-evidence/reference.json --control r3.mlpiano --candidate f2.mlpiano --output grid.json
 python -m unittest discover -s tests/acoustics -p 'test_damper_return.py'
 ~~~
+
+## Hearing the board and measuring its motion separately
+
+[body-response.zip](body-response.zip) is a calibration record for the F12
+development pack. It combines the P12 stereo projection with the F2 damper
+profile. R3 in [register-response.zip](register-response.zip) is its
+mechanical control for gestures that never settle at a partial pedal stop.
+
+For all 160 native strikes, **the mechanical traces match R3 exactly and
+every stereo PCM digest changes**. The dominant pitch stays within 0.630
+cent of the target in these checks. The biggest error is +0.6294 cent at
+MIDI 52, velocity 24, 44.1 kHz. The body projection changes the balance
+of already excited partials. The following contrasts separate what becomes
+audible from how much energy reaches a receiving string.
+
+| Played → silently held | R3 difference | F12 difference | F12 receiver energy, resting → held |
+| --- | ---: | ---: | ---: |
+| C4 → C5 | −46.58 dB | −46.42 dB | −92.03 → −55.09 dB |
+| C3 → C4 | −47.75 dB | −44.34 dB | −88.71 → −48.78 dB |
+| G3 → D5 | −72.24 dB | −71.83 dB | −124.48 → −83.73 dB |
+
+The first two columns use the pressure difference after release relative
+to the played note. The last column uses receiver tail energy relative to
+input energy. These have different denominators. Mechanical traces, work
+and energy records agree in all twelve rest/held and connected/disconnected
+paths across the two packs. Disconnecting the receiver removes the audio
+difference in each case. The louder C3 → C4 difference therefore supplies
+no evidence of increased physical transfer.
+
+Relative to the 100–300 ms stereo level, dry C4 at four seconds moves from
+−27.26 to −23.66 dB. The 88-key 125 ms sweep has a 0.973 dB maximum stereo
+step and a **1.517 dB mono step** at MIDI 31 → 32, up from 1.425 dB worst
+case in R3. Maximum mono cancellation is 1.297 dB. C4 release errors at
+velocities 49, 80 and 96 are +0.675, +1.258 and −0.325 dB. All four 88-key
+bursts stay below 0.193 absolute peak.
+
+The trade-off is audible in spectral measures. Against the 63 dry Disklavier
+strikes the 0–50 ms centroid mean absolute error increases in each group.
+Development rises from 53.9 to 64.1 Hz, interpolation from 79.6 to 114.4 Hz,
+and the ends from 164.8 to 212.6 Hz. On the six historical held-out notes
+the broad decay-band error rises from 3.27 to 3.38 dB while upper-band error
+falls from 2.64 to 2.50 dB. These groups have all been inspected. Keep the
+pickup as an experiment with known regressions.
+
+### Reproduction
+
+Use the K2 comparison pack, native executables and licensed inputs described
+above. The two scans cover all 88 keys at velocity 80 and 18 additional
+positions at velocities 24 and 120 at both host rates. Compare by note,
+velocity and rate. For the sustained C4 use the same 9.5 s HOLD trace and
+200 ms pressure windows as in the selective decay study.
+
+~~~sh
+python fixtures/physical-keyboard/loaded_trial.py --variant body --output p12.mlpiano
+python fixtures/physical-keyboard/damper_trial.py --input p12.mlpiano --instrument-id development-88-damper-f12 --output f12.mlpiano
+python scripts/review-full-keyboard.py --model f12.mlpiano --rates 48000 --velocities 80 --output work/f12-88
+python scripts/review-full-keyboard.py --model f12.mlpiano --notes 21 24 32 33 34 36 42 48 52 55 60 72 78 84 88 92 96 108 --rates 44100 48000 --velocities 24 120 --output work/f12-spots
+python -m tools.acoustics.attack_trial --renderer "$renderer" --trial f12.mlpiano --output body-attack.json
+python -m tools.acoustics.radiation_trial --renderer "$renderer" --trial f12.mlpiano --output body-release.json
+python -m tools.acoustics.unison_decay --renderer "$renderer" --baseline voicing.mlpiano --trial f12.mlpiano --output body-bands.json
+python -m tools.acoustics.keyboard_balance --probe "$probe" --baseline voicing.mlpiano --trial f12.mlpiano --output body-balance.json
+for pair in 60-72 48-60 55-74
+do
+  python -m tools.acoustics.receiver_transfer --probe target/release/examples/receiver_probe --pack f12.mlpiano --driver "${pair%-*}" --receiver "${pair#*-}" --output "body-receiver-$pair.json"
+done
+python -m unittest discover -s tests/acoustics -p 'test_damper_return.py'
+~~~
