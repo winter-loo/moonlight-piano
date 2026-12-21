@@ -425,6 +425,7 @@ fn compile_group<const N: usize>(
         } else {
             UnisonPartial::with_width_range(axes, mode.frequency_hz, h, bridge)
         }
+        .and_then(|model| model.with_secondary_damper_ratio(key.secondary_damper_ratio))
         .map_err(|_| {
             ProcessError::InvalidModel(ModelError::InvalidMode {
                 index: i,
@@ -531,6 +532,14 @@ impl<const P: usize> KeyboardEngine<P> {
                 .as_ref()
                 .map(|ports| ports[index])
                 .or(octave.bridge_resistance);
+            if key.secondary_damper_ratio != 1.0
+                && (resistance.is_none() || key.damper_strength <= 0.0)
+            {
+                return Err(ProcessError::InvalidModel(ModelError::InvalidMode {
+                    index,
+                    reason: "secondary damper loss requires a damped key with coupled strings",
+                }));
+            }
             if key.damper_return.is_some()
                 && (resistance.is_none()
                     || !octave

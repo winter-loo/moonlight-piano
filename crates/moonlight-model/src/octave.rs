@@ -65,6 +65,8 @@ pub struct OctaveKey {
     /// Continuous hammer-speed curve offsets at velocities 49 and 80, in MIDI units.
     pub hammer_velocity_lift: [f64; 2],
     pub damper_strength: f64,
+    /// Damper loss on the second transverse axis relative to the first.
+    pub secondary_damper_ratio: f64,
     pub damper_return: Option<DamperReturn>,
     pub felt_coefficients: Option<(f64, f64)>,
     pub felt_linear_stiffness_n_per_m: f64,
@@ -234,6 +236,7 @@ fn parse_keyboard<const P: usize>(
     let mut board_gain = None;
     let last = first + (P - 1) as u8;
     let mut damper_strength = [None; P];
+    let mut secondary_damper_ratio = [None; P];
     let mut damper_return = [None; P];
     let mut hammer_velocity_lift = [None; P];
     let mut felt = [None; P];
@@ -450,6 +453,18 @@ fn parse_keyboard<const P: usize>(
                     .ok_or(ModelError::InvalidNote)?;
                 set_once(slot, bounded(strength, 0.0, 4.0)?, "damper")?;
             }
+            "secondary_damper_ratio" if magic == KEYBOARD_MAGIC => {
+                let [note, ratio] = fields(value)?;
+                let note = note.parse::<u8>().map_err(|_| ModelError::InvalidNote)?;
+                if !(first..=last).contains(&note) {
+                    return Err(ModelError::InvalidNote);
+                }
+                set_once(
+                    &mut secondary_damper_ratio[usize::from(note - first)],
+                    bounded(ratio, 0.1, 1.0)?,
+                    "secondary_damper_ratio",
+                )?;
+            }
             "damper_return" if magic == KEYBOARD_MAGIC => {
                 let [note, gap, coverage] = fields(value)?;
                 let note = note.parse::<u8>().map_err(|_| ModelError::InvalidNote)?;
@@ -661,6 +676,12 @@ fn parse_keyboard<const P: usize>(
         model.validate(rate)?;
         let index = usize::from(note - first);
         let strength = damper_strength[index].unwrap_or(1.0);
+        if secondary_damper_ratio[index].is_some() && (!coupled || strength == 0.0) {
+            return Err(ModelError::InvalidMode {
+                index,
+                reason: "secondary damper loss requires a damped key with coupled strings",
+            });
+        }
         if damper_return[index].is_some() && strength == 0.0 {
             return Err(ModelError::InvalidMode {
                 index,
@@ -678,6 +699,7 @@ fn parse_keyboard<const P: usize>(
             loudest_velocity_mps,
             hammer_velocity_lift: hammer_velocity_lift[index].unwrap_or_default(),
             damper_strength: strength,
+            secondary_damper_ratio: secondary_damper_ratio[index].unwrap_or(1.0),
             damper_return: damper_return[index],
             felt_coefficients: felt[index],
             felt_linear_stiffness_n_per_m: felt_linear[index].unwrap_or(0.0),
@@ -983,6 +1005,33 @@ mod tests {
             ModelError::KeyboardPackTooLarge
         );
     }
+    #[test]
+    fn secondary_damper_ratio_requires_a_damped_coupled_key() {
+        let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let parse = |row: &str| {
+            parse_physical_keyboard(&format!("{text}\nsecondary_damper_ratio={row}"), 48_000)
+        };
+        let pack = parse("60,0.35").unwrap();
+        assert_eq!(pack.keys()[60 - 21].secondary_damper_ratio, 0.35);
+        assert_eq!(pack.keys()[59 - 21].secondary_damper_ratio, 1.);
+        for valid in ["21,1", "89,0.1"] {
+            assert!(parse(valid).is_ok());
+        }
+        for invalid in [
+            "20,0.25",
+            "109,0.4",
+            "90,0.5",
+            "60,0.09",
+            "60,1.01",
+            "60,NaN",
+            "60,inf",
+            "60,0.5,0.4",
+            "60,0.3\nsecondary_damper_ratio=60,0.4",
+        ] {
+            assert!(parse(invalid).is_err(), "{invalid}");
+        }
+    }
+
     #[test]
     fn damper_return_is_optional_bounded_and_only_applies_to_damped_keys() {
         let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");

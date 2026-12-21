@@ -80,6 +80,7 @@ for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison
             + "\nboard_slope_limit=4"
             + "\ndamper_return=64,0.043,1.08"
             + "\ndamper_return=67,0.043,1.08"
+            + "\nsecondary_damper_ratio=64,0.35"
             + "\nhammer_velocity_lift=60,8,8"
             + "\nbridge_compensation=partial-stiffness-v1"
             + "\nboard_pickup=midpoint-velocity-v1"

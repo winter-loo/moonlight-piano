@@ -32,6 +32,7 @@ pub struct UnisonPartial<const N: usize> {
     pub(super) bridge_factor: f64,
     pub(super) contact_compliance: f64,
     pub(super) damper_rate: f64,
+    pub(super) secondary_damper_ratio: f64,
 }
 
 /// Affine endpoint relation for a single external hammer acting on this group.
@@ -95,7 +96,12 @@ impl<const N: usize> UnisonPartial<N> {
         let mut bridge_admittance = 0.0;
         let mut hammer_response = 0.0;
         for (i, a) in self.axes.iter_mut().enumerate() {
-            a.resistance = a.free_resistance + a.mass * rate.clamp(0.0, 1.0e5);
+            let loss = if i % 2 == 0 {
+                rate
+            } else {
+                rate * self.secondary_damper_ratio
+            };
+            a.resistance = a.free_resistance + a.mass * loss.clamp(0.0, 1.0e5);
             let inverse_mass = 1.0 / (a.mass + 0.5 * h * a.resistance + 0.25 * h * h * a.stiffness);
             self.inverse[i] = a.mass * inverse_mass;
             self.position_scale[i] = -0.5 * h * a.stiffness * inverse_mass;

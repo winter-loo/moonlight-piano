@@ -21,6 +21,19 @@ use state::Axis;
 pub use state::{FreeMotion, StepWork, UnisonPartial, HAMMER_SUBSTEPS, MAX_COUPLED_PARTIALS};
 
 impl<const N: usize> UnisonPartial<N> {
+    /// Apply the same lift to both axes but allow less loss transverse to
+    /// the main damper motion. Intrinsic decay and bridge loading are unchanged.
+    pub fn with_secondary_damper_ratio(mut self, ratio: f64) -> Result<Self, UnisonError> {
+        if !(0.1..=1.0).contains(&ratio) {
+            return Err(UnisonError::InvalidCoordinate);
+        }
+        self.secondary_damper_ratio = ratio;
+        if self.damper_rate != 0.0 {
+            self.set_damper_rate(self.damper_rate);
+        }
+        Ok(self)
+    }
+
     /// Match the normal-width static deflection under a held force as well as
     /// the free discrete poles. These coordinates have no acoustic pickup.
     pub fn with_contact_static_compliance(
@@ -124,6 +137,7 @@ impl<const N: usize> UnisonPartial<N> {
             bridge_factor: 0.0,
             contact_compliance: 0.0,
             damper_rate: 0.0,
+            secondary_damper_ratio: 1.0,
             bridge_resistance: bridge_resistance_ns_per_m,
             position: [0.0; N],
             velocity: [0.0; N],
@@ -145,6 +159,47 @@ mod tests {
             hammer_weight: if i == 0 { 1.0 } else { 0.0 },
             bridge_weight: [1.0, 0.14, -0.92, 0.18][i],
         })
+    }
+
+    #[test]
+    fn secondary_loss_only_changes_the_damped_transverse_axis_and_remains_passive() {
+        let axes = string_pair();
+        let make = || UnisonPartial::with_width_range(axes, 440., H, 0.).unwrap();
+        for invalid in [f64::NAN, f64::INFINITY, 0., -1., 1.01] {
+            assert!(make().with_secondary_damper_ratio(invalid).is_err());
+        }
+        let mut control = make();
+        let mut trial = make().with_secondary_damper_ratio(0.35).unwrap();
+        for group in [&mut control, &mut trial] {
+            group.apply_bridge_impulse(0.002);
+            for _ in 0..160 {
+                group.free_step();
+            }
+        }
+        assert_eq!(
+            control.coordinate_energies_j(),
+            trial.coordinate_energies_j()
+        );
+        for group in [&mut control, &mut trial] {
+            group.set_width_and_damper(1.25, 42.);
+            group.set_grand_shift(0.4);
+            let before: f64 = group.coordinate_energies_j().iter().sum();
+            let mut loss = 0.;
+            for _ in 0..4096 {
+                let (_, dissipated) = group.free_step();
+                assert!(dissipated >= 0.);
+                loss += dissipated;
+            }
+            let after: f64 = group.coordinate_energies_j().iter().sum();
+            assert!(after < before);
+            assert!((before - after - loss).abs() < 1e-10 * before);
+        }
+        let old = control.coordinate_energies_j();
+        let new = trial.coordinate_energies_j();
+        for key in [0, 2] {
+            assert_eq!(old[key], new[key]);
+            assert!(new[key + 1] > old[key + 1]);
+        }
     }
 
     #[test]

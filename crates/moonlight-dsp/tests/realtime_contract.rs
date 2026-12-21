@@ -497,15 +497,15 @@ fn full_velocity_pedal_chord_leaves_room_for_the_mechanical_pickup() {
 #[test]
 fn returning_damper_and_repedal_reuse_the_compiled_state() {
     let model = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
-    let pack = moonlight_model::parse_physical_keyboard(
-        &format!("{model}\ndamper_return=60,0.06,0.87\nhammer_velocity_lift=60,8,8\n"),
-        48_000,
-    )
-    .unwrap();
-    let mut engine = moonlight_dsp::FullKeyboardEngine::new(&pack, 48_000, 17).unwrap();
+    let model = format!("{model}\ndamper_return=60,0.06,0.87\nhammer_velocity_lift=60,8,8\n");
     let score = [
+        // At 48 kHz a lift takes 300 frames. Clear the damper before striking.
         PianoEvent {
             frame: 0,
+            kind: PianoEventKind::Sustain { position: 1.0 },
+        },
+        PianoEvent {
+            frame: 320,
             kind: PianoEventKind::NoteOn {
                 note: 60,
                 velocity: 0.63,
@@ -535,17 +535,31 @@ fn returning_damper_and_repedal_reuse_the_compiled_state() {
             kind: PianoEventKind::Reset,
         },
     ];
-    let mut left = [0.0; 2688];
-    let mut right = [0.0; 2688];
-    let watch = Watch::start();
-    let rendered = engine.process_stereo_block(0, &score, &mut left, &mut right);
-    let counters = watch.finish();
-    rendered.unwrap();
-    assert_eq!(counters, (0, 0));
-    for channel in [left, right] {
-        assert!(channel.iter().all(|x| x.is_finite()));
-        assert!(channel[2400..2560].iter().any(|x| *x != 0.0));
-        assert!(channel[2560..].iter().all(|x| *x == 0.0));
+    let render = |row: &str| {
+        let pack =
+            moonlight_model::parse_physical_keyboard(&format!("{model}{row}"), 48_000).unwrap();
+        let mut engine = moonlight_dsp::FullKeyboardEngine::new(&pack, 48_000, 17).unwrap();
+        let mut left = [0.0; 2688];
+        let mut right = [0.0; 2688];
+        let watch = Watch::start();
+        let rendered = engine.process_stereo_block(0, &score, &mut left, &mut right);
+        let counters = watch.finish();
+        rendered.unwrap();
+        assert_eq!(counters, (0, 0));
+        for channel in [&left, &right] {
+            assert!(channel.iter().all(|x| x.is_finite()));
+            assert!(channel[2400..2560].iter().any(|x| *x != 0.0));
+            assert!(channel[2560..].iter().all(|x| *x == 0.0));
+        }
+        [left, right]
+    };
+    let control = render("");
+    assert_eq!(control, render("secondary_damper_ratio=60,1\n"));
+    let transverse = render("secondary_damper_ratio=60,0.35\n");
+    for (before, after) in control.iter().zip(&transverse) {
+        assert!(before[320..640].iter().any(|x| *x != 0.0));
+        assert_eq!(&before[..640], &after[..640]);
+        assert_ne!(&before[1920..2560], &after[1920..2560]);
     }
 }
 

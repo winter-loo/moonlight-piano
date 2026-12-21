@@ -2824,3 +2824,65 @@ python scripts/review-full-keyboard.py --model profile.mlpiano --rates 48000 --v
 python scripts/review-full-keyboard.py --model profile.mlpiano --rates 44100 48000 --velocities 24 120 --notes 40 --output profile-e2
 python -m unittest discover -s tests/acoustics -p 'test_bridge_profile.py'
 ~~~
+
+### Damper contact on the second transverse axis
+
+[Native dry and pedal releases, input hashes and calibration](damper-axis.json)
+record a **rejected** experiment. Neither pack replaces the default.
+The question was whether weaker damping of one transverse direction could
+leave a quieter second decay after the first drop. The two polarizations
+are a physical motivation ([Weinreich, *The coupled motion of piano strings*](https://www.speech.kth.se/music/5_lectures/weinreic/motion.html)).
+The loss ratio is an independent trial assumption, with no measured felt
+anisotropy or commercial parameter estimate.
+
+In a coupled keyboard, `secondary_damper_ratio=60,0.35` multiplies only
+the damper contribution to resistance of the second axis on key 60.
+Allowed values are 0.1 through 1.0 on damped keys. Omission preserves 1.0.
+The first resistance, intrinsic losses, width, forcing and bridge are
+unchanged. The same lift and contact state drive both directions.
+As the damper takes time to lift, a strike from rest can also change
+slightly. With full pedal already down, the two arms match sample for
+sample through the held strike in the realtime test. Each compiled
+partial holds one additional scalar.
+
+J44 (`control`) starts from V40, scaling the cubic felt stiffness by
+1/8 on notes 48–68, with smooth shoulders out to 32 and 85. Cubic
+dissipation scales with the three-quarter power of that change. V45
+(`trial`) differs from J44 only in its identifier and the 0.35 ratio
+on damped keys. The earlier V36 has different felt and board parameters
+and cannot isolate this change.
+
+Every chord starts from rest at 48 kHz. Strike MIDI 48, 55 and 64 at
+100 ms with velocity 82. Release at 600 ms with velocity 64. With
+sustain initially engaged, return the pedal at 800 ms. Set time zero
+to key or pedal release. Each reading is stereo power in a 40 ms
+window relative to −130 through −30 ms, with a causal fourth-order
+18 Hz high pass on both channels.
+
+| Condition | 0.20 s | 0.40 s | 0.70 s | 0.90 s |
+| --- | ---: | ---: | ---: | ---: |
+| Key release, J44 | −21.00 | −37.64 | −63.34 | −79.93 |
+| Key release, V45 | −15.51 | −29.69 | −54.07 | −63.45 |
+| Pedal return, J44 | −20.63 | −37.15 | −62.23 | −79.41 |
+| Pedal return, V45 | −16.24 | −28.55 | −45.27 | −57.19 |
+
+The chord leaves more late sound, but the early release also slows.
+The independent dry C4 check compares 0.54–0.72 s to 0.10–0.25 s after
+attack. At velocities 49, 80 and 96 the signed errors relative to the
+recorded sequence rise from +2.37 / +2.74 / +1.11 dB to
+**+11.96 / +12.28 / +10.64 dB**. The softer hammer also suppresses
+too much energy above 1 kHz at velocity 49 (2.5% in both arms vs
+18.7% in the isolated recording). These independent windows and sources
+are distinct from the chord test. Retain both failures. The 88-key
+burst peaks stay below 0.202, which only checks headroom.
+
+Reproduction uses the two verified QMUL calibration datasets credited
+in the JSON (Beici Liang, Zenodo 2019, CC BY 4.0). Omit `--raw` for
+the synthetic chord comparison alone. No commercial recordings enter
+this script or the pack generator.
+
+~~~sh
+python fixtures/physical-keyboard/damper_axis_trial.py --control control.mlpiano --trial trial.mlpiano
+python -m tools.acoustics.damper_axis --renderer "$renderer" --raw work/acoustic-data/raw --output damper-axis.json
+python -m unittest discover -s tests/acoustics -p 'test_damper_axis.py'
+~~~
