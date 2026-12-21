@@ -2222,3 +2222,72 @@ do
 done
 python -m unittest discover -s tests/acoustics -p 'test_held_pressure.py'
 ~~~
+
+### Separating the pickups from the strings
+
+[radiation-projection.zip](radiation-projection.zip) contains the native
+measurements, input digests and calibration settings for three development
+packs. Their changes are cumulative.
+
+* **Projection (V25)** uses the loaded V20 strings and one stereo weight
+  pair for each of 198 board and 64 contact modes. The first 14 board
+  modes and direct output stay fixed. The fit used 136 principal directions
+  of the normalized 88-key velocity-80 attacks. It covered level steps,
+  21 dry Disklavier notes at velocities 49, 80 and 96, two extra velocities
+  (24 and 120), and release. All 21 notes are calibration data.
+* **Concert (V28)** adds broad spectral and envelope targets from the three
+  takes at each of 16 Plath pitches, plus a constraint on the three
+  receiver differences and their upper neighbors. The concert recording
+  has no matched strike velocity. The same stereo map applies at every key,
+  velocity and time. The opening and held spectra use the two pressure
+  channels, with no absolute level transfer from the recordings.
+* **Transverse (V30, rejected)** keeps the V28 output. From MIDI 56 to 90
+  it changes the common resistance, course width, lifetime, polarization
+  separation and low-order loss. For nominal common loss R in dB/s the
+  added resistance is total course mass × ln(10) × R / 10. The observed
+  decay also depends on phase, mode shapes and bridge coupling.
+
+Each cell below gives the **change in the stereo difference** relative to
+the F12 body control in [bridge-mobility.zip](bridge-mobility.zip). Hit
+the driver at velocity 96 and release it after 350 ms. Compare the
+silent receiver open and resting, each from a cold start. Apply the same
+18 Hz high-pass to both signals. Divide the difference power over
+650–1350 ms by the resting run's driver power over 50–200 ms. Then compare
+these ratios in dB. This check has a different history from a continuous
+performance.
+
+| Driver → receiver | Projection | Concert | Transverse |
+| --- | ---: | ---: | ---: |
+| C3 → C4 | +1.36 | +3.04 | −1.72 |
+| C4 → C5 | +12.39 | +13.58 | +10.75 |
+| G3 → D5 | +9.95 | +16.76 | +15.52 |
+
+Each driver stays within 1.5 dB of F12. Disconnecting the board nulls all
+15 differences. For both observer changes, all four mechanical trace
+digests per pair agree with V20 in [resistive-decay.zip](resistive-decay.zip)
+across the six pairs. Receiver mechanical energy is unchanged. G3 → D5
+gains 6.81 dB of relative stereo response from V25 to V28, while C3 → C4
+loses 0.49 dB of separation from its semitone control (26.33 to 25.84 dB).
+C4 release errors against the three dry strikes stay within 1.44 dB.
+
+Against the three grand-piano pressure takes, the held C4 at 2 seconds
+is 11.51 dB above the median for V28 and 2.29 dB above for V30. At C5
+the error worsens from −1.52 to −3.70 dB. V30 also loses 4.76 dB of
+C3 → C4 response and the receiver's mechanical tail falls 2.70 dB below
+F12. A better C4 envelope alone would select the wrong change. These
+measurements qualify neither a production preset nor listening equivalence.
+
+~~~sh
+for model in projection concert transverse
+do
+  python fixtures/physical-keyboard/resistive_decay_trial.py --variant "$model" --output "$model.mlpiano"
+  python -m tools.acoustics.held_pressure --renderer "$renderer" --model "$model.mlpiano" --output "$model-held.json"
+  for pair in "48 60" "60 72" "55 74" "48 61" "60 73" "55 75"
+  do
+    set -- $pair
+    case "$model-$2" in transverse-61|transverse-73|transverse-75) continue ;; esac
+    python -m tools.acoustics.receiver_transfer --probe "$receiver" --pack "$model.mlpiano" --driver "$1" --receiver "$2" --output "$model-$1-$2.json"
+  done
+done
+python -m unittest discover -s tests/acoustics -p 'test_radiation_projection.py'
+~~~

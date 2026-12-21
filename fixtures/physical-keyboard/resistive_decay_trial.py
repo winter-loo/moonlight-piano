@@ -1,12 +1,17 @@
 """Rebalance string decay and common losses on the loaded 88-key development pack."""
 import argparse
+import math
 from pathlib import Path
 import runpy
 
 
 HERE = Path(__file__).resolve().parent
 MOBILITY = runpy.run_path(str(HERE / "mobility_trial.py"))
-PICKUPS = {"balanced": ("balanced-decay", "v21")}
+PICKUPS = {
+    "balanced": ("balanced-decay", "v21"),
+    "projection": ("smooth-decay", "v25"),
+    "concert": ("concert-decay", "v28"),
+}
 # MIDI note, absolute string decay multiplier, bridge resistance ratio,
 # low-order loss correction (dB/s), unison resistance ratio.
 SUPPORT = (
@@ -37,8 +42,8 @@ SUPPORT = (
 )
 
 
-def profile(note):
-    for (a, *left), (b, *right) in zip(SUPPORT, SUPPORT[1:]):
+def profile(note, knots=SUPPORT):
+    for (a, *left), (b, *right) in zip(knots, knots[1:]):
         if a <= note <= b:
             t = MOBILITY["smooth"](a, b, note)
             return tuple(x+(y-x)*t for x, y in zip(left, right, strict=True))
@@ -72,7 +77,62 @@ def register(body):
     return ("\n".join(rows)+"\n").encode("ascii")
 
 
+# MIDI, added common loss (dB/s), width, lifetime, polarization split,
+# and adjustment to the fundamental's excess loss (dB/s).
+TRANSVERSE = (
+    (55, 0., 1., 1., 1., 0.),
+    (60, 7.5, 1.83, 1.37, 1.08, 0.),
+    (66, 13., 1.82, 1.53, 2.1, -10.),
+    (72, 13.5, 1.82, 1.52, 2.1, -10.5),
+    (78, 13., 1.78, 1.55, 2., -10.),
+    (84, 10., 1.45, 1.62, 2.35, -6.),
+    (91, 0., 1., 1., 1., 0.),
+)
+
+
+def transverse(body):
+    changes = {n: profile(n, TRANSVERSE)
+               for n in range(TRANSVERSE[0][0]+1, TRANSVERSE[-1][0])}
+    mass = dict.fromkeys(changes, 0.)
+    lines = body.decode("ascii").splitlines()
+    for line in lines:
+        if line.startswith("course="):
+            note, _, _, value, *_ = line[7:].split(",")
+            if int(note) in mass:
+                mass[int(note)] += float(value)
+    result = []
+    for line in lines:
+        name, _, payload = line.partition("=")
+        if name == "instrument_id":
+            line = "instrument_id=development-88-transverse-v30"
+        elif name in ("course", "string"):
+            values = payload.split(",")
+            note = int(values[0])
+            if note in changes:
+                _, width, duration, split, _ = changes[note]
+                if name == "course":
+                    values[1] = f"{float(values[1])*width:.12g}"
+                    values[4] = f"{float(values[4])*split:.12g}"
+                else:
+                    values[3] = f"{float(values[3])*duration:.12g}"
+                line = name+"="+",".join(values)
+        elif name in ("unison_ports", "low_order_loss_db_per_s"):
+            values = payload.split(",")
+            if len(values) != 88:
+                raise ValueError("incomplete resistance profile")
+            for note, (rate, _, _, _, correction) in changes.items():
+                # The rate is a nominal common-velocity loss. Actual modes
+                # decay at different rates once the polarizations interact.
+                delta = mass[note]*math.log(10.)/10.*rate if name == "unison_ports" else correction
+                values[note-21] = f"{max(0., float(values[note-21])+delta):.12g}"
+            line = name+"="+",".join(values)
+        result.append(line)
+    return ("\n".join(result)+"\n").encode("ascii")
+
+
 def build(variant="decay"):
+    if variant == "transverse":
+        return transverse(build("concert"))
     tuned = MOBILITY["tune"](MOBILITY["build"]("touch"), {34: 1.03}, "development-88-decay-v20")
     base = register(tuned)
     if variant == "decay":
@@ -85,7 +145,7 @@ def build(variant="decay"):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--variant", choices=("decay", *PICKUPS), default="decay")
+    parser.add_argument("--variant", choices=("decay", *PICKUPS, "transverse"), default="decay")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     with args.output.open("xb") as handle:
