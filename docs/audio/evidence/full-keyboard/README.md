@@ -1750,3 +1750,63 @@ do
 done
 python -m unittest discover -s tests/acoustics -p 'test_damper_return.py'
 ~~~
+
+## Three frozen register-decay controls
+
+The [register decay analysis](../../../../tools/acoustics/register_decay.py)
+compares pressure trajectories on the standard 88-key offline host with
+[Salamander Grand Piano v3 by Alexander Holm](https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404),
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). All three inputs
+were fixed before inspecting these additional layers. The recording set is
+inspectable development validation. It shares a piano with the calibration
+probes. Any later selection or tuning informed by this study must disclose it.
+
+* **Body (F12)** is the exact pack above.
+* **Pressure (LP5)** changes 13 of 64 force-driven modes below 253 Hz.
+  It changes their readout, drive weights and selected decay times. This
+  feed-forward path has no mechanical feedback.
+* **Polarization (LP6)** also scales the frequency difference between the
+  two motion directions on each string. It uses 20% of the original
+  split across MIDI 57–65 and tapers back to the original at 44 and 78.
+  The detuning between the principal string frequencies stays the same.
+
+### Observation rules
+
+Play each of the 30 original pitches A0 through C8 in minor thirds at
+velocity 96 with no pedal. Hold for eight seconds. Compare the resulting
+48 kHz stereo pressure to layers 3, 8 and 13 at the same pitch. The layer
+numbers have no known mapping to MIDI velocity. Report a range across
+layers without picking a best match. Unknown strike level, microphone
+response and recording release times limit interpretation.
+
+1. Use the event frame for the model. For each recording find the first
+   5 ms block within 40 dB of maximum block power. Repeat at 50 and 30 dB.
+   Shift all readings together by −5, 0 and +5 ms for each alignment.
+   An onset at the left boundary cannot reveal an earlier part of the attack.
+2. Measure stereo mean square in 200 ms windows relative to the window
+   centered at 0.2 s. Keep all ten readings per alignment. Record attack
+   (0–50 ms) and body (100–250 ms) Hann energy centroids and the share
+   near the nominal fundamental in the 20 Hz to 10 kHz band as diagnostics.
+3. Flag clipped recordings, incomplete windows, zero power, values at or
+   below −50 dB relative to the anchor, library readings at or below
+   −90 dBFS and those with under 200 ms remaining after the window. These
+   are conservative analysis cutoffs. They cannot identify the noise floor
+   or distinguish a release from a fade. Do not extrapolate missing tails.
+4. For each of the nine later times, report the signed dB distance from
+   the central layer range (zero inside). A robust `above` or `below`
+   requires separation across all tested placements. An `inside` result
+   requires every model placement to fall inside every recording range.
+   Other complete observations are `sensitive`. An unavailable anchor or
+   reading makes the placement decision `unresolved`. The central statistic
+   has a separate count. These descriptive categories do not establish
+   listener equivalence.
+
+~~~sh
+node scripts/acoustic-data-registry.mjs ingest --source salamander-v3-flac --output work/acoustic-data
+for variant in body pressure polarization
+do
+  python fixtures/physical-keyboard/pressure_trial.py --variant "$variant" --output "$variant.mlpiano"
+  python -m tools.acoustics.register_decay --renderer "$renderer" --model "$variant.mlpiano" --output "$variant-decay.json"
+done
+python -m unittest discover -s tests/acoustics -p 'test_register_decay.py'
+~~~
