@@ -97,6 +97,7 @@ fn compile_action(
         closing_speed: 40.0,
         hammer_parameters: hammer,
         felt_linear_n_per_m: 0.0,
+        hammer_velocity_lift: [0.0; 2],
         velocity_log_ratio: (hammer.loudest_velocity_mps / hammer.softest_midi_velocity_mps).ln(),
         step_seconds: 1.0 / (sample_rate_hz as f64 * HAMMER_SUBSTEPS as f64),
         hammer_position: 0.0,
@@ -508,6 +509,13 @@ impl<const P: usize> KeyboardEngine<P> {
             .model
             .note;
         for (index, key) in octave.keys().iter().enumerate() {
+            if !key
+                .hammer_velocity_lift
+                .into_iter()
+                .all(|x| (0.0..=8.0).contains(&x))
+            {
+                return Err(ProcessError::InvalidHammerParameters);
+            }
             let mut hammer = HammerParameters {
                 mass_kg: key.hammer_mass_kg,
                 strike_position_ratio: key.strike_position_ratio,
@@ -537,6 +545,7 @@ impl<const P: usize> KeyboardEngine<P> {
             if let Some(bridge) = resistance {
                 let mut action = compile_action(&key.model, rate, hammer)?;
                 action.felt_linear_n_per_m = key.felt_linear_stiffness_n_per_m;
+                action.hammer_velocity_lift = key.hammer_velocity_lift;
                 action.has_damper = key.damper_strength > 0.0;
                 let clearance = octave.damper_clearance_lift;
                 let compliance = octave.contact_static_compliance;
@@ -571,6 +580,7 @@ impl<const P: usize> KeyboardEngine<P> {
                 let mut state =
                     PianoEngine::new_with_hammer(&key.model, rate, seed, hammer)?.realtime;
                 state.action.felt_linear_n_per_m = key.felt_linear_stiffness_n_per_m;
+                state.action.hammer_velocity_lift = key.hammer_velocity_lift;
                 keys.push(state);
             }
         }
@@ -1042,6 +1052,67 @@ mod unison_contact_tests {
             }
             spec.hammer_shapes[0] = f64::NAN;
             assert!(compile_hammer_radiation(&[spec], rate).is_err());
+        }
+    }
+
+    #[test]
+    fn continuous_hammer_curve_keeps_fixed_points_and_positive_slope() {
+        for lift in [[0., 0.], [8., 0.], [0., 8.], [8., 8.], [3.5, 5.]] {
+            let f = |v: f64| realtime::hammer_input(v / 127., lift) * 127.;
+            for v in [0., 0.25, 1., 96., 110., 127.] {
+                assert!((f(v) - v).abs() < 1e-12);
+            }
+            assert!((f(49.) - 49. - lift[0]).abs() < 1e-12);
+            assert!((f(80.) - 80. - lift[1]).abs() < 1e-12);
+            for v in [1., 49., 80., 96.] {
+                for h in [-1e-5, 1e-5] {
+                    assert!(((f(v + h) - f(v)) / h - 1.).abs() < 1e-5);
+                }
+            }
+            let mut previous = 0.;
+            for i in 1..=127 * 256 {
+                let current = f(i as f64 / 256.);
+                assert!((0.25..=1.4).contains(&((current - previous) * 256.)));
+                previous = current;
+            }
+        }
+    }
+
+    #[test]
+    fn authored_lift_changes_hammer_energy_only_for_the_selected_touch() {
+        let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let make = |text: &str| {
+            let pack = moonlight_model::parse_physical_keyboard(text, 48_000).unwrap();
+            FullKeyboardEngine::new(&pack, 48_000, 17).unwrap()
+        };
+        let mut plain = make(text);
+        let mut lifted = make(&format!("{text}\nhammer_velocity_lift=60,8,6\n"));
+        let strike = |engine: &mut FullKeyboardEngine, note, velocity: u8| {
+            let reset = PianoEvent {
+                frame: 0,
+                kind: PianoEventKind::Reset,
+            };
+            let event = PianoEvent {
+                frame: 0,
+                kind: PianoEventKind::NoteOn {
+                    note,
+                    velocity: f32::from(velocity) / 127.0,
+                },
+            };
+            let mut pcm = [0.0; 128];
+            engine.process_block(0, &[reset, event], &mut pcm).unwrap();
+            (engine.key_diagnostics(note).unwrap().1, pcm)
+        };
+        for (note, v) in [(59, 49), (60, 1), (60, 96), (60, 127)] {
+            assert_eq!(strike(&mut plain, note, v), strike(&mut lifted, note, v));
+        }
+        for (v, equivalent) in [(49, 57), (80, 86)] {
+            let (a, original) = strike(&mut plain, 60, v);
+            let (b, changed) = strike(&mut lifted, 60, v);
+            let (reference, _) = strike(&mut plain, 60, equivalent);
+            assert_ne!(original, changed);
+            assert!(a.input_energy_joules < b.input_energy_joules);
+            assert!((b.initial_velocity_mps - reference.initial_velocity_mps).abs() < 1e-6);
         }
     }
 

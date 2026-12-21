@@ -25,7 +25,7 @@ TRIALS = {
     "lighter": Trial("duet-u43", .44, .40, .41),
     "loaded": Trial("mobility-u46", .34, .50, .34*.94, .997, .94, .91),
 }
-VARIANTS = (*TRIALS, "balanced", "bass-correction")
+VARIANTS = (*TRIALS, "balanced", "bass-correction", "touch")
 
 
 def smooth(lo, hi, x):
@@ -104,7 +104,20 @@ def tune(body, offsets, identifier):
     return ("\n".join(rows)+"\n").encode("ascii")
 
 
+def touch(body):
+    rows = body.decode("ascii").splitlines()
+    for i, row in enumerate(rows):
+        if row.startswith("instrument_id="):
+            rows[i] = "instrument_id=development-88-touch-v8"
+    for note in range(21, 109):
+        soft = 8.*(1.-smooth(72, 80, note))
+        rows.append(f"hammer_velocity_lift={note},{soft:.12g},8")
+    return ("\n".join(rows)+"\n").encode("ascii")
+
+
 def build(variant):
+    if variant == "touch":
+        return touch(build("balanced"))
     if variant == "bass-correction":
         return tune(build("balanced"), {34: 1.145}, "development-88-mobile-u48")
     if variant == "balanced":

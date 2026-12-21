@@ -498,7 +498,7 @@ fn full_velocity_pedal_chord_leaves_room_for_the_mechanical_pickup() {
 fn returning_damper_and_repedal_reuse_the_compiled_state() {
     let model = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
     let pack = moonlight_model::parse_physical_keyboard(
-        &format!("{model}\ndamper_return=60,0.06,0.87\n"),
+        &format!("{model}\ndamper_return=60,0.06,0.87\nhammer_velocity_lift=60,8,8\n"),
         48_000,
     )
     .unwrap();
@@ -508,7 +508,7 @@ fn returning_damper_and_repedal_reuse_the_compiled_state() {
             frame: 0,
             kind: PianoEventKind::NoteOn {
                 note: 60,
-                velocity: 0.8,
+                velocity: 0.63,
             },
         },
         PianoEvent {

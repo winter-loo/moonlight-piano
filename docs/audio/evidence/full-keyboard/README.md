@@ -2053,3 +2053,50 @@ done
 python -m tools.acoustics.bridge_decay --output work/acoustic-analysis/bridge-decay.json
 python -m unittest discover -s tests/acoustics -p 'test_bridge_decay.py'
 ~~~
+
+## Continuous hammer velocity on the full keyboard
+
+`hammer_velocity_lift=<note>,<soft>,<medium>` is optional for the 88-key
+format. Use at most one row per key. Both offsets are finite and lie in
+[0, 8] MIDI units. Their defaults are zero. Before evaluating the hammer
+speed law, map the input through the curve with offsets (0, soft, medium,
+0) at velocities (1, 49, 80, 96). Between knots interpolate the offset
+with 3t² − 2t³. Outside that interval keep the existing speed mapping.
+The derivative of the resulting velocity mapping stays at least 0.25.
+This changes the hammer's initial energy and contact, while retaining
+the incoming MIDI, damper, pedal, release and pickup controls.
+
+The V8 trial starts from balanced (U47). Medium lift is 8 throughout.
+Soft lift is 8 through C5 and tapers with the same cubic to 0 at MIDI 80.
+Keep the default model unchanged. The exploratory calibration used the
+QMUL dry strikes at 21 pitches. Each strike's body level is stereo power
+from 100 to 250 ms after onset. For each pitch subtract the level at
+velocity 96 from the levels at 49 and 80. Compute signed errors against
+the same two intervals in the recordings. A common gain cancels.
+
+| Pitches | Mean absolute error 49 − 96 (dB) | Mean absolute error 80 − 96 (dB) | Attack centroid error (Hz) | Rise error (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Development | 2.09 → 0.48 | 2.20 → 0.32 | 63.46 → 62.17 | 7.00 → 6.90 |
+| Interpolation | 2.76 → 0.65 | 2.49 → 0.25 | 100.89 → 89.15 | 7.39 → 7.17 |
+| Ends | 2.60 → 1.83 | 3.08 → 0.57 | **212.30 → 217.18** | 11.29 → 11.29 |
+
+[Touch response](touch-response.zip) retains the previous and new reports,
+including all ±5 ms checks. Both interval errors decrease in each group
+at all three timings. The 49 − 96 error at MIDI 76 grows by 0.224 dB at
+the central placement. Six earlier-host strikes replay byte for byte on
+the new host with the U47 pack. Every velocity-96 waveform is unchanged
+in V8. The C4 release errors are +0.36, +0.51 and −1.00 dB. All four
+burst traces are identical. A positive three-point level increment does
+not demonstrate monotonic pressure at every velocity. MIDI 34 still
+misses the one-cent check. Neither trial is a production preset.
+
+~~~sh
+for variant in balanced touch
+do
+  python fixtures/physical-keyboard/mobility_trial.py --variant "$variant" --output "$variant.mlpiano"
+  python -m tools.acoustics.attack_trial --renderer "$renderer" --trial "$variant.mlpiano" --output "$variant-attack.json"
+  python -m tools.acoustics.touch_response "$variant-attack.json" > "$variant-intervals.json"
+  python -m tools.acoustics.radiation_trial --renderer "$renderer" --trial "$variant.mlpiano" --output "$variant-release.json"
+done
+python -m unittest discover -s tests/acoustics -p 'test_touch_response.py'
+~~~

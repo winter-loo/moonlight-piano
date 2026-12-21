@@ -62,6 +62,8 @@ pub struct OctaveKey {
     pub strike_position_ratio: f64,
     pub hammer_mass_kg: f64,
     pub loudest_velocity_mps: f64,
+    /// Continuous hammer-speed curve offsets at velocities 49 and 80, in MIDI units.
+    pub hammer_velocity_lift: [f64; 2],
     pub damper_strength: f64,
     pub damper_return: Option<DamperReturn>,
     pub felt_coefficients: Option<(f64, f64)>,
@@ -233,6 +235,7 @@ fn parse_keyboard<const P: usize>(
     let last = first + (P - 1) as u8;
     let mut damper_strength = [None; P];
     let mut damper_return = [None; P];
+    let mut hammer_velocity_lift = [None; P];
     let mut felt = [None; P];
     let mut felt_linear = [None; P];
     for line in lines {
@@ -462,6 +465,18 @@ fn parse_keyboard<const P: usize>(
                     "damper_return",
                 )?;
             }
+            "hammer_velocity_lift" if magic == KEYBOARD_MAGIC => {
+                let [note, soft, medium] = fields(value)?;
+                let note = note.parse::<u8>().map_err(|_| ModelError::InvalidNote)?;
+                if !(first..=last).contains(&note) {
+                    return Err(ModelError::InvalidNote);
+                }
+                set_once(
+                    &mut hammer_velocity_lift[usize::from(note - first)],
+                    [bounded(soft, 0.0, 8.0)?, bounded(medium, 0.0, 8.0)?],
+                    "hammer_velocity_lift",
+                )?;
+            }
             "felt_linear_n_per_m" if magic == KEYBOARD_MAGIC => {
                 let [note, stiffness] = fields(value)?;
                 let note = note.parse::<u8>().map_err(|_| ModelError::InvalidNote)?;
@@ -661,6 +676,7 @@ fn parse_keyboard<const P: usize>(
             strike_position_ratio,
             hammer_mass_kg,
             loudest_velocity_mps,
+            hammer_velocity_lift: hammer_velocity_lift[index].unwrap_or_default(),
             damper_strength: strength,
             damper_return: damper_return[index],
             felt_coefficients: felt[index],
@@ -1018,6 +1034,35 @@ mod tests {
             parse_physical_keyboard(&format!("{text}damper_clearance_lift=1\n"), 48_000).is_err()
         );
     }
+    #[test]
+    fn hammer_velocity_lift_is_optional_bounded_and_key_specific() {
+        let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let input = format!("{text}\nhammer_velocity_lift=60,6.5,8\n");
+        let pack = parse_physical_keyboard(&input, 48_000).unwrap();
+        for key in pack.keys() {
+            assert_eq!(
+                key.hammer_velocity_lift,
+                if key.model.note == 60 {
+                    [6.5, 8.0]
+                } else {
+                    [0.; 2]
+                }
+            );
+        }
+        for invalid in [
+            "60,0,0", "20,1,1", "109,0,0", "40,-1,7", "55,0,8.1", "55,NaN,1", "55,1",
+        ] {
+            assert!(parse_physical_keyboard(
+                &format!("{input}hammer_velocity_lift={invalid}"),
+                48_000
+            )
+            .is_err());
+        }
+        assert!(
+            parse_rigid_octave(&format!("{MODEL}\nhammer_velocity_lift=60,2,2"), 48_000).is_err()
+        );
+    }
+
     #[test]
     fn optional_linear_felt_maps_only_the_authored_note() {
         let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");

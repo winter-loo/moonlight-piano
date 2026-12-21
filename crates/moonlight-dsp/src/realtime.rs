@@ -251,6 +251,7 @@ pub struct KeyAction {
     pub closing_speed: f64,
     pub hammer_parameters: HammerParameters,
     pub(crate) felt_linear_n_per_m: f64,
+    pub(crate) hammer_velocity_lift: [f64; 2],
     pub velocity_log_ratio: f64,
     pub step_seconds: f64,
     pub hammer_position: f64,
@@ -341,6 +342,26 @@ pub fn process_frames<I: RenderInstrument, T>(
         applied_events,
         key_down: instrument.key_down(),
     })
+}
+
+// Interpolate the offset with zero slope at each knot. The shortest interval spans
+// 16 units, so the map's derivative is at least 1 - 1.5 * 8 / 16 = 0.25.
+pub(crate) fn hammer_input(velocity: f64, lift: [f64; 2]) -> f64 {
+    let v = velocity * 127.0;
+    if lift == [0.0; 2] || v <= 1.0 || v >= 96.0 {
+        return velocity;
+    }
+    let [soft, medium] = lift;
+    let (from, to, t) = if v <= 49.0 {
+        (0.0, soft, (v - 1.0) / 48.0)
+    } else if v <= 80.0 {
+        (soft, medium, (v - 49.0) / 31.0)
+    } else {
+        // Evaluate from the fixed endpoint so rounding at MIDI 96 cannot
+        // amplify cancellation in the interpolated offset.
+        (0.0, medium, (96.0 - v) / 16.0)
+    };
+    velocity + (from + (to - from) * t * t * (3.0 - 2.0 * t)) / 127.0
 }
 
 impl KeyAction {
@@ -455,6 +476,7 @@ impl KeyAction {
 
     fn hammer_speed(&self, velocity: f64) -> f64 {
         let parameters = self.hammer_parameters;
+        let velocity = hammer_input(velocity, self.hammer_velocity_lift);
         const FIRST_MIDI_VELOCITY: f64 = 1.0 / 127.0;
         if velocity < FIRST_MIDI_VELOCITY {
             // Monotone cubic Hermite: exactly silent at zero and C1 with the
