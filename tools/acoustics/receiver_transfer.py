@@ -50,7 +50,7 @@ def trace_metrics(trace, held):
                 maxSystemErrorJ=float(abs(trace[:, 7]).max()))
 
 
-def stereo_metrics(rest, held):
+def stereo_measurement(rest, held):
     signals = []
     for x in (rest, held):
         if x.shape != (72000, 2) or not np.isfinite(x).all() or np.any(x[:4800]):
@@ -60,7 +60,12 @@ def stereo_metrics(rest, held):
     if reference <= 0:
         raise ValueError("silent driver window")
     delta = signals[1] - signals[0]
-    return [level(power(delta[36000+48*ms:69600+48*ms])/reference) for ms in SHIFTS_MS]
+    difference = [level(power(delta[36000+48*ms:69600+48*ms])/reference) for ms in SHIFTS_MS]
+    return dict(driverDbfs=level(reference), deltaOverDriverDb=difference)
+
+
+def stereo_metrics(rest, held):
+    return stereo_measurement(rest, held)["deltaOverDriverDb"]
 
 
 def read_pair(folder, connected):
@@ -75,11 +80,11 @@ def read_pair(folder, connected):
         x = np.fromfile(raw, "<f4").astype("f8").reshape(-1, 2)
         samples[key] = x
         rows[key] = dict(audio=digest(raw), trace=digest(csv), **data)
-    delta = stereo_metrics(samples["rest"], samples["held"])
+    stereo = stereo_measurement(samples["rest"], samples["held"])
     same = np.array_equal(samples["rest"], samples["held"])
     if not connected and (not same or any(r["receiverMaxJ"] for r in rows.values())):
         raise ValueError("transfer or output change with the board disconnected")
-    return dict(rows=rows, same=same, deltaOverDriverDb=delta)
+    return dict(rows=rows, same=same, **stereo)
 
 
 def measure(probe, pack, driver, receiver):

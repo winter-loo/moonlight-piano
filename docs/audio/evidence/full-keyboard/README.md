@@ -1898,3 +1898,87 @@ python fixtures/physical-keyboard/damper_trial.py --input r3.mlpiano --variant t
 python -m tools.acoustics.damper_return --renderer "$renderer" --suite grid --reference damper-evidence/reference.json --control r3.mlpiano --candidate f3.mlpiano --output tapered-grid.json
 python -m unittest discover -s tests/acoustics -p 'test_damper_return.py'
 ~~~
+
+## Transfer through the loaded soundboard
+
+[bridge-mobility.zip](bridge-mobility.zip) contains 24 receiver reports
+with rest, silent hold and disconnected controls, three release reports,
+pickup mean products, two five-strike pitch checks and the input index.
+The 88 bridge ports remain active throughout each connected trial. A
+two-port screen overstated the benefit at C3. The full layout determines
+the measurements below. This is an exploratory engineering comparison.
+
+The [fixture](../../../../fixtures/physical-keyboard/mobility_trial.py)
+starts with the body trial (F12). It varies modal mass and port resistance
+over smooth frequency and register transitions. U43 and U46 also taper
+a reduction of the low-order loss around MIDI 70–76. In the 230–755 Hz
+core band, U43 uses 44% of the previous mass, U46 uses 34%. U46 also
+shortens modal T60 to 94%, shifts frequency by −0.3% and narrows the
+projection span about C4 to 91%, using the same projection for each
+direction of energy exchange. Both trials retain all 212 board modes.
+
+U47 changes only the stereo pickup weights of U46 and the instrument
+identifier. Its two smooth gain transitions operate on board-mode
+frequency. In a preliminary study of 22 strikes the six stereo components
+were the direct term, the force-driven radiation and four overlapping
+board bands. When measured over the 50–200 ms C3 driver window, the sum
+of those six signals has 1.53 dB less power than the sum of their powers.
+The archived mean-product matrices include the cross terms. The quadratic
+form with the selected weights predicts the three native U47 driver
+levels to within 0.0001 dB. All **24 mechanical trace digests** match U46
+across six intervals, two key states and two connection states.
+
+The table uses the standard 48 kHz receiver probe. A velocity-96 strike
+ends at 350 ms. Open the receiver 80 ms before the strike without firing
+its hammer. Compare 650–1350 ms to the same driver with all other dampers
+at rest. Mechanical energy uses hammer input as the denominator. The
+stereo difference uses the rest-condition driver power after a causal
+18 Hz fourth-order high-pass. Each cell gives **driver change / held
+receiver energy ratio change / stereo difference ratio change** in dB
+relative to F12. No per-note gain is applied.
+
+| Played → silent | Lighter (U43) | Loaded (U46) | Balanced (U47) |
+| --- | ---: | ---: | ---: |
+| C3 → C4 | −1.02 / +0.04 / −0.53 | −1.83 / +3.10 / +2.80 | −1.41 / +3.10 / +3.68 |
+| C4 → C5 | −0.06 / +8.51 / +8.30 | −1.43 / +11.34 / +13.52 | −0.65 / +11.34 / +13.38 |
+| G3 → D5 | −0.94 / +13.90 / +12.70 | −1.20 / +15.90 / +16.42 | −0.43 / +15.90 / +16.28 |
+
+U43 weakens the first audio difference and U46 exceeds the 1.5 dB C3 driver
+limit. U47 increases both absolute and relative stereo differences across
+all three timings. The contrast to a receiver one semitone higher changes
+from 37.57 / 50.39 / 43.55 to 24.63 / 46.19 / 45.96 dB. **C3 excitation
+is less selective.** All disconnected pairs null exactly and transfer no
+receiver energy. Maximum energy error stays below 1e−8 J. U47 signed C4
+release errors are +0.83 / +0.81 / −1.00 dB and its largest burst sample
+is 0.1983. Neither the driver-normalized readings nor a filtered stereo
+difference measure the loudness of an isolated string.
+
+The 1-cent check fails on MIDI 34 in U47. At 48 kHz and velocities 24, 80,
+120 and at 44.1 kHz and velocities 24, 120 it reads −1.151 to −1.138 cents.
+U48 offsets the unloaded frequency by +1.145 cents, the rounded negative
+midrange of those observations. The target stays fixed. Maximum residual
+on replay is below 0.125 cents. This five-case correction does not qualify
+the full keyboard or transfer the U47 results to U48.
+
+~~~sh
+for variant in body lighter loaded balanced bass-correction
+do
+  generator=mobility_trial.py
+  if [ "$variant" = body ]; then generator=pressure_trial.py; fi
+  python "fixtures/physical-keyboard/$generator" --variant "$variant" --output "$variant.mlpiano"
+  if [ "$variant" != bass-correction ]; then
+    for pair in 48-60 60-72 55-74 48-61 60-73 55-75
+    do
+      python -m tools.acoustics.receiver_transfer --probe target/release/examples/receiver_probe --pack "$variant.mlpiano" --driver "${pair%-*}" --receiver "${pair#*-}" --output "$variant-$pair.json"
+    done
+    python -m tools.acoustics.radiation_trial --renderer "$renderer" --trial "$variant.mlpiano" --output "$variant-release.json"
+  fi
+done
+for variant in balanced bass-correction
+do
+  python scripts/review-full-keyboard.py --model "$variant.mlpiano" --notes 34 --rates 48000 --velocities 24 80 120 --output "work/$variant-34-48"
+  python scripts/review-full-keyboard.py --model "$variant.mlpiano" --notes 34 --rates 44100 --velocities 24 120 --output "work/$variant-34-44"
+done
+python -m unittest discover -s tests/acoustics -p 'test_receiver_transfer.py'
+python -m unittest discover -s tests/acoustics -p 'test_mobility_trial.py'
+~~~

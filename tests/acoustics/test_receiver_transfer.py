@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tools.acoustics.receiver_transfer import stereo_metrics, trace_metrics
+from tools.acoustics.receiver_transfer import stereo_measurement, stereo_metrics, trace_metrics
 
 
 class ReceiverTransfer(unittest.TestCase):
@@ -34,6 +34,11 @@ class ReceiverTransfer(unittest.TestCase):
         x[:4800] = 0
         self.assertEqual(stereo_metrics(x, x), [None] * 3)
         np.testing.assert_allclose(stereo_metrics(x, x*.99), [-40.] * 3, atol=.001)
+        report = stereo_measurement(x, x*.99)
+        self.assertAlmostEqual(report["driverDbfs"], 10*np.log10(.5), places=3)
+        quieter = stereo_measurement(x/2, x*.99/2)
+        self.assertEqual(report["deltaOverDriverDb"], quieter["deltaOverDriverDb"])
+        self.assertAlmostEqual(quieter["driverDbfs"] - report["driverDbfs"], 20*np.log10(.5))
         for invalid in (x[:-1], np.zeros_like(x), np.ones_like(x), x[:, :1]):
             with self.assertRaises(ValueError):
                 stereo_metrics(invalid, x)
