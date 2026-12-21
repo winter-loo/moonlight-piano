@@ -2477,3 +2477,81 @@ do
 done
 python -m unittest discover -s tests/acoustics -p 'test_register_tuning.py'
 ~~~
+
+### Returning dampers on the loaded middle register
+
+[Loaded release measurements](loaded-release.zip) compare V32 (`contact`),
+V33 (`loading`) and V34 (`return`). V33 changes the two polarizations,
+relative tuning and loss of the string groups and the local bridge springs.
+V34 leaves that system in place. It reduces the damper coefficient by
+16% at C4, with a smooth return to the previous profile at MIDI 49 and 71.
+There is no change to key-off timing, note velocity, pickups or master gain.
+
+The first table reports the signed error in the released/held level
+ratio against the same three dry QMUL strikes. The original ±2 dB limit
+applies separately to each velocity. V33 fails at 49 and 96.
+
+| MIDI velocity | V32 (dB) | V33 (dB) | V34 (dB) |
+| ---: | ---: | ---: | ---: |
+| 49 | +0.05 | −2.46 | +0.79 |
+| 80 | +0.56 | −1.90 | +1.39 |
+| 96 | −0.89 | −3.34 | −0.05 |
+
+Independently, measure held stereo pressure relative to 0.2 s at velocity
+96. Compare to the three Plath pressure takes per pitch, retaining the
+background and offset checks in [bridge decay](bridge-decay.zip). Hammer
+velocity is unmatched. These readings describe calibration only.
+
+| MIDI | Recorded median at 2 s (dB) | V32 at 2 s | V34 at 2 s | Nominal windows / 9 | MAE over those windows, V32 → V34 (dB) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 60 | −25.27 | −13.76 | −22.95 | 9 | 7.44 → 2.23 |
+| 66 | −25.47 | −28.04 | −28.51 | 4 | 3.58 → 1.76 |
+| 72 | −24.84 | −26.35 | −22.04 | 7 | 3.94 → 3.49 |
+| 78 | −25.67 | −31.81 | −24.43 | 8 | 10.70 → 5.14 |
+| 84 | −36.04 | −38.24 | −38.45 | 6 | 13.28 → 7.95 |
+
+Across the same 34 nominal windows the MAE falls from 8.06 to 4.13 dB.
+Eleven windows have no usable nominal comparison. At 2 s alone the
+absolute error grows on MIDI 66, 72 and 84. This is particularly visible
+at C5 where the residual changes sign.
+
+For the silent-key check each cell below is a change in dB from V28.
+The pressure ratio compares high-passed stereo power in the late difference
+(held minus rest) to the high-passed power of the early driver.
+Compare peak and late mechanical energy separately, both relative to
+the driver's input. See [the V28 control](radiation-projection.zip).
+
+| Pair | V34 driver | V34 pressure ratio | V34 receiver peak | V34 receiver late mean |
+| --- | ---: | ---: | ---: | ---: |
+| C3 → C4 | +0.46 | +0.66 | +1.22 | −1.54 |
+| C4 → C5 | +0.24 | +0.40 | −0.14 | +0.99 |
+| G3 → D5 | +0.02 | +0.24 | −0.01 | +0.49 |
+
+The late C3 → C4 loss remains even as the peak and radiated ratio grow.
+The three V34 pressure ratios exceed their one-semitone-higher controls
+by 27.82, 42.02 and 48.45 dB at the nominal trigger. All disconnected
+controls are byte-identical with zero receiver energy. These six pairs
+do not cover the keyboard or the full pedal range.
+
+Use the V32 generator above. Build the receiver example, restore the
+licensed QMUL data and run with fresh output paths. For the pressure
+report compare MIDI 60, 66, 72, 78 and 84 in each full run.
+
+~~~sh
+cargo build --release -p moonlight-dsp --example receiver_probe
+for arm in loading return
+do
+  python fixtures/physical-keyboard/loaded_release_trial.py --variant "$arm" --output "$arm.mlpiano"
+done
+for arm in contact loading return
+do
+  python -m tools.acoustics.radiation_trial --renderer "$renderer" --trial "$arm.mlpiano" --output "$arm-off.json"
+  python -m tools.acoustics.held_pressure --renderer "$renderer" --model "$arm.mlpiano" --output "$arm-hold.json"
+  for notes in 48-60 60-72 55-74 48-61 60-73 55-75
+  do
+    python -m tools.acoustics.receiver_transfer --probe "$receiver" --pack "$arm.mlpiano" \
+      --driver "${notes%-*}" --receiver "${notes#*-}" --output "$arm-$notes.json"
+  done
+done
+python -m unittest discover -s tests/acoustics -p 'test_loaded_release.py'
+~~~
