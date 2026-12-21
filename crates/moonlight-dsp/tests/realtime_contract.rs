@@ -495,6 +495,61 @@ fn full_velocity_pedal_chord_leaves_room_for_the_mechanical_pickup() {
 }
 
 #[test]
+fn returning_damper_and_repedal_reuse_the_compiled_state() {
+    let model = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+    let pack = moonlight_model::parse_physical_keyboard(
+        &format!("{model}\ndamper_return=60,0.06,0.87\n"),
+        48_000,
+    )
+    .unwrap();
+    let mut engine = moonlight_dsp::FullKeyboardEngine::new(&pack, 48_000, 17).unwrap();
+    let score = [
+        PianoEvent {
+            frame: 0,
+            kind: PianoEventKind::NoteOn {
+                note: 60,
+                velocity: 0.8,
+            },
+        },
+        PianoEvent {
+            frame: 384,
+            kind: PianoEventKind::Sustain { position: 0.5 },
+        },
+        PianoEvent {
+            frame: 640,
+            kind: PianoEventKind::NoteOff {
+                note: 60,
+                release_velocity: 0.8,
+            },
+        },
+        PianoEvent {
+            frame: 1536,
+            kind: PianoEventKind::Sustain { position: 1.0 },
+        },
+        PianoEvent {
+            frame: 1920,
+            kind: PianoEventKind::Sustain { position: 0.4 },
+        },
+        PianoEvent {
+            frame: 2560,
+            kind: PianoEventKind::Reset,
+        },
+    ];
+    let mut left = [0.0; 2688];
+    let mut right = [0.0; 2688];
+    let watch = Watch::start();
+    let rendered = engine.process_stereo_block(0, &score, &mut left, &mut right);
+    let counters = watch.finish();
+    rendered.unwrap();
+    assert_eq!(counters, (0, 0));
+    for channel in [left, right] {
+        assert!(channel.iter().all(|x| x.is_finite()));
+        assert!(channel[2400..2560].iter().any(|x| *x != 0.0));
+        assert!(channel[2560..].iter().all(|x| *x == 0.0));
+    }
+}
+
+#[test]
 fn eighty_eight_key_pedal_burst_retains_every_string_without_callback_allocations() {
     let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
     let resistive = text

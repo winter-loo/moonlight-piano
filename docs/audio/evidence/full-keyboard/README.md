@@ -1602,3 +1602,84 @@ python -m tools.acoustics.attack_trial --renderer "$renderer" --trial register.m
 python -m tools.acoustics.radiation_trial --renderer "$renderer" --trial register.mlpiano --output register-release.json
 python -m unittest discover -s tests/acoustics -p 'test_register_dispersion.py'
 ~~~
+
+## Return of a partially lifted damper
+
+[damper-return.zip](damper-return.zip) holds two registered plans, their 258
+full-keyboard renders as measurements and digests, and the frozen reference
+measurements from [Beici Liang's Disklavier study](https://doi.org/10.5281/zenodo.3242149)
+(2019, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The
+analysis used the recordings for calibration. Neither suite is a holdout.
+
+For a coupled key with explicit clearance and a working damper, an optional
+`damper_return=note,gap_ratio,coverage` row adds a contact state. The model
+distinguishes a closing damper that comes to rest on a partially depressed
+pedal from a damper passing the same height on its way to rest. String energy
+when the damper settles provides the scale for a dimensionless gap. While the
+pedal position is steady, the engine updates the positive loss multiplier
+every 64 frames at 44.1 kHz or the nearest equivalent interval. A change
+in lift updates it immediately. Partial changes keep the original energy
+scale until the damper reaches rest or clears the strings. This is an
+independent approximation motivated by [Lehtonen, Askenfelt and Välimäki's
+description of part pedaling](https://doi.org/10.1121/1.3162438). Neither
+parameter is a measured felt dimension. The default keyboard has no such rows.
+
+### Delayed pedal comparison
+
+At 44.1 kHz and block size 128, depress the pedal 500 ms after the note, lift
+the key at 1 s and release the pedal at 2 s. For each observation subtract
+the 0.65–0.90 s level from the post-release level, then subtract this result
+at CC64 127 from the result at CC64 64. All times are relative to the
+attack. Shift all windows together by −25, 0 and +25 ms. Average absolute
+differences between modeled and recorded contrasts in dB. The initial
+screen checks CC64 96 as an additional unchanged control.
+
+* The initial screen compares the existing keyboard against F2check.
+  All 27 control outputs match the earlier overlap trial through their
+  audio, PCM, prefix and level records. On the seven damped note/velocity
+  pairs, mean error falls from 4.44 to 1.76 dB in the 1.20–1.45 s
+  window and from 14.50 to 1.00 dB in the 1.65–1.90 s window at central
+  placement. MIDI 84 regresses in the early window at +25 ms.
+* The larger grid compares R3 against F2 with only the return profile
+  added. It spans MIDI 24 through 88 in steps of four, velocities 49,
+  80 and 96 and both pedal depths. All 102 paired signals match before
+  key release. All 51 full-pedal pairs match throughout. The largest
+  unnormalized absolute sample across the grid is 0.005016.
+* Both means improve at all three placements. The table uses the central
+  alignment. Counts in parentheses give the number of regressions within
+  each group. The velocity rows and register rows partition the same
+  51 cases in two ways.
+
+| Group | Cases | 1.20–1.45 s, R3 → F2 | 1.65–1.90 s, R3 → F2 |
+| --- | ---: | ---: | ---: |
+| All | 51 | 4.76 → 3.48 (22) | 19.80 → 5.17 (2) |
+| Velocity 49 | 17 | 5.49 → 4.31 (7) | 21.22 → 6.78 (1) |
+| Velocity 80 | 17 | 3.97 → 2.35 (7) | 18.65 → 4.24 (0) |
+| Velocity 96 | 17 | 4.81 → 3.78 (8) | 19.53 → 4.50 (1) |
+| MIDI 24–47 | 18 | 5.07 → 1.58 (3) | 14.41 → 2.77 (2) |
+| MIDI 48–71 | 18 | 2.61 → 2.74 (11) | 16.42 → 3.63 (0) |
+| MIDI 72–88 | 15 | 6.96 → 6.65 (8) | 30.33 → 9.91 (0) |
+
+The middle register gets worse immediately after release. At MIDI 72,
+velocity 96, the early signed error moves from −0.10 to −3.94 dB. At MIDI
+76, velocity 49, the late error still reaches −26.24 dB. The full-pedal
+and undamped controls do not establish quality for repedaling or adjacent
+pedal depths. The production gate remains open.
+
+### Reproduction
+
+Use an empty output directory for generated files. The reference JSON in
+the archive is the prior timing analysis with SHA-256
+`e68b942ae951cd59ee450c9bb9dee971a1f8114ab77003388c84f853ffcd0302`.
+The test also checks the measurement digests against the earlier archive.
+
+~~~sh
+python -m zipfile -e docs/audio/evidence/full-keyboard/damper-return.zip damper-evidence
+python -m zipfile -e docs/audio/evidence/full-keyboard/overlap-trial.zip overlap-evidence
+python fixtures/physical-keyboard/damper_trial.py --input overlap-evidence/pack.mlpiano --instrument-id development-88-damper-f2check --output screen.mlpiano
+python fixtures/physical-keyboard/loaded_trial.py --variant register --output r3.mlpiano
+python fixtures/physical-keyboard/damper_trial.py --input r3.mlpiano --instrument-id development-88-damper-f2 --output f2.mlpiano
+python -m tools.acoustics.damper_return --renderer "$renderer" --suite screen --reference damper-evidence/reference.json --control overlap-evidence/pack.mlpiano --candidate screen.mlpiano --output screen.json
+python -m tools.acoustics.damper_return --renderer "$renderer" --suite grid --reference damper-evidence/reference.json --control r3.mlpiano --candidate f2.mlpiano --output grid.json
+python -m unittest discover -s tests/acoustics -p 'test_damper_return.py'
+~~~

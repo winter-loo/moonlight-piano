@@ -28,11 +28,13 @@ if actual != expected:
 # All bridge operations reuse the compiled scalars and fixed spring array.
 # Coupled keys build only the action at startup. The larger modal state is
 # fixed-size and low-order losses are compiled before the first render.
+# A returning damper keeps scalar energy, loss and a frame countdown in its
+# string group. Motion and reset mutate that state without owning a buffer.
 # capture.rs allocates fixed column histories at startup. Control points use fixed-size stack geometry.
 audited_setup = {
     'capture.rs': 'd3a4cd6f0fe2cab34906660f456794148fef0db170d4b0d646d4ec46fe127680',
-    'lib.rs': '5b7c7a4592f3e25cde76d8a77b6f531be5f98834ba22549987f5000ba1836b96',
-    'unison/storage.rs': '1a8318fcd25878e86ee43bfe87d48a0da8d2ecaacdf5fd5d8aa085c251698386',
+    'lib.rs': '77d3d6cf7c7ede98b183d9d053dd080544a7428136b73746aae0fa7dbd3d0288',
+    'unison/storage.rs': 'a2d07591b2ee4e4471163e193068d5e4e7ea6529d3af6e2b36c738e66f9186db',
 }
 for filename, expected_hash in audited_setup.items():
     content = (source / filename).read_bytes().replace(b'\r\n', b'\n')

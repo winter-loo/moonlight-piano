@@ -466,6 +466,14 @@ fn compile_group<const N: usize>(
     Ok(unison::StringGroup {
         partials: partials.into_boxed_slice(),
         inverse_damper_clearance: damper_clearance_lift.map(f64::recip),
+        damper_contact: key.damper_return.map(|parameters| unison::DamperContact {
+            gap_ratio: parameters.gap_ratio,
+            coverage: parameters.coverage,
+            interval: (f64::from(rate) * 64.0 / 44_100.0).round() as u16,
+            remaining: 0,
+            initial_energy: 0.0,
+            factor: 1.0,
+        }),
         bridge_inverse_mass,
         bridge_velocity: 0.0,
     })
@@ -515,6 +523,17 @@ impl<const P: usize> KeyboardEngine<P> {
                 .as_ref()
                 .map(|ports| ports[index])
                 .or(octave.bridge_resistance);
+            if key.damper_return.is_some()
+                && (resistance.is_none()
+                    || !octave
+                        .damper_clearance_lift
+                        .is_some_and(|lift| (0.001..=1.0).contains(&lift)))
+            {
+                return Err(ProcessError::InvalidModel(ModelError::InvalidMode {
+                    index,
+                    reason: "damper return requires coupled strings and valid clearance",
+                }));
+            }
             if let Some(bridge) = resistance {
                 let mut action = compile_action(&key.model, rate, hammer)?;
                 action.felt_linear_n_per_m = key.felt_linear_stiffness_n_per_m;
@@ -926,6 +945,79 @@ mod octave_tail_tests {
 mod unison_contact_tests {
     use super::*;
     use moonlight_physics::unison::{Polarization, UnisonPartial};
+
+    fn contact_state(key: &unison::UnisonKey) -> (f64, f64) {
+        let unison::Courses::Triple(group) = &key.group else {
+            unreachable!()
+        };
+        let contact = group.damper_contact.as_ref().unwrap();
+        (contact.initial_energy, contact.factor)
+    }
+
+    #[test]
+    fn return_contact_tracks_a_single_closure_and_restarts_on_restrike() {
+        let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let model = format!("{text}\ndamper_return=60,0.06,0.87\n");
+        for rate in [44_100, 48_000, 96_000] {
+            let mut pack = moonlight_model::parse_physical_keyboard(&model, rate).unwrap();
+            let mut engine = FullKeyboardEngine::new(&pack, rate, 17).unwrap();
+            pack.damper_clearance_lift = None;
+            assert!(FullKeyboardEngine::new(&pack, rate, 17).is_err());
+            let OctaveState::Unison(keys) = &mut engine.realtime else {
+                unreachable!()
+            };
+            let mut piano = unison::UnisonKeyboard {
+                keys: &mut keys[39..40],
+            };
+            let mut frame = 0;
+            let mut play = |kind, ms| {
+                let mut buffer = vec![0.; (rate * ms / 1000) as usize];
+                piano
+                    .process_block(frame, &[PianoEvent { frame, kind }], &mut buffer)
+                    .unwrap();
+                frame += buffer.len() as u64;
+                assert!(buffer.iter().all(|sample| sample.is_finite()));
+                let key = &piano.keys[0];
+                (
+                    contact_state(key),
+                    key.action.diagnostics.string_energy_joules,
+                    buffer,
+                )
+            };
+            let strike = PianoEventKind::NoteOn {
+                note: 60,
+                velocity: 0.8,
+            };
+            let release = PianoEventKind::NoteOff {
+                note: 60,
+                release_velocity: 0.7,
+            };
+            let pedal = |position| PianoEventKind::Sustain { position };
+            let clear = (0.0, 1.0);
+            let first = play(strike, 30);
+            assert_eq!(first.0, clear);
+            assert_eq!(play(pedal(0.5), 8).0, clear);
+            assert_eq!(play(release, 3).0, clear);
+            let ((start, factor), energy, _) = play(pedal(0.5), 12);
+            assert!(start > 0.0 && factor > 0.0 && factor != 1.0);
+            let ((same, _), later, _) = play(pedal(0.55), 100);
+            assert_eq!(start, same);
+            assert!(later > 0.0 && later < energy);
+            assert_eq!(play(pedal(0.8), 5).0, clear);
+            assert!(play(pedal(0.5), 10).0 .0 > 0.0);
+            assert_eq!(play(strike, 30).0, clear);
+            let ((next, _), _, _) = play(release, 15);
+            assert!(next > 0.0 && next != start);
+            assert_eq!(play(pedal(0.0), 15).0, clear);
+            assert_eq!(play(pedal(0.5), 8).0, clear);
+            play(strike, 20);
+            assert!(play(release, 15).0 .0 > 0.0);
+            let reset = play(PianoEventKind::Reset, 8);
+            assert_eq!(reset.0, clear);
+            assert!(reset.2.iter().all(|x| *x == 0.0));
+            assert_eq!(play(strike, 30), first);
+        }
+    }
 
     #[test]
     fn hammer_radiation_impulse_matches_the_damped_velocity_difference() {

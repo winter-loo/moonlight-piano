@@ -44,6 +44,13 @@ impl StringCourse {
     }
 }
 
+/// Dimensionless contact parameters for a damper that stops above rest.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DamperReturn {
+    pub gap_ratio: f64,
+    pub coverage: f64,
+}
+
 #[derive(Clone, Debug)]
 pub struct OctaveKey {
     pub model: ModelPack,
@@ -56,6 +63,7 @@ pub struct OctaveKey {
     pub hammer_mass_kg: f64,
     pub loudest_velocity_mps: f64,
     pub damper_strength: f64,
+    pub damper_return: Option<DamperReturn>,
     pub felt_coefficients: Option<(f64, f64)>,
     pub felt_linear_stiffness_n_per_m: f64,
 }
@@ -224,6 +232,7 @@ fn parse_keyboard<const P: usize>(
     let mut board_gain = None;
     let last = first + (P - 1) as u8;
     let mut damper_strength = [None; P];
+    let mut damper_return = [None; P];
     let mut felt = [None; P];
     let mut felt_linear = [None; P];
     for line in lines {
@@ -438,6 +447,21 @@ fn parse_keyboard<const P: usize>(
                     .ok_or(ModelError::InvalidNote)?;
                 set_once(slot, bounded(strength, 0.0, 4.0)?, "damper")?;
             }
+            "damper_return" if magic == KEYBOARD_MAGIC => {
+                let [note, gap, coverage] = fields(value)?;
+                let note = note.parse::<u8>().map_err(|_| ModelError::InvalidNote)?;
+                if !(first..=last).contains(&note) {
+                    return Err(ModelError::InvalidNote);
+                }
+                set_once(
+                    &mut damper_return[usize::from(note - first)],
+                    DamperReturn {
+                        gap_ratio: bounded(gap, 0.001, 1.0)?,
+                        coverage: bounded(coverage, 0.1, 1.5)?,
+                    },
+                    "damper_return",
+                )?;
+            }
             "felt_linear_n_per_m" if magic == KEYBOARD_MAGIC => {
                 let [note, stiffness] = fields(value)?;
                 let note = note.parse::<u8>().map_err(|_| ModelError::InvalidNote)?;
@@ -492,6 +516,11 @@ fn parse_keyboard<const P: usize>(
         ));
     }
     let coupled = bridge_resistance.is_some() || unison_ports.is_some();
+    if damper_return.iter().any(Option::is_some) && (!coupled || damper_clearance_lift.is_none()) {
+        return Err(ModelError::MissingField(
+            "coupled strings and damper clearance",
+        ));
+    }
     let compensate = bridge_compensation.unwrap_or(false);
     if compensate
         && (unloaded_tuning.is_none() || (board_stiffness.is_none() && stiffness_profile.is_none()))
@@ -615,18 +644,27 @@ fn parse_keyboard<const P: usize>(
             Vec::new()
         };
         model.validate(rate)?;
+        let index = usize::from(note - first);
+        let strength = damper_strength[index].unwrap_or(1.0);
+        if damper_return[index].is_some() && strength == 0.0 {
+            return Err(ModelError::InvalidMode {
+                index,
+                reason: "damper return requires a damped key",
+            });
+        }
         keys.push(OctaveKey {
             contact_only_modes,
-            courses: std::mem::take(&mut courses[usize::from(note - first)]),
+            courses: std::mem::take(&mut courses[index]),
             model,
             tuning_cents,
             inharmonicity,
             strike_position_ratio,
             hammer_mass_kg,
             loudest_velocity_mps,
-            damper_strength: damper_strength[usize::from(note - first)].unwrap_or(1.0),
-            felt_coefficients: felt[usize::from(note - first)],
-            felt_linear_stiffness_n_per_m: felt_linear[usize::from(note - first)].unwrap_or(0.0),
+            damper_strength: strength,
+            damper_return: damper_return[index],
+            felt_coefficients: felt[index],
+            felt_linear_stiffness_n_per_m: felt_linear[index].unwrap_or(0.0),
         });
     }
     if board_stiffness.is_some() && stiffness_profile.is_some() {
@@ -918,6 +956,43 @@ mod tests {
             ModelError::KeyboardPackTooLarge
         );
     }
+    #[test]
+    fn damper_return_is_optional_bounded_and_only_applies_to_damped_keys() {
+        let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let parse = |rows: &str| parse_physical_keyboard(&format!("{text}\n{rows}"), 48_000);
+        let pack = parse("damper_return=60,0.06,0.87\ndamper_return=89,1,0.1").unwrap();
+        assert_eq!(pack.keys()[59 - 21].damper_return, None);
+        assert_eq!(
+            pack.keys()[60 - 21].damper_return,
+            Some(DamperReturn {
+                gap_ratio: 0.06,
+                coverage: 0.87
+            })
+        );
+        for row in [
+            "20,0.1,1",
+            "109,0.1,1",
+            "90,0.1,1",
+            "60,0.1",
+            "60,0.1,1,1",
+            "60,0,1",
+            "60,1.01,1",
+            "60,NaN,1",
+            "60,0.1,0.09",
+            "60,0.1,1.51",
+            "60,0.1,inf",
+            "60,0.1,1\ndamper_return=60,0.06,0.87",
+        ] {
+            assert!(parse(&format!("damper_return={row}")).is_err(), "{row}");
+        }
+        let legacy = text
+            .replace("\r\n", "\n")
+            .replace("damper_clearance_lift=0.75\n", "");
+        let field = "\ndamper_return=60,0.06,1\n";
+        assert!(parse_physical_keyboard(&format!("{legacy}{field}"), 48_000).is_err());
+        assert!(parse_rigid_octave(&format!("{MODEL}{field}"), 48_000).is_err());
+    }
+
     #[test]
     fn full_keyboard_clearance_is_optional_and_bounded() {
         let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");

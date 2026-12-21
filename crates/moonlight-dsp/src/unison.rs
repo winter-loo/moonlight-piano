@@ -9,8 +9,8 @@ pub(super) const COUPLED_MODE_CAPACITY: usize = 32;
 #[path = "unison/storage.rs"]
 mod storage;
 pub use storage::{
-    CaptureColumn, CaptureMode, Courses, DryCapture, Partial, Ray, StringGroup, CAPTURE_COLUMNS,
-    CAPTURE_ROWS,
+    CaptureColumn, CaptureMode, Courses, DamperContact, DryCapture, Partial, Ray, StringGroup,
+    CAPTURE_COLUMNS, CAPTURE_ROWS,
 };
 
 impl DryCapture {
@@ -92,6 +92,55 @@ impl<const N: usize> BridgePort for StringGroup<N> {
     }
 }
 
+impl DamperContact {
+    fn clear(&mut self) -> bool {
+        self.initial_energy = 0.0;
+        self.remaining = 0;
+        let changed = self.factor != 1.0;
+        self.factor = 1.0;
+        changed
+    }
+
+    fn advance(&mut self, action: &KeyAction, previous: f64, inverse_clearance: f64) -> bool {
+        let lift = action.damper_lift;
+        let moving = lift != previous;
+        if !moving && self.initial_energy == 0.0 {
+            return false;
+        }
+        let overlap = 1.0 - lift * inverse_clearance;
+        if lift <= 0.0 || overlap <= 0.0 || action.pedal_lift <= 0.0 {
+            return self.clear();
+        }
+        let energy = action.diagnostics.string_energy_joules;
+        if self.initial_energy == 0.0 {
+            // Only a closing damper settling on the pedal starts a contact.
+            // Travel through the same height on the way to rest stays unchanged.
+            if lift >= previous || lift != action.pedal_lift || energy <= 1.0e-28 {
+                return false;
+            }
+            self.initial_energy = energy;
+        }
+        if !moving && self.remaining > 0 {
+            self.remaining -= 1;
+            return false;
+        }
+        self.remaining = self.interval.saturating_sub(1);
+
+        // Approximate squared vibration amplitude by the energy ratio. As
+        // motion falls below the gap, only the residual viscous loss remains.
+        let gap = self.gap_ratio * (1.0 - overlap);
+        let threshold = (self.initial_energy * gap * gap).max(1.0e-30);
+        let relative = energy * overlap * overlap / threshold;
+        let fraction = ((relative - 1.0) * 0.8).clamp(0.0, 1.0);
+        let floor = overlap * overlap;
+        let contact = floor + (1.0 - floor) * (1.0 + 0.45 * (1.0 - overlap)) * fraction;
+        let factor = contact * (self.coverage + (1.0 - self.coverage) * floor * floor);
+        let changed = self.factor != factor;
+        self.factor = factor;
+        changed
+    }
+}
+
 impl<const N: usize> StringGroup<N> {
     fn counts(&self) -> (usize, usize, usize) {
         let mut active_strings = [false; N];
@@ -121,9 +170,13 @@ impl<const N: usize> StringGroup<N> {
 
     fn damping_at_lift(&self, lift: f64) -> impl Fn(f64) -> f64 {
         let depth = 1.0 - lift;
+        let factor = self
+            .damper_contact
+            .as_ref()
+            .map_or(1.0, |contact| contact.factor);
         let overlap = self
             .inverse_damper_clearance
-            .map(|inverse| (1.0 - lift * inverse).max(0.0));
+            .map(|inverse| (1.0 - lift * inverse).max(0.0) * factor);
         move |rest_rate| match overlap {
             Some(overlap) => rest_rate * overlap,
             None => rest_rate * depth * depth,
@@ -197,12 +250,17 @@ impl<const N: usize> StringGroup<N> {
     ) -> (f64, f64) {
         let previous_lift = action.damper_lift;
         let lift_changed = action.move_damper();
+        let contact_changed = match (&mut self.damper_contact, self.inverse_damper_clearance) {
+            (Some(contact), Some(inverse)) => contact.advance(action, previous_lift, inverse),
+            _ => false,
+        };
         if tuning_changed {
             action.diagnostics.tuning_work_joules += self.retune(width, action.damper_lift);
-        } else if lift_changed
-            && self
-                .inverse_damper_clearance
-                .is_none_or(|inverse| previous_lift.min(action.damper_lift) * inverse < 1.0)
+        } else if contact_changed
+            || (lift_changed
+                && self
+                    .inverse_damper_clearance
+                    .is_none_or(|inverse| previous_lift.min(action.damper_lift) * inverse < 1.0))
         {
             let damping = self.damping_at_lift(action.damper_lift);
             for p in self.partials.iter_mut() {
@@ -269,6 +327,9 @@ impl<const N: usize> StringGroup<N> {
 
     fn reset(&mut self, width: f64) {
         self.bridge_velocity = 0.0;
+        if let Some(contact) = &mut self.damper_contact {
+            contact.clear();
+        }
         for p in self.partials.iter_mut() {
             p.model.reset();
         }

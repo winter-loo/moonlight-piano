@@ -75,6 +75,8 @@ for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison
             + `partial_counts=${counts.join(",")}`
             + `\nlow_order_loss_db_per_s=${loss.join(",")}`
             + "\nboard_slope_limit=4"
+            + "\ndamper_return=64,0.043,1.08"
+            + "\ndamper_return=67,0.043,1.08"
             + "\nbridge_compensation=partial-stiffness-v1"
             + "\nboard_pickup=midpoint-velocity-v1"
             + `\nhammer_radiation_mode=705,0.095,0.00014,-0.00008,${shapes.join(",")}\n`;

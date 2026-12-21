@@ -10,9 +10,19 @@ pub struct Partial<const N: usize> {
     pub damper_rate: f64,
 }
 
+pub struct DamperContact {
+    pub gap_ratio: f64,
+    pub coverage: f64,
+    pub interval: u16,
+    pub remaining: u16,
+    pub initial_energy: f64,
+    pub factor: f64,
+}
+
 pub struct StringGroup<const N: usize> {
     pub partials: Box<[Partial<N>]>,
     pub inverse_damper_clearance: Option<f64>,
+    pub damper_contact: Option<DamperContact>,
     pub bridge_inverse_mass: f64,
     pub bridge_velocity: f64,
 }

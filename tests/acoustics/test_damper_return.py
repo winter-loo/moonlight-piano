@@ -1,0 +1,134 @@
+from copy import deepcopy
+from hashlib import sha256
+from itertools import product
+import json
+import runpy
+import unittest
+from zipfile import ZipFile
+
+import numpy as np
+
+from tools.acoustics import attack_trial, damper_return as trial
+
+
+HERE = attack_trial.BASE.parent
+DAMPER = runpy.run_path(str(HERE / "damper_trial.py"))
+CONTACT = DAMPER["apply_contact"]
+LOADED = runpy.run_path(str(HERE / "loaded_trial.py"))
+
+
+class DamperReturn(unittest.TestCase):
+    def test_archived_measurements_against_the_pre_contact_keyboard(self):
+        evidence = HERE.parents[1] / "docs/audio/evidence/full-keyboard"
+        with ZipFile(evidence / "overlap-trial.zip") as archive:
+            initial = archive.read("pack.mlpiano")
+            history = {tuple(row["key"][:3]): row for row in json.loads(archive.read("trial.json"))["rows"]
+                       if row["arm"] == "control" and row["key"][3] == .5}
+        self.assertEqual(initial, attack_trial.BASE.read_text(encoding="ascii").encode("ascii"))
+        with ZipFile(evidence / "damper-return.zip") as archive:
+            reference = trial.reference(archive.read("reference.json"))
+            for name, base, variant in (("screen", initial, "f2check"),
+                                        ("grid", LOADED["build"]("register"), "f2")):
+                report = json.loads(archive.read(name + ".json"))
+                plan = json.loads(archive.read(name + "-plan.json"))
+                self.assertEqual(name, report["suite"])
+                self.assertEqual(plan["reference"], trial.REFERENCE)
+                self.assertEqual(plan["identity"], report["identity"])
+                candidate = CONTACT(base, "register", "development-88-damper-" + variant)
+                for key, pack in (("control", base), ("candidate", candidate)):
+                    self.assertEqual(report["identity"][key], sha256(pack).hexdigest())
+                rows = report["rows"]
+                result = trial.compare(rows, name, reference)
+                self.assertEqual(json.loads(json.dumps(result)), report["result"])
+                self.assertTrue(result["screeningPassed"], result["failures"])
+                self.assertTrue(any(r["regressed"] for r in result["comparisons"]))
+                for check in result["checks"]:
+                    self.assertTrue(check["beforePedal"] and check["beforeRelease"])
+                    if check["depth"] >= 96 or check["note"] >= 90:
+                        self.assertTrue(check["pcm"])
+                if name == "screen":
+                    controls = [r for r in rows if r["arm"] == "control"]
+                    self.assertEqual(len(controls), 27)
+                    for row in controls:
+                        data = history[tuple(row["key"])]
+                        for label in data.keys() - {"key"}:
+                            self.assertEqual(data[label], row[label])
+
+    def test_profile_changes_only_the_declared_keys(self):
+        root = LOADED["build"]("body")
+        applied = CONTACT(root)
+        self.assertTrue(applied.startswith(root))
+        rows = [row.split("=")[1].split(",") for row in applied[len(root):].decode().splitlines()]
+        self.assertEqual([int(r[0]) for r in rows], list(range(21, 90)))
+        values = np.array([[float(x), float(y)] for _, x, y in rows])
+        np.testing.assert_allclose(values[[0, 27, 43, 68]],
+                                   [[.06, .26], [.06, .87], [.043, 1.08], [.06, .51]])
+        result = CONTACT(root, "register", "development-88-damper-f12")
+        self.assertEqual(sha256(result).hexdigest(),
+                         "497b966dd62937449aff5b8b380dc465e1a5651f7f69d5b0e42d37fb0376c2f2")
+        self.assertEqual(CONTACT(root, "constant").count(b"damper_return="), len(rows))
+        with self.assertRaises(ValueError):
+            CONTACT(applied)
+        with self.assertRaises(ValueError):
+            CONTACT(root.replace(b"damper_clearance_lift=", b"other="))
+        with self.assertRaises(ValueError):
+            CONTACT(root, instrument_id="test\noutput_gain=1")
+        with self.assertRaises(ValueError):
+            CONTACT(root, "unregistered")
+
+    def test_delayed_controller_event_and_float_prefixes(self):
+        score = trial.events(60, 96, 64)
+        self.assertEqual([int(r.split(",")[0]) for r in score.splitlines()],
+                         [0, 26460, 48510, 70560, 114660])
+        signal = np.zeros((116865, 2))
+        signal[26460:70560] = [.25, -.25]
+        signal[70560:] = [.125, -.125]
+        windows = {"held": [.65, .9], "afterPedalledKeyOff": [1.2, 1.45]}
+        original = trial.observe(signal, windows)
+        self.assertAlmostEqual(original["levels"]["afterPedalledKeyOff"][1]
+                               - original["levels"]["held"][1], 20*np.log10(.5))
+        signal[70560, 1] *= -1
+        changed = trial.observe(signal, windows)
+        self.assertEqual(original["beforeRelease"], changed["beforeRelease"])
+        self.assertNotEqual(original["pcm"], changed["pcm"])
+        for invalid in (signal[:, :1], signal[1:], signal+1, signal*np.nan):
+            with self.assertRaises(ValueError):
+                trial.observe(invalid, windows)
+
+    def test_native_screen_requires_all_controls_and_time_placements(self):
+        ref = dict(strikes=[], windowsSeconds=["held", *trial.WINDOWS],
+                   sourceUrl="synthetic", attribution="synthetic")
+        rows = []
+        digest = "1"*64
+        for (n, v), depth in product(*trial.SUITES["screen"]):
+            def levels(offset):
+                return dict(held=[-6.]*3, afterPedalledKeyOff=[-9.+offset]*3,
+                            beforePedalLift=[-12.+offset]*3)
+            ref["strikes"].append(dict(midiNote=n, velocity=v, cc64=depth, pedalOffsetSeconds=.5,
+                                       correctedDbfs=levels(-2. if depth == 64 else 0.),
+                                       attack=dict(flags=[])))
+            for arm in trial.ARMS:
+                change = arm == "candidate" and depth == 64
+                rows.append(dict(arm=arm, key=[n, v, depth], peak=.5, beforePedal=digest,
+                                 beforeRelease=digest, pcm="2"*64 if change else digest, audio=digest,
+                                 events=sha256(trial.events(n, v, depth).encode()).hexdigest(),
+                                 levels=levels(-2. if change else 0.)))
+        result = trial.compare(rows, "screen", ref)
+        self.assertTrue(result["screeningPassed"])
+        self.assertEqual(len(result["checks"]), 27)
+        self.assertEqual(len(result["comparisons"]), 54)
+        changed = deepcopy(rows)
+        changed[1]["beforeRelease"] = "3"*64
+        changed[3]["pcm"] = "3"*64
+        changed[5]["peak"] = .98
+        changed[1]["levels"]["beforePedalLift"][2] -= 50.
+        failed = trial.compare(changed, "screen", ref)
+        self.assertFalse(failed["screeningPassed"])
+        self.assertEqual({f["check"] for f in failed["failures"]},
+                         {"beforeRelease", "pcm", "peak", "mean absolute error"})
+        for broken in (rows[:-1], rows+[rows[0]], [dict(rows[0], events=digest), *rows[1:]],
+                       [dict(rows[0], peak=float("nan")), *rows[1:]]):
+            with self.assertRaises(ValueError):
+                trial.compare(broken, "screen", ref)
+        with self.assertRaises(ValueError):
+            trial.reference(b"{}")

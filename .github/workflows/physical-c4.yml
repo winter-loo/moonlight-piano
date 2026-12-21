@@ -90,6 +90,10 @@ jobs:
           python3 fixtures/physical-keyboard/sustain_trial.py --variant compensated --output work/keyboard-calibrations/sustain-compensated.mlpiano
           python3 fixtures/physical-keyboard/loaded_trial.py --variant uniform --output work/keyboard-calibrations/uniform.mlpiano
           python3 fixtures/physical-keyboard/loaded_trial.py --output work/keyboard-calibrations/loaded.mlpiano
+          python3 fixtures/physical-keyboard/loaded_trial.py --variant register --output work/keyboard-calibrations/register.mlpiano
+          python3 fixtures/physical-keyboard/register_trial.py --output work/keyboard-calibrations/register-dispersion.mlpiano
+          python3 fixtures/physical-keyboard/loaded_trial.py --variant body --output work/keyboard-calibrations/body.mlpiano
+          python3 fixtures/physical-keyboard/damper_trial.py --input work/keyboard-calibrations/body.mlpiano --instrument-id development-88-damper-f12 --output work/keyboard-calibrations/body-return.mlpiano
           python3 fixtures/physical-keyboard/generate.py --bass-radiation --output work/keyboard-calibrations/bass-radiation.mlpiano
           python3 fixtures/physical-keyboard/generate.py --dispersion-calibration fixtures/physical-keyboard/disklavier-dispersion.json --output work/keyboard-calibrations/measured-dispersion.mlpiano
           python3 fixtures/physical-keyboard/generate.py --treble-felt --output work/keyboard-calibrations/treble-felt.mlpiano
