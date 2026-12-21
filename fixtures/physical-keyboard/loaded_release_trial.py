@@ -1,4 +1,4 @@
-"""Compare the loaded middle register with the same strings under a softer returning damper."""
+"""Compare middle-register loading, damper return and a separate low-register refinement."""
 import argparse
 import math
 from pathlib import Path
@@ -23,6 +23,13 @@ LOADING = (
 )
 RETURN = ((49, 1.), (60, .84), (71, 1.))
 
+# Fraction of the contact change from the original high-order strings.
+BASS_CONTACT = ((28, 0.), (32, 0.), (36, .27), (42, .55),
+                (48, .47), (54, .85), (60, 1.))
+# Duration multiplier and added low-order loss in dB/s.
+BASS_HOLD = ((36, 1., 0.), (42, 3., 3.9), (48, 2.55, 3.65), (54, 1., 0.))
+VARIANTS = {"loading": "transverse-v33", "return": "return-v34", "hold": "hold-v35"}
+
 
 def project(name, value, settings, mass):
     common, _, _, _, shift, stiffness, _, _, correction = settings
@@ -39,11 +46,15 @@ def project(name, value, settings, mass):
 
 
 def build(variant="return"):
-    identity = {"loading": "transverse-v33", "return": "return-v34"}
-    if variant not in identity:
-        raise ValueError("unknown damper condition")
-    lines = BASS["build"]("contact").decode("ascii").splitlines()
+    if variant not in VARIANTS:
+        raise ValueError("unknown loaded register condition")
+    blend = BASS_CONTACT if variant == "hold" else None
+    lines = BASS["hammer"](BASS["build"]("orders"), blend).decode("ascii").splitlines()
     changes = {n: profile(n, LOADING) for n in range(LOADING[0][0]+1, LOADING[-1][0])}
+    if variant == "hold":
+        for note in range(BASS_HOLD[0][0]+1, BASS_HOLD[-1][0]):
+            duration, shift = profile(note, BASS_HOLD)
+            changes[note] = (0., 1., duration, 1., shift, 1., 0., 0., 0.)
     mass = dict.fromkeys(changes, 0.)
     for line in lines:
         if line.startswith("course="):
@@ -57,7 +68,7 @@ def build(variant="return"):
         name, _, payload = line.partition("=")
         values = payload.split(",")
         if name == "instrument_id":
-            line = "instrument_id=development-88-" + identity[variant]
+            line = "instrument_id=development-88-" + VARIANTS[variant]
         elif name in ("course", "string") and int(values[0]) in changes:
             _, width, duration, split, _, _, hammer, bridge, _ = changes[int(values[0])]
             if name == "course":
@@ -76,7 +87,7 @@ def build(variant="return"):
                 original = float(values[note-21])
                 values[note-21] = f"{project(name, original, settings, mass[note]):.12g}"
             line = name + "=" + ",".join(values)
-        elif name == "damper" and variant == "return":
+        elif name == "damper" and variant in ("return", "hold"):
             note = int(values[0])
             if RETURN[0][0] < note < RETURN[-1][0]:
                 scale, = profile(note, RETURN)
@@ -87,7 +98,7 @@ def build(variant="return"):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--variant", choices=("loading", "return"), default="return")
+    parser.add_argument("--variant", choices=tuple(VARIANTS), default="return")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     with args.output.open("xb") as handle:

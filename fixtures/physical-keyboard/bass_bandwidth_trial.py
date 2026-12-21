@@ -47,7 +47,7 @@ def extend(parent):
     return ("\n".join(result) + "\n").encode("ascii")
 
 
-def hammer(parent):
+def hammer(parent, blend=None):
     result = []
     linear = {}
     for line in parent.decode("ascii").splitlines():
@@ -59,6 +59,12 @@ def hammer(parent):
             note = int(values[0])
             if FELT[0][0] < note < FELT[-1][0]:
                 stiff, damp, spring, position = PARENT["profile"](note, FELT)
+                if blend is not None:
+                    fraction, = PARENT["profile"](note, blend)
+                    stiff = 1. + (stiff - 1.) * fraction
+                    damp = 1. + (damp - 1.) * fraction
+                    spring *= fraction
+                    position = 1. + (position - 1.) * fraction
                 if name == "felt_linear_n_per_m":
                     raise ValueError("unexpected linear contact in the bass register")
                 if name == "felt":

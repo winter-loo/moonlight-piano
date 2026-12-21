@@ -2555,3 +2555,67 @@ do
 done
 python -m unittest discover -s tests/acoustics -p 'test_loaded_release.py'
 ~~~
+
+### Loaded touch and bass sustain
+
+[Loaded touch measurements](loaded-touch.zip) extend the V32 and V34
+comparison to all 16 pressure anchors. The means below use each available
+nominal-trigger observation once. Each model is relative to its own 0.2 s
+window. The recorded medians use the licensed three-take calibration in
+[bridge decay](bridge-decay.zip), with unmatched hammer speed.
+
+| MIDI range | Nominal windows used / total | V32 MAE (dB) | V34 MAE (dB) |
+| --- | ---: | ---: | ---: |
+| 21–47 | 41 / 45 | 3.12 | 3.10 |
+| 48–71 | 31 / 36 | 4.43 | 2.69 |
+| 72–89 | 21 / 27 | 9.18 | 5.39 |
+| 90–108 | 5 / 36 | 9.38 | 9.27 |
+| All | 98 / 144 | 5.15 | 3.78 |
+
+The offset and background checks can also leave a reading unresolved when
+the nominal value exists. In particular the five usable central values in
+the highest group are too sparse to characterize its decay.
+
+At C2, C4 and C6 the 381 individual strikes per model yielded zero flags
+in each set of 378 adjacent velocity steps. The largest level and relative
+centroid changes were 0.446 dB and 2.09% for V32, 0.447 dB and 2.11% for
+V34. In the continuous 27-strike replay the smallest 100–250 ms body steps
+were 1.947 and 1.952 dB respectively, including the ±5 ms shifts. Each
+replay used one gain from the independent eight-note anchor.
+
+A separate bass experiment, V35 (`hold`), blends the two earlier hammer
+profiles. Between C2 and F♯3 it extends string lifetime and increases the
+loss of the lowest orders. The board, key release and unison layout are
+unchanged from V34. Compare the same 27 dry QMUL gestures at MIDI 24 to
+56 in four-semitone steps, at velocities 49, 80 and 96. These are mean
+absolute errors at the nominal trigger.
+
+| Quantity | V32 | V34 | V35 |
+| --- | ---: | ---: | ---: |
+| Attack centroid (Hz) | 110.01 | 109.02 | 92.54 |
+| Body centroid (Hz) | 118.21 | 117.29 | 114.59 |
+| Late relative to body (dB) | 1.75 | 1.74 | 1.93 |
+
+The two centroid errors decrease on V35 at all three trigger offsets,
+while late/body error grows at all three. For the held 2.5–6.3 kHz power
+fraction the eight-window MAE falls from 9.64 to 3.53 dB on MIDI 42 and
+from 7.60 to 4.70 dB on MIDI 48. C2 goes from 3.41 to 6.04 dB. In the next
+band (6.3–10 kHz) just one of 32 windows below middle C has a usable
+comparison. Its error increases from 69.63 to 77.93 dB. V35 has no
+all-key tuning or velocity qualification in this comparison.
+
+Use the `contact` and `return` fixtures above with the same held pressure
+commands. Repeat the projection touch commands for these two variants,
+including the 60, 36, 84 note order. Use the V32 attack report and
+recorded spectra from [bass bandwidth](bass-bandwidth.zip). Filter the
+V35 attack report to MIDI below 60 and recompute the group means.
+
+~~~sh
+python fixtures/physical-keyboard/loaded_release_trial.py --variant hold --output hold.mlpiano
+python -m tools.acoustics.attack_trial --renderer "$renderer" --trial hold.mlpiano --output hold-attack.json
+for arm in return hold
+do
+  python -m tools.acoustics.held_spectrum --renderer "$renderer" --model "$arm.mlpiano" --output "$arm-spectrum.json"
+done
+python -m unittest discover -s tests/acoustics -p 'test_loaded_touch.py'
+~~~
