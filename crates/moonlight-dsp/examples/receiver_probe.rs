@@ -9,6 +9,29 @@ use std::path::Path;
 const RATE: u32 = 48_000;
 const BLOCK: usize = 96;
 
+fn write_partials(
+    sink: &mut impl Write,
+    engine: &FullKeyboardEngine,
+    note: u8,
+    total: f64,
+) -> Result<(), Box<dyn Error>> {
+    let values = engine
+        .key_partial_energies_j(note)
+        .ok_or("missing partial energies")?;
+    let mut sum = 0.;
+    for energy in values {
+        if !energy.is_finite() || energy < 0. {
+            return Err("invalid partial energy".into());
+        }
+        sum += energy;
+        write!(sink, ",{energy}")?;
+    }
+    if !total.is_finite() || (sum - total).abs() > 1e-12 * total.max(1e-16) {
+        return Err("partial energies do not sum to the key energy".into());
+    }
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
     let model = args.next().ok_or("expected pack")?;
@@ -20,6 +43,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         _ => return Err("expected connected or disconnected".into()),
     };
     let folder = args.next().ok_or("expected new output directory")?;
+    let partials = match args.next().as_deref() {
+        None => false,
+        Some("--partials") => true,
+        _ => return Err("expected --partials after the output directory".into()),
+    };
     if driver == receiver
         || ![driver, receiver].iter().all(|n| (21..=108).contains(n))
         || args.next().is_some()
@@ -33,6 +61,23 @@ fn main() -> Result<(), Box<dyn Error>> {
         let mut engine = FullKeyboardEngine::new(&pack, RATE, 17)?;
         let mut audio = BufWriter::new(File::create(dir.join(format!("{name}.f32le")))?);
         let mut trace = BufWriter::new(File::create(dir.join(format!("{name}.csv")))?);
+        let mut orders = if partials {
+            let mut file = BufWriter::new(File::create(dir.join(format!("{name}-partials.csv")))?);
+            write!(file, "endFrame")?;
+            for (role, note) in [("driver", driver), ("receiver", receiver)] {
+                let orders = engine
+                    .key_partial_energies_j(note)
+                    .ok_or("missing partial energies")?
+                    .len();
+                for order in 1..=orders {
+                    write!(file, ",{role}H{order}J")?;
+                }
+            }
+            writeln!(file)?;
+            Some(file)
+        } else {
+            None
+        };
         writeln!(
             trace,
             "endFrame,driverInputJ,driverJ,boardJ,receiverJ,receiverWorkJ,damperLift,systemErrorJ"
@@ -67,6 +112,12 @@ fn main() -> Result<(), Box<dyn Error>> {
             if silent.input_energy_joules != 0.0 || silent.contact_count != 0 {
                 return Err("receiver received a strike".into());
             }
+            if let Some(file) = &mut orders {
+                write!(file, "{}", start + BLOCK)?;
+                write_partials(file, &engine, driver, struck.string_energy_joules)?;
+                write_partials(file, &engine, receiver, silent.string_energy_joules)?;
+                writeln!(file)?;
+            }
             writeln!(
                 trace,
                 "{},{},{},{},{},{},{},{}",
@@ -79,6 +130,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 height,
                 panel.system_balance_error_j,
             )?;
+        }
+        if let Some(file) = &mut orders {
+            file.flush()?;
         }
         trace.flush()?;
         audio.flush()?;

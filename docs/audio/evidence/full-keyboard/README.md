@@ -2687,3 +2687,28 @@ done
 python -m unittest discover -s tests/acoustics -p 'test_receiver_transfer.py'
 python -m unittest discover -s tests/acoustics -p 'test_board_loading.py'
 ~~~
+
+### Observing string orders separately from pressure
+
+The opt-in `--partials` mode in `receiver_probe` writes the string
+energy in joules at each 96-frame boundary to `rest-partials.csv` and
+`held-partials.csv`. For each order it sums all strings of one key and both
+polarizations, including contact-only orders. The driver and receiver
+may have different numbers of orders. The CSV header identifies them
+independently. The probe rejects a mismatch with the corresponding total
+string energy. A second check in the Python reader validates the column
+order, frame numbers and sums before reporting means.
+
+The time series starts at frame 96. The means use block ends in
+`(start, stop]`, over 50–200, 400–650 and 650–1350 ms after the strike,
+with −5, 0 and +5 ms offsets. Use the unfiltered trace for these mechanical
+quantities. A damped key at rest can receive energy with the board
+connected. Only the disconnected receiver is required to stay at zero.
+
+~~~sh
+cargo build --release --locked -p moonlight-dsp --example receiver_probe
+python -m tools.acoustics.receiver_transfer --probe "$receiver" --pack return.mlpiano \
+  --driver 60 --receiver 72 --spectrum --partials --output order-60-72.json
+cargo test --locked -p moonlight-dsp --lib partial_orders_sum_to_string_energy_without_changing_the_sound
+python -m unittest discover -s tests/acoustics -p 'test_receiver_transfer.py'
+~~~

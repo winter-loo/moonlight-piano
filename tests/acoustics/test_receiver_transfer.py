@@ -1,11 +1,44 @@
+from pathlib import Path
+import tempfile
 import unittest
 
 import numpy as np
 
-from tools.acoustics.receiver_transfer import stereo_measurement, stereo_metrics, tail_bands, trace_metrics
+from tools.acoustics.receiver_transfer import (
+    partial_metrics, stereo_measurement, stereo_metrics, tail_bands, trace_metrics,
+)
 
 
 class ReceiverTransfer(unittest.TestCase):
+    def test_order_energy_sums_and_open_left_block_windows(self):
+        totals = np.zeros((750, 8))
+        totals[:, 0] = np.arange(1, 751) * 96
+        totals[:, 2] = 3.
+        totals[374, 4] = 100.
+        totals[375:725, 4] = 4.
+        totals[725, 4] = 100.
+        orders = np.column_stack((totals[:, 0], np.ones(750), np.full(750, 2.), totals[:, 4]))
+        header = "endFrame,driverH1J,driverH2J,receiverH1J"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "orders.csv"
+            np.savetxt(path, orders, delimiter=",", header=header, comments="")
+            result = partial_metrics(path, totals)
+            self.assertEqual([w["shiftMs"] for w in result["rows"]], [-5, 0, 5]*3)
+            early, middle, late = result["rows"][6:]
+            self.assertEqual(middle["driverMeanJ"], [1., 2.])
+            self.assertEqual(middle["receiverMeanJ"], [4.])
+            for nearby in (early, late):
+                self.assertGreater(nearby["receiverMeanJ"][0], 4.)
+            for i, j, bad in ((0, 0, 0.), (58, 1, 1.5), (100, 1, -1.), (320, 3, np.nan)):
+                altered = orders.copy()
+                altered[i, j] = bad
+                np.savetxt(path, altered, delimiter=",", header=header, comments="")
+                with self.assertRaises(ValueError):
+                    partial_metrics(path, totals)
+            np.savetxt(path, orders, delimiter=",", header=header.replace("H2", "H3"), comments="")
+            with self.assertRaises(ValueError):
+                partial_metrics(path, totals)
+
     def test_mechanical_readings_use_the_driver_input_and_block_end_times(self):
         t = np.zeros((750, 8))
         t[:, 0] = np.arange(1, 751) * 96

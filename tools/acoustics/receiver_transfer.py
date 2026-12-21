@@ -99,7 +99,34 @@ def tail_bands(delta, receiver):
     return dict(receiverHz=fundamental, rows=rows)
 
 
-def read_pair(folder, connected, spectrum_note=None):
+def partial_metrics(path, trace):
+    """Check sums at each block boundary, then average orders in the pressure windows."""
+    with path.open(encoding="ascii") as source:
+        labels = source.readline().strip().split(",")
+        split = labels.index("receiverH1J")
+        expected = (["endFrame"] + [f"driverH{j}J" for j in range(1, split)]
+                    + [f"receiverH{j}J" for j in range(1, len(labels)-split+1)])
+        if labels != expected or split < 2:
+            raise ValueError("bad partial energy header")
+        rows = np.loadtxt(source, delimiter=",")
+    if (rows.shape != (750, len(labels)) or not np.isfinite(rows).all() or (rows[:, 1:] < 0.).any()
+            or not np.array_equal(rows[:, 0], trace[:, 0])):
+        raise ValueError("invalid partial energy trace")
+    driver, receiver = rows[:, 1:split], rows[:, split:]
+    for values, total in ((driver, trace[:, 2]), (receiver, trace[:, 4])):
+        if not np.allclose(values.sum(axis=1), total, rtol=1.e-12, atol=1.e-28):
+            raise ValueError("partial energies do not match total string energy")
+    readings = []
+    for start, stop in ((7200, 14400), (24000, 36000), (36000, 69600)):
+        for ms in SHIFTS_MS:
+            take = (rows[:, 0] > start+48*ms) & (rows[:, 0] <= stop+48*ms)
+            readings.append(dict(windowFrames=[start, stop], shiftMs=ms,
+                                 driverMeanJ=driver[take].mean(axis=0).tolist(),
+                                 receiverMeanJ=receiver[take].mean(axis=0).tolist()))
+    return dict(trace=digest(path), rows=readings)
+
+
+def read_pair(folder, connected, spectrum_note=None, partials=False):
     rows, samples = {}, {}
     for key in ("rest", "held"):
         raw, csv = folder / (key + ".f32le"), folder / (key + ".csv")
@@ -111,6 +138,8 @@ def read_pair(folder, connected, spectrum_note=None):
         x = np.fromfile(raw, "<f4").astype("f8").reshape(-1, 2)
         samples[key] = x
         rows[key] = dict(audio=digest(raw), trace=digest(csv), **data)
+        if partials:
+            rows[key]["partialEnergy"] = partial_metrics(folder / (key + "-partials.csv"), trace)
     stereo = stereo_measurement(samples["rest"], samples["held"], spectrum_note)
     same = np.array_equal(samples["rest"], samples["held"])
     if not connected and (not same or any(r["receiverMaxJ"] for r in rows.values())):
@@ -118,13 +147,16 @@ def read_pair(folder, connected, spectrum_note=None):
     return dict(rows=rows, same=same, **stereo)
 
 
-def measure(probe, pack, driver, receiver, spectrum=False):
+def measure(probe, pack, driver, receiver, spectrum=False, partials=False):
     readings = {}
     for mode in ("disconnected", "connected"):
         with tempfile.TemporaryDirectory() as folder:
             dest = Path(folder) / "pair"
-            subprocess.run([probe, pack, str(driver), str(receiver), mode, dest], check=True)
-            readings[mode] = read_pair(dest, mode == "connected", receiver if spectrum else None)
+            command = [probe, pack, str(driver), str(receiver), mode, dest]
+            if partials:
+                command.append("--partials")
+            subprocess.run(command, check=True)
+            readings[mode] = read_pair(dest, mode == "connected", receiver if spectrum else None, partials)
     return dict(probeSha256=digest(probe), packSha256=digest(pack), rateHz=RATE, blockSize=BLOCK,
                 driver=driver, receiver=receiver, strikeVelocity=96, releaseVelocity=64,
                 silentDownFrame=960, strikeFrame=4800, releaseFrame=21600,
@@ -142,9 +174,11 @@ if __name__ == "__main__":
     parser.add_argument("--receiver", type=int, default=72, help="choose a key with a damper")
     parser.add_argument("--spectrum", action="store_true",
                         help="include stereo pressure fractions around receiver harmonics 1–4")
+    parser.add_argument("--partials", action="store_true",
+                        help="record the energy in each string order separately from pickup pressure")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    data = measure(args.probe, args.pack, args.driver, args.receiver, args.spectrum)
+    data = measure(args.probe, args.pack, args.driver, args.receiver, args.spectrum, args.partials)
     with args.output.open("x", encoding="utf8", newline="\n") as stream:
         json.dump(data, stream, indent=2, allow_nan=False)
         stream.write("\n")

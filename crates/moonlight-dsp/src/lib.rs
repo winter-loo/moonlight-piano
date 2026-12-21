@@ -714,6 +714,32 @@ impl<const P: usize> KeyboardEngine<P> {
         self.board.as_ref()?.model.port_velocity_mps(port)
     }
 
+    /// Current string energy in joules, in partial order, summed over all
+    /// strings and both polarizations. Only the unison engine exposes these
+    /// coordinates. Contact-only orders, when present, are included.
+    pub fn key_partial_energies_j(
+        &self,
+        note: u8,
+    ) -> Option<impl ExactSizeIterator<Item = f64> + '_> {
+        use unison::Courses;
+        let OctaveState::Unison(keys) = &self.realtime else {
+            return None;
+        };
+        let group = &keys
+            .get(usize::from(note.checked_sub(self.first_note)?))?
+            .group;
+        let count = match group {
+            Courses::Single(g) => g.partials.len(),
+            Courses::Double(g) => g.partials.len(),
+            Courses::Triple(g) => g.partials.len(),
+        };
+        Some((0..count).map(move |i| match group {
+            Courses::Single(g) => g.partials[i].model.coordinate_energies_j().iter().sum(),
+            Courses::Double(g) => g.partials[i].model.coordinate_energies_j().iter().sum(),
+            Courses::Triple(g) => g.partials[i].model.coordinate_energies_j().iter().sum(),
+        }))
+    }
+
     pub fn grand_shift_position(&self) -> f32 {
         match &self.realtime {
             OctaveState::Rigid(_) => 0.0,
@@ -955,6 +981,48 @@ mod octave_tail_tests {
 mod unison_contact_tests {
     use super::*;
     use moonlight_physics::unison::{Polarization, UnisonPartial};
+
+    #[test]
+    fn partial_orders_sum_to_string_energy_without_changing_the_sound() {
+        let text = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let pack = moonlight_model::parse_physical_keyboard(text, 48_000).unwrap();
+        let mut observed = FullKeyboardEngine::new(&pack, 48_000, 17).unwrap();
+        let mut reference = FullKeyboardEngine::new(&pack, 48_000, 17).unwrap();
+        for n in [0, 20, 109, 127] {
+            assert!(observed.key_partial_energies_j(n).is_none());
+        }
+        let notes = [21, 36, 60];
+        let strike = notes.map(|note| PianoEvent {
+            frame: 0,
+            kind: PianoEventKind::NoteOn {
+                note,
+                velocity: 0.8,
+            },
+        });
+        let mut active = [false; 3];
+        for frame in (0..960).step_by(96) {
+            let events = if frame == 0 { &strike[..] } else { &[] };
+            let render = |engine: &mut FullKeyboardEngine| {
+                let mut output = [0.; 96];
+                engine.process_block(frame, events, &mut output).unwrap();
+                output
+            };
+            assert_eq!(render(&mut observed), render(&mut reference));
+            for (flag, note) in active.iter_mut().zip(notes) {
+                let total = observed
+                    .key_diagnostics(note)
+                    .unwrap()
+                    .1
+                    .string_energy_joules;
+                let orders = observed.key_partial_energies_j(note).unwrap();
+                assert!(orders.len() >= 4);
+                let sum = orders.sum::<f64>();
+                assert!((total - sum).abs() <= 1e-12 * total);
+                *flag |= sum > 0.;
+            }
+        }
+        assert_eq!(active, [true; 3]);
+    }
 
     fn contact_state(key: &unison::UnisonKey) -> (f64, f64) {
         let unison::Courses::Triple(group) = &key.group else {
