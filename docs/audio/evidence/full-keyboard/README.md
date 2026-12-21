@@ -2007,3 +2007,49 @@ done
 python -m unittest discover -s tests/acoustics -p 'test_receiver_transfer.py'
 python -m unittest discover -s tests/acoustics -p 'test_mobility_trial.py'
 ~~~
+
+## Synchronous bridge acceleration and binaural pressure across registers
+
+[Bridge decay data](bridge-decay.zip) includes all 48 observations used
+for calibration. These are derived summaries of Niko Plath's [Influence
+of Playing on the Tonal Characteristics of a Concert Piano – Dataset](https://doi.org/10.5281/zenodo.3271370)
+(Zenodo, 2019, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+The archive records each input digest and channel unit. The raw records
+are excluded. This extends the original C2, C4 and C6 observations to
+A0 and every sixth semitone from C1 through C8. Use only PROD07 strikes
+M0000, M0001 and M0002 on the same instrument for every pitch.
+
+Use the 50 kHz acquisition trigger and repeat at ±25 ms. Retain the
+first ten 10 ms RMS values. Compare 200 ms windows centered at 0.5 to 4.5 s
+in 0.5 s steps to 0.2 s at the same shift. Measure the PCB accelerometer
+and the mean square of the two HSU 3.2 ears separately. An incomplete
+window or one at or below 6 dB above the same sensor's pre-trigger RMS
+(−270 to −150 ms) cannot support a relative reading. This applies to the
+anchor too. The central median needs all three central readings, and a
+range needs nine valid readings. Of 160 pitch/time cells including the
+anchors, pressure has 112 complete ranges and acceleration has 100.
+
+| Key | Bridge at 2 s, dB | Pressure at 2 s, dB | Pressure range, dB |
+| --- | ---: | ---: | ---: |
+| C2 | −9.73 | −11.28 | −11.28 to −11.13 |
+| F♯2 | −14.26 | −11.93 | −12.44 to −10.71 |
+| C3 | −18.08 | −19.31 | −19.53 to −19.06 |
+| C4 | −21.72 | −25.27 | −25.68 to −24.73 |
+| C6 | −17.12 | −36.04 | −38.45 to −33.67 |
+
+The roughly 19 dB separation between the two C6 decay measures illustrates
+why a bridge sensor alone cannot establish the audible tail. The keybed
+impact channel does not measure the force at the bridge. Trigger timing,
+sensing position, unknown strike velocity, release timing and background
+limit comparisons. This material supplies neither the paired near and
+audience microphones nor the controlled pedal and silent-key states
+needed for formal equivalence.
+
+~~~sh
+for source in plath-concert-grand-c4 plath-concert-grand-registers plath-concert-grand-octaves
+do
+  node scripts/acoustic-data-registry.mjs ingest --source "$source" --output work/acoustic-data
+done
+python -m tools.acoustics.bridge_decay --output work/acoustic-analysis/bridge-decay.json
+python -m unittest discover -s tests/acoustics -p 'test_bridge_decay.py'
+~~~
