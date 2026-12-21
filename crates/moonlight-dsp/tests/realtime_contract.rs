@@ -566,9 +566,12 @@ fn eighty_eight_key_pedal_burst_retains_every_string_without_callback_allocation
     );
     let mut orders = ["16"; 88];
     orders[..12].fill("32");
+    orders[0] = "96";
+    orders[15] = "64";
+    orders[33] = "33";
     let extended = format!(
         "{loaded}{}partial_counts={}\nlow_order_loss_db_per_s={}\n",
-        "partial=0.35,0.1\n".repeat(16),
+        "partial=0.35,0.1\n".repeat(80),
         orders.join(","),
         ["18"; 88].join(","),
     );
@@ -585,6 +588,15 @@ fn eighty_eight_key_pedal_burst_retains_every_string_without_callback_allocation
         let pack = moonlight_model::parse_physical_keyboard(model, rate).unwrap();
         let expected_strings: usize = pack.keys().iter().map(|k| k.courses.len()).sum();
         let mut engine = moonlight_dsp::FullKeyboardEngine::new(&pack, rate, 17).unwrap();
+        let string_modes: usize = pack
+            .keys()
+            .iter()
+            .map(|k| 2 * k.courses.len() * (k.model.mode_count + k.contact_only_modes.len()))
+            .sum();
+        assert_eq!(
+            engine.state_counts().configured_modes,
+            string_modes + pack.board.as_ref().unwrap().modes.len()
+        );
         let high = moonlight_dsp::FullKeyboardEngine::new(&pack, 4 * rate, 17).unwrap();
         assert_eq!(
             high.state_counts().configured_modes,

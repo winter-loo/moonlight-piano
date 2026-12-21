@@ -16,7 +16,7 @@ before(async () => {
   temporary = await mkdtemp(path.join(tmpdir(), "moonlight-octave-"));
   const build = spawnSync("cargo", ["build", "--release", "-p", "moonlight-offline"], { cwd: root, encoding: "utf8" });
   assert.equal(build.status, 0, build.stderr);
-  wasm = await readFile(path.join(root, "public/audio/moonlight_wasm.wasm"));
+  wasm = await readFile(process.env.MOONLIGHT_SCALAR_WASM || path.join(root, "public/audio/moonlight_wasm.wasm"));
   if (process.env.MOONLIGHT_SIMD_WASM) simdWasm = await readFile(process.env.MOONLIGHT_SIMD_WASM);
 
 });
@@ -65,13 +65,16 @@ for (const [pack, init] of [["middle-octave", "moonlight_octave_init"], ["unison
         const original = await readFile(modelPath, "utf8");
         const shapes = Array.from({ length: 88 }, (_, index) => (index - 30) / 64);
         const stiffness = Array.from({ length: 88 }, (_, index) => 70 + 3 * index);
-        const counts = Array.from({ length: 88 }, (_, index) => index === 0 ? 32 : 16);
+        const counts = Array(88).fill(16);
+        counts[0] = 96;
+        counts[1] = 32;
+        counts[2] = 33;
         const loss = Array.from({ length: 88 }, (_, index) => index / 2);
         const candidate = capture
           ? original.replace(/^board_port_stiffness_n_per_m=.+$/m, "board_port_stiffness_n_per_m=25")
           : original.replace(/^output_gain=.+$/m, "output_gain=0.044")
             .replace(/^board_port_stiffness_n_per_m=.+$/m, `board_port_stiffness_profile_n_per_m=${stiffness.join(",")}`)
-            + "\n" + "partial=0.3,0.1\n".repeat(16)
+            + "\n" + "partial=0.3,0.1\n".repeat(80)
             + `partial_counts=${counts.join(",")}`
             + `\nlow_order_loss_db_per_s=${loss.join(",")}`
             + "\nboard_slope_limit=4"

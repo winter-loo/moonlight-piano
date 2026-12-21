@@ -1,6 +1,9 @@
 /// String and hammer integration steps per output frame.
 pub const HAMMER_SUBSTEPS: usize = 4;
 
+/// Upper bound on radiating and contact-only partials sharing one hammer solve.
+pub const MAX_COUPLED_PARTIALS: usize = 96;
+
 #[derive(Clone, Copy, Default)]
 pub(super) struct Axis {
     pub(super) stiffness_anchors: [f64; 3],

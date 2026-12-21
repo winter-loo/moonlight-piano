@@ -18,7 +18,7 @@ pub enum UnisonError {
 
 mod state;
 use state::Axis;
-pub use state::{FreeMotion, StepWork, UnisonPartial, HAMMER_SUBSTEPS};
+pub use state::{FreeMotion, StepWork, UnisonPartial, HAMMER_SUBSTEPS, MAX_COUPLED_PARTIALS};
 
 impl<const N: usize> UnisonPartial<N> {
     /// Match the normal-width static deflection under a held force as well as

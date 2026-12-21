@@ -4,7 +4,7 @@ use crate::realtime::{
 };
 use moonlight_physics::soundboard::{BoardState, BridgePort, BridgeSpring, Mode};
 
-pub(super) const COUPLED_MODE_CAPACITY: usize = 32;
+pub(super) use moonlight_physics::unison::MAX_COUPLED_PARTIALS as COUPLED_MODE_CAPACITY;
 
 #[path = "unison/storage.rs"]
 mod storage;
@@ -273,13 +273,33 @@ impl<const N: usize> StringGroup<N> {
         if !action.hammer_active {
             return (self.free_frame::<BOARD>(action), 0.0);
         }
+        // Only extended bass keys need the larger stack buffer during contact.
+        const SMALL: usize = 32;
+        let contact = if self.partials.len() <= SMALL {
+            self.hammer_frame::<SMALL>(action)
+        } else {
+            self.hammer_frame::<COUPLED_MODE_CAPACITY>(action)
+        };
+        let mut output = 0.0;
+        self.bridge_velocity = 0.0;
+        for p in self.partials.iter() {
+            let velocity = p.model.bridge_velocity_mps();
+            output += p.radiation * velocity;
+            if BOARD {
+                self.bridge_velocity += p.bridge_shape * velocity;
+            }
+        }
+        (output, contact)
+    }
+
+    fn hammer_frame<const CAPACITY: usize>(&mut self, action: &mut KeyAction) -> f64 {
         let h = action.step_seconds;
         let mut contact = 0.0;
         for _ in 0..HAMMER_SUBSTEPS {
             let mut before = 0.0;
             let mut free_position = 0.0;
             let mut compliance = 0.5 * h * h / action.hammer_parameters.mass_kg;
-            let mut motions: [_; COUPLED_MODE_CAPACITY] = core::array::from_fn(|_| None);
+            let mut motions: [_; CAPACITY] = core::array::from_fn(|_| None);
             for (slot, p) in motions.iter_mut().zip(self.partials.iter_mut()) {
                 let motion = p.model.free_motion();
                 before += motion.contact_position_before_m;
@@ -301,16 +321,7 @@ impl<const N: usize> StringGroup<N> {
             }
             action.finish_contact(compression, position, energy, force);
         }
-        let mut output = 0.0;
-        self.bridge_velocity = 0.0;
-        for p in self.partials.iter() {
-            let velocity = p.model.bridge_velocity_mps();
-            output += p.radiation * velocity;
-            if BOARD {
-                self.bridge_velocity += p.bridge_shape * velocity;
-            }
-        }
-        (output, contact / HAMMER_SUBSTEPS as f64)
+        contact / HAMMER_SUBSTEPS as f64
     }
 
     fn strike_position(&mut self, action: &mut KeyAction, shift: Option<f32>) -> f64 {

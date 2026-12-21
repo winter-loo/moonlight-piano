@@ -17,7 +17,7 @@ pub const MODEL_MAGIC: &str = "MOONLIGHT_MODEL_V1";
 pub const KEYBOARD_PACK_MAX_BYTES: usize = 1024 * 1024;
 pub const MODEL_SCHEMA_VERSION: u32 = 1;
 const V1_DEFAULT_MODE_LIMIT: usize = 16;
-pub const MAX_MODES: usize = 32;
+pub const MAX_MODES: usize = moonlight_physics::unison::MAX_COUPLED_PARTIALS;
 pub const MAX_BOARD_SLOPE_LIMIT: f64 = 24.0;
 pub const NYQUIST_GUARD_RATIO: f64 = 0.98;
 

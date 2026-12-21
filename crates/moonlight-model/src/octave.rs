@@ -940,16 +940,20 @@ mod tests {
     #[test]
     fn full_keyboard_requires_explicit_bounded_counts_for_extended_orders() {
         let base = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
-        let extra = "partial=0.3,1\n".repeat(16);
+        let extra = "partial=0.3,1\n".repeat(MAX_MODES - 16);
         let pack = format!("{base}\n{extra}");
         assert!(parse_physical_keyboard(&pack, 48_000).is_err());
         let mut counts = ["16"; 88];
-        counts[0] = "32";
+        counts[0] = "96";
+        counts[2] = "32";
+        counts[3] = "33";
         let extended = format!("{pack}partial_counts={}\n", counts.join(","));
         let keyboard = parse_physical_keyboard(&extended, 48_000).unwrap();
-        assert_eq!(keyboard.keys()[0].model.mode_count, 32);
+        assert_eq!(keyboard.keys()[0].model.mode_count, 96);
         assert_eq!(keyboard.keys()[1].model.mode_count, 16);
-        for invalid in ["0", "33", "NaN"] {
+        assert_eq!(keyboard.keys()[2].model.mode_count, 32);
+        assert_eq!(keyboard.keys()[3].model.mode_count, 33);
+        for invalid in ["0", "97", "NaN"] {
             counts[0] = invalid;
             assert!(parse_physical_keyboard(
                 &format!("{pack}partial_counts={}", counts.join(",")),
@@ -958,6 +962,13 @@ mod tests {
             .is_err());
         }
         assert!(parse_physical_keyboard(&format!("{extended}partial=0.3,1\n"), 48_000).is_err());
+        counts[0] = "33";
+        let short = "partial=0.3,1\n".repeat(16);
+        assert!(parse_physical_keyboard(
+            &format!("{base}\n{short}partial_counts={}", counts.join(",")),
+            48_000
+        )
+        .is_err());
     }
     #[test]
     fn full_keyboard_bounds_encoded_bytes_before_parsing() {
