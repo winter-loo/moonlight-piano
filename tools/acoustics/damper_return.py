@@ -97,7 +97,7 @@ def compare(rows, suite, ref):
             equal = {f: a[f] == b[f] for f in ("beforePedal", "beforeRelease", "pcm")}
             checks.append(dict(note=n, velocity=v, depth=depth, **equal))
             for field, match in equal.items():
-                if not match and (field != "pcm" or depth != 64):
+                if not match and (field != "pcm" or depth != 64 or n >= 90):
                     failures.append(dict(note=n, velocity=v, depth=depth, check=field))
             for arm, row in zip(ARMS, (a, b)):
                 if row["peak"] >= .98:

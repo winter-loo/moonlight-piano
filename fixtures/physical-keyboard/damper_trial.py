@@ -4,19 +4,24 @@ import argparse
 from pathlib import Path
 
 
-VARIANTS = ("constant", "register")
+VARIANTS = ("constant", "register", "tapered")
 
 
 def profile(note, variant):
     if variant == "constant":
         return .060, 1.
-    if variant != "register":
+    if variant not in VARIANTS:
         raise ValueError("unknown return profile")
 
     def ramp(a, b):
         t = min(1., max(0., (note-a)/(b-a)))
         return t*t*(3.-2.*t)
 
+    if variant == "tapered":
+        coverage = (.21+.65*ramp(37, 45)-.28*ramp(47, 56)
+                    +.22*ramp(56, 69)-.38*ramp(73, 82)+.26*ramp(83, 91))
+        gap = .07-.016*ramp(55, 61)+.04*ramp(64, 72)
+        return gap, coverage
     middle = ramp(56, 64)*(1.-ramp(76, 84))
     return .060-.017*middle, .26+.61*ramp(39, 47)+.21*ramp(56, 62)-.57*ramp(76, 84)
 

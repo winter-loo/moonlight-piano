@@ -1862,3 +1862,39 @@ do
 done
 python -m unittest discover -s tests/acoustics -p 'test_pressure_rise.py'
 ~~~
+
+## Partial contact through the register crossover
+
+[damper-taper.zip](damper-taper.zip) stores the F3 plan and 102 fresh
+candidate renders as measurements and digests. The 102 R3 control records
+and the hashed QMUL reference are reused from
+[damper-return.zip](damper-return.zip). All three models use the same
+native renderer, score and gain. The grid was visible during development.
+This experiment measures calibration error on a delayed pedal movement.
+It cannot validate the timing of a fresh repedal.
+
+F3 varies the felt coverage and the gap along the register using smooth
+ramps. It leaves full-pedal PCM, all pre-pedal and all pre-release samples
+unchanged on this grid. The half-pedal return changes all 51 damped cases.
+The screen also requires unchanged PCM for undamped keys at every depth.
+The measured peak across the 102 candidate takes is 0.005016.
+
+| Mean absolute error (dB) | R3 | F2 | F3 | F3 worse than R3 |
+| --- | ---: | ---: | ---: | ---: |
+| After key release, 1.20–1.45 s | 4.76 | 3.48 | 2.85 | 15 / 51 |
+| Before pedal lift, 1.65–1.90 s | 19.80 | 5.17 | 3.76 | 2 / 51 |
+
+All six aggregate errors at −25, 0 and +25 ms are lower than F2.
+For MIDI 48–71 the first central error moves from 2.74 to 2.27 dB.
+The number of early central regressions against R3 falls from 22 to 15.
+All three C4 velocities still regress in that window. The largest remaining
+absolute errors at the central placement are on MIDI 80 at velocity 49,
+14.47 and 18.68 dB. Keep the tapered profile opt-in.
+
+~~~sh
+python -m zipfile -e docs/audio/evidence/full-keyboard/damper-return.zip damper-evidence
+python fixtures/physical-keyboard/loaded_trial.py --variant register --output r3.mlpiano
+python fixtures/physical-keyboard/damper_trial.py --input r3.mlpiano --variant tapered --instrument-id development-88-damper-f3 --output f3.mlpiano
+python -m tools.acoustics.damper_return --renderer "$renderer" --suite grid --reference damper-evidence/reference.json --control r3.mlpiano --candidate f3.mlpiano --output tapered-grid.json
+python -m unittest discover -s tests/acoustics -p 'test_damper_return.py'
+~~~

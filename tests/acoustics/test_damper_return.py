@@ -97,6 +97,46 @@ class DamperReturn(unittest.TestCase):
                         for label in data.keys() - {"key"}:
                             self.assertEqual(data[label], row[label])
 
+    def test_tapered_grid_reuses_the_same_controller_and_same_host(self):
+        source = EVIDENCE / "damper-return.zip"
+        with ZipFile(source) as prior, ZipFile(EVIDENCE / "damper-taper.zip") as updated:
+            plan = json.loads(updated.read("plan.json"))
+            current = json.loads(updated.read("tapered.json"))
+            previous = json.loads(prior.read("grid.json"))
+            reference = trial.reference(prior.read("reference.json"))
+        self.assertEqual(sha256(source.read_bytes()).hexdigest(), plan["parent"])
+        self.assertEqual(plan["identity"], current["identity"])
+        for field in ("control", "renderer"):
+            self.assertEqual(previous["identity"][field], current["identity"][field])
+        base = LOADED["build"]("register")
+        candidate = CONTACT(base, "tapered", "development-88-damper-f3")
+        self.assertEqual(sha256(candidate).hexdigest(), current["identity"]["candidate"])
+        controls = [r for r in previous["rows"] if r["arm"] == "control"]
+        self.assertEqual(len(controls), 102)
+        self.assertEqual(len(current["rows"]), 102)
+        rows = controls + current["rows"]
+        result = trial.compare(rows, "grid", reference)
+        self.assertEqual(json.loads(json.dumps(result)), current["result"])
+        self.assertTrue(result["screeningPassed"], result["failures"])
+        for old, new in zip(previous["result"]["summary"], result["summary"], strict=True):
+            for field in ("shift", "window", "count"):
+                self.assertEqual(old[field], new[field])
+            self.assertLess(new["mae"]["candidate"], old["mae"]["candidate"])
+            if new["window"] == trial.WINDOWS[0] and new["shift"] == 0.:
+                self.assertEqual(new["regressions"], 15)
+                self.assertLess(new["regressions"], old["regressions"])
+
+        def middle_errors(data):
+            return [abs(c["errors"]["candidate"]) for c in data["comparisons"]
+                    if c["window"] == trial.WINDOWS[0] and c["shift"] == 0. and 48 <= c["note"] < 72]
+
+        self.assertEqual(len(middle_errors(result)), 18)
+        self.assertLess(np.mean(middle_errors(result)), np.mean(middle_errors(previous["result"])))
+        for check in result["checks"]:
+            self.assertTrue(check["beforePedal"] and check["beforeRelease"])
+            if check["depth"] == 127:
+                self.assertTrue(check["pcm"])
+
     def test_profile_changes_only_the_declared_keys(self):
         root = LOADED["build"]("body")
         applied = CONTACT(root)
@@ -151,7 +191,7 @@ class DamperReturn(unittest.TestCase):
                                        correctedDbfs=levels(-2. if depth == 64 else 0.),
                                        attack=dict(flags=[])))
             for arm in trial.ARMS:
-                change = arm == "candidate" and depth == 64
+                change = arm == "candidate" and depth == 64 and n < 90
                 rows.append(dict(arm=arm, key=[n, v, depth], peak=.5, beforePedal=digest,
                                  beforeRelease=digest, pcm="2"*64 if change else digest, audio=digest,
                                  events=sha256(trial.events(n, v, depth).encode()).hexdigest(),
@@ -160,6 +200,11 @@ class DamperReturn(unittest.TestCase):
         self.assertTrue(result["screeningPassed"])
         self.assertEqual(len(result["checks"]), 27)
         self.assertEqual(len(result["comparisons"]), 54)
+        undamped = deepcopy(rows)
+        row = next(r for r in undamped if r["arm"] == "candidate" and r["key"] == [92, 96, 64])
+        row["pcm"] = "4"*64
+        self.assertEqual(trial.compare(undamped, "screen", ref)["failures"], [
+            dict(note=92, velocity=96, depth=64, check="pcm")])
         changed = deepcopy(rows)
         changed[1]["beforeRelease"] = "3"*64
         changed[3]["pcm"] = "3"*64
