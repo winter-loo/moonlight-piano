@@ -37,10 +37,16 @@ if actual != expected:
 # sums fixed-size arrays on demand and is never called by the render path.
 # compile_group stores the transverse damper ratio once. Changes of damper
 # contact reuse the fixed axis arrays and scale only the second resistance.
+# SoundboardConvolver, DuplexBank, SoundboardTailFdn, CabinetSpatializer, and
+# per-key longitudinal modes allocate fixed boxed buffers only in setup/compile
+# helpers in lib.rs. DryCapture stores fixed inline zone_shapes prepared in
+# capture.rs. Render and reset borrow and overwrite those preallocated buffers.
+# StringGroup tracks radiating_partials and active_partials as copied indices
+# so apply_impulse skips contact-only modes and free_frame runs one fused pass.
 audited_setup = {
-    'capture.rs': 'd3a4cd6f0fe2cab34906660f456794148fef0db170d4b0d646d4ec46fe127680',
-    'lib.rs': '41955fedd9d59a2abadd21d468648813694199e18f5f49595157cc80543eac99',
-    'unison/storage.rs': 'a2d07591b2ee4e4471163e193068d5e4e7ea6529d3af6e2b36c738e66f9186db',
+    'capture.rs': 'c26f162b06c0b5fa144a21f8c23ed7d0d08ce6cb9ffd36a98853017a098183d4',
+    'lib.rs': '6a94601b916522083ce55781088a55719d9756b41e78de03f523e19b9d737774',
+    'unison/storage.rs': '62159b3ae503ee39ae8c827b9b38f7b50a15cf2e48060a8751f04f075cbf3df6',
 }
 for filename, expected_hash in audited_setup.items():
     content = (source / filename).read_bytes().replace(b'\r\n', b'\n')

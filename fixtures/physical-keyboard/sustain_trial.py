@@ -1,4 +1,12 @@
-"""Build the whole-string control, selective loss and its spring compensation control."""
+"""DEPRECATED historical experiment fixture (do NOT use for default pack generation).
+
+Injects single-stage `low_order_loss_db_per_s` loss that caused premature F4 sustain collapse.
+Retained solely because `tests/acoustics/test_sustain_evidence.py` imports it as a historical control.
+The active default pack generator is `fixtures/physical-keyboard/generate.py`.
+
+Original docstring:
+Build the whole-string control, selective loss and its spring compensation control.
+"""
 
 import argparse
 import json

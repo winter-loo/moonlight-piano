@@ -165,7 +165,19 @@ impl<const P: usize, M: BoardStorage<P>> BoardState<P, M> {
         };
         if impulse != 0.0 {
             strings.apply_impulse(-impulse);
-            for (velocity, a) in self.velocities.as_mut().iter_mut().zip(accelerations) {
+            let mut v_chunks = self.velocities.as_mut().chunks_exact_mut(4);
+            let mut a_chunks = accelerations.chunks_exact(4);
+            for (vc, ac) in (&mut v_chunks).zip(&mut a_chunks) {
+                vc[0] += ac[0] * impulse;
+                vc[1] += ac[1] * impulse;
+                vc[2] += ac[2] * impulse;
+                vc[3] += ac[3] * impulse;
+            }
+            for (velocity, a) in v_chunks
+                .into_remainder()
+                .iter_mut()
+                .zip(a_chunks.remainder())
+            {
                 *velocity += a * impulse;
             }
         }
@@ -216,11 +228,19 @@ impl<const P: usize, M: BoardStorage<P>> BoardState<P, M> {
     }
 
     fn project(&self, shapes: &[f64]) -> f64 {
-        shapes
-            .iter()
-            .zip(self.velocities.as_ref())
-            .map(|(b, v)| b * v)
-            .sum()
+        let mut sum = 0.0_f64;
+        let mut b_chunks = shapes.chunks_exact(4);
+        let mut v_chunks = self.velocities.as_ref().chunks_exact(4);
+        for (bc, vc) in (&mut b_chunks).zip(&mut v_chunks) {
+            sum += bc[0] * vc[0];
+            sum += bc[1] * vc[1];
+            sum += bc[2] * vc[2];
+            sum += bc[3] * vc[3];
+        }
+        for (b, v) in b_chunks.remainder().iter().zip(v_chunks.remainder()) {
+            sum += b * v;
+        }
+        sum
     }
 
     /// Board velocity at the bridge attachment used for reciprocal coupling.
@@ -248,6 +268,14 @@ impl<const P: usize, M: BoardStorage<P>> BoardState<P, M> {
             .iter()
             .zip(self.velocities.as_ref())
             .map(|(m, v)| 0.5 * (m.mass * v * v + m.stiffness * m.position * m.position))
+    }
+
+    pub fn is_silent(&self) -> bool {
+        self.modes
+            .as_ref()
+            .iter()
+            .zip(self.velocities.as_ref())
+            .all(|(m, &v)| m.position == 0.0 && v == 0.0)
     }
 
     pub fn reset(&mut self) {

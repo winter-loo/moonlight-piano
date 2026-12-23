@@ -1,4 +1,6 @@
-use crate::unison::{CaptureColumn, CaptureMode, DryCapture, Ray, CAPTURE_COLUMNS, CAPTURE_ROWS};
+use crate::unison::{
+    CaptureColumn, CaptureMode, DryCapture, Ray, BRIDGE_ZONES, CAPTURE_COLUMNS, CAPTURE_ROWS,
+};
 use crate::ProcessError;
 use moonlight_physics::soundboard::BoardMode;
 use std::f64::consts::{FRAC_1_SQRT_2, TAU};
@@ -132,9 +134,31 @@ pub(crate) fn prepare<const P: usize>(
             }),
         })
         .collect();
+    let zone_shapes = std::array::from_fn(|zone| {
+        let center = (zone as f64 + 0.5) / BRIDGE_ZONES as f64 * (CAPTURE_COLUMNS as f64 - 1.0);
+        let sigma = (CAPTURE_COLUMNS as f64) / (BRIDGE_ZONES as f64 * 1.4);
+        let mut weights = [0.0_f64; CAPTURE_COLUMNS];
+        let mut sum = 0.0;
+        for (ix, slot) in weights.iter_mut().enumerate() {
+            let d = (ix as f64 - center) / sigma;
+            let w = (-0.5 * d * d).exp();
+            *slot = w;
+            sum += w;
+        }
+        if sum > 0.0 {
+            // Rayleigh surface-acceleration radiation scale complementing <790 Hz board modes across treble zones.
+            let scale = (0.38 + 0.34 * (zone as f64 / (BRIDGE_ZONES - 1) as f64)) / sum;
+            for slot in &mut weights {
+                *slot *= scale;
+            }
+        }
+        weights
+    });
     Ok(DryCapture {
         modes,
         columns,
+        zone_shapes,
+        prev_zones: [0.0; BRIDGE_ZONES],
         mask: period - 1,
         cursor: 0,
         remaining: 0,

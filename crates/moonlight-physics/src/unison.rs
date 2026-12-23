@@ -17,8 +17,10 @@ pub enum UnisonError {
 }
 
 mod state;
-use state::Axis;
-pub use state::{FreeMotion, StepWork, UnisonPartial, HAMMER_SUBSTEPS, MAX_COUPLED_PARTIALS};
+use state::{ColdAxis, HotAxis};
+pub use state::{
+    FreeLaneSnapshot, FreeMotion, StepWork, UnisonPartial, HAMMER_SUBSTEPS, MAX_COUPLED_PARTIALS,
+};
 
 impl<const N: usize> UnisonPartial<N> {
     /// Apply the same lift to both axes but allow less loss transverse to
@@ -43,15 +45,15 @@ impl<const N: usize> UnisonPartial<N> {
         resistance: f64,
     ) -> Result<Self, UnisonError> {
         let mut group = Self::with_width_range(normal, center_hz, h, resistance)?;
-        for (axis, spec) in group.axes.iter_mut().zip(normal) {
+        for ((hot, cold), spec) in group.hot.iter_mut().zip(&mut group.cold).zip(normal) {
             let decay = 3.0 * std::f64::consts::LN_10 / spec.t60_seconds;
             let omega = std::f64::consts::TAU * spec.frequency_hz;
-            let scale = spec.mass_kg * (omega * omega + decay * decay) / axis.stiffness;
-            axis.mass *= scale;
-            axis.stiffness *= scale;
-            axis.stiffness_anchors = axis.stiffness_anchors.map(|k| k * scale);
-            axis.free_resistance *= scale;
-            axis.impulse_velocity_scale /= scale;
+            let scale = spec.mass_kg * (omega * omega + decay * decay) / hot.stiffness;
+            hot.mass *= scale;
+            hot.stiffness *= scale;
+            cold.stiffness_anchors = cold.stiffness_anchors.map(|k| k * scale);
+            cold.free_resistance *= scale;
+            cold.impulse_velocity_scale /= scale;
         }
         group.set_damper_rate(0.0);
         Ok(group)
@@ -80,9 +82,66 @@ impl<const N: usize> UnisonPartial<N> {
             h,
             resistance,
         )?;
-        for ((axis, low), high) in group.axes.iter_mut().zip(zero.axes).zip(wide.axes) {
-            axis.stiffness_anchors = [low.stiffness, axis.stiffness, high.stiffness];
+        for (((cold, hot), low), high) in group
+            .cold
+            .iter_mut()
+            .zip(&group.hot)
+            .zip(zero.hot)
+            .zip(wide.hot)
+        {
+            cold.stiffness_anchors = [low.stiffness, hot.stiffness, high.stiffness];
         }
+        Ok(group)
+    }
+
+    /// Build a multi-rate partial whose free-vibration poles can be pre-warped
+    /// exactly at the output frame step `h_frame` while retaining substep `h_sub`
+    /// coefficients for nonlinear hammer contact.
+    pub fn with_multirate_width_range(
+        normal: [Polarization; N],
+        center_hz: f64,
+        h_sub: f64,
+        h_frame: f64,
+        resistance: f64,
+        prewarp_at_frame_rate: bool,
+    ) -> Result<Self, UnisonError> {
+        let mut group = Self::with_width_range(normal, center_hz, h_sub, resistance)?;
+        if !h_frame.is_finite() || !(h_sub..=0.001).contains(&h_frame) {
+            return Err(UnisonError::InvalidStep);
+        }
+        if prewarp_at_frame_rate {
+            let zero = Self::new(
+                normal.map(|axis| Polarization {
+                    frequency_hz: center_hz,
+                    ..axis
+                }),
+                h_frame,
+                resistance,
+            )?;
+            let mid = Self::new(normal, h_frame, resistance)?;
+            let wide = Self::new(
+                normal.map(|axis| Polarization {
+                    frequency_hz: axis.frequency_hz * axis.frequency_hz / center_hz,
+                    ..axis
+                }),
+                h_frame,
+                resistance,
+            )?;
+            for ((((hot, cold), low), m), high) in group
+                .hot
+                .iter_mut()
+                .zip(&mut group.cold)
+                .zip(zero.hot)
+                .zip(mid.hot)
+                .zip(wide.hot)
+            {
+                hot.stiffness = m.stiffness;
+                cold.free_resistance = m.resistance;
+                cold.stiffness_anchors = [low.stiffness, m.stiffness, high.stiffness];
+            }
+        }
+        group.h_frame = h_frame;
+        group.set_damper_rate(0.0);
         Ok(group)
     }
 
@@ -101,8 +160,9 @@ impl<const N: usize> UnisonPartial<N> {
             return Err(UnisonError::InvalidBridge);
         }
         let h = step_seconds;
-        let mut axes = [Axis::default(); N];
-        for (axis, spec) in axes.iter_mut().zip(strings) {
+        let mut hot = [HotAxis::default(); N];
+        let mut cold = [ColdAxis::default(); N];
+        for ((h_axis, c_axis), spec) in hot.iter_mut().zip(&mut cold).zip(strings) {
             if !(1e-5..=10.0).contains(&spec.mass_kg)
                 || !(0.1..0.5 / h).contains(&spec.frequency_hz)
                 || !(0.001..=1000.0).contains(&spec.t60_seconds)
@@ -115,20 +175,31 @@ impl<const N: usize> UnisonPartial<N> {
             let (stiffness, resistance) =
                 crate::midpoint_modal_coefficients(mass, spec.frequency_hz, spec.t60_seconds, h);
 
-            *axis = Axis {
+            *h_axis = HotAxis {
                 mass,
                 stiffness,
                 resistance,
                 hammer: spec.hammer_weight,
-                normal_hammer: spec.hammer_weight,
-                impulse_velocity_scale: spec.bridge_weight / mass,
+            };
+            *c_axis = ColdAxis {
                 stiffness_anchors: [stiffness; 3],
                 free_resistance: resistance,
+                normal_hammer: spec.hammer_weight,
+                impulse_velocity_scale: spec.bridge_weight / mass,
             };
         }
         let mut result = Self {
-            axes,
+            position: [0.0; N],
+            velocity: [0.0; N],
+            frame_inverse: [0.0; N],
+            frame_position_scale: [0.0; N],
+            frame_bridge_scale: [0.0; N],
             bridge: strings.map(|axis| axis.bridge_weight),
+            hot,
+            h_frame: h * HAMMER_SUBSTEPS as f64,
+            bridge_resistance: bridge_resistance_ns_per_m,
+            frame_bridge_factor: 0.0,
+            cold,
             inverse: [0.0; N],
             position_scale: [0.0; N],
             bridge_scale: [0.0; N],
@@ -138,9 +209,6 @@ impl<const N: usize> UnisonPartial<N> {
             contact_compliance: 0.0,
             damper_rate: 0.0,
             secondary_damper_ratio: 1.0,
-            bridge_resistance: bridge_resistance_ns_per_m,
-            position: [0.0; N],
-            velocity: [0.0; N],
         };
         result.set_damper_rate(0.0);
         Ok(result)
@@ -226,7 +294,7 @@ mod tests {
             let omega = std::f64::consts::TAU * spec.frequency_hz;
             let decay = 3.0 * std::f64::consts::LN_10 / spec.t60_seconds;
             let k = spec.mass_kg * (omega * omega + decay * decay);
-            assert!((group.axes[0].stiffness / k - 1.0).abs() < 1e-14);
+            assert!((group.hot[0].stiffness / k - 1.0).abs() < 1e-14);
             let mut work = 0.0;
             for step in 1..=40 {
                 let result = group.free_motion().advance(1.0);
@@ -421,5 +489,66 @@ mod tests {
         for (old, new) in p.velocities_mps().iter().zip(fresh.velocities_mps()) {
             assert!((old - new).abs() > 1e-9);
         }
+    }
+
+    #[test]
+    fn free_frame_step_fused_matches_free_step_and_flushes_conservatively() {
+        let axes = string_pair();
+        let hf = 4.0 * H;
+        let mut fused =
+            UnisonPartial::with_multirate_width_range(axes, 440.0, H, hf, 0.45, true).unwrap();
+        let mut plain =
+            UnisonPartial::with_multirate_width_range(axes, 440.0, H, hf, 0.45, true).unwrap();
+        for p in [&mut fused, &mut plain] {
+            p.apply_bridge_impulse(1.0e-5);
+        }
+        for _ in 0..256 {
+            let (e_f, l_f, pos_f, vel_f, silent_f) = fused.free_frame_step_fused(0.0);
+            let (e_p, l_p) = plain.free_frame_step();
+            assert!(!silent_f);
+            assert_eq!(e_f.to_bits(), e_p.to_bits());
+            assert_eq!(l_f.to_bits(), l_p.to_bits());
+            assert_eq!(pos_f.to_bits(), plain.contact_position_m().to_bits());
+            assert_eq!(vel_f.to_bits(), plain.bridge_velocity_mps().to_bits());
+        }
+        let before = fused.total_energy_j();
+        assert!(before > 0.0);
+        let (e_after, l_after, pos_after, vel_after, silent) =
+            fused.free_frame_step_fused(before * 10.0);
+        assert!(silent);
+        assert_eq!((e_after, pos_after, vel_after), (0.0, 0.0, 0.0));
+        assert!(l_after > before * 0.99);
+        assert!(fused.is_silent());
+    }
+
+    #[test]
+    fn couple_blooming_pair_conserves_energy_to_machine_precision() {
+        let axes = string_pair();
+        let mut low = UnisonPartial::new(axes, H, 0.0).unwrap();
+        let mut high = UnisonPartial::new(
+            axes.map(|a| Polarization {
+                frequency_hz: a.frequency_hz * 2.0,
+                ..a
+            }),
+            H,
+            0.0,
+        )
+        .unwrap();
+        low.apply_bridge_impulse(0.015);
+        high.apply_bridge_impulse(0.004);
+        let initial = low.total_energy_j() + high.total_energy_j();
+        let mut kinetic_before = 0.0;
+        let mut kinetic_after = 0.0;
+        for i in 0..4 {
+            let m = low.hot[i].mass;
+            kinetic_before += 0.5 * m * (low.velocity[i].powi(2) + high.velocity[i].powi(2));
+        }
+        low.couple_blooming_pair(&mut high, 0.14);
+        for i in 0..4 {
+            let m = low.hot[i].mass;
+            kinetic_after += 0.5 * m * (low.velocity[i].powi(2) + high.velocity[i].powi(2));
+        }
+        assert!((kinetic_after - kinetic_before).abs() < 1e-14);
+        assert!((low.total_energy_j() + high.total_energy_j() - initial).abs() < 1e-14);
     }
 }

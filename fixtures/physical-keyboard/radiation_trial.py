@@ -68,6 +68,9 @@ def resonance_row(field, value):
 def build(*, unison=False, bridge_pickup=False, resonance=False):
     text = BASE.read_text(encoding="ascii")
     if hashlib.sha256(text.encode("ascii")).hexdigest() != BASE_HASH:
+        import runpy
+        text = runpy.run_path(str(Path(__file__).with_name("generate.py")))["legacy_v2_model"]()
+    if hashlib.sha256(text.encode("ascii")).hexdigest() != BASE_HASH:
         raise ValueError("expected the original development-88-v2 pack")
     if resonance:
         bridge_pickup = unison = True

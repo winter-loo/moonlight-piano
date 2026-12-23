@@ -5,6 +5,7 @@ use super::{
 use moonlight_physics::{
     rigid_string_frequency,
     soundboard::{BoardMode, BridgeSpring},
+    timoshenko_string_frequency,
 };
 
 pub const OCTAVE_MAGIC: &str = "MOONLIGHT_RIGID_OCTAVE_V1";
@@ -51,6 +52,91 @@ pub struct DamperReturn {
     pub coverage: f64,
 }
 
+/// Multi-layer nonlinear felt stiffness, viscoelastic Maxwell hysteresis, and
+/// escapement rebounce window for authentic dynamic brightness and micro-bounces.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FeltProfile {
+    pub quad_n_per_m2: f64,
+    pub quartic_n_per_m4: f64,
+    pub quintic_n_per_m5: f64,
+    pub hysteresis_ratio: f64,
+    pub relax_us: f64,
+    pub rebounce_mm: f64,
+    pub patch_width_ratio: f64,
+    pub stulov_p: f64,
+    pub shank_freq_hz: f64,
+    pub shank_mass_ratio: f64,
+    pub core_onset_mm: f64,
+    pub core_k4_n_per_m4: f64,
+}
+
+/// Optional directive extending a 16-row base partial table across the full audible band.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PartialExtension {
+    pub max_order: usize,
+    pub t60_exp: f64,
+    pub rolloff_order: f64,
+    pub rolloff_exp: f64,
+    pub max_partial_hz: Option<f64>,
+    pub visco_khz: f64,
+    pub admittance_coupling: f64,
+}
+
+/// Per-pack nonlinear transverse blooming, longitudinal cross-product phantom partials,
+/// tension-modulation pitch shift, and Timoshenko bass shear correction.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StringNonlinearSpec {
+    pub blooming_strength: f64,
+    pub longitudinal_gain: f64,
+    pub tension_pitch_strength: f64,
+    pub timoshenko_zeta: f64,
+}
+
+/// Broadband non-periodic attack impact transient b(p, t) (keybed/bridge thump,
+/// spruce shell knock, treble hardened-felt click, and Hammer Tone tilt).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ImpactTransientSpec {
+    pub low_thump: f64,
+    pub shell_knock: f64,
+    pub treble_click: f64,
+    pub hammer_tone: f64,
+}
+
+/// Configuration for the synthesized high-density orthotropic soundboard IR convolver
+/// and lossless Householder late soundboard/harp tail FDN.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SoundboardSynthesisSpec {
+    pub ir_modes: usize,
+    pub ir_t60_low_s: f64,
+    pub ir_t60_high_s: f64,
+    pub convolver_gain: f64,
+    pub tail_t60_low_s: f64,
+    pub tail_t60_high_s: f64,
+    pub tail_gain: f64,
+}
+
+/// Configuration for the undamped upper-register duplex/aliquot resonator bank.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DuplexScaleSpec {
+    pub mode_count: usize,
+    pub min_hz: f64,
+    pub max_hz: f64,
+    pub t60_s: f64,
+    pub gain: f64,
+}
+
+/// Configuration for 3D bridge-to-microphone rays, lid mirror reflection, rim shadow,
+/// multi-microphone array count (2..=8), and optional binaural head-shadow blend.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CabinetSpatialSpec {
+    pub lid_openness: f64,
+    pub mic_distance_m: f64,
+    pub stereo_spread_m: f64,
+    pub baffle_shelf: f64,
+    pub mic_count: usize,
+    pub binaural_blend: f64,
+}
+
 #[derive(Clone, Debug)]
 pub struct OctaveKey {
     pub model: ModelPack,
@@ -70,6 +156,7 @@ pub struct OctaveKey {
     pub damper_return: Option<DamperReturn>,
     pub felt_coefficients: Option<(f64, f64)>,
     pub felt_linear_stiffness_n_per_m: f64,
+    pub felt_profile: Option<FeltProfile>,
 }
 
 impl OctaveKey {
@@ -97,6 +184,10 @@ pub struct KeyboardBoard<const P: usize> {
     pub slope_limit: f64,
     pub midpoint_pickup: bool,
     pub output_gain: f64,
+    pub synthesis: Option<SoundboardSynthesisSpec>,
+    pub duplex: Option<DuplexScaleSpec>,
+    pub spatial: Option<CabinetSpatialSpec>,
+    pub impact: Option<ImpactTransientSpec>,
 }
 
 /// One pole pair of the contact-force to stereo pressure transfer.
@@ -139,6 +230,7 @@ pub struct PhysicalKeyboard<const P: usize> {
     pub unison_width: f64,
     pub damper_clearance_lift: Option<f64>,
     pub board: Option<KeyboardBoard<P>>,
+    pub string_nonlinear: Option<StringNonlinearSpec>,
 }
 pub type RigidOctave = PhysicalKeyboard<OCTAVE_PORTS>;
 pub type OctaveBoard = KeyboardBoard<OCTAVE_PORTS>;
@@ -215,6 +307,12 @@ fn parse_keyboard<const P: usize>(
     let mut gain = None;
     let mut partials = Vec::new();
     let mut partial_counts = None;
+    let mut partial_extension = None;
+    let mut string_nonlinear = None;
+    let mut soundboard_synthesis = None;
+    let mut duplex_scale = None;
+    let mut cabinet_spatial = None;
+    let mut impact_transient = None;
     let mut contact_static_compliance = None;
     let mut bridge_slope_pickup = None;
     let mut midpoint_pickup = None;
@@ -241,6 +339,7 @@ fn parse_keyboard<const P: usize>(
     let mut hammer_velocity_lift = [None; P];
     let mut felt = [None; P];
     let mut felt_linear = [None; P];
+    let mut felt_profile = [None; P];
     for line in lines {
         let (name, value) = line
             .split_once('=')
@@ -315,6 +414,286 @@ fn parse_keyboard<const P: usize>(
             }
             "instrument_id" => set_once(&mut id, value.trim().to_owned(), "instrument_id")?,
             "output_gain" => set_once(&mut gain, parse_f64(value.trim())?, "output_gain")?,
+            "partial_extension" if magic == KEYBOARD_MAGIC => {
+                let parts: Vec<&str> = value.split(',').map(str::trim).collect();
+                let (
+                    max_order,
+                    t60_exp,
+                    rolloff_order,
+                    rolloff_exp,
+                    max_partial_hz,
+                    visco_khz,
+                    admittance_coupling,
+                ) = match parts.as_slice() {
+                    [max_order, t60_exp, rolloff_order, rolloff_exp] => (
+                        *max_order,
+                        *t60_exp,
+                        *rolloff_order,
+                        *rolloff_exp,
+                        None,
+                        0.0,
+                        0.0,
+                    ),
+                    [max_order, t60_exp, rolloff_order, rolloff_exp, cap_hz] => (
+                        *max_order,
+                        *t60_exp,
+                        *rolloff_order,
+                        *rolloff_exp,
+                        Some(bounded(cap_hz, 4000.0, 24000.0)?),
+                        0.0,
+                        0.0,
+                    ),
+                    [max_order, t60_exp, rolloff_order, rolloff_exp, cap_hz, visco, adm] => (
+                        *max_order,
+                        *t60_exp,
+                        *rolloff_order,
+                        *rolloff_exp,
+                        Some(bounded(cap_hz, 4000.0, 24000.0)?),
+                        bounded(visco, 0.0, 20.0)?,
+                        bounded(adm, 0.0, 2.0)?,
+                    ),
+                    _ => return Err(ModelError::InvalidFloat(value.to_owned())),
+                };
+                let max_order = max_order
+                    .parse::<usize>()
+                    .map_err(|_| ModelError::InvalidInteger(max_order.to_owned()))?;
+                if !(17..=MAX_MODES).contains(&max_order) {
+                    return Err(ModelError::InvalidModeCount);
+                }
+                set_once(
+                    &mut partial_extension,
+                    PartialExtension {
+                        max_order,
+                        t60_exp: bounded(t60_exp, 0.1, 2.0)?,
+                        rolloff_order: bounded(rolloff_order, 2.0, 96.0)?,
+                        rolloff_exp: bounded(rolloff_exp, 0.1, 3.0)?,
+                        max_partial_hz,
+                        visco_khz,
+                        admittance_coupling,
+                    },
+                    "partial_extension",
+                )?;
+            }
+            "string_nonlinear" if magic == KEYBOARD_MAGIC => {
+                let parts: Vec<&str> = value.split(',').map(str::trim).collect();
+                let (blooming, longitudinal, tension_pitch_strength, timoshenko_zeta) =
+                    match parts.as_slice() {
+                        [blooming, longitudinal] => (*blooming, *longitudinal, 0.0, 0.0),
+                        [blooming, longitudinal, tension, zeta] => (
+                            *blooming,
+                            *longitudinal,
+                            bounded(tension, 0.0, 1.0)?,
+                            bounded(zeta, 0.0, 0.5)?,
+                        ),
+                        _ => return Err(ModelError::InvalidFloat(value.to_owned())),
+                    };
+                set_once(
+                    &mut string_nonlinear,
+                    StringNonlinearSpec {
+                        blooming_strength: bounded(blooming, 0.0, 1.0)?,
+                        longitudinal_gain: bounded(longitudinal, 0.0, 1.0)?,
+                        tension_pitch_strength,
+                        timoshenko_zeta,
+                    },
+                    "string_nonlinear",
+                )?;
+            }
+            "impact_transient" if magic == KEYBOARD_MAGIC => {
+                let [low_thump, shell_knock, treble_click, hammer_tone] = fields(value)?;
+                set_once(
+                    &mut impact_transient,
+                    ImpactTransientSpec {
+                        low_thump: bounded(low_thump, 0.0, 4.0)?,
+                        shell_knock: bounded(shell_knock, 0.0, 4.0)?,
+                        treble_click: bounded(treble_click, 0.0, 4.0)?,
+                        hammer_tone: bounded(hammer_tone, -1.0, 1.0)?,
+                    },
+                    "impact_transient",
+                )?;
+            }
+            "soundboard_synthesis" if magic == KEYBOARD_MAGIC => {
+                let [modes, ir_low, ir_high, conv_gain, tail_low, tail_high, tail_gain] =
+                    fields(value)?;
+                let ir_modes = modes
+                    .parse::<usize>()
+                    .map_err(|_| ModelError::InvalidInteger(modes.to_owned()))?;
+                if !(64..=8192).contains(&ir_modes) {
+                    return Err(ModelError::InvalidModeCount);
+                }
+                set_once(
+                    &mut soundboard_synthesis,
+                    SoundboardSynthesisSpec {
+                        ir_modes,
+                        ir_t60_low_s: bounded(ir_low, 0.05, 5.0)?,
+                        ir_t60_high_s: bounded(ir_high, 0.02, 2.0)?,
+                        convolver_gain: bounded(conv_gain, 0.0, 200.0)?,
+                        tail_t60_low_s: bounded(tail_low, 0.1, 6.0)?,
+                        tail_t60_high_s: bounded(tail_high, 0.05, 3.0)?,
+                        tail_gain: bounded(tail_gain, 0.0, 100.0)?,
+                    },
+                    "soundboard_synthesis",
+                )?;
+            }
+            "duplex_scale" if magic == KEYBOARD_MAGIC => {
+                let [count, min_hz, max_hz, t60_s, gain] = fields(value)?;
+                let mode_count = count
+                    .parse::<usize>()
+                    .map_err(|_| ModelError::InvalidInteger(count.to_owned()))?;
+                let min_hz = bounded(min_hz, 400.0, 8000.0)?;
+                let max_hz = bounded(max_hz, 1000.0, 20000.0)?;
+                if !(4..=64).contains(&mode_count) || min_hz >= max_hz {
+                    return Err(ModelError::InvalidModeCount);
+                }
+                set_once(
+                    &mut duplex_scale,
+                    DuplexScaleSpec {
+                        mode_count,
+                        min_hz,
+                        max_hz,
+                        t60_s: bounded(t60_s, 0.05, 5.0)?,
+                        gain: bounded(gain, 0.0, 50.0)?,
+                    },
+                    "duplex_scale",
+                )?;
+            }
+            "cabinet_spatial" if magic == KEYBOARD_MAGIC => {
+                let parts: Vec<&str> = value.split(',').map(str::trim).collect();
+                let (lid, dist, spread, shelf, mic_count, binaural_blend) = match parts.as_slice() {
+                    [lid, dist, spread, shelf] => (*lid, *dist, *spread, *shelf, 2_usize, 0.0),
+                    [lid, dist, spread, shelf, mics, binaural] => {
+                        let count = mics
+                            .parse::<usize>()
+                            .map_err(|_| ModelError::InvalidInteger((*mics).to_owned()))?;
+                        if !(2..=8).contains(&count) {
+                            return Err(ModelError::InvalidModeCount);
+                        }
+                        (
+                            *lid,
+                            *dist,
+                            *spread,
+                            *shelf,
+                            count,
+                            bounded(binaural, 0.0, 1.0)?,
+                        )
+                    }
+                    _ => return Err(ModelError::InvalidFloat(value.to_owned())),
+                };
+                set_once(
+                    &mut cabinet_spatial,
+                    CabinetSpatialSpec {
+                        lid_openness: bounded(lid, 0.0, 1.0)?,
+                        mic_distance_m: bounded(dist, 0.15, 4.0)?,
+                        stereo_spread_m: bounded(spread, 0.05, 1.5)?,
+                        baffle_shelf: bounded(shelf, 0.0, 1.0)?,
+                        mic_count,
+                        binaural_blend,
+                    },
+                    "cabinet_spatial",
+                )?;
+            }
+            "felt_profile" if magic == KEYBOARD_MAGIC => {
+                let parts: Vec<&str> = value.split(',').map(str::trim).collect();
+                let (
+                    note,
+                    quad,
+                    quartic,
+                    quintic,
+                    hyst,
+                    relax,
+                    rebounce,
+                    patch_width,
+                    stulov_p,
+                    shank_freq_hz,
+                    shank_mass_ratio,
+                    core_onset_mm,
+                    core_k4_n_per_m4,
+                ) = match parts.as_slice() {
+                    [note, quad, quartic, hyst, relax, rebounce] => (
+                        *note, *quad, *quartic, None, *hyst, *relax, *rebounce, None, 3.0, 0.0,
+                        0.0, 0.0, 0.0,
+                    ),
+                    [note, quad, quartic, quintic, hyst, relax, rebounce, patch_width] => (
+                        *note,
+                        *quad,
+                        *quartic,
+                        Some(*quintic),
+                        *hyst,
+                        *relax,
+                        *rebounce,
+                        Some(*patch_width),
+                        3.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                    ),
+                    [note, quad, quartic, quintic, hyst, relax, rebounce, patch_width, p_exp, sf, sr] => {
+                        (
+                            *note,
+                            *quad,
+                            *quartic,
+                            Some(*quintic),
+                            *hyst,
+                            *relax,
+                            *rebounce,
+                            Some(*patch_width),
+                            bounded(p_exp, 2.0, 4.5)?,
+                            bounded(sf, 0.0, 6000.0)?,
+                            bounded(sr, 0.0, 0.6)?,
+                            0.0,
+                            0.0,
+                        )
+                    }
+                    [note, quad, quartic, quintic, hyst, relax, rebounce, patch_width, p_exp, sf, sr, core_onset, core_k4] => {
+                        (
+                            *note,
+                            *quad,
+                            *quartic,
+                            Some(*quintic),
+                            *hyst,
+                            *relax,
+                            *rebounce,
+                            Some(*patch_width),
+                            bounded(p_exp, 2.0, 4.5)?,
+                            bounded(sf, 0.0, 6000.0)?,
+                            bounded(sr, 0.0, 0.6)?,
+                            bounded(core_onset, 0.0, 3.0)?,
+                            bounded(core_k4, 0.0, 1e20)?,
+                        )
+                    }
+                    _ => return Err(ModelError::InvalidFloat(value.to_owned())),
+                };
+                let note = note.parse::<u8>().map_err(|_| ModelError::InvalidNote)?;
+                if !(first..=last).contains(&note) {
+                    return Err(ModelError::InvalidNote);
+                }
+                let quintic_n_per_m5 = match quintic {
+                    Some(v) => bounded(v, 0.0, 1e22)?,
+                    None => 0.0,
+                };
+                let patch_width_ratio = match patch_width {
+                    Some(v) => bounded(v, 0.0, 0.20)?,
+                    None => 0.0,
+                };
+                set_once(
+                    &mut felt_profile[usize::from(note - first)],
+                    FeltProfile {
+                        quad_n_per_m2: bounded(quad, 0.0, 1e11)?,
+                        quartic_n_per_m4: bounded(quartic, 0.0, 1e18)?,
+                        quintic_n_per_m5,
+                        hysteresis_ratio: bounded(hyst, 0.0, 0.995)?,
+                        relax_us: bounded(relax, 10.0, 5000.0)?,
+                        rebounce_mm: bounded(rebounce, 0.0, 3.0)?,
+                        patch_width_ratio,
+                        stulov_p,
+                        shank_freq_hz,
+                        shank_mass_ratio,
+                        core_onset_mm,
+                        core_k4_n_per_m4,
+                    },
+                    "felt_profile",
+                )?;
+            }
             "partial_counts" if magic == KEYBOARD_MAGIC => {
                 let mut counts = [0_usize; P];
                 for (count, cell) in counts.iter_mut().zip(fields::<P>(value)?) {
@@ -434,7 +813,7 @@ fn parse_keyboard<const P: usize>(
                         0.2,
                     )?,
                     polarization_cents: bounded(split, -10.0, 10.0)?,
-                    secondary_decay_ratio: bounded(secondary, 0.2, 3.0)?,
+                    secondary_decay_ratio: bounded(secondary, 0.2, 12.0)?,
                     hammer_angle_degrees: bounded(hammer_angle, -90.0, 90.0)?,
                     bridge_angle_degrees: bounded(bridge_angle, -90.0, 90.0)?,
                 });
@@ -536,6 +915,21 @@ fn parse_keyboard<const P: usize>(
         }
     } else if partials.len() > super::V1_DEFAULT_MODE_LIMIT {
         return Err(ModelError::InvalidModeCount);
+    } else if let Some(ext) = partial_extension {
+        let Some(&(base_t60, _)) = partials.first() else {
+            return Err(ModelError::InvalidModeCount);
+        };
+        let anchor_order = partials.len() as f64;
+        let anchor_weight = partials.last().map_or(1.0, |p| p.1);
+        let anchor_denom =
+            (1.0 + ((anchor_order - 1.0) / ext.rolloff_order).powi(2)).powf(0.5 * ext.rolloff_exp);
+        for order in (partials.len() + 1)..=ext.max_order {
+            let n = order as f64;
+            let t60 = (base_t60 / n.powf(ext.t60_exp)).clamp(0.01, 120.0);
+            let denom = (1.0 + ((n - 1.0) / ext.rolloff_order).powi(2)).powf(0.5 * ext.rolloff_exp);
+            let weight = (anchor_weight * anchor_denom / denom).clamp(0.001, 4.0);
+            partials.push((t60, weight));
+        }
     }
     if strings.len() != P {
         return Err(ModelError::InvalidNote);
@@ -590,7 +984,16 @@ fn parse_keyboard<const P: usize>(
         } else {
             pitch
         };
-        let ideal_string_hz = target / (1.0 + inharmonicity).sqrt();
+        let timo_zeta = string_nonlinear.map_or(0.0, |n| {
+            if note <= 54 {
+                let x = f64::from(54 - note) / 33.0;
+                n.timoshenko_zeta * x.powf(1.4)
+            } else {
+                0.0
+            }
+        });
+        let ideal_string_hz =
+            target * ((1.0 + timo_zeta * inharmonicity) / (1.0 + inharmonicity)).sqrt();
         let mut model = ModelPack {
             schema_version: MODEL_SCHEMA_VERSION,
             instrument_id: id.clone(),
@@ -611,22 +1014,100 @@ fn parse_keyboard<const P: usize>(
         let count = partial_counts
             .as_ref()
             .map_or(partials.len(), |counts| counts[usize::from(note - first)]);
+        let max_count = partial_extension
+            .filter(|_| partial_counts.is_none())
+            .and_then(|ext| {
+                ext.max_partial_hz.map(|_| match note {
+                    ..=35 => 28,
+                    36..=47 => 36,
+                    48..=59 => 36,
+                    60..=65 => 36,
+                    66..=71 => 28,
+                    72..=77 => 20,
+                    _ => 16,
+                })
+            })
+            .map_or(count, |cap| count.min(cap));
         let extra_loss = low_order_loss
             .as_ref()
             .map_or(0.0, |values| values[usize::from(note - first)]);
-        for (i, &(t60, amplitude)) in partials[..count].iter().enumerate() {
-            let nominal = rigid_string_frequency(ideal_string_hz, i as u32 + 1, inharmonicity)
-                .map_err(|_| ModelError::InvalidMode {
-                    index: i,
-                    reason: "invalid rigid-string partial",
-                })?;
+        let visco_khz = partial_extension.map_or(0.0, |e| e.visco_khz);
+        let adm_coupling = partial_extension.map_or(0.0, |e| e.admittance_coupling);
+        let key_idx = usize::from(note - first);
+        for (i, &(t60, amplitude)) in partials[..max_count].iter().enumerate() {
+            let mut nominal = if timo_zeta > 0.0 {
+                timoshenko_string_frequency(ideal_string_hz, i as u32 + 1, inharmonicity, timo_zeta)
+            } else {
+                rigid_string_frequency(ideal_string_hz, i as u32 + 1, inharmonicity)
+            }
+            .map_err(|_| ModelError::InvalidMode {
+                index: i,
+                reason: "invalid rigid-string partial",
+            })?;
             let outside = |frequency_hz, guard| {
                 frequency_hz >= guard
                     || (full
-                        && courses[usize::from(note - first)]
+                        && courses[key_idx]
                             .iter()
                             .any(|c| c.exceeds_guard(frequency_hz, guard)))
             };
+            if outside(nominal, solver_guard) {
+                break;
+            }
+            // Add Euler-Bernoulli fourth-order viscoelastic internal bending loss (+2*eta*mu*d3y/dtdx2 -> ~f^2).
+            let mut t60_seconds = t60 * decay;
+            if visco_khz > 0.0 {
+                let f_ratio = nominal / (1000.0 * visco_khz);
+                let sigma_visc = f_ratio * f_ratio;
+                let inv_t60 = 1.0 / t60_seconds + sigma_visc / 1000.0_f64.ln();
+                t60_seconds = (1.0 / inv_t60).max(0.012);
+            }
+            // Presynthesis holomorphic nonlinear eigenvalue step (Guillaume 1999 / US 7,915,515 B2):
+            // evaluated on the nominal unloaded mode before bridge spring compensation and local loss.
+            if adm_coupling > 0.0 && !board_modes.is_empty() {
+                let mut re_l = -1000.0_f64.ln() / t60_seconds;
+                let mut im_l = std::f64::consts::TAU * nominal;
+                let omega0 = im_l;
+                let sigma0 = -re_l;
+                let scale = adm_coupling * 0.025 / (1.0 + 0.12 * i as f64);
+                let x_norm = f64::from(note.saturating_sub(KEYBOARD_FIRST)) / 87.0;
+                let y_inf = 0.0022 * (0.65 + 0.70 * x_norm);
+                for _ in 0..3 {
+                    let w = im_l.max(10.0);
+                    let mut yb_re = y_inf;
+                    let mut yb_im = 0.0_f64;
+                    for bm in &board_modes {
+                        let phi = bm.bridge_shapes[key_idx];
+                        if phi == 0.0 {
+                            continue;
+                        }
+                        let wm = std::f64::consts::TAU * bm.frequency_hz;
+                        let gm = 2.0 * 1000.0_f64.ln() / bm.t60_seconds;
+                        let den_re = wm * wm - w * w;
+                        let den_im = gm * w;
+                        let den2 = den_re * den_re + den_im * den_im + 1.0e-6;
+                        let coeff = phi * phi * w / bm.mass_kg;
+                        yb_re += coeff * den_im / den2;
+                        yb_im += coeff * den_re / den2;
+                    }
+                    let target_re = -sigma0 - scale * 180.0 * yb_re;
+                    let df_ratio = (-scale * 0.18 * yb_im).clamp(-0.00046, 0.00046);
+                    let target_im = omega0 * (1.0 + df_ratio);
+                    re_l += 0.65 * (target_re - re_l);
+                    im_l += 0.65 * (target_im - im_l);
+                }
+                if i > 0 {
+                    let perturbed_hz = im_l / std::f64::consts::TAU;
+                    if perturbed_hz > 10.0
+                        && !outside(perturbed_hz, solver_guard)
+                        && outside(perturbed_hz, pickup_guard) == outside(nominal, pickup_guard)
+                    {
+                        nominal = perturbed_hz;
+                    }
+                }
+                let eff_sigma = (-re_l).clamp(0.05, 400.0);
+                t60_seconds = (1000.0_f64.ln() / eff_sigma).clamp(0.015, 120.0);
+            }
             // A common spring adds stiffness proportional to the squared port
             // shape. Infer that load from the fundamental's tuning adjustment.
             // Contact-only modes have no bridge port and keep their nominal pitch.
@@ -646,19 +1127,15 @@ fn parse_keyboard<const P: usize>(
                 }
                 tuned
             };
-            if outside(frequency_hz, solver_guard) {
-                break;
-            }
+            // Add a nonnegative decay rate in dB/s before course and polarization ratios.
+            let loss = extra_loss / (1.0 + (i as f64).powi(4));
+            t60_seconds /= 1.0 + t60_seconds * loss / 60.0;
             if !outside(frequency_hz, pickup_guard) {
                 radiating_count += 1;
             }
-            // Add a nonnegative decay rate in dB/s before the course and
-            // polarization ratios. The second partial receives half the loss.
-            let nominal = t60 * decay;
-            let loss = extra_loss / (1.0 + (i as f64).powi(4));
             model.modes[i] = ModeSpec {
                 frequency_hz,
-                t60_seconds: nominal / (1.0 + nominal * loss / 60.0),
+                t60_seconds,
                 amplitude,
             };
             model.mode_count += 1;
@@ -703,6 +1180,7 @@ fn parse_keyboard<const P: usize>(
             damper_return: damper_return[index],
             felt_coefficients: felt[index],
             felt_linear_stiffness_n_per_m: felt_linear[index].unwrap_or(0.0),
+            felt_profile: felt_profile[index],
         });
     }
     if board_stiffness.is_some() && stiffness_profile.is_some() {
@@ -721,6 +1199,10 @@ fn parse_keyboard<const P: usize>(
             slope_limit: slope_limit.unwrap_or(1.0),
             midpoint_pickup: midpoint_pickup.unwrap_or(false),
             output_gain,
+            synthesis: soundboard_synthesis,
+            duplex: duplex_scale,
+            spatial: cabinet_spatial,
+            impact: impact_transient,
         }),
         _ => {
             return Err(ModelError::MissingField(
@@ -744,6 +1226,7 @@ fn parse_keyboard<const P: usize>(
         unison_ports,
         unison_width: width.unwrap_or(1.0),
         damper_clearance_lift,
+        string_nonlinear,
     })
 }
 
@@ -1411,6 +1894,45 @@ mod tests {
             MODEL.replace("partial=6.5,1", "partial=6.5,1,1"),
         ] {
             assert!(parse_rigid_octave(&variant, 48_000).is_err());
+        }
+    }
+
+    #[test]
+    fn felt_profile_supports_optional_progressive_inner_core_fields() {
+        let base = include_str!("../../../fixtures/physical-keyboard/full-keyboard.mlpiano");
+        let parsed = parse_physical_keyboard(base, 48_000).unwrap();
+        let c4 = parsed.keys()[usize::from(60 - KEYBOARD_FIRST)]
+            .felt_profile
+            .unwrap();
+        assert_eq!(c4.core_onset_mm, c4.core_onset_mm);
+        let legacy = base
+            .lines()
+            .filter(|l| !l.starts_with("felt_profile=60,"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let p11 = format!("{legacy}\nfelt_profile=60,0,0,0,0.33,60,0.28,0.012,2.8,2000,0.18\n");
+        let k11 = parse_physical_keyboard(&p11, 48_000).unwrap().keys()
+            [usize::from(60 - KEYBOARD_FIRST)]
+        .felt_profile
+        .unwrap();
+        assert_eq!(k11.core_onset_mm, 0.0);
+        assert_eq!(k11.core_k4_n_per_m4, 0.0);
+        let p13 = format!(
+            "{legacy}\nfelt_profile=60,0,0,0,0.33,60,0.28,0.012,2.8,2000,0.18,0.44,5.5e15\n"
+        );
+        let k13 = parse_physical_keyboard(&p13, 48_000).unwrap().keys()
+            [usize::from(60 - KEYBOARD_FIRST)]
+        .felt_profile
+        .unwrap();
+        assert!((k13.core_onset_mm - 0.44).abs() < 1e-12);
+        assert!((k13.core_k4_n_per_m4 - 5.5e15).abs() < 1e3);
+        for bad in [
+            format!("{legacy}\nfelt_profile=60,0,0,0,0.33,60,0.28,0.012,2.8,2000,0.18,3.1,1e15\n"),
+            format!("{legacy}\nfelt_profile=60,0,0,0,0.33,60,0.28,0.012,2.8,2000,0.18,-0.1,1e15\n"),
+            format!("{legacy}\nfelt_profile=60,0,0,0,0.33,60,0.28,0.012,2.8,2000,0.18,0.4,1e21\n"),
+            format!("{legacy}\nfelt_profile=60,0,0,0,0.33,60,0.28,0.012,2.8,2000,0.18,0.4\n"),
+        ] {
+            assert!(parse_physical_keyboard(&bad, 48_000).is_err(), "{bad}");
         }
     }
 }

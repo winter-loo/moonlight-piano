@@ -35,7 +35,23 @@ impl Default for HammerParameters {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct FeltExtras {
+    pub(crate) linear_n_per_m: f64,
+    pub(crate) quad_n_per_m2: f64,
+    pub(crate) k_p25: f64,
+    pub(crate) k_p35: f64,
+    pub(crate) quartic_n_per_m4: f64,
+    pub(crate) quintic_n_per_m5: f64,
+    pub(crate) core_onset_m: f64,
+    pub(crate) core_k4_n_per_m4: f64,
+    pub(crate) hysteresis_k3_n_per_m3: f64,
+    pub(crate) hysteresis_anchor_m: f64,
+    pub(crate) stulov_rate_alpha_s: f64,
+}
+
 impl HammerParameters {
+    #[cfg(test)]
     pub(crate) fn solve_contact(
         &self,
         compression_before: f64,
@@ -44,17 +60,32 @@ impl HammerParameters {
         step_seconds: f64,
         linear_n_per_m: f64,
     ) -> f64 {
+        self.solve_contact_ext(
+            compression_before,
+            free_compression,
+            compliance,
+            step_seconds,
+            FeltExtras {
+                linear_n_per_m,
+                ..FeltExtras::default()
+            },
+        )
+    }
+
+    pub(crate) fn solve_contact_ext(
+        &self,
+        compression_before: f64,
+        free_compression: f64,
+        compliance: f64,
+        step_seconds: f64,
+        extras: FeltExtras,
+    ) -> f64 {
         // H(delta) is monotone. Since delta(F)=a-bF with b>0, the
         // residual F-max(0,H(a-bF)) is strictly increasing. This bracket
         // follows directly; no unbounded search or convergence loop.
         let mut low: f64 = 0.0;
         let mut high = self
-            .contact_force(
-                compression_before,
-                free_compression,
-                step_seconds,
-                linear_n_per_m,
-            )
+            .contact_force_ext(compression_before, free_compression, step_seconds, extras)
             .max(0.0);
         let resolution = high / (1_u64 << CONTACT_ITERATIONS) as f64;
         // The clipped law H(F) decreases with trial force, so H(high)
@@ -62,20 +93,20 @@ impl HammerParameters {
         // compliant contact regime these enclosures contract rapidly.
         for _ in 0..3 {
             low = low.max(
-                self.contact_force(
+                self.contact_force_ext(
                     compression_before,
                     free_compression - compliance * high,
                     step_seconds,
-                    linear_n_per_m,
+                    extras,
                 )
                 .max(0.0),
             );
             high = high.min(
-                self.contact_force(
+                self.contact_force_ext(
                     compression_before,
                     free_compression - compliance * low,
                     step_seconds,
-                    linear_n_per_m,
+                    extras,
                 )
                 .max(0.0),
             );
@@ -90,12 +121,7 @@ impl HammerParameters {
             let middle = 0.5 * (low + high);
             let compression_after = free_compression - compliance * middle;
             let candidate = self
-                .contact_force(
-                    compression_before,
-                    compression_after,
-                    step_seconds,
-                    linear_n_per_m,
-                )
+                .contact_force_ext(compression_before, compression_after, step_seconds, extras)
                 .max(0.0);
             if middle < candidate {
                 low = middle;
@@ -106,32 +132,187 @@ impl HammerParameters {
         0.5 * (low + high)
     }
 
-    fn contact_force(
+    fn contact_force_ext(
         &self,
         before: f64,
         after: f64,
         step_seconds: f64,
-        linear_n_per_m: f64,
+        extras: FeltExtras,
     ) -> f64 {
-        self.elastic_gradient(before, after, linear_n_per_m)
+        self.elastic_gradient_ext(before, after, extras)
+            + self.stulov_rate_force(before, after, step_seconds, extras)
             + self.damping_force(before, after, step_seconds)
     }
 
+    fn static_felt_force(&self, compression: f64, extras: FeltExtras) -> f64 {
+        let d = compression.max(0.0);
+        if d <= 0.0 {
+            return 0.0;
+        }
+        let d2 = d * d;
+        let sd = d.sqrt();
+        let dc = (d - extras.core_onset_m.max(0.0)).max(0.0);
+        let dc2 = dc * dc;
+        extras.linear_n_per_m * d
+            + extras.quad_n_per_m2 * d2
+            + extras.k_p25 * d2 * sd
+            + self.stiffness_newtons_per_cubic_meter * d2 * d
+            + extras.k_p35 * d2 * d * sd
+            + extras.quartic_n_per_m4 * d2 * d2
+            + extras.quintic_n_per_m5 * d2 * d2 * d
+            + extras.core_k4_n_per_m4 * dc2 * dc2
+    }
+
+    pub(crate) fn stulov_rate_force(
+        &self,
+        before: f64,
+        after: f64,
+        step_seconds: f64,
+        extras: FeltExtras,
+    ) -> f64 {
+        if extras.stulov_rate_alpha_s <= 0.0 {
+            return 0.0;
+        }
+        let f_before = self.static_felt_force(before, extras);
+        let f_after = self.static_felt_force(after, extras);
+        (extras.stulov_rate_alpha_s / step_seconds) * (f_after - f_before)
+    }
+
+    #[cfg(test)]
     pub(crate) fn elastic_gradient(&self, before: f64, after: f64, linear_n_per_m: f64) -> f64 {
+        self.elastic_gradient_ext(
+            before,
+            after,
+            FeltExtras {
+                linear_n_per_m,
+                ..FeltExtras::default()
+            },
+        )
+    }
+
+    pub(crate) fn elastic_gradient_ext(&self, before: f64, after: f64, extras: FeltExtras) -> f64 {
         let a = before.max(0.0);
         let b = after.max(0.0);
-        let coefficient = 0.25 * self.stiffness_newtons_per_cubic_meter;
-        if before >= 0.0 && after >= 0.0 {
-            coefficient * (a + b) * (a * a + b * b) + 0.5 * linear_n_per_m * (a + b)
+        let k1 = 0.5 * extras.linear_n_per_m;
+        let k2 = (1.0 / 3.0) * extras.quad_n_per_m2;
+        let k3 = 0.25 * self.stiffness_newtons_per_cubic_meter;
+        let k4 = 0.2 * extras.quartic_n_per_m4;
+        let k5 = (1.0 / 6.0) * extras.quintic_n_per_m5;
+        let has_half = extras.k_p25 > 0.0 || extras.k_p35 > 0.0;
+        let base = if before >= 0.0 && after >= 0.0 {
+            let a2 = a * a;
+            let b2 = b * b;
+            let ab = a * b;
+            let a4 = a2 * a2;
+            let b4 = b2 * b2;
+            let mut sum = k1 * (a + b)
+                + k2 * (a2 + ab + b2)
+                + k3 * (a + b) * (a2 + b2)
+                + k4 * (a4 + a2 * ab + a2 * b2 + ab * b2 + b4)
+                + k5 * (a + b) * (a4 + a2 * b2 + b4);
+            if has_half {
+                let sa = a.sqrt();
+                let sb = b.sqrt();
+                let sab = sa + sb;
+                if sab > 0.0 {
+                    let sa2 = a;
+                    let sb2 = b;
+                    let sa4 = a2;
+                    let sb4 = b2;
+                    let s_ab = sa * sb;
+                    let inv_sab = 1.0 / sab;
+                    if extras.k_p25 > 0.0 {
+                        let num25 = sa4 * sa2
+                            + sa4 * s_ab
+                            + sa2 * sa2 * sb2
+                            + sa2 * sb2 * s_ab
+                            + sa2 * sb4
+                            + sb4 * s_ab
+                            + sb4 * sb2;
+                        sum += (2.0 / 7.0) * extras.k_p25 * num25 * inv_sab;
+                    }
+                    if extras.k_p35 > 0.0 {
+                        let sa3b = sa2 * s_ab;
+                        let sab3 = sb2 * s_ab;
+                        let num35 = sa4 * sa4
+                            + sa4 * sa3b
+                            + sa4 * sa2 * sb2
+                            + sa4 * sab3
+                            + sa4 * sb4
+                            + sa2 * sb4 * s_ab
+                            + sa2 * sb2 * sb4
+                            + sb4 * sab3
+                            + sb4 * sb4;
+                        sum += (2.0 / 9.0) * extras.k_p35 * num35 * inv_sab;
+                    }
+                }
+            }
+            sum
         } else if a > 0.0 {
-            coefficient * a * a * a * (a / (before - after))
-                + 0.5 * linear_n_per_m * a * (a / (before - after))
+            let s = a / (before - after);
+            let a2 = a * a;
+            let a4 = a2 * a2;
+            let mut sum = k1 * a + k2 * a2 + k3 * a2 * a + k4 * a4 + k5 * a4 * a;
+            if has_half {
+                let sa = a.sqrt();
+                sum +=
+                    (2.0 / 7.0) * extras.k_p25 * a2 * sa + (2.0 / 9.0) * extras.k_p35 * a2 * a * sa;
+            }
+            sum * s
         } else if b > 0.0 {
-            coefficient * b * b * b * (b / (after - before))
-                + 0.5 * linear_n_per_m * b * (b / (after - before))
+            let s = b / (after - before);
+            let b2 = b * b;
+            let b4 = b2 * b2;
+            let mut sum = k1 * b + k2 * b2 + k3 * b2 * b + k4 * b4 + k5 * b4 * b;
+            if has_half {
+                let sb = b.sqrt();
+                sum +=
+                    (2.0 / 7.0) * extras.k_p25 * b2 * sb + (2.0 / 9.0) * extras.k_p35 * b2 * b * sb;
+            }
+            sum * s
         } else {
             0.0
+        };
+        let mut total = base;
+        if extras.core_k4_n_per_m4 > 0.0 {
+            let zc = extras.core_onset_m.max(0.0);
+            let ca = (before - zc).max(0.0);
+            let cb = (after - zc).max(0.0);
+            let kc = 0.2 * extras.core_k4_n_per_m4;
+            // Exact integral-mean secant of C^3 dead-zone progressive inner-core potential 0.2 * k_core4 * max(0, d - zc)^5.
+            total += if before >= zc && after >= zc {
+                let ca2 = ca * ca;
+                let cb2 = cb * cb;
+                let cab = ca * cb;
+                kc * (ca2 * ca2 + ca2 * cab + ca2 * cb2 + cab * cb2 + cb2 * cb2)
+            } else if ca > 0.0 {
+                let ca2 = ca * ca;
+                kc * ca2 * ca2 * (ca / (before - after))
+            } else if cb > 0.0 {
+                let cb2 = cb * cb;
+                kc * cb2 * cb2 * (cb / (after - before))
+            } else {
+                0.0
+            };
         }
+        if extras.hysteresis_k3_n_per_m3 <= 0.0 {
+            return total;
+        }
+        let z = extras.hysteresis_anchor_m;
+        let ua = (before - z).max(0.0);
+        let ub = (after - z).max(0.0);
+        let k_h3 = extras.hysteresis_k3_n_per_m3;
+        // Exact integral-mean secant of cubic Stulov Maxwell potential 0.25 * k_h3 * max(0, d - z)^4.
+        let hyst = if before >= z && after >= z {
+            0.25 * k_h3 * (ua + ub) * (ua * ua + ub * ub)
+        } else if ua > 0.0 {
+            0.25 * k_h3 * ua * ua * ua * (ua / (before - after))
+        } else if ub > 0.0 {
+            0.25 * k_h3 * ub * ub * ub * (ub / (after - before))
+        } else {
+            0.0
+        };
+        total + hyst
     }
 
     pub(crate) fn damping_force(&self, before: f64, after: f64, step_seconds: f64) -> f64 {
@@ -251,6 +432,24 @@ pub struct KeyAction {
     pub closing_speed: f64,
     pub hammer_parameters: HammerParameters,
     pub(crate) felt_linear_n_per_m: f64,
+    pub(crate) felt_quad_n_per_m2: f64,
+    pub(crate) felt_k_p25: f64,
+    pub(crate) felt_k_p35: f64,
+    pub(crate) felt_quartic_n_per_m4: f64,
+    pub(crate) felt_quintic_n_per_m5: f64,
+    pub(crate) felt_core_onset_m: f64,
+    pub(crate) felt_core_k4_n_per_m4: f64,
+    pub(crate) felt_hysteresis_k3_n_per_m3: f64,
+    pub(crate) felt_hysteresis_alpha: f64,
+    pub(crate) felt_hysteresis_anchor_m: f64,
+    pub(crate) stulov_rate_alpha_s: f64,
+    pub(crate) escapement_catch_m: f64,
+    pub(crate) shank_mass_kg: f64,
+    pub(crate) shank_stiffness_n_per_m: f64,
+    pub(crate) shank_damping_ns_per_m: f64,
+    pub(crate) hub_position: f64,
+    pub(crate) hub_velocity: f64,
+    pub(crate) post_separation_seconds: f64,
     pub(crate) hammer_velocity_lift: [f64; 2],
     pub velocity_log_ratio: f64,
     pub step_seconds: f64,
@@ -449,10 +648,78 @@ impl KeyAction {
         true
     }
 
+    fn felt_extras(&self) -> FeltExtras {
+        FeltExtras {
+            linear_n_per_m: self.felt_linear_n_per_m,
+            quad_n_per_m2: self.felt_quad_n_per_m2,
+            k_p25: self.felt_k_p25,
+            k_p35: self.felt_k_p35,
+            quartic_n_per_m4: self.felt_quartic_n_per_m4,
+            quintic_n_per_m5: self.felt_quintic_n_per_m5,
+            core_onset_m: self.felt_core_onset_m,
+            core_k4_n_per_m4: self.felt_core_k4_n_per_m4,
+            hysteresis_k3_n_per_m3: self.felt_hysteresis_k3_n_per_m3,
+            hysteresis_anchor_m: self.felt_hysteresis_anchor_m,
+            stulov_rate_alpha_s: self.stulov_rate_alpha_s,
+        }
+    }
+
     fn felt_energy(&self, compression: f64) -> f64 {
-        let squared = compression.max(0.0) * compression.max(0.0);
-        0.25 * self.hammer_parameters.stiffness_newtons_per_cubic_meter * squared * squared
-            + 0.5 * self.felt_linear_n_per_m * squared
+        let d = compression.max(0.0);
+        let d2 = d * d;
+        let d4 = d2 * d2;
+        let sd = if self.felt_k_p25 > 0.0 || self.felt_k_p35 > 0.0 {
+            d.sqrt()
+        } else {
+            0.0
+        };
+        let hyst = (compression - self.felt_hysteresis_anchor_m).max(0.0);
+        let hyst2 = hyst * hyst;
+        let dc = (compression - self.felt_core_onset_m.max(0.0)).max(0.0);
+        let dc2 = dc * dc;
+        0.5 * self.felt_linear_n_per_m * d2
+            + (1.0 / 3.0) * self.felt_quad_n_per_m2 * d2 * d
+            + (2.0 / 7.0) * self.felt_k_p25 * d2 * d * sd
+            + 0.25 * self.hammer_parameters.stiffness_newtons_per_cubic_meter * d4
+            + (2.0 / 9.0) * self.felt_k_p35 * d4 * sd
+            + 0.2 * self.felt_quartic_n_per_m4 * d4 * d
+            + (1.0 / 6.0) * self.felt_quintic_n_per_m5 * d4 * d2
+            + 0.2 * self.felt_core_k4_n_per_m4 * dc2 * dc2 * dc
+            + 0.25 * self.felt_hysteresis_k3_n_per_m3 * hyst2 * hyst2
+    }
+
+    #[inline]
+    pub(crate) fn tip_mass_kg(&self) -> f64 {
+        if self.shank_stiffness_n_per_m > 0.0 && self.shank_mass_kg > 0.0 {
+            (self.hammer_parameters.mass_kg - self.shank_mass_kg).max(1.0e-5)
+        } else {
+            self.hammer_parameters.mass_kg
+        }
+    }
+
+    #[inline]
+    pub(crate) fn hammer_compliance(&self, h: f64) -> f64 {
+        let m_t = self.tip_mass_kg();
+        let a_t = h / (2.0 * m_t);
+        if self.shank_stiffness_n_per_m > 0.0 && self.shank_mass_kg > 0.0 {
+            let a_s = h / (2.0 * self.shank_mass_kg);
+            let c_b = self.shank_damping_ns_per_m + 0.5 * h * self.shank_stiffness_n_per_m;
+            let beta = a_t * c_b / (1.0 + (a_t + a_s) * c_b);
+            h * a_t * (1.0 - beta)
+        } else {
+            h * a_t
+        }
+    }
+
+    #[inline]
+    fn shank_energy_j(&self) -> f64 {
+        if self.shank_stiffness_n_per_m > 0.0 && self.shank_mass_kg > 0.0 {
+            let bend = self.hub_position - self.hammer_position;
+            0.5 * self.shank_mass_kg * self.hub_velocity * self.hub_velocity
+                + 0.5 * self.shank_stiffness_n_per_m * bend * bend
+        } else {
+            0.0
+        }
     }
 
     fn strike(&mut self, velocity: f64, string_position: f64) {
@@ -463,10 +730,14 @@ impl KeyAction {
         let speed = self.hammer_speed(velocity);
         self.hammer_velocity = speed;
         self.hammer_position = string_position;
+        self.hub_position = string_position;
+        self.hub_velocity = speed;
         self.hammer_active = speed > 0.0;
         self.key_down = speed > 0.0;
         self.contacted = false;
         self.flight_seconds = 0.0;
+        self.post_separation_seconds = 0.0;
+        self.felt_hysteresis_anchor_m = 0.0;
         self.diagnostics.initial_velocity_mps = speed;
         self.diagnostics.peak_force_newtons = 0.0;
         self.diagnostics.peak_compression_meters = 0.0;
@@ -505,15 +776,23 @@ impl KeyAction {
 
     pub(crate) fn catch_hammer(&mut self, string_position: f64) {
         if self.hammer_active {
+            let m_t = self.tip_mass_kg();
             self.diagnostics.dissipated_energy_joules +=
-                0.5 * self.hammer_parameters.mass_kg * self.hammer_velocity * self.hammer_velocity
+                0.5 * m_t * self.hammer_velocity * self.hammer_velocity
+                    + self.shank_energy_j()
                     + self.felt_energy(self.hammer_position - string_position);
         }
         self.hammer_active = false;
         self.hammer_position = string_position;
         self.hammer_velocity = 0.0;
+        self.hub_position = string_position;
+        self.hub_velocity = 0.0;
+        self.post_separation_seconds = 0.0;
+        self.felt_hysteresis_anchor_m = 0.0;
         self.diagnostics.force_newtons = 0.0;
         self.diagnostics.compression_meters = 0.0;
+        self.diagnostics.hammer_velocity_mps = 0.0;
+        self.diagnostics.hammer_energy_joules = 0.0;
         self.diagnostics.in_contact = false;
     }
 
@@ -526,23 +805,108 @@ impl KeyAction {
         let h = self.step_seconds;
         let parameters = self.hammer_parameters;
         let mut force = 0.0;
-        let free_compression = self.hammer_position + h * self.hammer_velocity - free_string_after;
         if self.hammer_active {
-            force = parameters.solve_contact(
-                compression_before,
-                free_compression,
-                compliance,
-                h,
-                self.felt_linear_n_per_m,
-            );
-            let midpoint_velocity = self.hammer_velocity - h * force / (2.0 * parameters.mass_kg);
-            self.hammer_position += h * midpoint_velocity;
-            self.hammer_velocity = 2.0 * midpoint_velocity - self.hammer_velocity;
-            self.flight_seconds += h;
+            if self.shank_stiffness_n_per_m > 0.0 && self.shank_mass_kg > 0.0 {
+                // Castera & Chabassier (2024) linearly-implicit midpoint 2-DOF flexible shank.
+                let m_t = self.tip_mass_kg();
+                let m_s = self.shank_mass_kg;
+                let k_s = self.shank_stiffness_n_per_m;
+                let r_s = self.shank_damping_ns_per_m;
+                let a_t = h / (2.0 * m_t);
+                let a_s = h / (2.0 * m_s);
+                let c_b = r_s + 0.5 * h * k_s;
+                let inv_den = 1.0 / (1.0 + (a_t + a_s) * c_b);
+                let q_b = self.hub_position - self.hammer_position;
+                let w_b = self.hub_velocity - self.hammer_velocity;
+                let f0 = (k_s * q_b + c_b * w_b) * inv_den;
+                let beta = a_t * c_b * inv_den;
+                let free_tip_after = self.hammer_position + h * (self.hammer_velocity + a_t * f0);
+                let free_compression = free_tip_after - free_string_after;
+                force = parameters.solve_contact_ext(
+                    compression_before,
+                    free_compression,
+                    compliance,
+                    h,
+                    self.felt_extras(),
+                );
+                let f_shank = f0 + beta * force;
+                let v_t_mid = self.hammer_velocity + a_t * (f_shank - force);
+                let v_s_mid = self.hub_velocity - a_s * f_shank;
+                self.hammer_position += h * v_t_mid;
+                self.hammer_velocity = 2.0 * v_t_mid - self.hammer_velocity;
+                self.hub_position += h * v_s_mid;
+                self.hub_velocity = 2.0 * v_s_mid - self.hub_velocity;
+                let bend_vel = v_s_mid - v_t_mid;
+                self.diagnostics.dissipated_energy_joules += h * r_s * bend_vel * bend_vel;
+                self.flight_seconds += h;
+            } else {
+                let free_compression =
+                    self.hammer_position + h * self.hammer_velocity - free_string_after;
+                force = parameters.solve_contact_ext(
+                    compression_before,
+                    free_compression,
+                    compliance,
+                    h,
+                    self.felt_extras(),
+                );
+                let midpoint_velocity =
+                    self.hammer_velocity - h * force / (2.0 * parameters.mass_kg);
+                self.hammer_position += h * midpoint_velocity;
+                self.hammer_velocity = 2.0 * midpoint_velocity - self.hammer_velocity;
+                self.flight_seconds += h;
+            }
         }
-
         force
     }
+
+    /// Advance the free-flying hammer (guaranteed zero string contact) during 1x free frames.
+    pub(crate) fn advance_free_flight(&mut self, string_after: f64, string_energy: f64) {
+        let h = self.step_seconds;
+        if self.shank_stiffness_n_per_m > 0.0 && self.shank_mass_kg > 0.0 {
+            let m_t = self.tip_mass_kg();
+            let m_s = self.shank_mass_kg;
+            let k_s = self.shank_stiffness_n_per_m;
+            let r_s = self.shank_damping_ns_per_m;
+            let a_t = h / (2.0 * m_t);
+            let a_s = h / (2.0 * m_s);
+            let c_b = r_s + 0.5 * h * k_s;
+            let inv_den = 1.0 / (1.0 + (a_t + a_s) * c_b);
+            let q_b = self.hub_position - self.hammer_position;
+            let w_b = self.hub_velocity - self.hammer_velocity;
+            let f_shank = (k_s * q_b + c_b * w_b) * inv_den;
+            let v_t_mid = self.hammer_velocity + a_t * f_shank;
+            let v_s_mid = self.hub_velocity - a_s * f_shank;
+            self.hammer_position += h * v_t_mid;
+            self.hammer_velocity = 2.0 * v_t_mid - self.hammer_velocity;
+            self.hub_position += h * v_s_mid;
+            self.hub_velocity = 2.0 * v_s_mid - self.hub_velocity;
+            let bend_vel = v_s_mid - v_t_mid;
+            self.diagnostics.dissipated_energy_joules += h * r_s * bend_vel * bend_vel;
+        } else {
+            self.hammer_position += h * self.hammer_velocity;
+        }
+        self.flight_seconds += h;
+        self.post_separation_seconds += h;
+        let caught = if self.escapement_catch_m > 0.0 {
+            (string_after - self.hammer_position) >= self.escapement_catch_m
+                || self.post_separation_seconds >= 0.0038
+        } else {
+            true
+        };
+        if caught || self.flight_seconds >= 1.0 {
+            self.catch_hammer(string_after);
+        } else {
+            let m_t = self.tip_mass_kg();
+            self.diagnostics.hammer_velocity_mps = self.hammer_velocity;
+            self.diagnostics.hammer_energy_joules =
+                0.5 * m_t * self.hammer_velocity * self.hammer_velocity + self.shank_energy_j();
+            self.diagnostics.string_energy_joules = string_energy;
+            self.diagnostics.total_energy_joules = string_energy
+                + self.diagnostics.hammer_energy_joules
+                + self.felt_energy(self.hammer_position - string_after);
+        }
+    }
+
     pub fn finish_contact(
         &mut self,
         compression_before: f64,
@@ -554,21 +918,39 @@ impl KeyAction {
         let parameters = self.hammer_parameters;
         if self.hammer_active {
             let compression_after = self.hammer_position - string_after;
-            let elastic = parameters.elastic_gradient(
-                compression_before,
-                compression_after,
-                self.felt_linear_n_per_m,
-            );
-            let damping = parameters.damping_force(compression_before, compression_after, h);
+            let extras = self.felt_extras();
+            let elastic =
+                parameters.elastic_gradient_ext(compression_before, compression_after, extras);
+            let viscous =
+                parameters.stulov_rate_force(compression_before, compression_after, h, extras)
+                    + parameters.damping_force(compression_before, compression_after, h);
             // Use the law's theoretical dissipation, not a balancing residual:
             // the finite bisection error stays visible in max_energy_error.
-            let loss_force = if elastic + damping > 0.0 {
-                damping
+            let loss_force = if elastic + viscous > 0.0 {
+                viscous
             } else {
                 -elastic
             };
             self.diagnostics.dissipated_energy_joules +=
                 (loss_force * (compression_after - compression_before)).max(0.0);
+            if self.felt_hysteresis_k3_n_per_m3 > 0.0 {
+                let z0 = self.felt_hysteresis_anchor_m;
+                let b = compression_after.max(0.0);
+                let z1 = if b > z0 {
+                    z0 + self.felt_hysteresis_alpha * (b - z0)
+                } else {
+                    (z0 * (1.0 - 0.25 * self.felt_hysteresis_alpha)).max(b)
+                };
+                let u0 = (compression_after - z0).max(0.0);
+                let u1 = (compression_after - z1).max(0.0);
+                let u0_2 = u0 * u0;
+                let u1_2 = u1 * u1;
+                let creep_loss =
+                    (0.25 * self.felt_hysteresis_k3_n_per_m3 * (u0_2 * u0_2 - u1_2 * u1_2))
+                        .max(0.0);
+                self.diagnostics.dissipated_energy_joules += creep_loss;
+                self.felt_hysteresis_anchor_m = z1;
+            }
             self.diagnostics.force_newtons = force;
             self.diagnostics.compression_meters = compression_after.max(0.0);
             self.diagnostics.peak_force_newtons = self.diagnostics.peak_force_newtons.max(force);
@@ -576,30 +958,41 @@ impl KeyAction {
                 .diagnostics
                 .peak_compression_meters
                 .max(compression_after.max(0.0));
+            let was_in_contact = self.diagnostics.in_contact;
             if force > 0.0 {
-                if !self.contacted {
+                if !was_in_contact {
                     self.diagnostics.contact_count =
                         self.diagnostics.contact_count.saturating_add(1);
                 }
                 self.contacted = true;
+                self.post_separation_seconds = 0.0;
                 self.diagnostics.contact_seconds += h;
+            } else if self.contacted {
+                self.post_separation_seconds += h;
             }
             self.diagnostics.in_contact = force > 0.0 && compression_after > 0.0;
-            if (self.contacted && (force == 0.0 || compression_after <= 0.0))
-                || self.flight_seconds >= 1.0
-            {
-                // One impact per event in #7. Removing the remaining hammer
-                // and felt energy is explicitly accounted, never restored on
-                // a subsequent contact. Detailed key-action/recollision is #15.
+            let separated = self.contacted && (force == 0.0 || compression_after <= 0.0);
+            let caught = if self.escapement_catch_m > 0.0 {
+                separated
+                    && ((string_after - self.hammer_position) >= self.escapement_catch_m
+                        || self.post_separation_seconds >= 0.0038)
+            } else {
+                separated
+            };
+            if caught || self.flight_seconds >= 1.0 {
+                // Removing the remaining hammer and felt energy is explicitly accounted,
+                // never restored on a subsequent contact.
                 self.catch_hammer(string_after);
             }
         } else {
             self.hammer_position = string_after;
+            self.hub_position = string_after;
         }
 
+        let m_t = self.tip_mass_kg();
         self.diagnostics.hammer_velocity_mps = self.hammer_velocity;
         self.diagnostics.hammer_energy_joules =
-            0.5 * parameters.mass_kg * self.hammer_velocity * self.hammer_velocity;
+            0.5 * m_t * self.hammer_velocity * self.hammer_velocity + self.shank_energy_j();
         self.diagnostics.string_energy_joules = string_energy;
         self.diagnostics.total_energy_joules = string_energy
             + self.diagnostics.hammer_energy_joules
@@ -624,7 +1017,11 @@ impl KeyAction {
         self.contacted = false;
         self.hammer_position = 0.0;
         self.hammer_velocity = 0.0;
+        self.hub_position = 0.0;
+        self.hub_velocity = 0.0;
         self.flight_seconds = 0.0;
+        self.post_separation_seconds = 0.0;
+        self.felt_hysteresis_anchor_m = 0.0;
         self.diagnostics = HammerDiagnostics::default();
     }
 }

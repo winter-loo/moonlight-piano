@@ -2,9 +2,11 @@
 
 mod octave;
 pub use octave::{
-    parse_physical_keyboard, parse_rigid_octave, DamperReturn, HammerRadiationMode, OctaveBoard,
-    OctaveKey, PhysicalKeyboard, RigidOctave, StringCourse, KEYBOARD_FIRST, KEYBOARD_MAGIC,
-    KEYBOARD_PORTS, OCTAVE_FIRST, OCTAVE_LAST, OCTAVE_MAGIC, OCTAVE_PORTS,
+    parse_physical_keyboard, parse_rigid_octave, CabinetSpatialSpec, DamperReturn, DuplexScaleSpec,
+    FeltProfile, HammerRadiationMode, ImpactTransientSpec, OctaveBoard, OctaveKey,
+    PartialExtension, PhysicalKeyboard, RigidOctave, SoundboardSynthesisSpec, StringCourse,
+    StringNonlinearSpec, KEYBOARD_FIRST, KEYBOARD_MAGIC, KEYBOARD_PORTS, OCTAVE_FIRST, OCTAVE_LAST,
+    OCTAVE_MAGIC, OCTAVE_PORTS,
 };
 
 use std::error::Error;

@@ -37,6 +37,30 @@ pub fn rigid_string_frequency(
     Ok(frequency_hz)
 }
 
+/// Prestressed Timoshenko beam dispersion (Chabassier, Chaigne & Joly 2013/2014):
+/// rotary inertia and transverse shear soften the highest partials of wound bass strings.
+pub fn timoshenko_string_frequency(
+    fundamental_hz: f64,
+    partial_index: u32,
+    inharmonicity: f64,
+    shear_zeta: f64,
+) -> Result<f64, PhysicsError> {
+    if !fundamental_hz.is_finite() || !inharmonicity.is_finite() || !shear_zeta.is_finite() {
+        return Err(PhysicsError::NonFinite);
+    }
+    if fundamental_hz <= 0.0 || partial_index == 0 || inharmonicity < 0.0 {
+        return Err(PhysicsError::InvalidFrequency);
+    }
+    let zeta = shear_zeta.clamp(0.0, 0.5);
+    let n = partial_index as f64;
+    let bn2 = inharmonicity * n * n;
+    let frequency_hz = n * fundamental_hz * ((1.0 + bn2) / (1.0 + zeta * bn2)).sqrt();
+    if !frequency_hz.is_finite() {
+        return Err(PhysicsError::NonFinite);
+    }
+    Ok(frequency_hz)
+}
+
 /// Convert a modal frequency and amplitude T60 into a stable two-pole resonator.
 ///
 /// `t60_seconds` is the time for amplitude to decay by 60 dB. The poles are

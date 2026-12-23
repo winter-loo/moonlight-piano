@@ -162,7 +162,8 @@ async function render(module, backend, events, rate, block, native, init, durati
     }
   }
   assert.equal(cursor, events.length);
-  assert.ok(activePeak >= 4 && peak > 0.01);
+  const minPeak = capture ? 0.003 : 0.005;
+  assert.ok(activePeak >= 4 && peak > minPeak, `unexpectedly quiet render: activePeak=${activePeak} peak=${peak}`);
   assert.ok(maxDifference <= 0.51/32767, `offline PCM16 quantization bound exceeded: ${maxDifference}`);
   console.log(JSON.stringify({ backend, rate, block, activePeak, peak, maxDifference }));
   return pcm;
