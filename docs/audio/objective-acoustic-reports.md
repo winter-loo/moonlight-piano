@@ -309,6 +309,22 @@ After the last logged key-off, the Vienna sustain controller falls from 107 to 6
 
 The 80-to-63 segment gets louder while the pedal rises. Elapsed decay, earlier ringing strings and room sound contribute to the measured level. A physical damping curve needs controlled repetitions and pedal calibration. The same Vienna reproduction command above writes the trajectory to `pedalAfterLastKeyOff`. Each event includes its original tick, raw controller value and estimated WAV time. The array of RMS measurements follows the order in `shiftsSeconds`.
 
+### Does this performance isolate a pedal catch?
+
+Run `python -m tools.acoustics.vienna_repedal` after the Vienna ingestion above. The JSON and Markdown reports share the stem `work/acoustic-analysis/reference-vienna-repedal`. This [registered analysis](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7659620918) uses the cross-piano validation split. No calibration parameters depend on it.
+
+On the original MIDI clock, take the first CC64 value below a threshold and the next value at or above it. Each downward crossing counts once, including simultaneous changes and lifts without a return. For each pair, map both ticks through the first-note anchor and the fitted DAT clock. Record the minimum, held keys, CC67 changes, surrounding key edges, and releases from 500 ms before the lift through the return. Count a release under prior sustain only if its tick lies strictly inside the preceding high interval. Mark restrikes of that pitch by the return.
+
+Compare stereo RMS 100–50 ms before the lift with 50–100 ms after the return. Shift both windows together by −17.327, 0 and +17.327 ms and keep all three signed changes. Only complete triplets enter the medians. A short return follows a lift by more than zero and at most 250 ms. For an isolated change, also require a prior sustained release, an empty keyboard at both crossings and no other key edges, CC67 changes or extra threshold crossings in the full interval extended by the clock uncertainty.
+
+| CC64 threshold | Lifts | Short returns | With key edges in the expanded interval | With keys held at either crossing | Isolated | Median level change for short returns at the central clock |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 48 | 142 | 82 | 82 | 82 | 0 | +3.513 dB |
+| 64 | 145 | 61 | 61 | 60 | 0 | +6.823 dB |
+| 80 | 144 | 49 | 49 | 49 | 0 | +7.076 dB |
+
+The thresholds describe overlapping events. Each has one final lift without a return. Every short change overlaps key activity, so the positive median changes describe the musical mixture. No isolated change, calibrated damper travel or matched performance with the return omitted is available here. [Audit files](evidence/vienna-repedal.zip) include an independent PCM16 and MIDI check. From the repository root, run the extracted `verify_vienna.py` with the registered raw directory and the newly generated JSON path.
+
 ## Steinway D early decay at string and audience microphone positions
 
 The bitKlavier team recorded a Steinway D with its lid open in Princeton's Taplin Auditorium in January 2021. An Earthworks omni pair inside the piano near the hammers supplies the Piano Bar view. The audience view uses a Schoeps CMC64 ORTF pair at the stage edge, approximately nine feet above the stage. Andrés Villalta recorded Matt Wang, with Dan Trueman producing. The recording guide documents an 18-channel Pro Tools session at 96 kHz/24 bit. Both Princeton deposits license the released audio under CC BY 4.0. [Recording, editing and credits](https://bitklavier.com/the-bitklavier-grand/) · [Piano Bar deposit](https://doi.org/10.34770/r75s-9j74) · [House ORTF deposit](https://doi.org/10.34770/5d16-w750) · [License](https://creativecommons.org/licenses/by/4.0/)
@@ -459,6 +475,25 @@ Full pedal raised the first-gap level relative to dry by 10.07 dB at C2 and by 2
 
 After ingesting `qmul-disklavier-repetitions`, run `python -m tools.acoustics.disklavier_repetitions --case CASE` with `c2-v96`, `c4-v49`, `c4-v80`, `c4-v96` or `c7-v96`. The original C4/96 command and output filename remain supported.
 
+### How much does a repeated strike rise above the preceding sound?
+
+The same five commands also report `rows[].repeatedAttacks` for every pedal depth in the [QMUL recordings](https://doi.org/10.5281/zenodo.3242149). The [measurement plan](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7362124126) fixes the first detected attack as the time origin. Each subsequent frame is predicted from the original MIDI ticks relative to that origin. There is no local peak search or gain correction.
+
+For strikes 2–15, `attackMinusResidual` subtracts the stereo RMS level 30–10 ms before the predicted attack from the level 10–30 ms after it. `attackMinusFirst` compares the post-attack level with the same window of strike 1. Both differences are in dB. The JSON retains the levels, source frames, key-up and hold times, velocities and differences for shifts of −5, 0 and +5 ms. Paired ranges use a common shift. Independent ranges allow the two windows to shift separately.
+
+| CC64 | C4/96 at 804.17 ms | At 95.83 ms | At 87.50 ms |
+| ---: | ---: | ---: | ---: |
+| 0 | 31.33 | 2.62 | 0.97 |
+| 64 | 23.14 | 1.95 | 0.33 |
+| 96 | 10.15 | 3.72 | 0.92 |
+| 127 | 9.88 | 4.56 | 0.57 |
+
+The columns show unshifted `attackMinusResidual` at three onset intervals. Across 20 sequences, all 280 repeated strikes have a central reading and 265 have all three shifts (825 of 840 pairs). The last key hold in the 15 pedalled sequences is 31.25 ms. Its +5 ms window would extend to 35 ms, so that reading and both ranges are null. The other two shifts remain available. Eligibility flags distinguish a key-state crossing from zero power. The unequal final release remains excluded from paired release measurements.
+
+Each condition has a single take. Timing sensitivity cannot quantify take-to-take variation. These levels combine the new strike with residual strings, pedal response and room sound. A small difference cannot establish whether the hammer reset, its speed or the exact time of a later acoustic onset.
+
+The analysis workflow verifies the two QMUL deposits and saves these five derived JSON reports and the checkout revision in `disklavier-repetitions-<sha>`. This limited artifact remains available if a later source fails verification. Only the complete run can produce `acoustic-analysis-<sha>`. Both workflows still require every applicable registered source to pass.
+
 ## Free decay across the upper register
 
 Six isolated Yamaha Disklavier strikes have MIDI velocity 96, release velocity 85, CC64=0 and a two-second key hold. The late window (0.54–0.72 s after observed attack) and the early window (0.10–0.25 s) both precede key-off. The table compares the change in full-band stereo RMS with that of a Hann-windowed power band extending 4% to either side of the equal-tempered fundamental. Stereo channel powers are summed before conversion to dB. The last column compares late band power with the same band during preroll.
@@ -539,3 +574,131 @@ Six additional PROD07 takes from the same concert grand cover C2 and C6. Each ha
 Level change compares RMS at 1.80–2.00 s with RMS at 0.10–0.25 s after the acquisition trigger. The early interaural column uses the central 0.10–0.35 s window. C6 lost substantially more ear pressure than local bridge acceleration across these windows. The complete reports retain the background RMS, both ear/bridge complex transfer estimates, coherence and three shifted windows for each take.
 
 Run `node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-registers`, then `python -m tools.acoustics.plath --note c2` and `python -m tools.acoustics.plath --note c6`. The outputs are `work/acoustic-analysis/reference-plath-c2.json` and `reference-plath-c6.json`. With no note argument the analyzer continues to emit the original C4 report.
+
+## All 88 dry key excerpts on the Disklavier
+
+The [registered coverage study](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7660668122) uses [Beici Liang’s Disklavier deposit](https://doi.org/10.5281/zenodo.3242149), Zenodo 2019, CC BY 4.0. The 88 WAVs cover A0–C8. Each has 176,400 mono PCM16 samples at 44.1 kHz. The archive name contains v96, the description calls the playing mezzo-forte and labels that dynamic 84, while the separate isolated-scale MIDI uses 80 for its middle layer. There is no corresponding 88-event clock. Keep all excerpts in calibration with unknown key-off, pickup and full-set velocity.
+
+```sh
+node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling
+node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-88
+python -m tools.acoustics.disklavier_keys
+```
+
+The [study archive](evidence/disklavier-88-keys.zip) contains the plan, per-key Markdown and JSON, and an independent integer cross-check. Extract it into an empty directory. Run `python PATH/probe.py` from the repository root after ingestion. No reference audio is in the archive.
+
+### Repeated material
+
+Twenty-one WAVs reproduce the isolated master exactly. For MIDI 24–104 every fourth key, start at the velocity-96 MIDI command frame and take four seconds. Average the left and right PCM24 channels and quantize to PCM16 with nearest-even rounding. All 3,704,400 samples match. The independent check searched every integer offset within one second on either side and compared each channel and the mean for velocities 49, 80 and 96. Only the velocity-96 means at offset zero matched. These excerpts cannot add independent observations. The remaining 67 pitches add coverage on this same piano. Their velocities are unresolved.
+
+### Spectral support
+
+For each note, inspect up to twelve harmonic neighborhoods at file-relative times 0.60–1.40, 0.56–0.96 and 0.95–1.75 s. Use a Hann window and the shared interpolated FFT peak estimator. The search stops below 98% of Nyquist. Retain peaks within 55 dB of the window maximum and at least 12 dB above the same band in the 0.05–0.35 s background. Mark a second qualifying peak within 6 dB and at least one inverse window duration away as ambiguous. Report signed offsets only for an unambiguous fundamental within half a semitone of the labeled key. These are signal quality checks. They do not establish perceptual tolerances or identify individual unison strings.
+
+| MIDI range | Clips | Fundamental resolved in primary window | Resolved in all three |
+| --- | ---: | ---: | ---: |
+| 21–47 | 27 | 23 | 23 |
+| 48–83 | 36 | 33 | 30 |
+| 84–108 | 25 | 15 | 8 |
+| Total | 88 | 71 | 61 |
+
+No sample reached either PCM rail. The maximum absolute sample was 0.40625 FS at MIDI 46. The primary window had two weak or missing fundamentals (21, 22), one outside the labeled key’s range (30) and fourteen ambiguous peaks. Coverage in the short and later windows was 76 and 70 keys respectively. The marked cases remain in the reports. In particular, the dense treble peaks cannot justify a tuning correction from one FFT maximum.
+
+### Where the 88-key peaks support a dispersion estimate
+
+This [secondary analysis](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7662479866) reuses the windows and the exact peak selections above. After ingestion, run `python -m tools.acoustics.disklavier_keys --output work/acoustic-analysis/dispersion/keys.json --dispersion-output work/acoustic-analysis/dispersion/dispersion.json`. The registered source, calibration role and license checks run before decoding. Markdown accompanies both reports.
+
+Only orders labeled measured enter the unweighted line fit of (frequency / order)² against order². Order numbers stay fixed across gaps. Require no rail hits, a resolved fundamental, at least four orders, positive intercept, 0 < B ≤ 0.02 and R² ≥ 0.95. B is slope divided by intercept. The reports retain every rejection, signed residual in cents, maximum absolute error and the effect of removing each individual upper order when four or more orders remain. The omission results flag sensitivity without changing the primary decision.
+
+| MIDI or source overlap | Keys | Body | Short | Later | All three windows |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 21–47 | 27 | 11 | 12 | 10 | 8 |
+| 48–83 | 36 | 25 | 29 | 25 | 24 |
+| 84–108 | 25 | 1 | 4 | 4 | 1 |
+| Exact repeats of the isolated scale | 21 | 11 | 14 | 12 | 11 |
+| Other pitches | 67 | 26 | 31 | 27 | 22 |
+| Total | 88 | 37 | 45 | 39 | 33 |
+
+Of 264 windows, 176 had enough usable observations for regression and 121 qualified. Of 1,480 omission fits, 486 failed. Five otherwise qualifying windows had at least one failed omission, at MIDI 32 (short), 35 (later), 37 (body and short), and 46 (short). All are in the bass. The windows overlap within each clip. Each pitch appears in one register and one overlap group.
+
+The delivery supplies 88 distinct labels. The other 67 pitches have no verified independent strike or velocity. Several groups of adjacent keys have similar offsets and B values. Keep this material out of independent tests and defer any new parameter anchors pending the [source check](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7662543721). Even a stable B cannot uniquely determine core diameter, winding, tension or speaking length.
+
+Extract the [dispersion reports and independent checks](evidence/disklavier-88-dispersion.zip) to a fresh folder. Run these commands there, with the first archive above as input.
+
+```sh
+python -B audit_keys.py PATH/disklavier-88-keys.zip --out fresh.json
+python -B compare.py PATH/disklavier-88-keys.zip
+```
+
+The first script fits the frozen decimal frequencies by rational arithmetic. Its output reproduces `independent.json`. The second checks every remeasured peak row and compares the two saved regressions. All selections and omission decisions agreed across 20,738 numeric comparisons. The largest absolute difference in B was below 1.52 × 10⁻¹⁷ and in residuals below 7.69 × 10⁻¹³ cents. Both calculations use the same underlying measurements. Archive SHA-256 is `ac1fe0febbda7ca0713de98a642f4cb387f8413e71830a5e6a1e331f62a89b52`.
+
+### Waveform comparisons between neighboring pitches
+
+[Liang, Fazekas and Sandler, §II.A](https://www.eurasip.org/Proceedings/Eusipco/Eusipco2018/papers/1570437306.pdf#page=2) describe using 88 mezzo-forte notes from the same piano to form attack and decay templates. The [deposit metadata](https://doi.org/10.5281/zenodo.3242149) describes that recording session. The 21 exact waveform matches above establish overlap at specific pitches. Neither reference gives a file-by-file processing history for the distributed mono excerpts.
+
+The [registered waveform check](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7662543721) used the original mono calibration archive. For every anchor between one and eight semitones from the query, resample it about 0.5 s by the nominal equal-tempered ratio using linear interpolation. Choose one integer lag in ±100 ms by signed cosine similarity over 0.50–0.80 s. Keep the lag for 0.95–1.25 s and 1.35–1.65 s and for the 1–6 kHz comparisons. The latter use a zero-phase Butterworth bandpass. Suppress correlations if either RMS is below one PCM16 step. A flag requires at least 0.98 in the full band and 0.90 in the restricted band in each of the three windows. These cutoffs test one transformation hypothesis.
+
+| Comparisons | Pairs | Full threshold in first window | Full in all three | Restricted in all three | Both in all three |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Other pitches against anchors | 248 | 12 | 2 | 1 | 0 |
+| Distinct anchor pairs, both directions | 78 | 0 | 0 | 0 | 0 |
+
+The synthetic rate changes all recovered their known lags. Independent noise, silence and a low sine all failed the combined screen as intended. The real data produced no flags. The comparison does not test other processing such as time-preserving pitch changes. It neither establishes a transposition history nor verifies independent takes for the remaining 67 pitches. Keep the original 21 exact matches and retain all files in calibration.
+
+Extract the [plan, verifier and complete pair table](evidence/disklavier-key-origin.zip) into a new folder after ingesting the registered sources. From the repository root with the root on `PYTHONPATH`, run `python -B DIRECTORY/check_origin.py --output DIRECTORY/fresh.json`. The script rejects an existing output file. The original archive SHA-256 is `9e4bf6eb5bbcb12abc5fb2f8142e215521da0309bf085c6cfb89610744682070`.
+
+## Unstruck receiver and the observation interval
+
+[Registered estimator checks](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7661295074) use generated signals. **There is still no controlled piano recording in this comparison.** An unstruck target can also be present in the driver's partials, microphone spill or the room.
+
+The existing `rmsDbfs` and `baselineDifferenceDb` fields apply a forward and reverse third-order Butterworth bandpass to channel one of the full file. Read those as historical diagnostics. The filter can smear an event across a time boundary. In a 3 s test at 24 and 48 kHz, two versions shared an identical 1–2 s interval and the same low 392 Hz component. Adding more 392 Hz energy only after that interval increased the older reading by 13.11 dB. The new central-window difference stayed at zero.
+
+Use `windowAnalysis` to inspect the requested interval at its original sample positions and shifted by ±5 ms. The end frame is exclusive. Intervals outside the recording are unavailable. A declared release is checked against the start of each interval. These placements overlap and are a sensitivity analysis. They provide no estimate of variability between takes.
+
+- Subtract each segment's mean, use a periodic Hann taper and sum one-sided power within ±5 Hz of the declared frequency. Divide the doubled squared bin magnitudes by the segment length times the sum of squared taper values. Average segment powers per channel and channel powers before computing dBFS. A full-scale sine measures approximately −3.01 dBFS. Each segment is at most one second. Starts are evenly spaced between the first and last full segment with at least half overlap up to frame rounding.
+- Reject the window reading if its Hann main lobe cannot fit in 10 Hz or if the band reaches the common guarded Nyquist limit. To screen numerical residue, use the larger of 10⁻³⁰ and the square of the product of peak amplitude, segment length and float64 machine epsilon. Apply this per channel and average floors when pooling power. Report raw pooled power and the floor, with a null level at or below that floor. A missing reference yields no dB difference. This conservative screen does not quantify microphone noise.
+- The case pair still requires matched excitation, pedal, instrument, microphone and observation shape, and `targetWasStruck: false`. The historical jobs without receiver metadata remain `band-only`. For a declared pair, use separate recordings in one evidence role with the same channel selection and `noteOffSeconds`. Set `conditions.receiver` to `{"note":67,"state":"resting","struck":false}` in the reference and change the state to `silently-held` in the other take. The driver must be a different key. The target frequency must be within half a semitone of the stated key on the A4=440 Hz grid. The declared key-off time is a command. Physical damper contact needs separate instrumentation.
+
+Use the same controller scale on both takes. Velocity and pedal accept normalized values or MIDI codes through 127. The driver velocity must be positive. Compare the first blocks reaching 1% and 10% of each take's peak RMS envelope. A common quiet transient can obscure a half-second driver offset at 1%. A difference larger than one envelope step at either threshold or a 10% crossing at or after release is marked `timing-mismatch`. Inspect the signed onset, hold and 10% crossing differences and all `afterDriverRelease` flags. Both thresholds can still respond to loud background noise. Timing agreement cannot establish synchronized key motion. A mismatched or undocumented pair can describe observed band energy only.
+
+### Reproduce the checks
+
+Use the acoustic Python environment. Generate the stereo pair separately so the original fixture suite stays intact.
+
+```sh
+python -m tools.acoustics.fixtures --receiver-pair --output work/acoustic-analysis/receiver-fixtures
+python -m tools.acoustics.cli --manifest work/acoustic-analysis/receiver-fixtures/job.json --output work/acoustic-analysis/receiver-pair
+python -m unittest discover -s tests/acoustics -p test_receiver.py -v
+```
+
+Extract the [reference and current results, standalone oracle, plan and generated report](evidence/silent-receiver-windows.zip). With the project root on `PYTHONPATH`, run `python -B DIRECTORY/receiver_audit.py --check-windows fresh.json`. The independent integer-cycle projection verifies the analytic signals. All 22 central comparisons passed, including missing targets and changes confined to the preceding or following second. Left-only and right-only targets both measured −24.0824 dBFS after channel pooling. In the separate quantized fixture, opposite-polarity targets with twofold amplitude change yielded 6.0206 dB at all three placements. These results establish estimator behavior only.
+
+## When sustain begins before, with or after the key
+
+Beici Liang's [QMUL Disklavier deposit](https://doi.org/10.5281/zenodo.3242149) (2019, CC BY 4.0) includes 567 isolated pedalled strikes. These are calibration performances on the same piano. The [comparison plan](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7656769270) covers MIDI 24–104 every four semitones, velocities 49, 80 and 96 and sustain values 64, 96 and 127. For each pitch, velocity and depth, subtract the take with sustain pressed 0.5 s before the note. The alternatives press sustain at the note (key first in the file) or 0.5 s later. The key releases at +1 s, velocity 85. The pedal lifts at +2 s. Even the later press precedes key release.
+
+All events share the [registered +0.500 s recording origin correction](https://github.com/winter-loo/moonlight-piano/issues/20#issuecomment-7656851967). The analysis retains a second set of readings on the uncorrected MIDI clock. It never moves a window to a detected attack. The 44.1 kHz stereo windows cover 0.10–0.35, 0.65–0.90, 1.20–1.45 and 1.65–1.90 s from key down. Earlier and later estimates use a common ±25 ms displacement.
+
+Here the level is the 1.20–1.45 s reading after key release. The relative column subtracts each take's own 0.10–0.35 s reading before comparing takes. This also removes any difference already present in that early window. Each row contains 63 pairs. Span is the largest within-pair change across the three shifts. Sign changes count relative contrasts on both sides of zero.
+
+| CC64 | Pedal command | Median change (dB) | Median relative change (dB) | Largest relative span (dB) | Sign changes | Flagged pairs |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 64 | At strike | −0.691 | −0.734 | 3.385 | 5 | 31 |
+| 64 | 500 ms later | −1.551 | −1.655 | 5.952 | 6 | 31 |
+| 96 | At strike | −0.380 | −0.081 | 1.783 | 8 | 9 |
+| 96 | 500 ms later | −3.394 | −2.446 | 2.926 | 5 | 7 |
+| 127 | At strike | −0.365 | +0.166 | 1.642 | 7 | 7 |
+| 127 | 500 ms later | −3.265 | −2.158 | 3.097 | 6 | 7 |
+
+There are 48 flagged strikes across 92 of the 378 comparisons. The central sustained detector was over 50 ms from the corrected origin on 45 anticipatory and two synchronous takes. On MIDI 80, velocity 49, CC64 96, synchronous, one sustained landmark was missing. All flagged cases remain in the fixed-time results. The strongest-rise detector can also select a later transient. The three shifts quantify timing sensitivity, and the single take per condition leaves between-performance variability unknown. Controller timing cannot identify damper displacement, independent sympathetic transfer or repedalling.
+
+The 18 adjacent ranges of the 673,489,586-byte AIFF are checked as one stream against the deposit MD5 and the registered SHA-256. The header and nine previously measured excerpts match the same byte locations. The raw recording stays in ignored local storage. An independent signed PCM24 decoder recovered all 13,608 stereo level readings, both clocks included. The audit checked 9,072 signed contrasts and 48 medians. The archived Windows run had zero discrepancy in the window measurements.
+
+Reproduce from the repository root with the analysis dependencies installed.
+
+```sh
+node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling
+python -m tools.acoustics.disklavier_timing --raw work/acoustic-data/raw/qmul-disklavier-pedalling --output-dir work/acoustic-analysis
+```
+
+When all registered files already exist, `verify-local` can replace `ingest` in the first command. The [derived reports, independent decoder and nine earlier controls](evidence/disklavier-timing.zip) contain no source audio. Extract them under `work/timing-check`. Run `python work/timing-check/check_timing.py work/acoustic-data/raw/qmul-disklavier-pedalling work/acoustic-analysis/reference-disklavier-timing.json work/timing-check/verify_prior.json work/timing-check/recheck.json`. The input report digest includes local command paths and tool versions. CI retains a timing-only artifact at the checked-out revision even if a later unrelated source fails.

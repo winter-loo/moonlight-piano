@@ -232,6 +232,20 @@ test("a throttled Teldex mirror retries from the pinned URL even if cancelling i
   assert.ok(requests.every(r => r.options.headers.Range === `bytes=0-${fixtureBytes.length - 1}`));
 });
 
+test("the dry key archive is a full, calibration-only file in its own deposit", async () => {
+  const [registry, policy, splits, holdout] = await fixtureDocuments();
+  const source = registry.sources.find(item => item.id === "qmul-disklavier-88");
+  const archive = source.assets.find(item => item.id === "dry-88");
+  assert.equal(archive.role, "calibration");
+  assert.ok(splits.roles.calibration.includes(source.id + ":" + archive.id));
+  assert.equal(archive.byteRange, undefined);
+  const url = archive.url;
+  for (const invalid of [url + "?bytes=1-99", url.replace("v96", "v80"), url.replace("3242149", "3237929")]) {
+    archive.url = invalid;
+    assert.throws(() => validateRegistryDocument(registry, policy, splits, holdout), /declared Zenodo deposit/);
+  }
+});
+
 test("Zenodo ranges stay within the reviewed file for their own deposit", async () => {
   const [registry, policy, splits, holdout] = await fixtureDocuments();
   const source = registry.sources.find(item => item.id === "plath-concert-grand-c4");

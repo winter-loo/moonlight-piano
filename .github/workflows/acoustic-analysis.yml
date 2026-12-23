@@ -20,7 +20,8 @@ jobs:
   evidence:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Cold retrieval of the full pedal take and repetition excerpts can exceed 15 min.
+    timeout-minutes: 75
     defaults:
       run:
         shell: bash
@@ -52,6 +53,44 @@ jobs:
           python3 -m tools.acoustics.fixtures
           python3 -m tools.acoustics.cli --manifest work/acoustic-analysis/fixtures/job.json --output work/acoustic-analysis/synthetic --rendered-rate 48000
           python3 -m tools.acoustics.cli --manifest work/acoustic-analysis/fixtures/job.json --output work/acoustic-analysis/synthetic-native-96k --rendered-rate 96000
+          python3 -m tools.acoustics.fixtures --receiver-pair --output work/acoustic-analysis/receiver-fixtures
+          python3 -m tools.acoustics.cli --manifest work/acoustic-analysis/receiver-fixtures/job.json --output work/acoustic-analysis/receiver-pair
+      - name: Verify both Disklavier sources and measure all five repetition cases
+        run: |
+          node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling
+          node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-repetitions
+          for repetition in c4-v96 c2-v96 c7-v96 c4-v49 c4-v80; do
+            python3 -m tools.acoustics.disklavier_repetitions --case "$repetition" --isolated-raw work/acoustic-data/raw/qmul-disklavier-pedalling
+          done
+          for report in work/acoustic-analysis/reference-disklavier-repetitions{,-c2-v96,-c7-v96,-c4-v49,-c4-v80}.json; do
+            test -s "$report"
+          done
+          test -z "$(git ls-files -- work/acoustic-data/raw work/acoustic-analysis/fixtures)"
+          git rev-parse HEAD > work/acoustic-analysis/source-revision.txt
+          git diff --exit-code
+          git diff --cached --exit-code
+      - uses: actions/upload-artifact@v4
+        with:
+          name: disklavier-repetitions-${{ github.sha }}
+          path: |
+            work/acoustic-analysis/source-revision.txt
+            work/acoustic-analysis/reference-disklavier-repetitions*.json
+          if-no-files-found: error
+      - name: Check the complete pedalled AIFF and compare sustain command timing
+        run: |
+          python3 -m tools.acoustics.disklavier_timing
+          test -s work/acoustic-analysis/reference-disklavier-timing.json
+          test -s work/acoustic-analysis/reference-disklavier-timing.md
+          git diff --exit-code
+          git diff --cached --exit-code
+      - uses: actions/upload-artifact@v4
+        with:
+          name: disklavier-timing-${{ github.sha }}
+          path: |
+            work/acoustic-analysis/source-revision.txt
+            work/acoustic-analysis/reference-disklavier-timing.json
+            work/acoustic-analysis/reference-disklavier-timing.md
+          if-no-files-found: error
       - name: Registered source and license bytes must pass before decoding
         run: |
           node scripts/prepare-acoustic-analysis.mjs --case salamander-c4-reference --output work/acoustic-analysis/reference-job.json
@@ -91,15 +130,13 @@ jobs:
           done
           node scripts/acoustic-data-registry.mjs ingest --source vienna-4x22-chopin-op38-p01
           python3 -m tools.acoustics.vienna
-          node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-pedalling
+          python3 -m tools.acoustics.vienna_repedal
           python3 -m tools.acoustics.disklavier
           python3 -m tools.acoustics.disklavier_dynamics
           python3 -m tools.acoustics.disklavier_treble
           python3 -m tools.acoustics.disklavier_scale
-          node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-repetitions
-          for repetition in c4-v96 c2-v96 c7-v96 c4-v49 c4-v80; do
-            python3 -m tools.acoustics.disklavier_repetitions --case "$repetition" --isolated-raw work/acoustic-data/raw/qmul-disklavier-pedalling
-          done
+          node scripts/acoustic-data-registry.mjs ingest --source qmul-disklavier-88
+          python3 -m tools.acoustics.disklavier_keys --dispersion-output work/acoustic-analysis/reference-disklavier-dispersion.json
           node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-c4
           python3 -m tools.acoustics.plath
           node scripts/acoustic-data-registry.mjs ingest --source plath-concert-grand-registers
@@ -126,6 +163,8 @@ jobs:
             work/acoustic-analysis/source-revision.txt
             work/acoustic-analysis/synthetic.json
             work/acoustic-analysis/synthetic.md
+            work/acoustic-analysis/receiver-pair.json
+            work/acoustic-analysis/receiver-pair.md
             work/acoustic-analysis/synthetic-native-96k.json
             work/acoustic-analysis/synthetic-native-96k.md
             work/acoustic-analysis/reference-*.json

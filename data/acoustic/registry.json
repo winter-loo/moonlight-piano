@@ -2096,7 +2096,8 @@
         "Register both original MIDI files, AIFF headers and six-second PCM ranges around selected isolated strikes. Retain byte offsets and fixed parent object sizes.",
         "Use the same calibration assignment for the recordings and their MIDI on this piano. Controller values describe commanded strike and pedal inputs.",
         "Decode stereo PCM24 at 44100 Hz and estimate each acoustic onset before measuring post-strike and post-release windows.",
-        "Use the complete dry AIFF to measure the 63 isolated strikes in the original dry MIDI. Zenodo lists MD5 47b1c174251d12e72a5ab3a205ee0477. Check all previously registered dry ranges against the same parent. The complete recording remains development calibration."
+        "Use the complete dry AIFF to measure the 63 isolated strikes in the original dry MIDI. Zenodo lists MD5 47b1c174251d12e72a5ab3a205ee0477. Check all previously registered dry ranges against the same parent. The complete recording remains development calibration.",
+        "Verify the 567 pedalled isolated strikes using 18 contiguous ranges of the complete AIFF. Match Zenodo MD5 1bf4be47db45ff2ba56aaa0c6bf8e0c8 and every prior header and excerpt. Compare three pedal-down timings on one common corrected MIDI clock. All ranges remain calibration data for the same piano."
       ],
       "assets": [
         {
@@ -2530,6 +2531,330 @@
             "algorithm": "git-sha1",
             "value": "a0d3c372df7123cc192ca5c302813ba4de37de2e",
             "sha256": "2248f9035c042d93df2a466f119531cc8570b445eb861bddd348f89cc34c5c1d"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-00",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-00.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=0-37309111",
+          "byteRange": {
+            "start": 0,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 37309112,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d958c62a060748805c304302f7bdac4e2a82ade1",
+            "sha256": "f497319fdd6fa83e6df3346532cf429aa1bf7987912e86b20d4aa498dd4eba1e"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-01",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-01.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=37309112-74617711",
+          "byteRange": {
+            "start": 37309112,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 37308600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a2d15e088f771292672191d0828c499f3b4a5240",
+            "sha256": "256d3a59a1faa376954ff8a78b9d789308003c3ddc8669ef7bf59a9ad57fe8d2"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-02",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-02.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=74617712-111926311",
+          "byteRange": {
+            "start": 74617712,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 37308600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "47e86958dd8f068eb448e924ce6b8a6b6bb6f0a4",
+            "sha256": "0a5794da93ffaa08339b9dcf01e475ece5356242eec19ab64b347e73b9a83299"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-03",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-03.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=111926312-149234911",
+          "byteRange": {
+            "start": 111926312,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 37308600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "64feb937790c57004a600d612aeda8f1a6721d32",
+            "sha256": "7f9757b7acd93656ec442e6828f690891b5bf243d97a7b638383cb5b4a1e2ed6"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-04",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-04.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=149234912-186543511",
+          "byteRange": {
+            "start": 149234912,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 37308600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "93c71b649f90a23b20bc0a5e556e92c55998f5d5",
+            "sha256": "7132e5b7b648493b654a1b43a70d459e9f409af2d10f73e43cb7459106923e76"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-05",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-05.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=186543512-223852111",
+          "byteRange": {
+            "start": 186543512,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 37308600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "07f120da8b08b937edaac04c2513286d0b7b30d7",
+            "sha256": "ba98ceed7a5d307dede894410cc09455b35242977bd81d0010943277adb090ca"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-06",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-06.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=223852112-261160711",
+          "byteRange": {
+            "start": 223852112,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 37308600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "3223cb43d977868b5e6c235682fa5ccbed7b1ae2",
+            "sha256": "73cb1982c92bdf3defbea546c31e92bae9c83ce4607507fed2478696b77e00e5"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-07",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-07.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=261160712-298469311",
+          "byteRange": {
+            "start": 261160712,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 37308600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "02b69d183bc2b6986b86a3e1c268f3a77e453491",
+            "sha256": "24a904a0067685530cba15e8819638e152602b3ddb4535ee9b4a62399d5f7029"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-08",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-08.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=298469312-335777911",
+          "byteRange": {
+            "start": 298469312,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 37308600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "17797e2994931416e997907972b17853051526be",
+            "sha256": "da6bf4c70e9434551da12b23db7847e804730452201b103a90f6f0df9d3e7e9b"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-09",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-09.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=335777912-373086511",
+          "byteRange": {
+            "start": 335777912,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 37308600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "250bf1a65fc26dfd7286038668ef4a7558e0abf8",
+            "sha256": "62482f05e1f8e9e8764dfa40cb72621e0857f03f80e1de3e114721f421dc157f"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-10",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-10.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=373086512-410395111",
+          "byteRange": {
+            "start": 373086512,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 37308600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "3c303e15f5471092ef333322910022a3db8e3e6b",
+            "sha256": "075c51def075ec412260ff54356182123d012ba3508fa969784fb8cd0ad92018"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-11",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-11.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=410395112-447703711",
+          "byteRange": {
+            "start": 410395112,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 37308600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "57d6cff15e5b4aa2e57a59f7c2978e9f4b7feed5",
+            "sha256": "6295f34d2d260916524f82f64f9d0c158a65098b0da85f345faa1ceecfbe4e17"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-12",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-12.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=447703712-485012311",
+          "byteRange": {
+            "start": 447703712,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 37308600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "6207bcaad591a215649473ebc45f6c55aa0f05e2",
+            "sha256": "a231fd6055639c8abe2c92a7cae2cd0898035e16ce950244cd6e8b2fafe319bd"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-13",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-13.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=485012312-522320911",
+          "byteRange": {
+            "start": 485012312,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 37308600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "9d956c755133fa4b79cc33ba1130ad49bd4881d4",
+            "sha256": "01ef22634a16992b2c0efe41cba49db8fbcdbb593acce9a2646a729f2d4e65f7"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-14",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-14.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=522320912-559629511",
+          "byteRange": {
+            "start": 522320912,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 37308600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "69bc1c36013d532d23d9c02ac58addbf4f7cbae5",
+            "sha256": "760a035ec98a78dfbab4241dfe8b28ae177d2ceb623ce704820d189373ddcebe"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-15",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-15.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=559629512-596938111",
+          "byteRange": {
+            "start": 559629512,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 37308600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "c4a06aa5ddb2a989ea055ba79d5acb5beca89ce6",
+            "sha256": "6e5a4457a13d3ab39e792ee385fb0fbf947b79cbcb5ec257ea5a9a8797a3ddf0"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-16",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-16.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=596938112-634246711",
+          "byteRange": {
+            "start": 596938112,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 37308600,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "532a77e2848de68686e29010c274a5c5d30fa4ae",
+            "sha256": "7be8272d20659e1238eaeb37b2e29db423b7871d0a8fff406304e033e3addcd3"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "wet-segment-17",
+          "kind": "aiff-pcm-range",
+          "role": "calibration",
+          "fileName": "wet-segment-17.bin",
+          "url": "https://zenodo.org/records/3242149/files/isolated-note_pedal.aif?bytes=634246712-673489585",
+          "byteRange": {
+            "start": 634246712,
+            "totalBytes": 673489586
+          },
+          "expectedBytes": 39242874,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "cb73f20e381f2e9385f45b2b7d4257595576b97e",
+            "sha256": "175369284f43140ba688eaa07dcbb438cab68d87685bab7c2b4a9f074f96ed72"
           },
           "commitPolicy": "never-commit"
         }
@@ -5100,6 +5425,66 @@
             "start": 2139583782,
             "totalBytes": 4611115433
           }
+        }
+      ]
+    },
+    {
+      "id": "qmul-disklavier-88",
+      "title": "QMUL dry key excerpts from A0 through C8 on a Yamaha Disklavier grand",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Beici Liang",
+        "instrument": "Yamaha Disklavier grand piano, Yamaha recording studio, Milton Keynes",
+        "canonicalUrl": "https://doi.org/10.5281/zenodo.3242149",
+        "distributionRepository": "Zenodo",
+        "distributionDoi": "10.5281/zenodo.3242149"
+      },
+      "retrievedAt": "2026-12-13",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license",
+        "attribution": "Beici Liang, Dataset for Analysing Effects of Piano Pedalling Techniques, Zenodo (2019), DOI 10.5281/zenodo.3242149, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Keep the complete 88-note archive in calibration. Zenodo lists MD5 bd871d07d1bc0a5d1db729252b1b7821.",
+        "Check all 88 MIDI pitch labels, retain native channels and gain, measure spectral peaks, and compare the 21 overlapping pitches to the isolated dry master before interpreting coverage.",
+        "The v96 filenames and the stated mezzo-forte condition disagree. No corresponding 88-event MIDI was supplied. Leave strike velocities and hold times unknown."
+      ],
+      "assets": [
+        {
+          "id": "license",
+          "kind": "text",
+          "role": "license-evidence",
+          "fileName": "deposit.xml",
+          "url": "https://zenodo.org/records/3242149/export/datacite-xml",
+          "expectedBytes": 4639,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0b2f11e8031ee08026e77114ff34180dcddfb3be",
+            "sha256": "92229ee512af5bbdde89b2a82f41f5d8105c1fef490be514f48ba240be19576a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "dry-88",
+          "kind": "zip",
+          "role": "calibration",
+          "fileName": "88notes_v96_no-pedal.zip",
+          "url": "https://zenodo.org/records/3242149/files/88notes_v96_no-pedal.zip",
+          "expectedBytes": 12408821,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "30ad24f02baa167dd6e1dd6bdbddd3631322c8c2",
+            "sha256": "3ee362f247bfce9e2b0b3f9e2f9f4acf92e4918377491370ed6cbab7a80cbbac"
+          },
+          "commitPolicy": "never-commit"
         }
       ]
     }
