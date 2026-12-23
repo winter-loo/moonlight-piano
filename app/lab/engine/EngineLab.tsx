@@ -1,5 +1,6 @@
 "use client";
 
+import resonance from "../../../lib/audio/resonance-gestures.json";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Pause, Play, Pulse, Stop } from "@phosphor-icons/react";
@@ -10,10 +11,16 @@ import {
   type BrowserSoundEngineId,
 } from "@/lib/audio/engine-registry";
 import { scheduleMetronome } from "@/lib/audio/scheduler";
-import { NOW, atSampleFrame, type SoundEngine, type SoundEngineSnapshot } from "@/lib/audio/sound-engine";
+import { createC4VelocitySweep, type C4SweepKind } from "@/lib/audio/c4-velocity-sweep";
+import { PhysicalC4WorkletEngine } from "@/lib/audio/physical-c4-worklet-engine";
+import comparison from "@/lib/audio/unison-comparison.json";
+import { NOW, atSampleFrame, type KeyboardCapture, type SoundEngine, type SoundEngineSnapshot } from "@/lib/audio/sound-engine";
 import { PracticeTransport, type TransportSnapshot } from "@/lib/engine/transport";
 import { mariageAmourContent } from "@/lib/music/content/mariage-amour";
 import { beatsToSeconds } from "@/lib/music/tempo";
+
+type DamperGesture = "release" | "repeat" | "half" | "repedal";
+type ActionGesture = "slow-repeat" | "fast-repeat" | "slow-release" | "fast-release";
 
 type LogEntry = {
   id: number;
@@ -26,8 +33,11 @@ type LogEntry = {
 
 const EMPTY_SNAPSHOT: TransportSnapshot = { state: "idle", beat: -1, audioTime: 0, performanceTime: 0 };
 
+const comparisonGains: Readonly<Record<string, Readonly<Record<string, number>>>> = comparison.gains;
+
 export function EngineLab() {
   const transportRef = useRef<PracticeTransport | null>(null);
+  const comparisonRef = useRef<PhysicalC4WorkletEngine | null>(null);
   const engineRef = useRef<SoundEngine | null>(null);
   const unsubscribeEngineRef = useRef<(() => void) | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -36,16 +46,37 @@ export function EngineLab() {
   const releaseTimersRef = useRef<number[]>([]);
   const frameWindowRef = useRef({ startedAt: 0, lastAt: 0, frames: 0, largestGap: 0 });
   const [selectedEngineId, setSelectedEngineId] = useState<BrowserSoundEngineId>("basic-piano");
+  const [keyboardPack, setKeyboardPack] = useState<File>();
+  const [keyboardCapture, setKeyboardCapture] = useState<KeyboardCapture>();
+  const packWorkerRef = useRef<Worker | null>(null);
+  const [checkingPack, setCheckingPack] = useState(false);
+  const isPhysicalKeyboard = selectedEngineId === "physical-keyboard";
+  const supportsUnaCorda = selectedEngineId !== "basic-piano" && selectedEngineId !== "physical-c4" && selectedEngineId !== "physical-octave";
+  const isOctave = selectedEngineId === "physical-board" || selectedEngineId === "physical-octave" || selectedEngineId === "physical-unison";
   const [snapshot, setSnapshot] = useState(EMPTY_SNAPSHOT);
   const [engineSnapshot, setEngineSnapshot] = useState<SoundEngineSnapshot | null>(null);
   const [startupError, setStartupError] = useState<string | null>(null);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [frameHealth, setFrameHealth] = useState({ fps: 0, largestGap: 0 });
-  const [pedals, setPedals] = useState({ sustain: 0, sostenuto: 0, unaCorda: 0 });
+  const pedals = engineSnapshot?.pedals ?? { sustain: 0, sostenuto: 0, unaCorda: 0 };
+  const [unisonWidth, setUnisonWidth] = useState(1);
+  const [chosenNote, setChosenNote] = useState(60);
+  const canChooseKey = isOctave || isPhysicalKeyboard;
+  const octaveNote = isOctave ? Math.max(60, Math.min(72, chosenNote)) : chosenNote;
+  const [velocity, setVelocity] = useState(0.6);
+  const [velocitySweep, setVelocitySweep] = useState<ReturnType<typeof createC4VelocitySweep> | null>(null);
+
+  const cancelComparison = useCallback(() => {
+    const previous = comparisonRef.current;
+    comparisonRef.current = null;
+    if (previous) void previous.dispose();
+  }, []);
 
   const disposeEngine = useCallback(async () => {
+    cancelComparison();
     releaseTimersRef.current.forEach((timer) => window.clearTimeout(timer));
     releaseTimersRef.current = [];
+    setVelocitySweep(null);
 
     const unsubscribe = unsubscribeEngineRef.current;
     unsubscribeEngineRef.current = null;
@@ -56,17 +87,21 @@ export function EngineLab() {
     setEngineSnapshot(null);
 
     if (engine) await engine.dispose();
-  }, []);
+  }, [cancelComparison]);
 
   const activateEngine = useCallback(async (id: BrowserSoundEngineId, context: AudioContext) => {
     await disposeEngine();
-    const engine = createBrowserSoundEngine(id, { context, ownsContext: false });
+    const engine = createBrowserSoundEngine(id, {
+      context, ownsContext: false, keyboardPack: id === "physical-keyboard" ? keyboardPack : undefined,
+      keyboardCapture: id === "physical-keyboard" ? keyboardCapture : undefined,
+    });
     engineRef.current = engine;
     unsubscribeEngineRef.current = engine.subscribe(setEngineSnapshot);
     await engine.start();
+    if (engineRef.current === engine) setUnisonWidth(1);
     setEngineSnapshot(engine.snapshot());
     return engine;
-  }, [disposeEngine]);
+  }, [disposeEngine, keyboardPack, keyboardCapture]);
 
   const runAnimation = useCallback((transport: PracticeTransport, engine: SoundEngine) => {
     const tick = () => {
@@ -130,7 +165,6 @@ export function EngineLab() {
       }
       setLogs([]);
       setFrameHealth({ fps: 0, largestGap: 0 });
-      setPedals({ sustain: 0, sostenuto: 0, unaCorda: 0 });
       frameWindowRef.current = { startedAt: 0, lastAt: 0, frames: 0, largestGap: 0 };
       for (let beat = -1; beat < 8; beat += 1) {
         scheduleMetronome(engine, transport.startTime + beat * beatsToSeconds(1, 60), beat % 3 === 0);
@@ -148,9 +182,13 @@ export function EngineLab() {
   }, [activateEngine, runAnimation, selectedEngineId, stopLab]);
 
   const selectEngine = useCallback(async (id: BrowserSoundEngineId) => {
+    packWorkerRef.current?.terminate();
+    packWorkerRef.current = null;
+    setCheckingPack(false);
     const attempt = labAttemptRef.current + 1;
     labAttemptRef.current = attempt;
     setSelectedEngineId(id);
+    if (id !== "physical-keyboard") setKeyboardPack(undefined);
     setStartupError(null);
     const transport = transportRef.current;
     const context = transport?.context;
@@ -174,10 +212,92 @@ export function EngineLab() {
     }
   }, [activateEngine, runAnimation, stopLab]);
 
-  const record = useCallback((source: string, eventTimeStamp = performance.now(), notes: number[] = [60]) => {
-    const transport = transportRef.current;
+  function playResonance(name: keyof typeof resonance.gestures) {
     const engine = engineRef.current;
-    if (!transport || !engine) return;
+    if (!engine?.snapshot().ready) return;
+    const clock = engine.clock();
+    const start = clock.currentSampleFrame + 2048;
+    const at = (seconds: number) => atSampleFrame(start + Math.round(clock.sampleRate * seconds));
+    const gesture = resonance.gestures[name];
+    const { hold, pedal } = gesture;
+    const driver = "driverNote" in gesture ? gesture.driverNote : resonance.driverNote;
+    const receiverDown = "receiverVelocity" in gesture
+      ? { type: "note-on" as const, velocity: gesture.receiverVelocity }
+      : { type: "silent-key-down" as const };
+    engine.stopAll(at(0));
+    engine.dispatch([
+      ...(hold ? [{ ...receiverDown,
+        sourceId: "resonance-c5", note: resonance.receiverNote, time: at(resonance.silentDownSeconds) }] : []),
+      { type: "note-on", sourceId: "resonance-driver", note: driver, velocity: resonance.velocity, time: at(resonance.strikeSeconds) },
+      { type: "note-off", sourceId: "resonance-driver", note: driver, releaseVelocity: resonance.releaseVelocity, time: at(resonance.releaseSeconds) },
+      ...("latch" in gesture ? gesture.latch.map(([seconds, position]) => ({ type: "sostenuto" as const, position, time: at(seconds) })) : []),
+      ...("shift" in gesture ? gesture.shift.map(([seconds, position]) => ({ type: "una-corda" as const, position, time: at(seconds) })) : []),
+      ...pedal.map(([seconds, position]) => ({ type: "sustain" as const, position, time: at(seconds) })),
+      ...(hold ? [{ type: "note-off" as const, sourceId: "resonance-c5", note: resonance.receiverNote, releaseVelocity: 0.5, time: at("silentUpSeconds" in gesture ? gesture.silentUpSeconds : resonance.silentUpSeconds) }] : []),
+    ]);
+  }
+
+  function compareBoard(connected: boolean) {
+    const engine = engineRef.current;
+    if (!engine?.snapshot().ready) return;
+    const clock = engine.clock();
+    const start = clock.currentSampleFrame + 2048;
+    const at = (seconds: number) => atSampleFrame(start + Math.round(clock.sampleRate * seconds));
+    engine.stopAll(at(0));
+    engine.dispatch([
+      { type: "parameter", parameterId: "board-coupling", value: Number(connected), time: at(0) },
+      ...[60, 64, 67].map((note, i) => ({ type: "note-on" as const, sourceId: "board-ab-" + note, note, velocity: 0.78, time: at(0.1 + 0.05*i) })),
+      ...[60, 64, 67].map(note => ({ type: "note-off" as const, sourceId: "board-ab-" + note, note, releaseVelocity: 0.5, time: at(1.20) })),
+    ]);
+  }
+
+  async function playMatchedUnison() {
+    const context = transportRef.current?.context;
+    if (!context || !engineRef.current?.snapshot().ready) return;
+    const gain = comparisonGains[context.sampleRate]?.[unisonWidth];
+    if (gain === undefined) return;
+    engineRef.current.stopAll();
+    changeUnisonWidth(unisonWidth);
+    const trial = new PhysicalC4WorkletEngine({ context, mode: "unison", outputGain: gain });
+    comparisonRef.current = trial;
+    try {
+      await trial.start();
+      if (comparisonRef.current !== trial) return;
+      const start = trial.clock().currentSampleFrame + 1024;
+      const at = (seconds: number) => atSampleFrame(start + Math.round(seconds * context.sampleRate));
+      trial.dispatch([
+        { type: "parameter", parameterId: "unison-width", value: unisonWidth, time: at(0) },
+        { type: "note-on", note: comparison.note, velocity: comparison.velocity, sourceId: "matched-a4", time: at(comparison.attackSeconds) },
+        { type: "note-off", note: comparison.note, releaseVelocity: 0.5, sourceId: "matched-a4", time: at(comparison.releaseSeconds) },
+      ]);
+      const finish = () => {
+        if (comparisonRef.current !== trial) return;
+        const remaining = start + comparison.durationSeconds * context.sampleRate - trial.clock().currentSampleFrame;
+        if (remaining <= 0) { cancelComparison(); return; }
+        releaseTimersRef.current.push(window.setTimeout(finish, Math.max(100, remaining / context.sampleRate * 1000)));
+      };
+      finish();
+    } catch (error) {
+      if (comparisonRef.current === trial) { cancelComparison(); setStartupError(errorMessage(error)); }
+    }
+  }
+
+  function changeUnisonWidth(width: number) {
+    cancelComparison();
+    if (!engineRef.current?.snapshot().ready) return;
+    engineRef.current.dispatch({ type: "parameter", parameterId: "unison-width", value: width });
+    setUnisonWidth(width);
+  }
+
+  const record = useCallback((source: string, eventTimeStamp = performance.now(), notes: number[] = [canChooseKey ? octaveNote : 60], holdMs = 800) => {
+    const transport = transportRef.current;
+    cancelComparison();
+    const engine = engineRef.current;
+    if (!transport || !engine || !engine.snapshot().ready) return;
+    if (velocitySweep) {
+      engine.stopAll();
+      setVelocitySweep(null);
+    }
     const at = engine.clock().currentTimeSeconds;
     const serial = logSerialRef.current + 1;
     const sources = notes.map((_note, index) => `lab-${source}-${serial}-${index}`);
@@ -185,7 +305,7 @@ export function EngineLab() {
       type: "note-on" as const,
       sourceId: sources[index],
       note,
-      velocity: 0.8,
+      velocity,
       gain: BROWSER_SOUND_ENGINES.find((candidate) => candidate.id === selectedEngineId)?.labLevel ?? 0.24,
       time: NOW,
     })));
@@ -198,7 +318,7 @@ export function EngineLab() {
         releaseVelocity: 0.5,
         time: NOW,
       })));
-    }, 800));
+    }, holdMs));
     logSerialRef.current = serial;
     setLogs((current) => [{
       id: serial,
@@ -208,7 +328,51 @@ export function EngineLab() {
       audioTime: at,
       dispatchDelay: Math.max(0, performance.now() - eventTimeStamp),
     }, ...current].slice(0, 12));
-  }, [selectedEngineId]);
+  }, [cancelComparison, canChooseKey, selectedEngineId, octaveNote, velocity, velocitySweep]);
+
+  const playVelocitySweep = useCallback((kind: C4SweepKind) => {
+    const engine = engineRef.current;
+    if (!engine?.snapshot().ready || (selectedEngineId !== "physical-c4" && !canChooseKey)) return;
+    releaseTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    releaseTimersRef.current = [];
+    engine.stopAll();
+    const sweep = createC4VelocitySweep(engine.clock(), kind, canChooseKey ? octaveNote : 60);
+    engine.dispatch(sweep.events);
+    setVelocitySweep(sweep);
+  }, [canChooseKey, selectedEngineId, octaveNote]);
+
+  const playDamperGesture = (gesture: DamperGesture | ActionGesture) => {
+    const engine = engineRef.current;
+    if (!engine?.snapshot().ready) return;
+    releaseTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    releaseTimersRef.current = [];
+    engine.stopAll();
+    setVelocitySweep(null);
+    const { currentSampleFrame, sampleRate } = engine.clock();
+    const start = currentSampleFrame + Math.max(384, Math.round(0.05 * sampleRate));
+    const time = (seconds: number) => atSampleFrame(start + Math.round(seconds * sampleRate));
+    const sourceId = "lab-key-action";
+    const note = isPhysicalKeyboard ? octaveNote : 60;
+    const on = (seconds: number) => ({ type: "note-on" as const, note, sourceId, velocity, time: time(seconds) });
+    const off = (seconds: number, releaseVelocity = 0.5) => ({ type: "note-off" as const, note, sourceId, releaseVelocity, time: time(seconds) });
+    const sustain = (seconds: number, position: number) => ({ type: "sustain" as const, position, time: time(seconds) });
+    if (gesture === "slow-repeat" || gesture === "fast-repeat") {
+      const interval = gesture === "slow-repeat" ? 0.5 : 0.125;
+      engine.dispatch(Array.from({ length: 6 }, (_, i) => [
+        on(i * interval), off(i * interval + 0.08),
+      ]).flat());
+      return;
+    }
+    if (gesture === "slow-release" || gesture === "fast-release") {
+      engine.dispatch([on(0), off(0.4, (gesture === "slow-release" ? 16 : 112) / 127)]);
+      return;
+    }
+    const held = [on(0), off(0.4)];
+    if (gesture === "repeat") engine.dispatch([...held, on(0.43), off(0.8), on(0.87), off(1.2)]);
+    if (gesture === "release") engine.dispatch(held);
+    if (gesture === "half") engine.dispatch([on(0), sustain(0.2, 0.5), off(0.4), sustain(1.6, 0)]);
+    if (gesture === "repedal") engine.dispatch([...held, sustain(0.44, 1), sustain(1.6, 0)]);
+  };
 
   const playScale = useCallback(() => {
     const engine = engineRef.current;
@@ -216,7 +380,7 @@ export function EngineLab() {
     const clock = engine.clock();
     const start = clock.currentSampleFrame + 3 * (engine.snapshot().parameters.blockSize || 128);
     const step = Math.round(clock.sampleRate * 0.24);
-    const notes = [21, 33, 45, 57, 60, 69, 81, 93, 108];
+    const notes = isOctave ? Array.from({ length: 13 }, (_, i) => 60 + i) : [21, 33, 45, 57, 60, 69, 81, 93, 108];
     engine.dispatch(notes.flatMap((note, index) => {
       const sourceId = `scale-${start}-${index}`;
       const frame = start + step * index;
@@ -225,25 +389,28 @@ export function EngineLab() {
         { type: "note-off" as const, sourceId, note, releaseVelocity: 0.5, time: atSampleFrame(frame + Math.round(step * 0.7)) },
       ];
     }));
-  }, [selectedEngineId]);
+  }, [isOctave, selectedEngineId]);
 
   const setPedal = useCallback((type: "sustain" | "sostenuto" | "una-corda", position: number) => {
     const engine = engineRef.current;
     if (!engine) return;
     engine.dispatch({ type, position, time: NOW });
-    setPedals((current) => ({
-      ...current,
-      [type === "una-corda" ? "unaCorda" : type]: position,
-    }));
   }, []);
 
   const togglePause = useCallback(async () => {
     const transport = transportRef.current;
-    if (!transport) return;
-    if (transport.snapshot().state === "paused") await transport.resume();
+    const engine = engineRef.current;
+    if (!transport || !engine?.snapshot().ready) return;
+    const state = transport.snapshot().state;
+    // The timing probe finishes after eight beats, but listening and velocity
+    // sweeps can continue. Keep control of the shared audio clock afterward.
+    if (state === "completed") {
+      if (engine.clock().state === "suspended") await engine.resume();
+      else await engine.suspend();
+    } else if (state === "paused") await transport.resume();
     else await transport.pause();
     setSnapshot(transport.snapshot());
-    if (engineRef.current) setEngineSnapshot(engineRef.current.snapshot());
+    if (engineRef.current === engine) setEngineSnapshot(engine.snapshot());
   }, []);
 
   useEffect(() => {
@@ -263,13 +430,59 @@ export function EngineLab() {
     await stopLab();
   }, [stopLab]);
 
+  function selectKeyboardPack(file?: File) {
+    packWorkerRef.current?.terminate();
+    packWorkerRef.current = null;
+    setCheckingPack(false);
+    setStartupError(null);
+    if (!file) {
+      setKeyboardPack(undefined);
+      return;
+    }
+    try {
+      const liveContext = transportRef.current?.context;
+      const context = liveContext && liveContext.state !== "closed" ? liveContext : new AudioContext();
+      const sampleRate = context.sampleRate;
+      if (context !== liveContext) void context.close();
+      const worker = new Worker("/audio/validate-keyboard-pack.js");
+      packWorkerRef.current = worker;
+      setCheckingPack(true);
+      const finish = (error?: string) => {
+        if (packWorkerRef.current !== worker) return;
+        worker.terminate();
+        packWorkerRef.current = null;
+        setCheckingPack(false);
+        if (error) setStartupError(error);
+        else setKeyboardPack(file);
+      };
+      worker.onmessage = ({ data }) => finish(data.ok ? undefined : data.message);
+      worker.onerror = () => finish("无法运行模型校验器，请刷新后重试。");
+      worker.postMessage({ file, sampleRate });
+    } catch (error) {
+      packWorkerRef.current?.terminate();
+      packWorkerRef.current = null;
+      setCheckingPack(false);
+      setStartupError(errorMessage(error));
+    }
+  }
+
   useEffect(() => () => {
+    packWorkerRef.current?.terminate();
+    packWorkerRef.current = null;
     labAttemptRef.current += 1;
     void stopLab();
   }, [stopLab]);
 
   const engineClock = engineSnapshot?.clock;
+  const sweepFrame = engineClock?.currentSampleFrame ?? 0;
+  const sweepIndex = velocitySweep
+    ? Math.max(0, Math.min(velocitySweep.velocities.length - 1,
+      Math.floor((sweepFrame - velocitySweep.startFrame) / velocitySweep.stepFrames)))
+    : 0;
+  const sweepRunning = velocitySweep !== null && sweepFrame < velocitySweep.endFrame;
+  const hammer = engineSnapshot?.parameters;
 
+  const liveCapture = engineSnapshot?.ready ? engineSnapshot.capture : undefined;
   return (
     <main className="engine-lab">
       <header>
@@ -293,9 +506,48 @@ export function EngineLab() {
             </select>
           </label>
           <p>{BROWSER_SOUND_ENGINES.find((engine) => engine.id === selectedEngineId)?.description}</p>
+          {isPhysicalKeyboard && <>
+            <label>下次启动的拾音机位
+              <select value={keyboardCapture ?? ""} onChange={event => setKeyboardCapture((event.target.value || undefined) as KeyboardCapture | undefined)}>
+                <option value="">开发模型原始混音</option>
+                {([["performer", "演奏者"], ["inside", "琴内"], ["audience", "听众席"]] as const).map(([id, label]) => (
+                  <optgroup key={id} label={label}>
+                    <option value={id + "/spaced-omni"}>{label} · 间隔全指向</option>
+                    <option value={id + "/xy-cardioid"}>{label} · XY 心形</option>
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            {liveCapture && <fieldset>
+              <legend>演奏中移动麦克风</legend>
+              {([["左右位置", -1.5, 1.5], ["前后位置", -1.5, 3], ["离琴面高度", 0.05, 2], ["指向琴面的位置", -1, 1]] as const)
+                .slice(0, liveCapture.directional ? 4 : 3).map(([label, min, max], axis) => (
+                  <label key={label}>{label}
+                    <input type="range" min={min} max={max} step={0.01} defaultValue={liveCapture.coordinates[axis]}
+                      onChange={event => engineRef.current?.moveMicrophone?.(axis, Number(event.target.value))} />
+                    <output>{liveCapture.coordinates[axis].toFixed(2)} m</output>
+                  </label>
+                ))}
+            </fieldset>}
+            <label>全键盘模型文件（可选）
+              <input type="file" accept=".mlpiano" onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) selectKeyboardPack(file);
+              }} />
+            </label>
+            <p role="status">{checkingPack ? "正在校验模型文件…" : `下次启动模型：${keyboardPack?.name ?? "内置模型"}`}</p>
+            {(keyboardPack || checkingPack) && <button type="button" onClick={() => selectKeyboardPack()}>恢复内置模型</button>}
+          </>}
           <dl>
             <div><dt>状态</dt><dd>{engineSnapshot?.state ?? "未启动"}</dd></div>
             <div><dt>就绪</dt><dd>{engineSnapshot?.ready ? "是" : "否"}</dd></div>
+            {engineSnapshot?.capture && <>
+              <div><dt>拾音传播延迟</dt><dd>{engineSnapshot.capture.delayFrames} 帧</dd></div>
+              <div><dt>拾音滤波器存储</dt><dd>{engineSnapshot.capture.storageBytes} B</dd></div>
+              <div><dt>左右声道相关系数</dt><dd>{engineSnapshot.capture.correlation?.toFixed(3) ?? "—"}</dd></div>
+              <div><dt>单声道折叠</dt><dd>{engineSnapshot.capture.monoFoldDb == null ? "—" : engineSnapshot.capture.monoFoldDb.toFixed(2) + " dB"}</dd></div>
+            </>}
             <div><dt>活动 voice</dt><dd>{engineSnapshot?.activeVoices ?? 0}</dd></div>
             <div><dt>最后事件</dt><dd>{engineSnapshot?.lastEventType ?? "—"}</dd></div>
             <div><dt>最后错误</dt><dd>{engineSnapshot?.lastError ?? startupError ?? "—"}</dd></div>
@@ -308,7 +560,7 @@ export function EngineLab() {
             <div><dt>queue overflow</dt><dd>{engineSnapshot?.parameters.overflowEvents ?? "—"}</dd></div>
           </dl>
           <div className="dialog-actions">
-            <button type="button" onClick={() => void start()}><Play size={18} weight="fill" />启动</button>
+            <button type="button" disabled={checkingPack} onClick={() => void start()}><Play size={18} weight="fill" />启动</button>
             <button type="button" onClick={() => void togglePause()}><Pause size={18} weight="fill" />暂停/继续</button>
             <button type="button" onClick={() => void stopCurrentLab()}><Stop size={18} weight="fill" />停止</button>
           </div>
@@ -332,12 +584,63 @@ export function EngineLab() {
 
         <article className="lab-card lab-input">
           <h2>输入事件</h2>
-          <button type="button" className="lab-tap" onPointerDown={(event: React.PointerEvent<HTMLButtonElement>) => record("pointer-c4", event.timeStamp)}>C4 · 点击或空格</button>
+          <label>
+            触键力度 {velocity.toFixed(3)} · MIDI {Math.round(velocity * 127)}
+            <input aria-label="触键力度" type="range" min="0.001" max="1" step="0.001" value={velocity}
+              onChange={(event: React.ChangeEvent<HTMLInputElement>) => setVelocity(Number(event.target.value))} />
+          </label>
+          <button type="button" className="lab-tap" disabled={!engineSnapshot?.ready} onPointerDown={(event: React.PointerEvent<HTMLButtonElement>) => record("pointer-c4", event.timeStamp)}>{canChooseKey ? "当前音 · 点击或空格" : "C4 · 点击或空格"}</button>
           <div className="dialog-actions">
           <button type="button" disabled={selectedEngineId === "physical-c4"} onClick={(event: React.MouseEvent<HTMLButtonElement>) => record("c-major", event.timeStamp, [60, 64, 67])}>C 大三和弦</button>
-            <button type="button" disabled={selectedEngineId === "physical-c4"} onClick={(event: React.MouseEvent<HTMLButtonElement>) => record("wide-chord", event.timeStamp, [48, 60, 67, 72])}>宽音域和弦</button>
-            <button type="button" disabled={selectedEngineId === "physical-c4" || !engineSnapshot?.ready} onClick={playScale}>A0–C8 音阶</button>
+            <button type="button" disabled={selectedEngineId === "physical-c4"} onClick={(event: React.MouseEvent<HTMLButtonElement>) => record("wide-chord", event.timeStamp, isOctave ? [60, 67, 72] : [48, 60, 67, 72])}>宽音域和弦</button>
+            <button type="button" disabled={selectedEngineId === "physical-c4" || !engineSnapshot?.ready} onClick={playScale}>{isOctave ? "C4–C5 半音阶" : "A0–C8 音阶"}</button>
           </div>
+          {canChooseKey && (
+            <>
+              <label>试奏琴键
+                <select value={octaveNote} onChange={(event) => setChosenNote(Number(event.target.value))}>
+                  {Array.from({length: isOctave ? 13 : 88}, (_, i) => {
+                    const midi = (isOctave ? 60 : 21) + i;
+                    const name = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"][midi % 12];
+                    return <option key={midi} value={midi}>{name}{Math.floor(midi / 12) - 1}</option>;
+                  })}
+                </select>
+              </label>
+              <div className="dialog-actions">
+                <button type="button" disabled={!engineSnapshot?.ready} onClick={() => record("interval", performance.now(), [60, 67])}>纯五度</button>
+                <button type="button" disabled={!engineSnapshot?.ready} onClick={() => record("long-decay", performance.now(), [octaveNote], 10000)}>长音 10 秒</button>
+                <button type="button" disabled={!engineSnapshot?.ready || sweepRunning} onClick={() => playVelocitySweep("listening")}>当前音 ppp–fff</button>
+              </div>
+            </>
+          )}
+          {isPhysicalKeyboard && (
+            <fieldset disabled={!engineSnapshot?.ready}>
+              <legend>当前琴键的复奏与松键</legend>
+              <div className="dialog-actions">
+                <button type="button" onClick={() => playDamperGesture("slow-repeat")}>慢复奏 · 2 Hz</button>
+                <button type="button" onClick={() => playDamperGesture("fast-repeat")}>快复奏 · 8 Hz</button>
+                <button type="button" onClick={() => playDamperGesture("slow-release")}>慢松键 · 16</button>
+                <button type="button" onClick={() => playDamperGesture("fast-release")}>快松键 · 112</button>
+              </div>
+            </fieldset>
+          )}
+          {selectedEngineId === "physical-unison" && (
+            <fieldset disabled={!engineSnapshot?.ready}>
+              <legend>同音弦宽度</legend>
+              <label>调谐倍率 {unisonWidth.toFixed(2)}
+                <input type="range" min="0" max="2" step="0.01" value={unisonWidth}
+                  onChange={(event) => changeUnisonWidth(Number(event.target.value))} />
+              </label>
+              <div className="lab-actions">
+                {([["零", 0], ["窄", 0.5], ["标准", 1], ["宽", 2]] as const).map(([label, width]) => (
+                  <button type="button" key={width} aria-pressed={unisonWidth === width} onClick={() => changeUnisonWidth(width)}>{label}</button>
+                ))}
+                <button type="button"
+                  disabled={comparisonGains[engineSnapshot?.clock.sampleRate ?? 0]?.[unisonWidth] === undefined}
+                  onClick={() => void playMatchedUnison()}>等响度试听 A4（9 秒）</button>
+              </div>
+            </fieldset>
+          )}
           <ol>
             {logs.length === 0 ? <li className="empty">启动时钟后记录事件</li> : logs.map((entry) => (
               <li key={entry.id}><b>{entry.source}</b><span>beat {entry.beat.toFixed(3)}</span><small>分发 {entry.dispatchDelay.toFixed(1)} ms</small></li>
@@ -345,26 +648,106 @@ export function EngineLab() {
           </ol>
         </article>
 
+        {(selectedEngineId === "physical-board" || isPhysicalKeyboard) && (
+          <article className="lab-card lab-clock">
+            <h2>共享音板</h2>
+            <div className="dialog-actions">
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => compareBoard(true)}>同一和弦 · 接通琴桥</button>
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => compareBoard(false)}>同一和弦 · 断开琴桥</button>
+            </div>
+            <dl>
+              <div><dt>音板储能</dt><dd>{(engineSnapshot?.board?.energy ?? 0).toExponential(3)} J</dd></div>
+              <div><dt>振动模态</dt><dd>{engineSnapshot?.board?.active ?? 0} / {engineSnapshot?.board?.modes.length ?? 0}</dd></div>
+              <div><dt>整琴能量收支误差</dt><dd>{(engineSnapshot?.board?.balance ?? 0).toExponential(2)} J</dd></div>
+            </dl>
+            <h3>击 C4，观察未击打的 C5</h3>
+            <div className="dialog-actions">
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance("damped")}>C5 制音对照</button>
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance("silentHold")}>静默按住 C5</button>
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance("sostenuto")}>中踏板捕获 C5</button>
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance("half")}>半踏板共鸣</button>
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance("capture")}>松键前踩踏板</button>
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance("repedal")}>复踏共鸣</button>
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance("flutter")}>颤踏共鸣</button>
+            </div>
+            <dl>
+              <div><dt>C5 琴弦储能</dt><dd>{(engineSnapshot?.board?.receiverEnergy ?? 0).toExponential(3)} J</dd></div>
+              <div><dt>C5 琴槌输入</dt><dd>{(engineSnapshot?.board?.receiverHammerInput ?? 0).toExponential(3)} J</dd></div>
+              <div><dt>C5 制音器抬升</dt><dd>{Math.round(100 * (engineSnapshot?.board?.receiverLift ?? 0))}%</dd></div>
+              <div><dt>琴槌横移位置</dt><dd>{Math.round(100 * (engineSnapshot?.pedals.unaCorda ?? 0))}%</dd></div>
+              <div><dt>共鸣观测帧</dt><dd>{engineSnapshot?.board?.frame ?? 0}</dd></div>
+            </dl>
+            <p>各模态占当前音板储能的比例</p>
+            <ol>
+              {engineSnapshot?.board?.modes.map((energy, i) => (
+                <li key={i}><label>模态 {i + 1} <meter min={0} max={1}
+                  value={energy / (engineSnapshot.board?.energy || 1)} /></label></li>
+              ))}
+            </ol>
+          </article>
+        )}
+
+        {selectedEngineId === "physical-c4" && (
+          <article className="lab-card lab-clock">
+            <h2>C4 琴槌与力度</h2>
+            <p>听轻弹到重弹的起音与泛音变化。连续扫描保留琴弦余振；逐档独立测量见离线报告。</p>
+            <div className="dialog-actions">
+              <button type="button" disabled={!engineSnapshot?.ready || sweepRunning} onClick={() => playVelocitySweep("listening")}>ppp–fff 试听</button>
+              <button type="button" disabled={!engineSnapshot?.ready || sweepRunning} onClick={() => playVelocitySweep("full")}>扫描 127 档力度</button>
+              <button type="button" disabled={!engineSnapshot?.ready} onClick={() => {
+                engineRef.current?.stopAll();
+                setVelocitySweep(null);
+              }}>停止试听</button>
+            </div>
+            <p aria-live="polite">{sweepRunning && velocitySweep
+              ? `扫描 ${sweepIndex + 1}/${velocitySweep.velocities.length} · 力度 ${velocitySweep.velocities[sweepIndex].toFixed(3)}`
+              : velocitySweep ? "扫描完成" : "127 档扫描约 32 秒；7 档试听约 11 秒。"}</p>
+            <div className="dialog-actions">
+              {([["release", "松键"], ["repeat", "同力度复奏"], ["half", "半踏板"], ["repedal", "复踏捕获"]] as const).map(([gesture, label]) => (
+                <button key={gesture} type="button" disabled={!engineSnapshot?.ready} onClick={() => playDamperGesture(gesture)}>{label}</button>
+              ))}
+            </div>
+            <dl>
+              <div><dt>诊断采样帧</dt><dd>{hammer?.diagnosticEndFrame ?? 0}</dd></div>
+              <div><dt>制音器抬升</dt><dd>{Math.round(100 * (hammer?.damperLift ?? 0))}%</dd></div>
+              <div><dt>琴槌初速度</dt><dd>{(hammer?.hammerInitialVelocityMps ?? 0).toFixed(3)} m/s</dd></div>
+              <div><dt>接触峰值力</dt><dd>{(hammer?.hammerPeakForceNewtons ?? 0).toFixed(3)} N</dd></div>
+              <div><dt>最大毡压缩</dt><dd>{(hammer?.hammerPeakCompressionMm ?? 0).toFixed(4)} mm</dd></div>
+              <div><dt>接触时长</dt><dd>{(hammer?.hammerContactMs ?? 0).toFixed(3)} ms</dd></div>
+              <div><dt>琴弦能量</dt><dd>{(hammer?.hammerStringEnergyJoules ?? 0).toExponential(3)} J</dd></div>
+              <div><dt>累计输入能量</dt><dd>{(hammer?.hammerInputEnergyJoules ?? 0).toExponential(3)} J</dd></div>
+              <div><dt>累计耗散能量</dt><dd>{(hammer?.hammerDissipatedEnergyJoules ?? 0).toExponential(3)} J</dd></div>
+              <div><dt>最大能量余额误差</dt><dd>{(hammer?.hammerMaxEnergyErrorJoules ?? 0).toExponential(3)} J</dd></div>
+            </dl>
+            <p>峰值和时长保留最近一次击弦结果；诊断由音频块更新。当前参数尚未用真实钢琴数据校准。</p>
+          </article>
+        )}
+
         <article className="lab-card lab-input">
           <h2>踏板事件</h2>
+          {(selectedEngineId === "physical-board" || isPhysicalKeyboard) && (
+            <button type="button" disabled={!engineSnapshot?.ready} onClick={() => playResonance("threePedals")}>
+              三踏板交叠 · 捕获 C5 后击 G4
+            </button>
+          )}
           <label>
             Sustain {Math.round(pedals.sustain * 100)}%
-            <input type="range" min="0" max="1" step={selectedEngineId === "basic-piano" ? "1" : "0.01"} disabled={selectedEngineId === "physical-c4"} value={pedals.sustain} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("sustain", Number(event.target.value))} />
+            <input type="range" min="0" max="1" step={selectedEngineId === "basic-piano" ? "1" : "0.01"} disabled={!engineSnapshot?.ready} value={pedals.sustain} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("sustain", Number(event.target.value))} />
           </label>
           <label>
             Sostenuto {Math.round(pedals.sostenuto * 100)}%
-            <input type="range" min="0" max="1" step="0.01" disabled={selectedEngineId === "basic-piano" || selectedEngineId === "physical-c4"} value={pedals.sostenuto} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("sostenuto", Number(event.target.value))} />
+            <input type="range" min="0" max="1" step="0.01" disabled={!engineSnapshot?.ready || selectedEngineId === "basic-piano"} value={pedals.sostenuto} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("sostenuto", Number(event.target.value))} />
           </label>
           <label>
             Una corda {Math.round(pedals.unaCorda * 100)}%
-            <input type="range" min="0" max="1" step="0.01" disabled={selectedEngineId === "basic-piano" || selectedEngineId === "physical-c4"} value={pedals.unaCorda} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("una-corda", Number(event.target.value))} />
+            <input type="range" min="0" max="1" step="0.01" disabled={!engineSnapshot?.ready || !supportsUnaCorda} value={pedals.unaCorda} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPedal("una-corda", Number(event.target.value))} />
           </label>
           <div className="dialog-actions">
-            <button type="button" disabled={selectedEngineId === "physical-c4"} onClick={() => setPedal("sustain", pedals.sustain >= 0.5 ? 0 : 1)}>切换延音</button>
-            <button type="button" disabled={selectedEngineId === "physical-c4"} onClick={() => {
+            <button type="button" disabled={!engineSnapshot?.ready} onClick={() => setPedal("sustain", pedals.sustain >= 0.5 ? 0 : 1)}>切换延音</button>
+            <button type="button" disabled={!engineSnapshot?.ready} onClick={() => {
               setPedal("sustain", 0);
-              if (selectedEngineId !== "basic-piano") {
-                setPedal("sostenuto", 0);
+              if (selectedEngineId !== "basic-piano") setPedal("sostenuto", 0);
+              if (supportsUnaCorda) {
                 setPedal("una-corda", 0);
               }
             }}>释放全部</button>

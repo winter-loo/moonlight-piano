@@ -1,0 +1,10 @@
+# 48 kHz. Equal strikes, partial damper, release, then catch the remaining tail.
+# frame,type,note,value
+2400,note_on,60,0.8
+12000,sustain,0,0.5
+21600,note_off,60,0.7
+28800,note_on,60,0.8
+38400,sustain,0,0
+43200,note_off,60,0.7
+45120,sustain,0,1
+100800,sustain,0,0

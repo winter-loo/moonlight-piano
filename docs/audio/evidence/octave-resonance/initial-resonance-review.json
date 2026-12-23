@@ -1,0 +1,134 @@
+{
+  "modelSha256": "7159ba322c6fc0347d021ff7cf572a38a9113ef9f384b5ed66276758e2c97a98",
+  "gestureSha256": "063364bad2afb923b897d09430403f8bcf186a5c1112bcb10ac729d3d47a357d",
+  "tailWindowSeconds": [
+    0.75,
+    1.45
+  ],
+  "rates": {
+    "44100": {
+      "damped": {
+        "sha256": "6cf44d0f36cd32e4d325427e47663f45f26e530a6d7a63fcc3a4a9a3eb2fa3de",
+        "stereoSideRms": 0.001436991993192806,
+        "peak": 0.055024872585222935,
+        "rms": 0.00507534092013925,
+        "tailRms": 0.0,
+        "peakDifferenceFromDampedPcm16Steps": 0,
+        "differenceFromDampedRms": 0.0,
+        "tailDifferenceFromDampedRms": 0.0
+      },
+      "silentHold": {
+        "sha256": "29fb0bb6e2fb6b9201b34671343f8c66480db050893a421bf345a13d639be524",
+        "stereoSideRms": 0.0014369840401650053,
+        "peak": 0.055024872585222935,
+        "rms": 0.005075316088915468,
+        "tailRms": 0.0,
+        "peakDifferenceFromDampedPcm16Steps": 1,
+        "differenceFromDampedRms": 4.430663027530935e-06,
+        "tailDifferenceFromDampedRms": 0.0
+      },
+      "half": {
+        "sha256": "f1350365c4cbe3b805d8b001feacf2e05369fe61902ef3e5c2534e829cab54c8",
+        "stereoSideRms": 0.0014999043957412649,
+        "peak": 0.05752739036225471,
+        "rms": 0.0052712835691418785,
+        "tailRms": 3.4869645099849313e-06,
+        "peakDifferenceFromDampedPcm16Steps": 82,
+        "differenceFromDampedRms": 0.00030535774193556737,
+        "tailDifferenceFromDampedRms": 3.4869645099849313e-06
+      },
+      "capture": {
+        "sha256": "8c20aa4a2c9bfa6b2f5157e380b4bbf2d64cb8ee8e6d727b1f3820146e866255",
+        "stereoSideRms": 0.0014435406737754776,
+        "peak": 0.055024872585222935,
+        "rms": 0.005102443573907747,
+        "tailRms": 5.282135311675875e-05,
+        "peakDifferenceFromDampedPcm16Steps": 124,
+        "differenceFromDampedRms": 0.00046339761005225263,
+        "tailDifferenceFromDampedRms": 5.282135311675875e-05
+      },
+      "repedal": {
+        "sha256": "4f7449a324a5b4f0afbcf408c5eee6b95dbfd2c43492c611bfc62ae810fd9961",
+        "stereoSideRms": 0.0015111523065713406,
+        "peak": 0.057802056947538684,
+        "rms": 0.00530917305166121,
+        "tailRms": 3.1685975894203636e-05,
+        "peakDifferenceFromDampedPcm16Steps": 129,
+        "differenceFromDampedRms": 0.000519204046271707,
+        "tailDifferenceFromDampedRms": 3.1685975894203636e-05
+      },
+      "flutter": {
+        "sha256": "90bb5e354119ae3e7b03e8b962a00ae2c31397b0921aaead2bbd32fb45379b5b",
+        "stereoSideRms": 0.001510020455782119,
+        "peak": 0.057802056947538684,
+        "rms": 0.005304499811080653,
+        "tailRms": 3.075486157916058e-06,
+        "peakDifferenceFromDampedPcm16Steps": 129,
+        "differenceFromDampedRms": 0.00045839363584253436,
+        "tailDifferenceFromDampedRms": 3.075486157916058e-06
+      }
+    },
+    "48000": {
+      "damped": {
+        "sha256": "38835c978259990b9e785d33b109c80c1952a8148a76ba5832c8247a48ea09ec",
+        "stereoSideRms": 0.0014369232606209795,
+        "peak": 0.05499435407574694,
+        "rms": 0.005075365813129943,
+        "tailRms": 0.0,
+        "peakDifferenceFromDampedPcm16Steps": 0,
+        "differenceFromDampedRms": 0.0,
+        "tailDifferenceFromDampedRms": 0.0
+      },
+      "silentHold": {
+        "sha256": "d0f4a4fb2c2897f223e7e6ce30f1b03d3f5e34c287446a658eb61eb84d8dea47",
+        "stereoSideRms": 0.0014369581199229712,
+        "peak": 0.05499435407574694,
+        "rms": 0.005075332660827392,
+        "tailRms": 0.0,
+        "peakDifferenceFromDampedPcm16Steps": 1,
+        "differenceFromDampedRms": 4.464038401944563e-06,
+        "tailDifferenceFromDampedRms": 0.0
+      },
+      "half": {
+        "sha256": "8f82c734e4362f042f22a976107c5ee6a438e16befd8af4ef1e59e08c095d468",
+        "stereoSideRms": 0.0014998657033891748,
+        "peak": 0.057496871852778714,
+        "rms": 0.0052713376752962764,
+        "tailRms": 3.4943518831175788e-06,
+        "peakDifferenceFromDampedPcm16Steps": 82,
+        "differenceFromDampedRms": 0.00030540520960590156,
+        "tailDifferenceFromDampedRms": 3.4943518831175788e-06
+      },
+      "capture": {
+        "sha256": "bcd2c370da84cea5642e698a05b76c1569689092f5e3c9d0004601d879b48354",
+        "stereoSideRms": 0.001443477127535968,
+        "peak": 0.05499435407574694,
+        "rms": 0.0051024777186013575,
+        "tailRms": 5.282196981970623e-05,
+        "peakDifferenceFromDampedPcm16Steps": 124,
+        "differenceFromDampedRms": 0.0004633831743350584,
+        "tailDifferenceFromDampedRms": 5.282196981970623e-05
+      },
+      "repedal": {
+        "sha256": "7aca88f7e04887e48e978a1985fcecc697c54c5f9c84258476f9c24ee269b368",
+        "stereoSideRms": 0.0015110783618086175,
+        "peak": 0.05777153843806269,
+        "rms": 0.005309199824038278,
+        "tailRms": 3.1703527008367e-05,
+        "peakDifferenceFromDampedPcm16Steps": 129,
+        "differenceFromDampedRms": 0.0005191925780312659,
+        "tailDifferenceFromDampedRms": 3.1703527008367e-05
+      },
+      "flutter": {
+        "sha256": "e93725fc329e1b3d3629949441aecd4e35c0679684d52047fd685d8cd6ed3b4b",
+        "stereoSideRms": 0.0015099458382529653,
+        "peak": 0.05777153843806269,
+        "rms": 0.00530452711362451,
+        "tailRms": 3.074474318389441e-06,
+        "peakDifferenceFromDampedPcm16Steps": 129,
+        "differenceFromDampedRms": 0.0004583942306198599,
+        "tailDifferenceFromDampedRms": 3.074474318389441e-06
+      }
+    }
+  }
+}

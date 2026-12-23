@@ -1,0 +1,366 @@
+{
+  "elasticCommit": "106bad8",
+  "baselineCommit": "fa6ee49",
+  "modelCommit": "7dccaaa",
+  "elastic": [
+    {
+      "stiffness": 0,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.05499435407574694,
+      "preReleaseRms": 0.014273420109670436,
+      "differentialRms": 4.464038401944566e-06,
+      "earlyTailDifferentialRms": 5.739995383710449e-06,
+      "lateTailDifferentialRms": 0.0,
+      "maxDifferenceInPcm16": 1,
+      "c4PeakHz": 261.1083984375
+    },
+    {
+      "stiffness": 300,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.055909909360026856,
+      "preReleaseRms": 0.014373770130029455,
+      "differentialRms": 4.48571914338549e-06,
+      "earlyTailDifferentialRms": 5.501802538322076e-06,
+      "lateTailDifferentialRms": 2.3545541239981064e-07,
+      "maxDifferenceInPcm16": 1,
+      "c4PeakHz": 261.1083984375
+    },
+    {
+      "stiffness": 1000,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.058320871608630635,
+      "preReleaseRms": 0.015752174207471856,
+      "differentialRms": 4.78197711730408e-06,
+      "earlyTailDifferentialRms": 6.046208916336239e-06,
+      "lateTailDifferentialRms": 1.7541033159920347e-06,
+      "maxDifferenceInPcm16": 1,
+      "c4PeakHz": 261.8408203125
+    },
+    {
+      "stiffness": 3000,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.0782189397869808,
+      "preReleaseRms": 0.026903960264868552,
+      "differentialRms": 6.269539226414577e-06,
+      "earlyTailDifferentialRms": 9.08961583927683e-06,
+      "lateTailDifferentialRms": 2.9829515286294158e-06,
+      "maxDifferenceInPcm16": 1,
+      "c4PeakHz": 263.3056640625
+    },
+    {
+      "stiffness": 10000,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.18332468642231514,
+      "preReleaseRms": 0.05501552269633818,
+      "differentialRms": 1.8449137348337645e-05,
+      "earlyTailDifferentialRms": 2.8530454012519098e-05,
+      "lateTailDifferentialRms": 6.964865025599512e-07,
+      "maxDifferenceInPcm16": 5,
+      "c4PeakHz": 267.333984375
+    },
+    {
+      "stiffness": 30000,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.3086336863307596,
+      "preReleaseRms": 0.0656074962254434,
+      "differentialRms": 0.00039217853122513357,
+      "earlyTailDifferentialRms": 0.000548209016896132,
+      "lateTailDifferentialRms": 1.3757528982111497e-05,
+      "maxDifferenceInPcm16": 78,
+      "c4PeakHz": 275.390625
+    },
+    {
+      "stiffness": 100000,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.3573412274544511,
+      "preReleaseRms": 0.06452493018277002,
+      "differentialRms": 0.003374129272110729,
+      "earlyTailDifferentialRms": 0.0019914530792616452,
+      "lateTailDifferentialRms": 4.920680133273079e-06,
+      "maxDifferenceInPcm16": 805,
+      "c4PeakHz": 283.8134765625
+    }
+  ],
+  "replaceMode": [
+    {
+      "freq": 518,
+      "mass": 0.25,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.05294961394085513,
+      "preReleaseRms": 0.01426841173759943,
+      "differentialRms": 2.044374753174373e-05,
+      "earlyTailDifferentialRms": 2.4718108745160178e-05,
+      "lateTailDifferentialRms": 1.941615070895571e-06,
+      "maxDifferenceInPcm16": 4
+    },
+    {
+      "freq": 523,
+      "mass": 0.25,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.052766502883999145,
+      "preReleaseRms": 0.013955575311898548,
+      "differentialRms": 7.152367037832665e-05,
+      "earlyTailDifferentialRms": 0.00014643333472635382,
+      "lateTailDifferentialRms": 2.2528174035417664e-05,
+      "maxDifferenceInPcm16": 11
+    },
+    {
+      "freq": 528,
+      "mass": 0.25,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.052674947355571156,
+      "preReleaseRms": 0.013982547604378523,
+      "differentialRms": 3.316994574771278e-05,
+      "earlyTailDifferentialRms": 4.17687548863461e-05,
+      "lateTailDifferentialRms": 6.379060307100086e-06,
+      "maxDifferenceInPcm16": 6
+    },
+    {
+      "freq": 518,
+      "mass": 0.05,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.047029023102511676,
+      "preReleaseRms": 0.014984793397608595,
+      "differentialRms": 0.00012651136202790662,
+      "earlyTailDifferentialRms": 0.00017407626453034054,
+      "lateTailDifferentialRms": 3.521121347892381e-05,
+      "maxDifferenceInPcm16": 22
+    },
+    {
+      "freq": 523,
+      "mass": 0.05,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.046815393536179695,
+      "preReleaseRms": 0.0149224582822486,
+      "differentialRms": 0.0001732085336261362,
+      "earlyTailDifferentialRms": 0.0002584660566432538,
+      "lateTailDifferentialRms": 5.0270006255517315e-05,
+      "maxDifferenceInPcm16": 30
+    },
+    {
+      "freq": 528,
+      "mass": 0.05,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.04513687551499985,
+      "preReleaseRms": 0.014584530505773827,
+      "differentialRms": 0.00014501765560006273,
+      "earlyTailDifferentialRms": 0.00020206320642198372,
+      "lateTailDifferentialRms": 4.140100300539797e-05,
+      "maxDifferenceInPcm16": 25
+    },
+    {
+      "freq": 518,
+      "mass": 0.0125,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.05706961272011475,
+      "preReleaseRms": 0.015747735744346184,
+      "differentialRms": 0.00020770348581115536,
+      "earlyTailDifferentialRms": 0.00025872657767013246,
+      "lateTailDifferentialRms": 5.826391637060501e-05,
+      "maxDifferenceInPcm16": 36
+    },
+    {
+      "freq": 523,
+      "mass": 0.0125,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.05557420575579089,
+      "preReleaseRms": 0.015686063067998177,
+      "differentialRms": 0.0002157668309845776,
+      "earlyTailDifferentialRms": 0.0002693855652940571,
+      "lateTailDifferentialRms": 6.0901305947035764e-05,
+      "maxDifferenceInPcm16": 37
+    },
+    {
+      "freq": 528,
+      "mass": 0.0125,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.0532547990356151,
+      "preReleaseRms": 0.015567800386895682,
+      "differentialRms": 0.00021341809146351585,
+      "earlyTailDifferentialRms": 0.0002656838121308627,
+      "lateTailDifferentialRms": 6.019651434085189e-05,
+      "maxDifferenceInPcm16": 37
+    }
+  ],
+  "additionalMode": [
+    {
+      "mass": 0.05,
+      "scale": 0.0,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.05526902066103091,
+      "preReleaseRms": 0.014243004080175026,
+      "differentialRms": 4.452891555662423e-05,
+      "earlyTailDifferentialRms": 5.964397452485228e-05,
+      "lateTailDifferentialRms": 1.5659997695040448e-05,
+      "maxDifferenceInPcm16": 7,
+      "note60levelDb": -0.007367187226517857,
+      "note60pitchChangeCents": 0.0009344316663501738,
+      "note71levelDb": -0.3578433009162749,
+      "note71pitchChangeCents": 0.1751643583467511,
+      "note72levelDb": 0.5536238347180724,
+      "note72pitchChangeCents": -0.20114384556806827
+    },
+    {
+      "mass": 0.05,
+      "scale": 0.05,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.05481124301889096,
+      "preReleaseRms": 0.01411912745905539,
+      "differentialRms": 5.085868247290771e-05,
+      "earlyTailDifferentialRms": 6.93143703273548e-05,
+      "lateTailDifferentialRms": 1.7623802229000258e-05,
+      "maxDifferenceInPcm16": 8,
+      "note60levelDb": -0.07138573920021912,
+      "note60pitchChangeCents": 0.001231498476255316,
+      "note71levelDb": -0.5747258990853411,
+      "note71pitchChangeCents": 0.1955252190725869,
+      "note72levelDb": 1.6467770665990555,
+      "note72pitchChangeCents": -0.21812047190708272
+    },
+    {
+      "mass": 0.05,
+      "scale": 0.15,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.05386516922513505,
+      "preReleaseRms": 0.013919021829283793,
+      "differentialRms": 6.34002064808046e-05,
+      "earlyTailDifferentialRms": 8.892646275654014e-05,
+      "lateTailDifferentialRms": 2.0348511189073526e-05,
+      "maxDifferenceInPcm16": 10,
+      "note60levelDb": -0.17127857629536408,
+      "note60pitchChangeCents": 0.0006542004662525479,
+      "note71levelDb": -1.0180811097958196,
+      "note71pitchChangeCents": 0.23736910767979905,
+      "note72levelDb": 3.574799979849696,
+      "note72pitchChangeCents": -0.23536088734337984
+    },
+    {
+      "mass": 0.05,
+      "scale": 0.3,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.05243079927976318,
+      "preReleaseRms": 0.013743904634349957,
+      "differentialRms": 8.241636941134357e-05,
+      "earlyTailDifferentialRms": 0.00011850295705002052,
+      "lateTailDifferentialRms": 2.4261049653540347e-05,
+      "maxDifferenceInPcm16": 14,
+      "note60levelDb": -0.24555249558465847,
+      "note60pitchChangeCents": 0.0017150857436544105,
+      "note71levelDb": -1.7050826293927739,
+      "note71pitchChangeCents": 0.30379049483241366,
+      "note72levelDb": 5.930849216627032,
+      "note72pitchChangeCents": -0.24411088691545854
+    },
+    {
+      "mass": 0.0125,
+      "scale": 0.05,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.05456709494308298,
+      "preReleaseRms": 0.014111675273279455,
+      "differentialRms": 5.825046865908473e-05,
+      "earlyTailDifferentialRms": 7.090273646226493e-05,
+      "lateTailDifferentialRms": 1.919792025627177e-05,
+      "maxDifferenceInPcm16": 9,
+      "note60levelDb": -0.04376606813521626,
+      "note60pitchChangeCents": 0.004021531959516789,
+      "note71levelDb": -4.22114552817551,
+      "note71pitchChangeCents": 0.5565250602452555,
+      "note72levelDb": 1.6870164324200154,
+      "note72pitchChangeCents": -0.170256137502041
+    },
+    {
+      "mass": 0.0125,
+      "scale": 0.15,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.05255287331766716,
+      "preReleaseRms": 0.013881043961473591,
+      "differentialRms": 7.442944930820025e-05,
+      "earlyTailDifferentialRms": 9.133038954171534e-05,
+      "lateTailDifferentialRms": 2.230248779891808e-05,
+      "maxDifferenceInPcm16": 12,
+      "note60levelDb": -0.14581667751254185,
+      "note60pitchChangeCents": 0.0048896044091401225,
+      "note71levelDb": -5.511770483794278,
+      "note71pitchChangeCents": 9.502384519920223,
+      "note72levelDb": 3.6041807173409772,
+      "note72pitchChangeCents": -0.1784196530548437
+    },
+    {
+      "mass": 0.0125,
+      "scale": 0.3,
+      "massFactor": 1,
+      "portResistance": 0.75,
+      "peak": 0.049531540879543444,
+      "preReleaseRms": 0.013712940264616837,
+      "differentialRms": 9.911560888043647e-05,
+      "earlyTailDifferentialRms": 0.00012250166071375032,
+      "lateTailDifferentialRms": 2.8505667949622657e-05,
+      "maxDifferenceInPcm16": 17,
+      "note60levelDb": -0.22312228423436192,
+      "note60pitchChangeCents": 0.006845705637017128,
+      "note71levelDb": -5.575809544722584,
+      "note71pitchChangeCents": 9.677056182951,
+      "note72levelDb": 5.952617377246193,
+      "note72pitchChangeCents": -0.18478265191693327
+    }
+  ],
+  "rejectedDirectC5": {
+    "note": 72,
+    "baseline": {
+      "peak": 0.044404431287575916,
+      "heldRms": 0.00188729453797346,
+      "dominantFundamentalHz": 521.8279276145914,
+      "fundamentalBandCenterCents": 0.11685014052810229,
+      "fundamentalBandPeaks": [
+        {
+          "hz": 521.6666666666667,
+          "relativeDb": 0.0
+        },
+        {
+          "hz": 525.0,
+          "relativeDb": -0.49966227162089094
+        }
+      ]
+    },
+    "candidate": {
+      "peak": 0.0805078279976806,
+      "heldRms": 0.00805071930464971,
+      "dominantFundamentalHz": 521.7539861256441,
+      "fundamentalBandCenterCents": -0.005831377173000522,
+      "fundamentalBandPeaks": [
+        {
+          "hz": 521.6666666666667,
+          "relativeDb": 0.0
+        },
+        {
+          "hz": 525.0,
+          "relativeDb": -0.692295416769561
+        }
+      ]
+    },
+    "levelChangeDb": 12.5999000367453,
+    "pitchChangeCents": -0.2453281756477184
+  }
+}

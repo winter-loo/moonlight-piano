@@ -1,0 +1,36 @@
+{
+  "modelSha256": "7159ba322c6fc0347d021ff7cf572a38a9113ef9f384b5ed66276758e2c97a98",
+  "eventScoreSha256": "0bfdf9b87d06d688a0a7fb0ada4e8e5ffca989901d8417ded951389e3482de7a",
+  "rates": {
+    "44100": {
+      "connected": {
+        "sha256": "205bfa9f2f0c06632190fdbc146059203faee7058c4398812553d0c4a4822e27",
+        "stereoSideRms": 0.0022593086852327458,
+        "peak": 0.08557390057069612,
+        "rms": 0.005537314854464591
+      },
+      "disconnected": {
+        "sha256": "a40710e98f42bb470f34f5af1f2e9536ba5d28a3297e04db5ec682079819520b",
+        "stereoSideRms": 0.0,
+        "peak": 0.08072145756401257,
+        "rms": 0.006049210199868905
+      },
+      "differenceRms": 0.004377504779756298
+    },
+    "48000": {
+      "connected": {
+        "sha256": "c3e69c666bafbac6770bd69182a843d4cb48ea771807b427b2c9312acaf09484",
+        "stereoSideRms": 0.0022592968038520804,
+        "peak": 0.08554338206122013,
+        "rms": 0.0055373172675615475
+      },
+      "disconnected": {
+        "sha256": "ef0a9bc6a2ce1c7decccb31f5800942142dfc6c5f8c8240ef25388d225de1835",
+        "stereoSideRms": 0.0,
+        "peak": 0.08075197607348857,
+        "rms": 0.006049163211466128
+      },
+      "differenceRms": 0.0043774487613650916
+    }
+  }
+}

@@ -11,6 +11,16 @@ on:
       - "crates/**"
       - "fixtures/physical-c4/**"
       - "scripts/render-physical-c4.sh"
+      - "scripts/render-hammer-review.py"
+      - "scripts/render-octave-review.py"
+      - "scripts/review-unison.py"
+      - "scripts/review-soundboard.py"
+      - "lib/audio/unison-comparison.json"
+      - "lib/audio/resonance-gestures.json"
+      - "fixtures/physical-octave/**"
+      - "fixtures/physical-keyboard/**"
+      - "tools/acoustics/analysis.py"
+      - "tools/acoustics/requirements.txt"
       - "docs/audio/physical-c4-tracer.md"
       - ".github/workflows/physical-c4.yml"
   pull_request:
@@ -21,6 +31,16 @@ on:
       - "crates/**"
       - "fixtures/physical-c4/**"
       - "scripts/render-physical-c4.sh"
+      - "scripts/render-hammer-review.py"
+      - "scripts/render-octave-review.py"
+      - "scripts/review-unison.py"
+      - "scripts/review-soundboard.py"
+      - "lib/audio/unison-comparison.json"
+      - "lib/audio/resonance-gestures.json"
+      - "fixtures/physical-octave/**"
+      - "fixtures/physical-keyboard/**"
+      - "tools/acoustics/analysis.py"
+      - "tools/acoustics/requirements.txt"
       - "docs/audio/physical-c4-tracer.md"
       - ".github/workflows/physical-c4.yml"
   workflow_dispatch:
@@ -47,13 +67,81 @@ jobs:
         run: bash scripts/render-physical-c4.sh work/c4-a
       - name: Benchmark smoke test
         run: cargo run --quiet --release -p moonlight-bench
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install pinned acoustic analysis dependencies
+        run: |
+          python3 -m pip install --only-binary=:all: -r tools/acoustics/requirements.txt
+      - name: Rebuild the calibrated 88-key instrument pack
+        run: |
+          python3 fixtures/physical-keyboard/generate.py
+          git diff --exit-code -- fixtures/physical-keyboard/full-keyboard.mlpiano
+          mkdir -p work/keyboard-calibrations
+          python3 fixtures/physical-keyboard/radiation_trial.py --resonance --output work/keyboard-calibrations/resonance.mlpiano
+          python3 fixtures/physical-keyboard/attack_trial.py --output work/keyboard-calibrations/attack.mlpiano
+          python3 fixtures/physical-keyboard/attack_trial.py --variant balanced --output work/keyboard-calibrations/attack-balanced.mlpiano
+          python3 fixtures/physical-keyboard/touch_trial.py --output work/keyboard-calibrations/touch.mlpiano
+          python3 fixtures/physical-keyboard/touch_trial.py --midpoint --output work/keyboard-calibrations/touch-midpoint.mlpiano
+          python3 fixtures/physical-keyboard/voicing_trial.py --output work/keyboard-calibrations/voicing.mlpiano
+          python3 fixtures/physical-keyboard/bridge_trial.py --output work/keyboard-calibrations/bridge-tuned.mlpiano
+          python3 fixtures/physical-keyboard/sustain_trial.py --variant control --output work/keyboard-calibrations/sustain-control.mlpiano
+          python3 fixtures/physical-keyboard/sustain_trial.py --output work/keyboard-calibrations/sustain-selective.mlpiano
+          python3 fixtures/physical-keyboard/sustain_trial.py --variant compensated --output work/keyboard-calibrations/sustain-compensated.mlpiano
+          python3 fixtures/physical-keyboard/loaded_trial.py --variant uniform --output work/keyboard-calibrations/uniform.mlpiano
+          python3 fixtures/physical-keyboard/loaded_trial.py --output work/keyboard-calibrations/loaded.mlpiano
+          python3 fixtures/physical-keyboard/loaded_trial.py --variant register --output work/keyboard-calibrations/register.mlpiano
+          python3 fixtures/physical-keyboard/register_trial.py --output work/keyboard-calibrations/register-dispersion.mlpiano
+          python3 fixtures/physical-keyboard/loaded_trial.py --variant body --output work/keyboard-calibrations/body.mlpiano
+          python3 fixtures/physical-keyboard/damper_trial.py --input work/keyboard-calibrations/body.mlpiano --instrument-id development-88-damper-f12 --output work/keyboard-calibrations/body-return.mlpiano
+          python3 fixtures/physical-keyboard/generate.py --bass-radiation --output work/keyboard-calibrations/bass-radiation.mlpiano
+          python3 fixtures/physical-keyboard/generate.py --dispersion-calibration fixtures/physical-keyboard/disklavier-dispersion.json --output work/keyboard-calibrations/measured-dispersion.mlpiano
+          python3 fixtures/physical-keyboard/generate.py --treble-felt --output work/keyboard-calibrations/treble-felt.mlpiano
+          python3 fixtures/physical-keyboard/generate.py --treble-felt --unloaded-tuning-correction fixtures/physical-keyboard/treble-felt-tuning.json --output work/keyboard-calibrations/treble-felt-centered.mlpiano
+          for pack in work/keyboard-calibrations/*.mlpiano; do
+            cargo run --quiet --release -p moonlight-offline --bin moonlight-render -- --model "$pack" --events fixtures/physical-keyboard/gestures.events.csv --sample-rate 48000 --seed 17 --block-size 128 --duration 0.56 --output-dir "${pack%.mlpiano}"
+          done
+      - name: Measure all 127 hammer velocities and higher-rate convergence
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: python3 scripts/render-hammer-review.py
+      - name: Measure octave tuning, decay, velocity continuity and oversampled reference
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: python3 scripts/render-octave-review.py
+      - name: Verify unison beating and fixed-gain A4 auditions
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          python3 scripts/review-unison.py --check-lab
+      - name: Render connected and disconnected stereo octave
+        run: python3 scripts/review-soundboard.py
       - name: Upload audible tracer and reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: physical-c4-${{ github.sha }}
           path: |
+            work/keyboard-calibrations/*.mlpiano
+            work/board-review/resonance-review.json
+            work/board-review/resonance/48000/*/octave-reference.wav
+            work/board-review/board-review.json
+            work/board-review/48000/*/octave-reference.wav
+            work/octave-review/octave-review.json
+            work/unison-review/unison-review.json
+            work/unison-review/48000/*/held/octave-reference.wav
             work/c4-a/c4-reference.wav
             work/c4-a/c4-report.json
             work/c4-a/c4-energy.csv
             work/c4-a/c4-timing.json
+            work/c4-hammer-review/hammer-review.json
+            work/c4-hammer-review/hammer-review.md
+            work/c4-hammer-review/*/*.wav
+            work/c4-hammer-review/*/hammer-diagnostics.csv
           if-no-files-found: error

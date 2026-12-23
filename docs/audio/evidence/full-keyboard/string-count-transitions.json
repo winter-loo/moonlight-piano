@@ -1,0 +1,82 @@
+[
+  {
+    "model": "uniform-course",
+    "note": 31,
+    "levelDb": -52.21127894160369
+  },
+  {
+    "model": "uniform-course",
+    "note": 32,
+    "levelDb": -51.566025733078966
+  },
+  {
+    "model": "uniform-course",
+    "note": 33,
+    "levelDb": -56.599127842555475
+  },
+  {
+    "model": "uniform-course",
+    "note": 34,
+    "levelDb": -55.970384129510755
+  },
+  {
+    "model": "uniform-course",
+    "note": 50,
+    "levelDb": -47.40220621044128
+  },
+  {
+    "model": "uniform-course",
+    "note": 51,
+    "levelDb": -47.2660591457071
+  },
+  {
+    "model": "uniform-course",
+    "note": 52,
+    "levelDb": -50.20526057473391
+  },
+  {
+    "model": "uniform-course",
+    "note": 53,
+    "levelDb": -50.17141525635055
+  },
+  {
+    "model": "shared-area",
+    "note": 31,
+    "levelDb": -53.85910674010405
+  },
+  {
+    "model": "shared-area",
+    "note": 32,
+    "levelDb": -53.29907303595298
+  },
+  {
+    "model": "shared-area",
+    "note": 33,
+    "levelDb": -53.11357933734857
+  },
+  {
+    "model": "shared-area",
+    "note": 34,
+    "levelDb": -52.619992076308684
+  },
+  {
+    "model": "shared-area",
+    "note": 50,
+    "levelDb": -46.132506085995175
+  },
+  {
+    "model": "shared-area",
+    "note": 51,
+    "levelDb": -46.10679122357608
+  },
+  {
+    "model": "shared-area",
+    "note": 52,
+    "levelDb": -46.24676561590928
+  },
+  {
+    "model": "shared-area",
+    "note": 53,
+    "levelDb": -46.31478070394575
+  }
+]

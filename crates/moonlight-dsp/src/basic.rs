@@ -21,6 +21,7 @@ pub enum BasicError {
     EventOutsideBlock,
     EventsOutOfOrder,
     UnsupportedNote,
+    UnsupportedControl,
     InvalidVelocity,
     NonFiniteOutput,
 }
@@ -216,6 +217,17 @@ impl BasicPianoEngine {
                     return Err(BasicError::InvalidVelocity);
                 }
             }
+            if matches!(
+                event.kind,
+                PianoEventKind::SilentKeyDown { .. }
+                    | PianoEventKind::Sostenuto { .. }
+                    | PianoEventKind::UnaCorda { .. }
+                    | PianoEventKind::UnisonWidth { .. }
+                    | PianoEventKind::BoardCoupling { .. }
+            ) {
+                output.fill(0.0);
+                return Err(BasicError::UnsupportedControl);
+            }
             if let PianoEventKind::Sustain { position } = event.kind {
                 if !position.is_finite() || !(0.0..=1.0).contains(&position) {
                     output.fill(0.0);
@@ -311,6 +323,11 @@ impl BasicPianoEngine {
 
     fn apply(&mut self, event: PianoEventKind) {
         match event {
+            PianoEventKind::SilentKeyDown { .. }
+            | PianoEventKind::Sostenuto { .. }
+            | PianoEventKind::UnaCorda { .. }
+            | PianoEventKind::UnisonWidth { .. }
+            | PianoEventKind::BoardCoupling { .. } => {}
             PianoEventKind::Reset => self.reset(),
             PianoEventKind::NoteOff { note, .. } => {
                 if let Some(voice) = self

@@ -16,6 +16,12 @@ type TimedSoundEvent = {
   time?: SoundEventTime;
 };
 
+export type SilentKeyDownEvent = TimedSoundEvent & {
+  type: "silent-key-down";
+  sourceId: string;
+  note: number;
+};
+
 export type NoteOnEvent = TimedSoundEvent & {
   type: "note-on";
   sourceId: string;
@@ -48,6 +54,7 @@ export type MetronomeEvent = TimedSoundEvent & {
 };
 
 export type SoundEngineEvent =
+  | SilentKeyDownEvent
   | NoteOnEvent
   | NoteOffEvent
   | PedalEvent
@@ -70,6 +77,7 @@ export type SoundEnginePedals = {
 };
 
 export type SoundEngineSnapshot = {
+  capture?: { coordinates: number[]; directional: boolean; delayFrames: number; storageBytes: number; correlation: number | null; monoFoldDb: number | null };
   id: string;
   label: string;
   state: SoundEngineState;
@@ -78,11 +86,14 @@ export type SoundEngineSnapshot = {
   activeVoices: number;
   pedals: SoundEnginePedals;
   parameters: Readonly<Record<string, number>>;
+  board?: { energy: number; active: number; balance: number; modes: readonly number[]; frame: number; receiverEnergy: number; receiverLift: number; receiverHammerInput: number };
   clock: SoundEngineClock;
   routeVersion: number;
   lastEventType: SoundEngineEvent["type"] | null;
   lastError: string | null;
 };
+
+export type KeyboardCapture = `${"performer" | "inside" | "audience"}/${"spaced-omni" | "xy-cardioid"}`;
 
 export type SoundEngineListener = (snapshot: SoundEngineSnapshot) => void;
 
@@ -99,6 +110,7 @@ export interface SoundEngine {
   dispose(): Promise<void>;
   clock(): SoundEngineClock;
   snapshot(): SoundEngineSnapshot;
+  moveMicrophone?(coordinate: number, metres: number): void;
   subscribe(listener: SoundEngineListener): () => void;
 }
 
@@ -143,6 +155,10 @@ export function validateSoundEngineEvent(event: SoundEngineEvent): void {
   validateTime(event.time);
 
   switch (event.type) {
+    case "silent-key-down":
+      validateSourceId(event.sourceId);
+      validateMidiNote(event.note);
+      return;
     case "note-on":
       validateSourceId(event.sourceId);
       validateMidiNote(event.note);

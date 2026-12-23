@@ -1,14 +1,33 @@
 //! Validated, sample-free instrument model data shared by every host.
 
+mod octave;
+pub use octave::{
+    parse_physical_keyboard, parse_rigid_octave, CabinetSpatialSpec, DamperReturn, DuplexScaleSpec,
+    FeltProfile, HammerRadiationMode, ImpactTransientSpec, OctaveBoard, OctaveKey,
+    PartialExtension, PhysicalKeyboard, RigidOctave, SoundboardSynthesisSpec, StringCourse,
+    StringNonlinearSpec, KEYBOARD_FIRST, KEYBOARD_MAGIC, KEYBOARD_PORTS, OCTAVE_FIRST, OCTAVE_LAST,
+    OCTAVE_MAGIC, OCTAVE_PORTS,
+};
+
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
 use moonlight_physics::modal_coefficients;
 
 pub const MODEL_MAGIC: &str = "MOONLIGHT_MODEL_V1";
+/// Maximum encoded size of a V1 full-keyboard text pack, including comments.
+pub const KEYBOARD_PACK_MAX_BYTES: usize = 1024 * 1024;
 pub const MODEL_SCHEMA_VERSION: u32 = 1;
-pub const MAX_MODES: usize = 16;
+const V1_DEFAULT_MODE_LIMIT: usize = 16;
+pub const MAX_MODES: usize = moonlight_physics::unison::MAX_COUPLED_PARTIALS;
+pub const MAX_BOARD_SLOPE_LIMIT: f64 = 24.0;
 pub const NYQUIST_GUARD_RATIO: f64 = 0.98;
+
+/// End-slope magnitude shared by the bridge load estimate and the actual port.
+pub fn normalized_bridge_slope(order: usize, limit: f64) -> f64 {
+    let n = order as f64;
+    n / (1.0 + (n * n - 1.0) / (limit * limit)).sqrt()
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ModeSpec {
@@ -39,11 +58,13 @@ pub struct ModelPack {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModelError {
+    KeyboardPackTooLarge,
     MissingMagic,
     DuplicateField(String),
     MissingField(&'static str),
     UnknownField(String),
     InvalidInteger(String),
+    InvalidContactDiscretization(String),
     InvalidFloat(String),
     InvalidSchemaVersion(u32),
     InvalidInstrumentId,
@@ -189,7 +210,7 @@ pub fn parse_model_pack(input: &str, sample_rate_hz: u32) -> Result<ModelPack, M
             )?,
             "output_gain" => set_once(&mut output_gain, parse_f64(value)?, key)?,
             "mode" => {
-                if mode_count == MAX_MODES {
+                if mode_count == V1_DEFAULT_MODE_LIMIT {
                     return Err(ModelError::InvalidModeCount);
                 }
                 let values: Vec<&str> = value.split(',').map(str::trim).collect();

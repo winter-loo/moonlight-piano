@@ -11,10 +11,15 @@ on:
       - "lib/audio/**"
       - "public/audio/**"
       - "app/lab/engine/**"
+      - "app/globals.css"
       - "tests/unit/**"
       - "!tests/unit/acoustic*.test.mjs"
       - "tests/build/**"
       - "tests/browser/bicycle-score-audio.test.mjs"
+      - "tests/browser/*hammer*.test.mjs"
+      - "tests/browser/physical-octave-parity.test.mjs"
+      - "crates/moonlight-model/**"
+      - "fixtures/physical-octave/**"
       - "package.json"
       - "package-lock.json"
       - "Cargo.toml"
@@ -38,9 +43,14 @@ on:
       - "lib/audio/**"
       - "public/audio/**"
       - "app/lab/engine/**"
+      - "app/globals.css"
       - "tests/unit/**"
       - "!tests/unit/acoustic*.test.mjs"
       - "tests/build/**"
+      - "tests/browser/*hammer*.test.mjs"
+      - "tests/browser/physical-octave-parity.test.mjs"
+      - "crates/moonlight-model/**"
+      - "fixtures/physical-octave/**"
       - "package.json"
       - "package-lock.json"
       - "Cargo.toml"
@@ -82,7 +92,7 @@ jobs:
       - name: Clean production build includes browser audio assets
         run: npm run test:build
       - run: node --test tests/unit/production-build.test.mjs
-      - run: node --experimental-strip-types --test tests/unit/sound-engine.test.mjs tests/unit/physical-c4-worklet.test.mjs tests/unit/basic-piano-worklet.test.mjs tests/unit/basic-piano-source-ownership.test.mjs tests/unit/score-piano-controller.test.mjs
+      - run: node --experimental-strip-types --test tests/unit/sound-engine.test.mjs tests/unit/physical-c4-worklet.test.mjs tests/unit/basic-piano-worklet.test.mjs tests/unit/basic-piano-source-ownership.test.mjs tests/unit/score-piano-controller.test.mjs tests/unit/c4-velocity-sweep.test.mjs
       - run: npx tsc -p tsconfig.audio-worklet.json --noEmit
       - uses: actions/cache@v4
         with:
@@ -91,3 +101,9 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Standalone grand staff browser audio acceptance
         run: npm run test:score-audio
+      - name: C4 hammer native-WASM parity and real AudioWorklet acceptance
+        run: npm run test:hammer
+      - name: Compare native, production WASM and SIMD128 octave renders
+        run: |
+          RUSTFLAGS="-C target-feature=+simd128" cargo build --release -p moonlight-wasm --target wasm32-unknown-unknown --target-dir work/octave-simd
+          MOONLIGHT_SIMD_WASM=work/octave-simd/wasm32-unknown-unknown/release/moonlight_wasm.wasm node --test tests/browser/physical-octave-parity.test.mjs

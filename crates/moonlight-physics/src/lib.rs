@@ -37,6 +37,30 @@ pub fn rigid_string_frequency(
     Ok(frequency_hz)
 }
 
+/// Prestressed Timoshenko beam dispersion (Chabassier, Chaigne & Joly 2013/2014):
+/// rotary inertia and transverse shear soften the highest partials of wound bass strings.
+pub fn timoshenko_string_frequency(
+    fundamental_hz: f64,
+    partial_index: u32,
+    inharmonicity: f64,
+    shear_zeta: f64,
+) -> Result<f64, PhysicsError> {
+    if !fundamental_hz.is_finite() || !inharmonicity.is_finite() || !shear_zeta.is_finite() {
+        return Err(PhysicsError::NonFinite);
+    }
+    if fundamental_hz <= 0.0 || partial_index == 0 || inharmonicity < 0.0 {
+        return Err(PhysicsError::InvalidFrequency);
+    }
+    let zeta = shear_zeta.clamp(0.0, 0.5);
+    let n = partial_index as f64;
+    let bn2 = inharmonicity * n * n;
+    let frequency_hz = n * fundamental_hz * ((1.0 + bn2) / (1.0 + zeta * bn2)).sqrt();
+    if !frequency_hz.is_finite() {
+        return Err(PhysicsError::NonFinite);
+    }
+    Ok(frequency_hz)
+}
+
 /// Convert a modal frequency and amplitude T60 into a stable two-pole resonator.
 ///
 /// `t60_seconds` is the time for amplitude to decay by 60 dB. The poles are
@@ -103,4 +127,26 @@ mod tests {
             Err(PhysicsError::InvalidDecay)
         );
     }
+}
+
+pub mod soundboard;
+pub mod unison;
+
+fn midpoint_modal_coefficients(
+    mass: f64,
+    frequency_hz: f64,
+    t60_seconds: f64,
+    h: f64,
+) -> (f64, f64) {
+    // Invert the midpoint pole map so a free coordinate has the
+    // prescribed damped frequency and amplitude decay at this step size.
+    let radius = 10_f64.powf(-3.0 * h / t60_seconds);
+    let phase = std::f64::consts::TAU * frequency_hz * h;
+    let denominator = (1.0 - radius).powi(2) + 4.0 * radius * (phase * 0.5).cos().powi(2);
+    let sigma = 2.0 * (1.0 - radius * radius) / (h * denominator);
+    let omega = 4.0 * radius * phase.sin() / (h * denominator);
+    let stiffness = mass * (sigma * sigma + omega * omega);
+    let resistance = 2.0 * mass * sigma;
+
+    (stiffness, resistance)
 }

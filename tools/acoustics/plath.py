@@ -25,7 +25,13 @@ COLUMNS = "Time [s];Kistler 9722A500 [N];PCB 352C23 [m/s^2];HSU 3.2 left [Pa];HS
 
 
 def read_take(take, paths, note="c4"):
-    key = MIDI_NOTES[note] - 20
+    if note in MIDI_NOTES:
+        midi = MIDI_NOTES[note]
+    elif note.startswith("n") and note[1:].isdigit() and 21 <= int(note[1:]) <= 108:
+        midi = int(note[1:])
+    else:
+        raise ValueError("unknown measurement key")
+    key = midi - 20
     stem = f"D1_PROD07_{key:02d}__0000_M{take}"
     header = read_member(paths[f"{note}-{take}-txt"], stem+".txt", 8192).decode("utf8")
     if any(value not in header for value in ("50.0 kHz", "262144 [4 channels each]", "286.72 ms",

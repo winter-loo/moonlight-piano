@@ -1,0 +1,409 @@
+{
+  "chord": {
+    "sampleRate": 48000,
+    "blockSize": 128,
+    "timesMs": [
+      50,
+      120,
+      200,
+      300,
+      400,
+      550,
+      700,
+      900
+    ],
+    "rows": [
+      {
+        "pedal": false,
+        "releaseMs": 600,
+        "events": [
+          "0,sustain,0,0",
+          "4800,note_on,48,0.64566929133858264",
+          "4800,note_on,55,0.64566929133858264",
+          "4800,note_on,64,0.64566929133858264",
+          "28800,note_off,48,0.50393700787401574",
+          "28800,note_off,55,0.50393700787401574",
+          "28800,note_off,64,0.50393700787401574"
+        ],
+        "control": {
+          "floatWavSha256": "688f1b75a2e9feb6a0f2062fb5478c55ad38765ed1e8d0a9141e6aa010d994e4",
+          "bodyDbfs": -65.46050656444808,
+          "afterDb": [
+            -4.287397764930844,
+            -11.52406393907033,
+            -20.999818434658536,
+            -29.784554202614345,
+            -37.64402722743054,
+            -51.72353546757668,
+            -63.34206259266287,
+            -79.93490522018357
+          ]
+        },
+        "trial": {
+          "floatWavSha256": "03f93d8ecb789e633c9d2e2d7d6912fdf339c31d946736e8269a3950d7d5351f",
+          "bodyDbfs": -65.47311797256117,
+          "afterDb": [
+            -3.3588384657283683,
+            -8.733300072560056,
+            -15.505230885326739,
+            -21.945579176208113,
+            -29.69367669621684,
+            -41.18814605133343,
+            -54.06824296702992,
+            -63.44968325246512
+          ]
+        }
+      },
+      {
+        "pedal": true,
+        "releaseMs": 800,
+        "events": [
+          "0,sustain,0,1",
+          "4800,note_on,48,0.64566929133858264",
+          "4800,note_on,55,0.64566929133858264",
+          "4800,note_on,64,0.64566929133858264",
+          "28800,note_off,48,0.50393700787401574",
+          "28800,note_off,55,0.50393700787401574",
+          "28800,note_off,64,0.50393700787401574",
+          "38400,sustain,0,0"
+        ],
+        "control": {
+          "floatWavSha256": "9497bfd7286087814809bc8f2143120544a8ef2a694d4bf17d6f85f3ea68a37a",
+          "bodyDbfs": -67.29345345389665,
+          "afterDb": [
+            -3.7970428445156585,
+            -11.013239408879599,
+            -20.63293793662085,
+            -29.43099854431533,
+            -37.147961193164875,
+            -50.93209794412141,
+            -62.2293248736445,
+            -79.41021242301728
+          ]
+        },
+        "trial": {
+          "floatWavSha256": "9e91756da8aa82c5c2236431e13df82df8e86866bb34e9ef65f016aa69d0687a",
+          "bodyDbfs": -67.29345345389665,
+          "afterDb": [
+            -3.2781845338576403,
+            -9.134473498900093,
+            -16.240171951454727,
+            -22.29818120597382,
+            -28.545530602809038,
+            -37.3046041130673,
+            -45.271945696419024,
+            -57.18952889446389
+          ]
+        }
+      }
+    ],
+    "modelSha256": {
+      "control": "038c10eee8034a5e1554fbc3c3e6e95c65060c2e0bd844aae0db252c05d38759",
+      "trial": "fc0fef20331365ed3d31c9f5c05b7c510e819d6b7d06fb3d9f02c650beac94e7"
+    }
+  },
+  "c4": {
+    "control": {
+      "attribution": "Beici Liang, Dataset for Analysing Effects of Piano Pedalling Techniques, Zenodo (2019), DOI 10.5281/zenodo.3242149, CC BY 4.0.",
+      "sources": [
+        "qmul-disklavier-pedalling",
+        "qmul-disklavier-repetitions"
+      ],
+      "role": "calibration",
+      "recordedRateHz": 44100,
+      "renderRateHz": 48000,
+      "midiNote": 60,
+      "inputSha256": {
+        "dry-events": "baf72a94b629fbe259bf8db93b02290d46dc2962aae0bc9a42f58e06a7e20d61",
+        "dry-header": "c4658e399e01e4eb97775edb22e98ca2b80866fdd2a722633f88fb639d632bb3",
+        "license": "92229ee512af5bbdde89b2a82f41f5d8105c1fef490be514f48ba240be19576a",
+        "n60-v49-cc0": "bd95ebf19a60179973f55062091fa789aadb3575020cddf3f1cba64b251d3a76",
+        "n60-v80-cc0": "8ab604d74d6b64972bb7a1e110800af1dcec391e7f20607ba0e3b55aab0be0b7",
+        "n60-v96-cc0": "cb889422b02ac1a21f7dca94fb2f3c80302920485c189d1c38e87a3dbe4f2474",
+        "repeat-c4-v49-cc0": "d42fc0011dc6bc89ec2f87f4ec0ad1869dc84770aa237a6baacf5e7fff571d13",
+        "repeat-c4-v49-cc127": "24cd31707e58038671380eafaa03f333f9643f759daf6674d53c54cd970ae096",
+        "repeat-c4-v49-cc64": "5175023cddd61aafda0d7df950d6e9267e2a9512d510ccc3927812507d26d555",
+        "repeat-c4-v49-cc96": "f0e2298ff2921a2196dc5a7a731da062b703bd0deeeb1db14ae6f97ec76109a9",
+        "repeat-dry-events": "dddf994fe959ad394d4d83b554eab816f35946a8b4392111c023e7f9f98a85ec",
+        "repeat-dry-header": "12b91b7eaeaf1af96773af76485ee7018d05d1d4a4f2894bbdc9b06e053f70db",
+        "repeat-wet-events": "13bce7ae2cc88f3d0dde24d1fe9840fb8a290d89059d6fde2e69e07f9df5872d",
+        "repeat-wet-header": "630018c54eea19c4eebe4f438f65e8fe30ebcfd7832e4289e393b2546a901b62",
+        "repeat-c4-v80-cc0": "0d5540e0159ac2b7e41ab88b0be31b483c268f8db597c3684ad790611f663f41",
+        "repeat-c4-v80-cc127": "b84300cf1e3b64ac1b735b83c5d717293d915129204ccd8f9593c01169690459",
+        "repeat-c4-v80-cc64": "731810081ef38ca691aa8e9809612a0b964e9857ff7ba54372e8a058ed524310",
+        "repeat-c4-v80-cc96": "0dd58dc92fc13b2342fbf0dd2cded535db03e4c9cb9794852d7e1074ae09a1d0",
+        "repeat-c4-v96-cc0": "6d5cb064e5e8db8ae5caad64ce82769f6c807832384ec0d2a4f026fe5f4d49e2",
+        "repeat-c4-v96-cc127": "74d82ba6ffc6ec222eb4cab24e433e81a9c9d88954e5681901608712c04281ed",
+        "repeat-c4-v96-cc64": "ff80ecb41236b8520c351b5b25ca4d3516c4009046d8958bd8aeb59bef6699da",
+        "repeat-c4-v96-cc96": "5e71990c6111b2296cc86efe3089de68ee49f627d79db0f7380fa93793d8444c"
+      },
+      "packSha256": {
+        "baseline": "0cd33ef751af44e8f0954131af1089b8a98c2608f001ae266ebe2c6d0b0484e9",
+        "trial": "038c10eee8034a5e1554fbc3c3e6e95c65060c2e0bd844aae0db252c05d38759"
+      },
+      "rows": [
+        {
+          "velocity": 49,
+          "recorded": {
+            "centroidHz": 579.2554736845059,
+            "above1kPercent": 18.685150146289878,
+            "releasedMinusHeldDb": -27.755151479119796
+          },
+          "baseline": {
+            "centroidHz": 264.63666052244275,
+            "above1kPercent": 0.0027693364282082556,
+            "releasedMinusHeldDb": -27.999778309077485,
+            "events": [
+              "0,note_on,60,0.38582677165354329",
+              "19300,note_off,60,0.6692913385826772"
+            ],
+            "floatWavSha256": "bbeb36dba8ba5c885b49b979b1143320fbd6cd07578898098c74e2cfe9a885e5"
+          },
+          "trial": {
+            "centroidHz": 324.2792006107924,
+            "above1kPercent": 2.507384629840097,
+            "releasedMinusHeldDb": -25.3887896648176,
+            "events": [
+              "0,note_on,60,0.38582677165354329",
+              "19300,note_off,60,0.6692913385826772"
+            ],
+            "floatWavSha256": "cf5dd46c15070b59ff71eb7f0f6ed332a50df2bdc79c607036925d00693c0bab"
+          }
+        },
+        {
+          "velocity": 80,
+          "recorded": {
+            "centroidHz": 650.5652021812376,
+            "above1kPercent": 24.688602899687766,
+            "releasedMinusHeldDb": -29.306648180513953
+          },
+          "baseline": {
+            "centroidHz": 273.9983931509845,
+            "above1kPercent": 0.01586946209587585,
+            "releasedMinusHeldDb": -28.046691350405798,
+            "events": [
+              "0,note_on,60,0.62992125984251968",
+              "19300,note_off,60,0.6692913385826772"
+            ],
+            "floatWavSha256": "57e6f2d29e14c100e389236ea7f62a8606f86bc0b9b3cf1a8994cc676491801c"
+          },
+          "trial": {
+            "centroidHz": 464.1813298148711,
+            "above1kPercent": 12.827397112507969,
+            "releasedMinusHeldDb": -26.568310700462995,
+            "events": [
+              "0,note_on,60,0.62992125984251968",
+              "19300,note_off,60,0.6692913385826772"
+            ],
+            "floatWavSha256": "c532d5ea4791b5015c10f5c57455d63d25e5e2a1c928f259683bfc905838bcba"
+          }
+        },
+        {
+          "velocity": 96,
+          "recorded": {
+            "centroidHz": 675.5446301153669,
+            "above1kPercent": 26.81337033930129,
+            "releasedMinusHeldDb": -28.04375332519998
+          },
+          "baseline": {
+            "centroidHz": 279.1960622849369,
+            "above1kPercent": 0.03827863404967238,
+            "releasedMinusHeldDb": -28.0672963211906,
+            "events": [
+              "0,note_on,60,0.75590551181102361",
+              "19300,note_off,60,0.6692913385826772"
+            ],
+            "floatWavSha256": "a3d330df2f71062a57c9ce911cc7b6938b85890b93f344c16cacd1019669da72"
+          },
+          "trial": {
+            "centroidHz": 511.21854499489905,
+            "above1kPercent": 17.808745386735914,
+            "releasedMinusHeldDb": -26.933065573181928,
+            "events": [
+              "0,note_on,60,0.75590551181102361",
+              "19300,note_off,60,0.6692913385826772"
+            ],
+            "floatWavSha256": "d3f01641bc0e6377a18472be6ca139e90bc38412031b5ae2e0db792d388eaa48"
+          }
+        }
+      ],
+      "trialBursts": [
+        {
+          "rateHz": 44100,
+          "spreadFrames": 0,
+          "peak": 0.19612087309360504,
+          "floatWavSha256": "814f43b6835d91344d17fa5128aaede7355e9fbeac57fc567df00bc084e8413a"
+        },
+        {
+          "rateHz": 44100,
+          "spreadFrames": 8,
+          "peak": 0.20145998895168304,
+          "floatWavSha256": "666c7454cde1c36f8dbf548b8df812e3968f530fc107b35ae56e52f05decd266"
+        },
+        {
+          "rateHz": 48000,
+          "spreadFrames": 0,
+          "peak": 0.19595924019813538,
+          "floatWavSha256": "141b2891bac87a1aa6497766647fbc10f448a0cb8e8f135f6e12ab547d7de16e"
+        },
+        {
+          "rateHz": 48000,
+          "spreadFrames": 8,
+          "peak": 0.19961273670196533,
+          "floatWavSha256": "0b8b0da1fdd4cffbb07ca0809359aa292c31a20d715ec51ef5504e8b0004d682"
+        }
+      ]
+    },
+    "trial": {
+      "attribution": "Beici Liang, Dataset for Analysing Effects of Piano Pedalling Techniques, Zenodo (2019), DOI 10.5281/zenodo.3242149, CC BY 4.0.",
+      "sources": [
+        "qmul-disklavier-pedalling",
+        "qmul-disklavier-repetitions"
+      ],
+      "role": "calibration",
+      "recordedRateHz": 44100,
+      "renderRateHz": 48000,
+      "midiNote": 60,
+      "inputSha256": {
+        "dry-events": "baf72a94b629fbe259bf8db93b02290d46dc2962aae0bc9a42f58e06a7e20d61",
+        "dry-header": "c4658e399e01e4eb97775edb22e98ca2b80866fdd2a722633f88fb639d632bb3",
+        "license": "92229ee512af5bbdde89b2a82f41f5d8105c1fef490be514f48ba240be19576a",
+        "n60-v49-cc0": "bd95ebf19a60179973f55062091fa789aadb3575020cddf3f1cba64b251d3a76",
+        "n60-v80-cc0": "8ab604d74d6b64972bb7a1e110800af1dcec391e7f20607ba0e3b55aab0be0b7",
+        "n60-v96-cc0": "cb889422b02ac1a21f7dca94fb2f3c80302920485c189d1c38e87a3dbe4f2474",
+        "repeat-c4-v49-cc0": "d42fc0011dc6bc89ec2f87f4ec0ad1869dc84770aa237a6baacf5e7fff571d13",
+        "repeat-c4-v49-cc127": "24cd31707e58038671380eafaa03f333f9643f759daf6674d53c54cd970ae096",
+        "repeat-c4-v49-cc64": "5175023cddd61aafda0d7df950d6e9267e2a9512d510ccc3927812507d26d555",
+        "repeat-c4-v49-cc96": "f0e2298ff2921a2196dc5a7a731da062b703bd0deeeb1db14ae6f97ec76109a9",
+        "repeat-dry-events": "dddf994fe959ad394d4d83b554eab816f35946a8b4392111c023e7f9f98a85ec",
+        "repeat-dry-header": "12b91b7eaeaf1af96773af76485ee7018d05d1d4a4f2894bbdc9b06e053f70db",
+        "repeat-wet-events": "13bce7ae2cc88f3d0dde24d1fe9840fb8a290d89059d6fde2e69e07f9df5872d",
+        "repeat-wet-header": "630018c54eea19c4eebe4f438f65e8fe30ebcfd7832e4289e393b2546a901b62",
+        "repeat-c4-v80-cc0": "0d5540e0159ac2b7e41ab88b0be31b483c268f8db597c3684ad790611f663f41",
+        "repeat-c4-v80-cc127": "b84300cf1e3b64ac1b735b83c5d717293d915129204ccd8f9593c01169690459",
+        "repeat-c4-v80-cc64": "731810081ef38ca691aa8e9809612a0b964e9857ff7ba54372e8a058ed524310",
+        "repeat-c4-v80-cc96": "0dd58dc92fc13b2342fbf0dd2cded535db03e4c9cb9794852d7e1074ae09a1d0",
+        "repeat-c4-v96-cc0": "6d5cb064e5e8db8ae5caad64ce82769f6c807832384ec0d2a4f026fe5f4d49e2",
+        "repeat-c4-v96-cc127": "74d82ba6ffc6ec222eb4cab24e433e81a9c9d88954e5681901608712c04281ed",
+        "repeat-c4-v96-cc64": "ff80ecb41236b8520c351b5b25ca4d3516c4009046d8958bd8aeb59bef6699da",
+        "repeat-c4-v96-cc96": "5e71990c6111b2296cc86efe3089de68ee49f627d79db0f7380fa93793d8444c"
+      },
+      "packSha256": {
+        "baseline": "0cd33ef751af44e8f0954131af1089b8a98c2608f001ae266ebe2c6d0b0484e9",
+        "trial": "fc0fef20331365ed3d31c9f5c05b7c510e819d6b7d06fb3d9f02c650beac94e7"
+      },
+      "rows": [
+        {
+          "velocity": 49,
+          "recorded": {
+            "centroidHz": 579.2554736845059,
+            "above1kPercent": 18.685150146289878,
+            "releasedMinusHeldDb": -27.755151479119796
+          },
+          "baseline": {
+            "centroidHz": 264.63666052244275,
+            "above1kPercent": 0.0027693364282082556,
+            "releasedMinusHeldDb": -27.999778309077485,
+            "events": [
+              "0,note_on,60,0.38582677165354329",
+              "19300,note_off,60,0.6692913385826772"
+            ],
+            "floatWavSha256": "bbeb36dba8ba5c885b49b979b1143320fbd6cd07578898098c74e2cfe9a885e5"
+          },
+          "trial": {
+            "centroidHz": 323.7637683634384,
+            "above1kPercent": 2.4993572102123705,
+            "releasedMinusHeldDb": -15.794407732007318,
+            "events": [
+              "0,note_on,60,0.38582677165354329",
+              "19300,note_off,60,0.6692913385826772"
+            ],
+            "floatWavSha256": "341de7d45daabff58a250833f2ff73dd1aad8ce4a1517190e28ac38448e790a2"
+          }
+        },
+        {
+          "velocity": 80,
+          "recorded": {
+            "centroidHz": 650.5652021812376,
+            "above1kPercent": 24.688602899687766,
+            "releasedMinusHeldDb": -29.306648180513953
+          },
+          "baseline": {
+            "centroidHz": 273.9983931509845,
+            "above1kPercent": 0.01586946209587585,
+            "releasedMinusHeldDb": -28.046691350405798,
+            "events": [
+              "0,note_on,60,0.62992125984251968",
+              "19300,note_off,60,0.6692913385826772"
+            ],
+            "floatWavSha256": "57e6f2d29e14c100e389236ea7f62a8606f86bc0b9b3cf1a8994cc676491801c"
+          },
+          "trial": {
+            "centroidHz": 463.2860655833583,
+            "above1kPercent": 12.802977625795215,
+            "releasedMinusHeldDb": -17.02745085147785,
+            "events": [
+              "0,note_on,60,0.62992125984251968",
+              "19300,note_off,60,0.6692913385826772"
+            ],
+            "floatWavSha256": "ab2a80cf6eca32240d9662de185fb4bf83f1f682fe81f0640c463d1806815dce"
+          }
+        },
+        {
+          "velocity": 96,
+          "recorded": {
+            "centroidHz": 675.5446301153669,
+            "above1kPercent": 26.81337033930129,
+            "releasedMinusHeldDb": -28.04375332519998
+          },
+          "baseline": {
+            "centroidHz": 279.1960622849369,
+            "above1kPercent": 0.03827863404967238,
+            "releasedMinusHeldDb": -28.0672963211906,
+            "events": [
+              "0,note_on,60,0.75590551181102361",
+              "19300,note_off,60,0.6692913385826772"
+            ],
+            "floatWavSha256": "a3d330df2f71062a57c9ce911cc7b6938b85890b93f344c16cacd1019669da72"
+          },
+          "trial": {
+            "centroidHz": 510.3289222867363,
+            "above1kPercent": 17.781799105359838,
+            "releasedMinusHeldDb": -17.402507617807302,
+            "events": [
+              "0,note_on,60,0.75590551181102361",
+              "19300,note_off,60,0.6692913385826772"
+            ],
+            "floatWavSha256": "a0e2d4b37b993d5c82e600d5ed144ec1598849d76ab90b4b972dbe01909af321"
+          }
+        }
+      ],
+      "trialBursts": [
+        {
+          "rateHz": 44100,
+          "spreadFrames": 0,
+          "peak": 0.1961718201637268,
+          "floatWavSha256": "e33e327fbcc853284e245c32ae871345dbd0f602e99e3bbf8513debf91cb1dda"
+        },
+        {
+          "rateHz": 44100,
+          "spreadFrames": 8,
+          "peak": 0.20149335265159607,
+          "floatWavSha256": "ecfffcde650cfd76c1213cb8b9068556866fd7485a8b110ce002a277b3b24518"
+        },
+        {
+          "rateHz": 48000,
+          "spreadFrames": 0,
+          "peak": 0.19601009786128998,
+          "floatWavSha256": "c6a92c9cb12ad25648434f64a4fe9258e4b65f8a19b8af1a05c8b82a2f1a45c4"
+        },
+        {
+          "rateHz": 48000,
+          "spreadFrames": 8,
+          "peak": 0.19964587688446045,
+          "floatWavSha256": "eb0ce96a70a130178735c810a565958d555652fc40a7b5d58c89b75415e3e71c"
+        }
+      ]
+    }
+  }
+}

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "registryId": "moonlight-acoustic-evidence-v1",
-  "updatedAt": "2026-12-13",
+  "updatedAt": "2026-12-21",
   "sources": [
     {
       "id": "salamander-tonejs-c4",
@@ -76,7 +76,7 @@
         "distributionRepository": "sfzinstruments/SalamanderGrandPiano",
         "distributionCommit": "3382bf9496bba2486f5ab0de55a264d1dfc38404"
       },
-      "retrievedAt": "2026-12-02",
+      "retrievedAt": "2026-12-21",
       "license": {
         "spdx": "CC-BY-3.0",
         "evidenceAssetId": "license-readme",
@@ -95,7 +95,8 @@
         "verify expected byte length and Git blob SHA-1 before use",
         "record SHA-256 in the local ingestion receipt",
         "decode and analyze only inside ignored work/acoustic-data storage",
-        "never embed or redistribute the downloaded note recording in a runtime model pack"
+        "never embed or redistribute the downloaded note recording in a runtime model pack",
+        "extend the original six register and layer probes with the 30 recorded pitches at layers 3, 8 and 13 for development validation only. Layer labels are ordinal and have no measured MIDI velocity mapping"
       ],
       "assets": [
         {
@@ -193,6 +194,1266 @@
             "algorithm": "git-sha1",
             "value": "98a08b1e883461eee1090e460acecc1e517d33d4",
             "sha256": "be275b843d10a22e614e5f52bd414fe2cbdcbfd6165894b1dcca738e8cbf391a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n21-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A0v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A0v3.flac",
+          "expectedBytes": 2346995,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f412432623c8dd90eebe4b752ef58fcba876cffb",
+            "sha256": "b93ced0caea2f57efd6f8e271b5f14e8c4bd5c8c8447398f4e015c815b745642"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n21-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A0v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A0v8.flac",
+          "expectedBytes": 2685849,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "b287d339ba5b1935eaa15a52dd0e58a682961385",
+            "sha256": "f2745945c5a13a313f6d752f5391e203a4dfbddf4d973ddb009d69043452a1b4"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n21-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A0v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A0v13.flac",
+          "expectedBytes": 2814539,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "9a6d8072b524f0d4283a40d6c5886350e7ae9f67",
+            "sha256": "276ddf7c62f4b5680811a89a7fcff47453132a0715df3e5613c4c58184d8bb3d"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n24-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C1v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C1v3.flac",
+          "expectedBytes": 2472280,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "7ee6af95b68ccabbada25a78dd4de4d4a335e2d4",
+            "sha256": "1c7dcd2006a186dc1b39a519e9c175972ee0dc1aa1f08822d03f076f9198ddc0"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n24-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C1v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C1v8.flac",
+          "expectedBytes": 2514395,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0b00306a129aae190d5f67d3711b181693a5572e",
+            "sha256": "67212ec084c1de5e51d2a9b0bc6204fab808ea0e034f71cfbed94a8a8de2fb5a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n24-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C1v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C1v13.flac",
+          "expectedBytes": 2551193,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d4f78a7423984e5808cf9c9979b55509a3a67de2",
+            "sha256": "89efe11ec6d73ab3621c08214f44e1e78312e70218bee2c0b85bd9562f79b4fa"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n27-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#1v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%231v3.flac",
+          "expectedBytes": 2496013,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "b93f6cd0a50b1bd73af005993553e5613b44afd5",
+            "sha256": "bea88de4ffa572b611bba32e52e6826dc61dc4a1abb33e11e2b0648768e6a0ab"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n27-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#1v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%231v8.flac",
+          "expectedBytes": 2889777,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f1fe37b4781c702ff75cf1b084b137a0ca571ef6",
+            "sha256": "26bd314332181a0093c5a8a07b58f457c4215e19475f26b398e8e0300e60be7b"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n27-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#1v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%231v13.flac",
+          "expectedBytes": 2921669,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "489b01b0df80ba49bfa5db5c40e855fb737bfc10",
+            "sha256": "e037b153020973861bfbef7865c1080e7e1b27c0be87cad82e9e61bf8fe2fe8d"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n30-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#1v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%231v3.flac",
+          "expectedBytes": 2263896,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4fe9da08bed643cfd94ca495d2f15987983f897f",
+            "sha256": "5074f19b59a2fe58fb86826b9d93b9e4eebcc66053c50422068308f00bed0435"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n30-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#1v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%231v8.flac",
+          "expectedBytes": 2694821,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "3daaccc66c09a7aa3564e30b27a999c9f7fe5b0c",
+            "sha256": "72c390d53bbec6eba14beecc422e2b081ab27b7a377604cd6f4cee5fdb3cf7ae"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n30-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#1v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%231v13.flac",
+          "expectedBytes": 2727847,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "fb3cb9dd519ee10548f28a49a1351aab711a8503",
+            "sha256": "3fadde14ec3d3ed4aa728ea5ee66f4241bd90265ace2cc6f7c46633670958278"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n33-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A1v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A1v3.flac",
+          "expectedBytes": 2262291,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "59b1a4a9426949ac7c76640e8a5c7e0350900780",
+            "sha256": "25ae46408863b71f522c7ad5fea0088f46a69babef4e1a0c7be0bc9824b85571"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n33-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A1v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A1v8.flac",
+          "expectedBytes": 2707617,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "529ce51d5a90642ff2fc84a526564c5a971852e7",
+            "sha256": "357b13d2e918e6146c3ead9d016a867bb49133b370e58dcb0bc1f41a56023abf"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n33-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A1v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A1v13.flac",
+          "expectedBytes": 2779724,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "aab911e758d16a1872835fc0e5dd36d79789b31b",
+            "sha256": "f8a1c9ddd11f309a1231fd7e9f3f2182a70589428cbbf93ade703151f7f384b4"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n36-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C2v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C2v3.flac",
+          "expectedBytes": 2252210,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "88816eaec5086a8d2eb9c3607c7a95b3efbed333",
+            "sha256": "ef0ee9f9ce8d69280468727750827c4c7ef6258566369cdade8b9ac126701f3f"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n36-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C2v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C2v8.flac",
+          "expectedBytes": 2561685,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "377ae98aa10f4e1698b1a0492c24a5817a9293ec",
+            "sha256": "2fae21e19a214aeecd527a2235b106f66030df6ff51cfa789a5b4c6feb3d7357"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n36-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C2v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C2v13.flac",
+          "expectedBytes": 2624902,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "ab5b9f203cc41f6127dcd2b395baed55429ed4fe",
+            "sha256": "ebca9159fc960f12612f21166a0dae616510478cb6d3a2e8e1683ee626a8a664"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n39-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#2v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%232v3.flac",
+          "expectedBytes": 2435017,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "b332d02474833db1413d8d3c1d21fcc645651cbf",
+            "sha256": "7cc27d9689e0cdd43b5f58db0317fe315a3324a0e7ac617669f27177686f7a41"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n39-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#2v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%232v8.flac",
+          "expectedBytes": 2577675,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "378ef8fc0820f605b5645e4fd573bbde11350665",
+            "sha256": "662b21ad6ee7634777fe8b5952c70db1795a23bfc8557ecb35844ce8d12eba70"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n39-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#2v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%232v13.flac",
+          "expectedBytes": 2611764,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "8df4477b157ddf9e3914f8e7d92424a0d0b3883d",
+            "sha256": "4e4efcd51b21192bdafb8f32a800d02572c32ff873a9d6d859cdc4ffd49c8d3d"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n42-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#2v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%232v3.flac",
+          "expectedBytes": 2163309,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4063a36e1c194a8c662f99b012d9743be2519670",
+            "sha256": "87a0bdd7b3d1df04d7bb7fcedaf39ac3f74b7239656f565e841dff2ec5c7be18"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n42-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#2v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%232v8.flac",
+          "expectedBytes": 2331259,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "ffb5fdab4db9271b211c36fa2c2da6567d2ac86a",
+            "sha256": "05c649a7114f0845ee09716831242af9726b2429dad92eb170fc84e92f92a8e1"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n42-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#2v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%232v13.flac",
+          "expectedBytes": 2407608,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "6b6e041799bc7e22a4bf69c8d3fd605ba92c1dc0",
+            "sha256": "4faa87aff92ff7e8d9c61b881b9693f87a74cde97344a20d3a4abdffa3142301"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n45-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A2v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A2v3.flac",
+          "expectedBytes": 1838734,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "5322f6f0e301244438c3fe93dd24504bc437dddc",
+            "sha256": "9b65b973981c5e65923d335485686672e0547f9ca9e9c635c5749d6b0a581c2a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n45-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A2v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A2v8.flac",
+          "expectedBytes": 1901758,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d3859c5c2c2d54ffe7c50989bd38c39a4e0c2f05",
+            "sha256": "31dcdb3c1dea91943c4cccbb9f804dde2953ae1f16cb3990fe7def7acf60f944"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n45-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A2v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A2v13.flac",
+          "expectedBytes": 2011461,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d166edfa09c6292b772539a95960f9a11fd2fe2c",
+            "sha256": "39f8959a2344e1ec36d8fed2bf1091bb57f2d1b4953f1320582b3cb74788bd31"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n48-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C3v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C3v3.flac",
+          "expectedBytes": 1689056,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "6b8aebb0461ab8c8bb8168eda55df4771b92cd20",
+            "sha256": "4a0fd7ec75a9d9b6bf3cc03a0ec18dcfc2901a96ffd94fa573ecae41b419e124"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n48-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C3v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C3v8.flac",
+          "expectedBytes": 1741485,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "c2d2a2019e13bf292923667a3db1df8a47ea5cfc",
+            "sha256": "b9200830cdef54fe0eb92db928dea161cd26d1faf31c7a08a4f51c97549e05bf"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n48-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C3v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C3v13.flac",
+          "expectedBytes": 1803471,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "da9f7279ee6d75e5b5820f2e2cf5aa2001c7c5ed",
+            "sha256": "9ac83c8ca65ed68f5eb87029581741c25e0249674e20e792e778393e602e7b03"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n51-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#3v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%233v3.flac",
+          "expectedBytes": 1743106,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a36d81fd053966eae082046cbcdf87454420564d",
+            "sha256": "25ff52c8f24059d5d96ecc271cdf76d865b3b57d7fc9ffec0113b7d1d82201ec"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n51-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#3v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%233v8.flac",
+          "expectedBytes": 1770977,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "39c4deeac4149cb57627669f9aa7ffe2e7cf96dc",
+            "sha256": "900ad0d774e6cefd44c1081b66d50556b3121bf1d3f255c5329a9117447b9cff"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n51-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#3v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%233v13.flac",
+          "expectedBytes": 1790968,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0e86fb64462bfd0c173abcfde07d0267a823e858",
+            "sha256": "b0b95430fcd4a249d336060241bbaf8f7732855aa0c44472e001c33fde680a17"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n54-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#3v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%233v3.flac",
+          "expectedBytes": 1754406,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f5d078bd6fb4572846765c3e6842496a4c04117a",
+            "sha256": "af3a5e903335da49303d4accad92b6d22be77516248b406d478b8d712e4a2d03"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n54-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#3v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%233v8.flac",
+          "expectedBytes": 1805025,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "8b928e0affb6f03174588e8d1bce28b8d538f127",
+            "sha256": "116a760f8552491d361cae27ac06f4e46d226f9a50e5ea58f6c385fac7efca68"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n54-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#3v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%233v13.flac",
+          "expectedBytes": 1816533,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "764eb23513e15caf380a7e3e51783c4dc9d276da",
+            "sha256": "9d375514e85b2007cb5c8c69e1e6b5c6c490864289bc6596b292195968e281d5"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n57-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A3v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A3v3.flac",
+          "expectedBytes": 1660396,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "3ab462d27701c33d673c2bf12059ca74080b4f0b",
+            "sha256": "8c5608fb5b9963f07e9d65fe59bbe2a84a9160f922bb96a71ed235485e93a0ce"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n57-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A3v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A3v8.flac",
+          "expectedBytes": 1787465,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "b4620f98c824e392d397866958d2e0b95db3f7ee",
+            "sha256": "b02ed7c37d6b902552274c92d66911751ee52aac20b28618387e1388b1653ed4"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n57-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A3v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A3v13.flac",
+          "expectedBytes": 1814316,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "1979f26908f6a3d0f9f1e67e3d58e3722a194855",
+            "sha256": "9c94e94eb4b357dd7f0146520fc70b2cb79dd14bdfe78d954130e623f59e1ff2"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n60-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C4v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v3.flac",
+          "expectedBytes": 1697814,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "3af205934917e965a99fb4f6784c3ff7b7dd25c4",
+            "sha256": "c3cb4ce2d16885ab6dfd8250e0d447b56d51a187546f96e2ee2f95a4c93669fb"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n60-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C4v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v8.flac",
+          "expectedBytes": 1774472,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "5d1c81dd7ee1d21cbec2fa1f2f605c098cf19679",
+            "sha256": "36fb0535a1f21fe1dfc367c361dedda73710144e8c4940b40e97e6e5f8a3c694"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n60-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C4v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v13.flac",
+          "expectedBytes": 1768613,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "29f46c7a7d971465d86403fbf8a8f68ba475165c",
+            "sha256": "dfdcdedf982a04e45c6dbd088130aa713b94c59727d75d8a688e7ddabc44ecbd"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n63-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#4v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%234v3.flac",
+          "expectedBytes": 1448930,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "10b16b4f1f8eac28b7ac85c7f0b6b07c8e0a22c6",
+            "sha256": "f85d124728e8bd345848fe14d67957bbabaf16fe04609f9dbc2e76b39f49c647"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n63-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#4v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%234v8.flac",
+          "expectedBytes": 1652067,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d29ac26013b03f46ec0c787c05e494437cdd0213",
+            "sha256": "295179461449c598c44ad712977d47b41c0c25d9c782d349094e748dc06c0dfa"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n63-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#4v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%234v13.flac",
+          "expectedBytes": 1674994,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "99809ca657eadd3110369d33506fe92ea0cf8acf",
+            "sha256": "08d87e428d0734e1f3911ad9b913d868c378b13b7bc447a44d0185ba44f011ff"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n66-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#4v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%234v3.flac",
+          "expectedBytes": 1338739,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "41ce06664a2d8386444d01361ca1d9fd8e362c7c",
+            "sha256": "e6a4c96e16191062502c11f4041c2fb0e46693da614371aee09b632ac8f7de3c"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n66-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#4v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%234v8.flac",
+          "expectedBytes": 1495175,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "191f7ee347d4513c8c7f0f41222239cfdbf7f497",
+            "sha256": "be2dc339e8cec5f2f1da4ff583672dbc518bf5319547a08901b094617ac6998e"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n66-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#4v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%234v13.flac",
+          "expectedBytes": 1491508,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "46521483440f9fc333f42421a96324aa3ebbc1d9",
+            "sha256": "a313111332287aa1a09a1a89a7d7e92da7a4672a3ef72e5d082531e560f2a805"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n69-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A4v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A4v3.flac",
+          "expectedBytes": 1353378,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0d659f4cf5b153cb37c1eb53d151e3ce06fc4d4a",
+            "sha256": "9529b14e963a73a320d1a1f47915649e99d42832ca1d9d592624d9fb625b7544"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n69-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A4v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A4v8.flac",
+          "expectedBytes": 1382828,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f2d55a0077eca5782b8a70ae42bbe3230dc2cc26",
+            "sha256": "59529694455698d7fd212cde8eec4029eaae8e5e6d454bb48bf36428eaa8009b"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n69-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A4v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A4v13.flac",
+          "expectedBytes": 1468684,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "28586184a0027066d359726de05cf35ebe1b7443",
+            "sha256": "7fc924898c697f739b1ed705fbea7523dfc99ce818380eb54659bafa69e176a6"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n72-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C5v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C5v3.flac",
+          "expectedBytes": 1378629,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d133894f58fba392492dfdf74adb3781a4a0c17d",
+            "sha256": "a5cbfa00f5c72db28dee402f813aadb451c2fc85a365aef49caf0844c615328a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n72-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C5v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C5v8.flac",
+          "expectedBytes": 1516971,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "8f2a4baab012730693c1b173ce463056c22e42d0",
+            "sha256": "f663242a552aad54113f186a6dd90c907c81d1f6374887a23179814544f78d79"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n72-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C5v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C5v13.flac",
+          "expectedBytes": 1498911,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "25169a08ee7987ede03294e2a476b5dd3ea149ab",
+            "sha256": "f0a418b6aa64d15b63d565cfcdab99604f5615539935ac4daeed3a52780db11c"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n75-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#5v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%235v3.flac",
+          "expectedBytes": 1232031,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "207217b5ca20aebabe1a034d3259727b8c5436a7",
+            "sha256": "f182e55adb505b430079b4979011d9eebf04a18a377f17fe74f9ded5eb54a7e4"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n75-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#5v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%235v8.flac",
+          "expectedBytes": 1276573,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "2669ad6e47a5d17882db0960d2a05f162b2f0b1a",
+            "sha256": "f841ad0506994313f4202fbe3f07d917e60eeb10fb3461df3eae4fb9cd58432a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n75-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#5v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%235v13.flac",
+          "expectedBytes": 1308203,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a0dcb164cd598613921cbbe17e073a6b1c4ceba5",
+            "sha256": "5d1ad2e09946a9cc707bd5e0dc2e89870d841bc8b4cd6f4125370925f1b2b565"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n78-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#5v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%235v3.flac",
+          "expectedBytes": 1114230,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "af7bcba971958c30339591e7e698f99a3f6ab5b5",
+            "sha256": "4ad35db4c2fd6f871ceab9aa9e13fbc452f637dc6a2f036a4cbc3eaab447e33c"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n78-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#5v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%235v8.flac",
+          "expectedBytes": 1164441,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "1128d4579bb3a2d48ae1e53104377fd05d566463",
+            "sha256": "7757ef988e874313432a3b4ed586f0407fd4a9933b7ccc613b8ff96a2f83bc87"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n78-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#5v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%235v13.flac",
+          "expectedBytes": 1155608,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d5859daa8dcac2afe1bde330002a713d5dd13e85",
+            "sha256": "b673dd8e61549962ba3eff1a0cfe0dbfb08bc90797d284302456b1edc1ccff91"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n81-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A5v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A5v3.flac",
+          "expectedBytes": 698413,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4e1c6cb8e48e1978000855917a98e6f729f36714",
+            "sha256": "810e66dcec0ffa54d88b95a45bc0938d25347dc49132c5d736c4131d6294b77e"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n81-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A5v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A5v8.flac",
+          "expectedBytes": 1109347,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "06c2ab95dda24dfd66c6a29b2add45dca098163d",
+            "sha256": "c71f80ecee2dfc37519769ab97e2e92732bfce9314f6562ba884a737cfa018a9"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n81-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A5v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A5v13.flac",
+          "expectedBytes": 1107301,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e491c7b956593616d938de6120800aadd7d419c2",
+            "sha256": "fc90734fb997a0846ff319907ea44b448b20fcb2eb634bd58e8b186580dbd53c"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n84-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C6v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C6v3.flac",
+          "expectedBytes": 553119,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d19a36a6e1564c90c69992dd980d67634f731ec4",
+            "sha256": "d3db8d497c011a7de3429875c00fdf9864c7731d1621d98cb4989cf8706aa33c"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n84-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C6v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C6v8.flac",
+          "expectedBytes": 695617,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4728c69c56c82a98e54cf93a289afd282705317d",
+            "sha256": "e5d5db275007d4b0e35ce94b00e0b53f6c659707517ee1326bd77eeba119693b"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n84-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C6v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C6v13.flac",
+          "expectedBytes": 701778,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "86254f762e0052e7f5f784346edee354c5eba9cd",
+            "sha256": "15dd61cabba1265fb437260cc08f6c738664532df3957a4e5a927e617ce25eec"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n87-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#6v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%236v3.flac",
+          "expectedBytes": 749154,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "dd74c7b0a2f650166e50d7ebbe702abbdfc067e5",
+            "sha256": "9468b2b1f4d44b0a4cfebb1690a5b377ea10c543c7c265e08ff22f40c7736130"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n87-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#6v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%236v8.flac",
+          "expectedBytes": 778561,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "5eec895354095719acfa86d88f08488f3939b058",
+            "sha256": "ef9d6d285795ea2ed51c0d0261d7d4997d1041dadc53939363a080edc5dcdc4e"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n87-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#6v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%236v13.flac",
+          "expectedBytes": 805108,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "663435207d519e9746f6e8dddac22b61beab1716",
+            "sha256": "008ca38da86312821c8ae25a2218b429d930f4e4e063b49f86018b4f2dcf4484"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n90-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#6v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%236v3.flac",
+          "expectedBytes": 596575,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "31b8fa3230cb5ed8a570b349f7e383eda2f4725a",
+            "sha256": "0f83adb4b7530719c2e4c7dd4ff5b60acc359519aea998d60fe898ba88f5e294"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n90-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#6v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%236v8.flac",
+          "expectedBytes": 655340,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "ebf05faa5b7991a848b11e53fc6cebc66e26f1c2",
+            "sha256": "8dd12f1be1cad3bb4be36c5609ff8426640d6d37b3ef0b9b3eed3b159ae51088"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n90-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#6v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%236v13.flac",
+          "expectedBytes": 655144,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "bf6b7c589d05d90bd6b9b03093af5b732a561f5a",
+            "sha256": "14de48d1d305d81a2e69717c43398f51a39582118958db3c76a539556c7b9228"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n93-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A6v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A6v3.flac",
+          "expectedBytes": 565397,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "297ecf1d323fc87309365904f01b9f478d6a200b",
+            "sha256": "3bd958c8615d3cc4a00a9e3eb7d3645fc36ff1fef99d7ac2aa61f9b40226f586"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n93-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A6v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A6v8.flac",
+          "expectedBytes": 681474,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "54c51c1bb786f7d5714d83d912f20727d9906b4c",
+            "sha256": "6c49808b96392ddec4fd237a89af11fb70ed31da11a6022905f6eb3ae897c989"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n93-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A6v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A6v13.flac",
+          "expectedBytes": 670257,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0cf5110ce17275d17796d65d2c3448d7945b3501",
+            "sha256": "ad1277f1adcd52882c2c8355b8cb7951e6f351bfb6472b762b0347c294150a22"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n96-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C7v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C7v3.flac",
+          "expectedBytes": 434222,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0668ba7c00a3298a4f4b7f7a04b78908d14b109d",
+            "sha256": "3a2e768caf05b93a26dbe95af6e4f909693238fc1c6d88f56f1fdc1f19a195c7"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n96-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C7v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C7v8.flac",
+          "expectedBytes": 412115,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "65a6c3d80ffc3a40a3dffbf183972a10e316018e",
+            "sha256": "fbe68e0670fd7edd46923e983da11a97ca7d2b8826585258b81918f97e268b68"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n96-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C7v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C7v13.flac",
+          "expectedBytes": 470922,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f12aa030392dffc9915db76ccc4d8f2a1fbee79f",
+            "sha256": "4343d1ccfb8de415574dd58191599ef449a21c22d86440bff9efb753a062c6d0"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n99-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#7v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%237v3.flac",
+          "expectedBytes": 490560,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a0613beab4c8af61c5401c20395926b5e4e0dc2a",
+            "sha256": "f7d1659978f46346aa153be4037376527c1643da0ef2ecdb2d26f4ec1f5bf040"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n99-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#7v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%237v8.flac",
+          "expectedBytes": 485801,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "2abc0bba8df135f77a9697b05836ddc926d5b3da",
+            "sha256": "848aea2c59fe175ff0d4772d6828a5f71e1869ac0aadb5c4dd1e065e2cd8cc53"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n99-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "D#7v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%237v13.flac",
+          "expectedBytes": 483234,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "674f4ab43afd936d1b66ade21d8aa1124f3f45d9",
+            "sha256": "b62042150a0719f6bd7160353c106f31cd42efc4052e37e03596a8d0d64097e9"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n102-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#7v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%237v3.flac",
+          "expectedBytes": 551382,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "af810a740e405fadb7504ad07c88a630ae4ef7cd",
+            "sha256": "dfbf82d6397776ad9b3e91aee4a56ddfa5e7dbba8636b9ad32cba20fb1405322"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n102-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#7v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%237v8.flac",
+          "expectedBytes": 582250,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e19f9963d3ca10803e7612c4f601d8a42a16ef22",
+            "sha256": "4cc707928d34b8d56b23571d75eb8ce13c4161ae2f649a822b0fd407e0aa1131"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n102-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "F#7v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%237v13.flac",
+          "expectedBytes": 572098,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "84e4198cd478643da620db13bdfce7895631be33",
+            "sha256": "0b11d6be965af0386d67c15e13fd530d7e0bbf6edb25d5b9c68f5f72fa0d41ce"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n105-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A7v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A7v3.flac",
+          "expectedBytes": 366359,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "89a861d64bb78d8d221f0eb97da6be024bed7f39",
+            "sha256": "1c114edabb01a1f120ec98d519ae3969e0dcfcaddb53eaafd7024104e8a1d264"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n105-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A7v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A7v8.flac",
+          "expectedBytes": 392082,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e6709d06167bea4717bd68e489d267346fcc893c",
+            "sha256": "5da612cb53df006ec83101ecdf00f15b8c2a5f7d98a63eceb310ebfd2cb82ea8"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n105-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "A7v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A7v13.flac",
+          "expectedBytes": 384467,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "eb3cb1106726448642164dc65d1285895f2d4c55",
+            "sha256": "a1064960ac609b84f85ce224e5cfeb71d94688e00c790697298200874fcaa135"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n108-v3",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C8v3.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C8v3.flac",
+          "expectedBytes": 302459,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4a4556603298271bd45d97c2d1c15d18117cebd4",
+            "sha256": "c13dd87aceba7818e49d50b9ed90cdfbe638b0e3b7df1c3c83b9fa067ff0af78"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n108-v8",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C8v8.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C8v8.flac",
+          "expectedBytes": 428472,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "48ebffd513821de09968fb36560d3d0a384b689c",
+            "sha256": "85e4b0349c420358a280aa38cee25948e950a5a13af31317018ae66f5b9ef73c"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n108-v13",
+          "role": "development-validation",
+          "kind": "audio",
+          "fileName": "C8v13.flac",
+          "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C8v13.flac",
+          "expectedBytes": 443825,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "ce96f2ab9679d7fd28a45233a76c6f9eb2833129",
+            "sha256": "775cef5d8d2197ab967c3c764307bc26e349270138b01cdcece98cbc8646a921"
           },
           "commitPolicy": "never-commit"
         }
@@ -1600,66 +2861,6 @@
       ]
     },
     {
-      "id": "qmul-disklavier-88",
-      "title": "QMUL dry key excerpts from A0 through C8 on a Yamaha Disklavier grand",
-      "status": "product-eligible",
-      "origin": {
-        "creator": "Beici Liang",
-        "instrument": "Yamaha Disklavier grand piano, Yamaha recording studio, Milton Keynes",
-        "canonicalUrl": "https://doi.org/10.5281/zenodo.3242149",
-        "distributionRepository": "Zenodo",
-        "distributionDoi": "10.5281/zenodo.3242149"
-      },
-      "retrievedAt": "2026-12-13",
-      "license": {
-        "spdx": "CC-BY-4.0",
-        "evidenceAssetId": "license",
-        "attribution": "Beici Liang, Dataset for Analysing Effects of Piano Pedalling Techniques, Zenodo (2019), DOI 10.5281/zenodo.3242149, CC BY 4.0."
-      },
-      "permittedUse": {
-        "commercial": true,
-        "modelParameterFitting": true,
-        "runtimeDistribution": false,
-        "rawRedistribution": false,
-        "researchEvaluation": true
-      },
-      "processing": [
-        "Keep the complete 88-note archive in calibration. Zenodo lists MD5 bd871d07d1bc0a5d1db729252b1b7821.",
-        "Check all 88 MIDI pitch labels, retain native channels and gain, measure spectral peaks, and compare the 21 overlapping pitches to the isolated dry master before interpreting coverage.",
-        "The v96 filenames and the stated mezzo-forte condition disagree. No corresponding 88-event MIDI was supplied. Leave strike velocities and hold times unknown."
-      ],
-      "assets": [
-        {
-          "id": "license",
-          "kind": "text",
-          "role": "license-evidence",
-          "fileName": "deposit.xml",
-          "url": "https://zenodo.org/records/3242149/export/datacite-xml",
-          "expectedBytes": 4639,
-          "integrity": {
-            "algorithm": "git-sha1",
-            "value": "0b2f11e8031ee08026e77114ff34180dcddfb3be",
-            "sha256": "92229ee512af5bbdde89b2a82f41f5d8105c1fef490be514f48ba240be19576a"
-          },
-          "commitPolicy": "never-commit"
-        },
-        {
-          "id": "dry-88",
-          "kind": "zip",
-          "role": "calibration",
-          "fileName": "88notes_v96_no-pedal.zip",
-          "url": "https://zenodo.org/records/3242149/files/88notes_v96_no-pedal.zip",
-          "expectedBytes": 12408821,
-          "integrity": {
-            "algorithm": "git-sha1",
-            "value": "30ad24f02baa167dd6e1dd6bdbddd3631322c8c2",
-            "sha256": "3ee362f247bfce9e2b0b3f9e2f9f4acf92e4918377491370ed6cbab7a80cbbac"
-          },
-          "commitPolicy": "never-commit"
-        }
-      ]
-    },
-    {
       "id": "qmul-disklavier-repetitions",
       "title": "QMUL repeated strikes at C2, C4 and C7 on the same Yamaha Disklavier grand",
       "status": "product-eligible",
@@ -2774,6 +3975,1516 @@
             "start": 1692657453,
             "totalBytes": 4611115433
           }
+        }
+      ]
+    },
+    {
+      "id": "plath-concert-grand-octaves",
+      "title": "Concert grand register anchors from A0 to C8, simultaneous keybed, bridge and binaural channels",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Niko Plath",
+        "instrument": "Concert grand in an anechoic chamber, player-position dummy head, PROD07 session",
+        "canonicalUrl": "https://doi.org/10.5281/zenodo.3271370",
+        "distributionRepository": "Zenodo",
+        "distributionDoi": "10.5281/zenodo.3271370"
+      },
+      "retrievedAt": "2026-12-21",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license",
+        "attribution": "Niko Plath, Influence of Playing on the Tonal Characteristics of a Concert Piano - Dataset, Zenodo (2019), DOI 10.5281/zenodo.3271370, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Use PROD07 takes M0000–M0002 with matching headers at A0 and every six semitones from C1 through C8, excluding C2, C4 and C6 already registered separately.",
+        "Use the shared 50 kHz time base to compare the recorded key/key-bed impact, bridge acceleration and dummy-head pressures.",
+        "Assign all selected takes on this instrument to calibration. Keep the downloaded source entries out of Git."
+      ],
+      "assets": [
+        {
+          "id": "license",
+          "kind": "text",
+          "role": "license-evidence",
+          "fileName": "deposit.xml",
+          "url": "https://zenodo.org/records/3271370/export/datacite-xml",
+          "expectedBytes": 4551,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "bf5c94d0bb7788782dd7979c5f892c40cc604bed",
+            "sha256": "a43d70710f5dcf9869eb0a7290452434a666f46049fb3b0750a303b07e71d162"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "n48-0000-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_28__0000_M0000.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=732648197-737946023",
+          "expectedBytes": 5297827,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "3c2545b38af00541110fb6de168378b6de5ca7ec",
+            "sha256": "b00ce423b84a566cd49da811148b3b362def73a2b4e973f84bf7373881e0a44a"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 732648197,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n48-0000-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_28__0000_M0000.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=737946024-737946501",
+          "expectedBytes": 478,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4b08c9c4f034acf5b55b7ceee99d3d1c04d8d43e",
+            "sha256": "bfe8e2d17cc3ed4fa68e593dd0cbb2c36a87d4b3d3b715dcf0b7c04fe34f5d2c"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 737946024,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n48-0001-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_28__0000_M0001.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=737946502-743242526",
+          "expectedBytes": 5296025,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4fb8cd68ca79b66eb1c2acdd4030d6b5176a4507",
+            "sha256": "1341bbca97fe25ffa22f2846a4a047eedbdfa6ecc86c253fa038c37dca5b6476"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 737946502,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n48-0001-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_28__0000_M0001.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=743242527-743243004",
+          "expectedBytes": 478,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "cea666ad19865df82febb2fd408782cdb14bb0e0",
+            "sha256": "218ec78eb8866d4f2316f7f786b2907c653e928e396100d44d9841ef5ed7f78a"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 743242527,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n48-0002-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_28__0000_M0002.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=743243005-748534468",
+          "expectedBytes": 5291464,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a5a17cb7407c1ae670d46ce6a3d04160b0fd9ba1",
+            "sha256": "ce36241a83952bf7f58a660ff67a580a74ca2bd51b69cf24b55ebefdd569add4"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 743243005,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n48-0002-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_28__0000_M0002.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=748534469-748534947",
+          "expectedBytes": 479,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a405bece43bfcc7bcb8ed43f5d65024477898bda",
+            "sha256": "1b8ce7ab95e532d2dde3c4194e9f496a3d829915abe75a574dd6a3050e2ceed8"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 748534469,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n72-0000-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_52__0000_M0000.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1364662036-1369863394",
+          "expectedBytes": 5201359,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "91d4720fdac900967232dbf3bf8690c08e52b250",
+            "sha256": "23088b31249bfd308db297190f92347a82534b6cfab2a12f95e55736cc57140a"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1364662036,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n72-0000-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_52__0000_M0000.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1369863395-1369863876",
+          "expectedBytes": 482,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "80cc34827c381ea922307b4221e1c4e4ce7d9c81",
+            "sha256": "310a05a6a53db89d51c33b9243a267b2030336005be40892a9436d3bb1286a9f"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1369863395,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n72-0001-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_52__0000_M0001.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1369863877-1375076680",
+          "expectedBytes": 5212804,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "04e0e45daf8136671bc18c07f4a2112f5f8d44c3",
+            "sha256": "35f13305396032ac68000b783e69d8bd713aac75e8fcf4bc343737cc0c2243e9"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1369863877,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n72-0001-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_52__0000_M0001.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1375076681-1375077162",
+          "expectedBytes": 482,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a3d5dc8cd1a8aa6a7502bf534ea0d08242ba1ffd",
+            "sha256": "6188efefe9ecc4f2f4fddbbe568e51d025b969c29e1e04f9bc88be091a9c6e49"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1375076681,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n72-0002-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_52__0000_M0002.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1375077163-1380282419",
+          "expectedBytes": 5205257,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "fae96f10a2f6fe811a30f53c70ff6077f9e6732a",
+            "sha256": "3a024ce13534c677cc6186c32a0b7850608a1bd297dad732a9f29f78910a0859"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1375077163,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n72-0002-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_52__0000_M0002.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1380282420-1380282902",
+          "expectedBytes": 483,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "ef2ff9401252f611e6563ff6ff7764270d8fd403",
+            "sha256": "747037af8fc50cb1063d80d35ffba6d69d6c224b7d94bc628b233fc33fe053d5"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1380282420,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n24-0000-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_04__0000_M0000.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=80844332-86297936",
+          "expectedBytes": 5453605,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "85a81be22deeb4c6acd857f1d1395125be8d88b7",
+            "sha256": "eb058b7602c86f640aca3af271b9f1cbfb9089a009037a079a6dd816e8926644"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 80844332,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n24-0000-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_04__0000_M0000.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=86297937-86298414",
+          "expectedBytes": 478,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4cc9521a2afb4417cce66b66dd4016497f326574",
+            "sha256": "8ec0f84a9af018f90409a66d444cc3470483b07a05f2ef62b333c9eb17a71092"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 86297937,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n24-0001-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_04__0000_M0001.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=86298415-91734169",
+          "expectedBytes": 5435755,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "46b5f69821e18a9d8fcf017fc3ece881f978e459",
+            "sha256": "9b7f9f2dd9fd63c760351b3981790758332420ac9ba08795cec46b89de93e09f"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 86298415,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n24-0001-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_04__0000_M0001.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=91734170-91734647",
+          "expectedBytes": 478,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "56a6cc145ac489bbb700861d0c9bbfbad4cd93a7",
+            "sha256": "5e6fbda6b03c8e52008f12053c805c7d8a74e69ba3d5c8d6b559b6e32720955c"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 91734170,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n24-0002-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_04__0000_M0002.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=91734648-97163207",
+          "expectedBytes": 5428560,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "1a378f29b7628b70705e946729bac3e2373ab9bd",
+            "sha256": "f14cf138d5a8dc54d2d0886e39246c5bd9ceb44a17069b90d31847248d7b95e3"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 91734648,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n24-0002-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_04__0000_M0002.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=97163208-97163685",
+          "expectedBytes": 478,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "3d4f1dde2fe24f807130245777f52191b17097c3",
+            "sha256": "d0eb4aae1fb32bfa7568d889d9aaa924ffd5959d77bd9e81635c7a4fab6874d2"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 97163208,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n96-0000-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_76__0000_M0000.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1979050208-1983981346",
+          "expectedBytes": 4931139,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "7044fc16bcdea4a98d0f2fd8acfdbf43ea05e6f0",
+            "sha256": "bf128a993fbc868eda4dad7b6c615a57081ad062026e14d149257ef649e4f02f"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1979050208,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n96-0000-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_76__0000_M0000.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1983981347-1983981832",
+          "expectedBytes": 486,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "b656ef78f57f8bee781e6207a385d8749be5ff55",
+            "sha256": "9953e4752421455a8245fce64827aa1d0e3110603473e215db81cdcbbe477d58"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1983981347,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n96-0001-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_76__0000_M0001.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1983981833-1988909303",
+          "expectedBytes": 4927471,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "9bad4cd354aceb58461c05f34f2813e0caccae11",
+            "sha256": "58f223b54be3213757fa86314905e7bca6f0b421741fdd4c41966192d5fab285"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1983981833,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n96-0001-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_76__0000_M0001.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1988909304-1988909790",
+          "expectedBytes": 487,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e74deb768b0ea9924b803c28b3bbbd605759431b",
+            "sha256": "80f2d02859a595d0a2651a58605b2057adc461af790455436722fa1d0995cc1a"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1988909304,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n96-0002-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_76__0000_M0002.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1988909791-1993832042",
+          "expectedBytes": 4922252,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "26f9b5e5c42064163ac00f64e40a80ffb099466e",
+            "sha256": "fb29c6ee837e6d10ab8d4367b6b2323afc2f9ca5a375db943d6ee05193da7454"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1988909791,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n96-0002-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_76__0000_M0002.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1993832043-1993832529",
+          "expectedBytes": 487,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "ca99c089d787f6f0ac2941424370203020c22cfa",
+            "sha256": "ea3c41c0aa3115483e330b3ff8342e75202d74ef88d18a1defa95bc62b27db19"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1993832043,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n21-0000-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_01__0000_M0000.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=0-5389835",
+          "expectedBytes": 5389836,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "448c073d2a7b9c53f10d607ee4625437fa0cad38",
+            "sha256": "4397076b6c325e5e466826862225f6b87ca22a5a93eb207acc337df248f914ea"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 0,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n21-0000-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_01__0000_M0000.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=5389836-5390313",
+          "expectedBytes": 478,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "5d69e21b3d1ed80e6d51899ad2475c06d477dc46",
+            "sha256": "3f4653f55cfd1abffe36649474979422d82d025e62371bb74a1b650110c88ad1"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 5389836,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n21-0001-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_01__0000_M0001.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=5390314-10784096",
+          "expectedBytes": 5393783,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "1d7daed70f9ef775aaf198c0c3da3485582edec2",
+            "sha256": "843811c428dffaf8484044d80ef6131713e3a878a12c209fe31478b511f20e41"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 5390314,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n21-0001-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_01__0000_M0001.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=10784097-10784574",
+          "expectedBytes": 478,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "4d3a81682365261eeeabe68b5bcf9372226363e5",
+            "sha256": "8c2df543246657497e5798107017d75b8c0d7896956973c7734080e412634b4b"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 10784097,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n21-0002-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_01__0000_M0002.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=10784575-16170791",
+          "expectedBytes": 5386217,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f22cf802934a47b9c4ff81a7f7641db14490c7e3",
+            "sha256": "cfe667df77fb00a037b8bbfde32b6ef78d5819553ad212c9aa4179fa475114b7"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 10784575,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n21-0002-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_01__0000_M0002.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=16170792-16171269",
+          "expectedBytes": 478,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "ba971e96682e04db72e77581b7ae72418623e689",
+            "sha256": "3d77e452dbb06f27e4057e1d4063a632893f9d768b1eaedcc009ed4886427f80"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 16170792,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n108-0000-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_88__0000_M0000.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=2269245905-2274000909",
+          "expectedBytes": 4755005,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "fa58916a65734801dc7915470232e3210a4df8b4",
+            "sha256": "c737f6163b81b7a4f78ddf2d08e87b3fcfdfdd7a009b96922d6b8e00345c6fd2"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 2269245905,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n108-0000-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_88__0000_M0000.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=2274000910-2274001395",
+          "expectedBytes": 486,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "7fbe0dea2d5657160a1d7a24024c8e63c657b7f6",
+            "sha256": "39e8ffbbbdeebdebe4e95335cf8a502eab1433d8f0f67293c6d7dbe843a8bf34"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 2274000910,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n108-0001-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_88__0000_M0001.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=2274001396-2278758979",
+          "expectedBytes": 4757584,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "cd7b0769c35fe164dd3d160ba58500307eaac429",
+            "sha256": "702a67435ec0b8cb116c363d8d92b0621c563388f0c69f266ca9aac519f20c5b"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 2274001396,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n108-0001-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_88__0000_M0001.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=2278758980-2278759465",
+          "expectedBytes": 486,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "2812f6fce1696f102a5b255c986f39a103a99b9f",
+            "sha256": "674fa01696e36b7d5449394cb5583bdbdb71873e5faa3c95a64e5efb63b2c131"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 2278758980,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n108-0002-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_88__0000_M0002.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=2278759466-2283513030",
+          "expectedBytes": 4753565,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "d5a5080ef877d107ad68c40ac8bb623124796801",
+            "sha256": "0f157866786949578026aea5ca41bc9681f5ea7361d3fad17e445a414ebf07d3"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 2278759466,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n108-0002-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_88__0000_M0002.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=2283513031-2283513517",
+          "expectedBytes": 487,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "8555f5fd67a56ed5e44360a73b757be20245adc4",
+            "sha256": "abbb778962c48d3e84345ce7305f0cfb61dbb0c7dca4f2a6b6f92848e36993f7"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 2283513031,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n30-0000-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_10__0000_M0000.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=244920825-250362552",
+          "expectedBytes": 5441728,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "cc35eb750b5c26e2fddbf39971c628baa431dfe4",
+            "sha256": "2f1ab848ab1cbb4f377801631f4c8eabf00e1eb22cf3b1ed40ca53ac7e03ad53"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 244920825,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n30-0000-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_10__0000_M0000.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=250362553-250363030",
+          "expectedBytes": 478,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "20ec019e5014a4e91a8bd276afa9ecc6f543d609",
+            "sha256": "60967b6247bbd6fec6ef08c58eb9d59ebad29d6cf7b6d315badd95d1df3d658c"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 250362553,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n30-0001-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_10__0000_M0001.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=250363031-255799827",
+          "expectedBytes": 5436797,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "c98aec7c0e03a278b0402c6ac378b221c314b2c9",
+            "sha256": "0bbb75f458d727a50d9ed4bbfadd1f31d677c6ad03766e53fbb487ae62715bbe"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 250363031,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n30-0001-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_10__0000_M0001.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=255799828-255800304",
+          "expectedBytes": 477,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "b249c51f84f588cbd8a6515bf57008267bc53752",
+            "sha256": "f338ed4321cbe9c45150f8e4f74ae6d7f942f61b153255ac35265c8c488a8cde"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 255799828,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n30-0002-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_10__0000_M0002.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=255800305-261275155",
+          "expectedBytes": 5474851,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "95b5ee266f70cc06355a442a477d3354cb9aae07",
+            "sha256": "42dc8cae03d65259bbb8b41977814caab61fd57d139f82b5c10b32097eb1544e"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 255800305,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n30-0002-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_10__0000_M0002.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=261275156-261275633",
+          "expectedBytes": 478,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "15664b5ded0f870794248c22446bc8bead4e53ba",
+            "sha256": "cc2234afb4793011b5a5324494c11ef337d5e5aa75c86c03c6f88d96fedb2329"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 261275156,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n42-0000-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_22__0000_M0000.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=571098966-576454960",
+          "expectedBytes": 5355995,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "634f6c2bc721680ec387aa7e26512107d25ffffc",
+            "sha256": "3b92e5cf051698c50a641bd6411a4a4e25819b2a171549d9cd44d40ef4b044bb"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 571098966,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n42-0000-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_22__0000_M0000.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=576454961-576455438",
+          "expectedBytes": 478,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "87fd3357b0a99264aebebbfed77d8d3b831072bc",
+            "sha256": "436a3f264c7efac290082df3d8b79ff0eea591c511409b283a7aa78cc5e1517c"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 576454961,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n42-0001-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_22__0000_M0001.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=576455439-581877305",
+          "expectedBytes": 5421867,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a07e1a2a25affc05c6db0f2267b9dbf142ddabda",
+            "sha256": "fa715366746325cbaa8544bec1e59331999c649cb823df741ddb8c7f184d8e72"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 576455439,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n42-0001-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_22__0000_M0001.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=581877306-581877783",
+          "expectedBytes": 478,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "1b519564932f763c79caaa280a2c2574a2b18c16",
+            "sha256": "63b9fe42097c9551873bbddf175aab00d6d8e497033074c3fb963c06f7a4a729"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 581877306,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n42-0002-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_22__0000_M0002.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=581877784-587281586",
+          "expectedBytes": 5403803,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f3795d2572ff5317a898908777f8d303924de031",
+            "sha256": "0f0f0f5f72f7d9261f0fb65bf1b399ac6f036af5ed7109b603141e970755be53"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 581877784,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n42-0002-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_22__0000_M0002.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=587281587-587282064",
+          "expectedBytes": 478,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "6fb1de4eff2127ef658eb4a3da46878a7ea2e041",
+            "sha256": "86a66ac09d42845268f8255d1a7ec4d4bbfb101162faf4affb2548b1cbffe063"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 587281587,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n54-0000-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_34__0000_M0000.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=890306743-895556139",
+          "expectedBytes": 5249397,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "57707bf18873b6a29d0d6677dc506bfdabc0af52",
+            "sha256": "4a26036485a29f7da3ce0a49b1c4e9407d849152b95ae53bcc465b962e848419"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 890306743,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n54-0000-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_34__0000_M0000.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=895556140-895556618",
+          "expectedBytes": 479,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "3a3f2e64821567b9450b8e5e5b912c97d5489b67",
+            "sha256": "d151af39cbab687689880832bb6a01144ae8e17dbc22a1232aaeeb18f02f2c60"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 895556140,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n54-0001-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_34__0000_M0001.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=895556619-900804984",
+          "expectedBytes": 5248366,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "6facdaae2d597b143e51bf02b2ce80141bcf5008",
+            "sha256": "73b6fd47d4b1fa0311ec56508a09341a8c783b72bdac4e9ce0c0495d6d966a54"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 895556619,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n54-0001-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_34__0000_M0001.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=900804985-900805464",
+          "expectedBytes": 480,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "dfd43c0aa83464f60e93c6971338f31fa92d7044",
+            "sha256": "342e22c86b39ea2b920fa85f7fa95be544d24a8ab61ffa70f5e3137b4820cfa4"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 900804985,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n54-0002-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_34__0000_M0002.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=900805465-906068485",
+          "expectedBytes": 5263021,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f4ab7b7a7ab39dfd3239697ac8b8d28338efa4ac",
+            "sha256": "92826605ff4a218f574b0a209534ca02e1e32abc2267d56717021f7d2b67d285"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 900805465,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n54-0002-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_34__0000_M0002.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=906068486-906068965",
+          "expectedBytes": 480,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "764528a57546df19792813772e310c1065022434",
+            "sha256": "569e4c13c4eedc55bed8c77a47e0deaae6186e24d3fbe690a1665e96cc1eb5e8"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 906068486,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n66-0000-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_46__0000_M0000.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1206978279-1212189562",
+          "expectedBytes": 5211284,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "efb56ac8ce65e995d71c57a4f7097efb52f5d630",
+            "sha256": "3acedca7f5bd0a6a8605380fd3a7dc1fe1300150e633c88c32426514c5093e5a"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1206978279,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n66-0000-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_46__0000_M0000.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1212189563-1212190041",
+          "expectedBytes": 479,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "008abdf65e93276e5099b0257b3db983771bedeb",
+            "sha256": "fe6f08b6071745ee0180f597601d2c673c28d15936d7f38af32a503a3cd29ade"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1212189563,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n66-0001-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_46__0000_M0001.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1212190042-1217417855",
+          "expectedBytes": 5227814,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "de4fd35cede1543861b3d5ccb5b0470656b13394",
+            "sha256": "e8ae5c3916f670aed3497cca636746a5264a359c379424dd52ec9c9030d47f62"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1212190042,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n66-0001-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_46__0000_M0001.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1217417856-1217418334",
+          "expectedBytes": 479,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "fc726810dbec931dc67e44e5187d30aaca82c444",
+            "sha256": "4f23018f19575bef3ebf5fcee8841ad5ac608cb7868cc4f277fadcfad1e29f7f"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1217417856,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n66-0002-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_46__0000_M0002.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1217418335-1222652083",
+          "expectedBytes": 5233749,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "b56359d5c2daa23671fffd9011b6c929c4646e87",
+            "sha256": "bf575dd191da2fca7ed38d33e09dbb8f8ca1323d8f1953407ea914a3bbb579a6"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1217418335,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n66-0002-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_46__0000_M0002.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1222652084-1222652562",
+          "expectedBytes": 479,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "9267e17f4d525ec1243a27c8ea14d1cc3a8bf1ed",
+            "sha256": "e4fae97dbabf8a9515ea93e26d02b635ac84c0b41c85543bb0a1454215deeef9"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1222652084,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n78-0000-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_58__0000_M0000.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1522434700-1527648918",
+          "expectedBytes": 5214219,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "c8aed305f20378ca5c4494c19c40faa698008101",
+            "sha256": "d64b001b673168b580acc76e4169b928a2cf6a9fafc74975ce6a973c525f65c7"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1522434700,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n78-0000-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_58__0000_M0000.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1527648919-1527649400",
+          "expectedBytes": 482,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0b861e95d84cae6597740eb311c29c7210dca879",
+            "sha256": "7b6da2eede19b54a8a70c7b775db52f31a219763161b59c28a153d5d5908e177"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1527648919,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n78-0001-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_58__0000_M0001.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1527649401-1532865877",
+          "expectedBytes": 5216477,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "01409ac8f8795ad76dd80e5217c4e772d612a0a3",
+            "sha256": "8cc84b18337260fd0a5a5c0507810f027c9ad47d27193f905e16d5cbe8c703cd"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1527649401,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n78-0001-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_58__0000_M0001.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1532865878-1532866359",
+          "expectedBytes": 482,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "3407ff4c9c802b8c7041d99dc725304a9eaed8b5",
+            "sha256": "031fad178d9b8a0c4af9ffc2cc49d1e374de2013dff62956e745dfd5504b00e5"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1532865878,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n78-0002-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_58__0000_M0002.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1532866360-1538078484",
+          "expectedBytes": 5212125,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "7391ba83f5e6464e61545315c5f9fc42abd2b9f4",
+            "sha256": "cffde6254a324311ad0b3c694e2aac5df9c6895e7a57d3c1cea808be722c6358"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1532866360,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n78-0002-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_58__0000_M0002.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1538078485-1538078965",
+          "expectedBytes": 481,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "1c14aff2ac361758f6925571510c59b7e0bf47b1",
+            "sha256": "95b8ddf129ca22fcc3684a97bb92acad918c21defef62417f38ee7227ee1bec1"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1538078485,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n90-0000-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_70__0000_M0000.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1829353195-1834372779",
+          "expectedBytes": 5019585,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "8a586d0299c75f80b1f7d50ee2509040e7b6b55b",
+            "sha256": "4f8f5a72b6aced95d5466172eefa97181cb1baa7fdd33fa6358f2f34c54e9494"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1829353195,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n90-0000-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_70__0000_M0000.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1834372780-1834373265",
+          "expectedBytes": 486,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "eb8d235e177d66cfb4bb8f3e86b3fea59d29bfc7",
+            "sha256": "6a3f67f38c723157a16a7e5f45974311117fabce9770410f1e806ebf0121a30d"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1834372780,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n90-0001-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_70__0000_M0001.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1834373266-1839410523",
+          "expectedBytes": 5037258,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "f83fcc1822d05b53c15416e1433d14165c2dc53f",
+            "sha256": "fbd65cd8b1e0befe147b4a644769044953047697b20e863372e46fc62fb3dae6"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1834373266,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n90-0001-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_70__0000_M0001.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1839410524-1839411009",
+          "expectedBytes": 486,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "a87faf0b411c5cc05318a53b6e31ffd78de301af",
+            "sha256": "fe1e0ddead8747bcc93a51b437100d2053db80d74e8d11f63ff81b34c8e8c5ad"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1839410524,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n90-0002-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_70__0000_M0002.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1839411010-1844448637",
+          "expectedBytes": 5037628,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "c33fb8620c3844ceab2dc8ce7ce26283cda2e14f",
+            "sha256": "4275ce9a6b648631f167f24fbcff04dab977635f32b79093e95d2ac97036ece9"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1839411010,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n90-0002-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_70__0000_M0002.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=1844448638-1844449124",
+          "expectedBytes": 487,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "87bddd0b28826f1b49d70beb658e1e4ffd5775d1",
+            "sha256": "1eff1381ff61d65cea76617044e019333b8d3444fd87764baabba597321f3e8e"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 1844448638,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n102-0000-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_82__0000_M0000.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=2125095911-2129937558",
+          "expectedBytes": 4841648,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "87cb4e0057cfa940807529bdd9ab3d11b5c49fb6",
+            "sha256": "b77d95a97b39c362f4cd892a5aff9f04822f672e962bfcfb4ed6119672464edd"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 2125095911,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n102-0000-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_82__0000_M0000.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=2129937559-2129938044",
+          "expectedBytes": 486,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "9801f01b23b1f2d9e589518f81e0a344ab66e71d",
+            "sha256": "0514427529813ee0c8850362c261b648db50bf61e2bf161473774d95ae44af0b"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 2129937559,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n102-0001-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_82__0000_M0001.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=2129938045-2134764456",
+          "expectedBytes": 4826412,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "3cf1bc8e8d2045f5052c52ed0288c7f42b1e6672",
+            "sha256": "7e868851fc7fd8caae2a774e6dce4c257160cdf4588a356cafd42b2d442053e7"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 2129938045,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n102-0001-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_82__0000_M0001.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=2134764457-2134764942",
+          "expectedBytes": 486,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "240b542926efb5e49e4aee848bb58a4edd445ede",
+            "sha256": "55be6537dab44d60bb985996fbcb1191689529a6acdf826c31a3ceeb79b17d58"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 2134764457,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n102-0002-csv",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_82__0000_M0002.csv.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=2134764943-2139583781",
+          "expectedBytes": 4818839,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "2f0a5458bcf5ad3bc84543790cd6e100e42a3d72",
+            "sha256": "1642ed0efb558c5d4b4ac2e938bd297c51734856a63e86ccdd35db5a4c7ca2da"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 2134764943,
+            "totalBytes": 4611115433
+          }
+        },
+        {
+          "id": "n102-0002-txt",
+          "kind": "zip-entry",
+          "role": "calibration",
+          "fileName": "D1_PROD07_82__0000_M0002.txt.entry",
+          "url": "https://zenodo.org/records/3271370/files/Data.zip?bytes=2139583782-2139584268",
+          "expectedBytes": 487,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "e89f39857b85714d6a49dd65b262de63bfd9e3fb",
+            "sha256": "1041a45278a50e6904cdbc8a79783717fc2088690bcfd13352b37502c58c74c3"
+          },
+          "commitPolicy": "never-commit",
+          "byteRange": {
+            "start": 2139583782,
+            "totalBytes": 4611115433
+          }
+        }
+      ]
+    },
+    {
+      "id": "qmul-disklavier-88",
+      "title": "QMUL dry key excerpts from A0 through C8 on a Yamaha Disklavier grand",
+      "status": "product-eligible",
+      "origin": {
+        "creator": "Beici Liang",
+        "instrument": "Yamaha Disklavier grand piano, Yamaha recording studio, Milton Keynes",
+        "canonicalUrl": "https://doi.org/10.5281/zenodo.3242149",
+        "distributionRepository": "Zenodo",
+        "distributionDoi": "10.5281/zenodo.3242149"
+      },
+      "retrievedAt": "2026-12-13",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "evidenceAssetId": "license",
+        "attribution": "Beici Liang, Dataset for Analysing Effects of Piano Pedalling Techniques, Zenodo (2019), DOI 10.5281/zenodo.3242149, CC BY 4.0."
+      },
+      "permittedUse": {
+        "commercial": true,
+        "modelParameterFitting": true,
+        "runtimeDistribution": false,
+        "rawRedistribution": false,
+        "researchEvaluation": true
+      },
+      "processing": [
+        "Keep the complete 88-note archive in calibration. Zenodo lists MD5 bd871d07d1bc0a5d1db729252b1b7821.",
+        "Check all 88 MIDI pitch labels, retain native channels and gain, measure spectral peaks, and compare the 21 overlapping pitches to the isolated dry master before interpreting coverage.",
+        "The v96 filenames and the stated mezzo-forte condition disagree. No corresponding 88-event MIDI was supplied. Leave strike velocities and hold times unknown."
+      ],
+      "assets": [
+        {
+          "id": "license",
+          "kind": "text",
+          "role": "license-evidence",
+          "fileName": "deposit.xml",
+          "url": "https://zenodo.org/records/3242149/export/datacite-xml",
+          "expectedBytes": 4639,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "0b2f11e8031ee08026e77114ff34180dcddfb3be",
+            "sha256": "92229ee512af5bbdde89b2a82f41f5d8105c1fef490be514f48ba240be19576a"
+          },
+          "commitPolicy": "never-commit"
+        },
+        {
+          "id": "dry-88",
+          "kind": "zip",
+          "role": "calibration",
+          "fileName": "88notes_v96_no-pedal.zip",
+          "url": "https://zenodo.org/records/3242149/files/88notes_v96_no-pedal.zip",
+          "expectedBytes": 12408821,
+          "integrity": {
+            "algorithm": "git-sha1",
+            "value": "30ad24f02baa167dd6e1dd6bdbddd3631322c8c2",
+            "sha256": "3ee362f247bfce9e2b0b3f9e2f9f4acf92e4918377491370ed6cbab7a80cbbac"
+          },
+          "commitPolicy": "never-commit"
         }
       ]
     }

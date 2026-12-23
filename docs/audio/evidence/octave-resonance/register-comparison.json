@@ -1,0 +1,853 @@
+{
+  "modelSha256": {
+    "baseline": "7159ba322c6fc0347d021ff7cf572a38a9113ef9f384b5ed66276758e2c97a98",
+    "candidate": "23f1366a201ad69dfa12d06beff9bc9ac2ae4692b42f83e033a0b2a621a1ccff"
+  },
+  "seed": 17,
+  "velocity": 0.78,
+  "heldWindowSeconds": [
+    0.1,
+    0.7
+  ],
+  "rates": {
+    "44100": [
+      {
+        "note": 60,
+        "baseline": {
+          "peak": 0.055024872585222935,
+          "heldRms": 0.00516434906006836,
+          "dominantFundamentalHz": 261.6081329313395,
+          "fundamentalBandCenterCents": -0.051869892667213945,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 261.6666666666667,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.05481124301889096,
+          "heldRms": 0.0051221216495623495,
+          "dominantFundamentalHz": 261.6082220127118,
+          "fundamentalBandCenterCents": -0.05202406944769919,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 261.6666666666667,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": -0.07131400032011098,
+        "pitchChangeCents": 0.0005895102603084067
+      },
+      {
+        "note": 61,
+        "baseline": {
+          "peak": 0.05554368724631489,
+          "heldRms": 0.0028567109100733267,
+          "dominantFundamentalHz": 277.16472574659747,
+          "fundamentalBandCenterCents": -0.060463064450425145,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 277.08333333333337,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.05566576128421888,
+          "heldRms": 0.0028608167216152697,
+          "dominantFundamentalHz": 277.1647817336275,
+          "fundamentalBandCenterCents": -0.059614655463775625,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 277.08333333333337,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": 0.012474843798057094,
+        "pitchChangeCents": 0.0003497077146609556
+      },
+      {
+        "note": 62,
+        "baseline": {
+          "peak": 0.05172887356181524,
+          "heldRms": 0.0025371462766104365,
+          "dominantFundamentalHz": 293.65121368841386,
+          "fundamentalBandCenterCents": -0.020067434455532232,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 293.75,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.05175939207129124,
+          "heldRms": 0.0025362011650653087,
+          "dominantFundamentalHz": 293.65294302562194,
+          "fundamentalBandCenterCents": -0.010966275573056532,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 293.75,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": -0.003236180752837572,
+        "pitchChangeCents": 0.010195355924756469
+      },
+      {
+        "note": 63,
+        "baseline": {
+          "peak": 0.049165318765831474,
+          "heldRms": 0.002484647198311461,
+          "dominantFundamentalHz": 311.11230049258745,
+          "fundamentalBandCenterCents": 0.019143438665317192,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 311.25,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.049165318765831474,
+          "heldRms": 0.002473660314077811,
+          "dominantFundamentalHz": 311.1182322081897,
+          "fundamentalBandCenterCents": 0.04130821217520024,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 311.25,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": -0.03849338503933078,
+        "pitchChangeCents": 0.033007663496242616
+      },
+      {
+        "note": 64,
+        "baseline": {
+          "peak": 0.060060426648762474,
+          "heldRms": 0.00703727902046153,
+          "dominantFundamentalHz": 329.4678749015028,
+          "fundamentalBandCenterCents": -0.11722884804195623,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 329.58333333333337,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.06015198217719046,
+          "heldRms": 0.00699429849225695,
+          "dominantFundamentalHz": 329.48141779095914,
+          "fundamentalBandCenterCents": -0.07678415491420054,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 329.58333333333337,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": -0.05321216261566607,
+        "pitchChangeCents": 0.0711615039667121
+      },
+      {
+        "note": 65,
+        "baseline": {
+          "peak": 0.04400769066438795,
+          "heldRms": 0.0023719116702762806,
+          "dominantFundamentalHz": 349.1540427016439,
+          "fundamentalBandCenterCents": 0.013897514474528243,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 349.1666666666667,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.043885616626483964,
+          "heldRms": 0.002378713923602768,
+          "dominantFundamentalHz": 349.17344228424037,
+          "fundamentalBandCenterCents": 0.050810218009614515,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 349.1666666666667,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": 0.02487405538279953,
+        "pitchChangeCents": 0.09618758722621
+      },
+      {
+        "note": 66,
+        "baseline": {
+          "peak": 0.04495376445814386,
+          "heldRms": 0.0023139756264641655,
+          "dominantFundamentalHz": 369.3585972207824,
+          "fundamentalBandCenterCents": 0.06082380484027977,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 369.1666666666667,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.04483169042023988,
+          "heldRms": 0.0023163112932858697,
+          "dominantFundamentalHz": 369.3664825199764,
+          "fundamentalBandCenterCents": 0.08609905479451468,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 369.1666666666667,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": 0.008762889348735549,
+        "pitchChangeCents": 0.03695907672959945
+      },
+      {
+        "note": 67,
+        "baseline": {
+          "peak": 0.04580828272347179,
+          "heldRms": 0.005801310739001549,
+          "dominantFundamentalHz": 391.87540243612165,
+          "fundamentalBandCenterCents": -0.029725912925636012,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 392.08333333333337,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.04580828272347179,
+          "heldRms": 0.005809252776066013,
+          "dominantFundamentalHz": 391.88797377099274,
+          "fundamentalBandCenterCents": -0.007239185567651585,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 392.08333333333337,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": 0.011882914746229555,
+        "pitchChangeCents": 0.055536973616231326
+      },
+      {
+        "note": 68,
+        "baseline": {
+          "peak": 0.040955839716788234,
+          "heldRms": 0.0020914042290337644,
+          "dominantFundamentalHz": 413.8222701297956,
+          "fundamentalBandCenterCents": -0.2197995958828986,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 413.75,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 417.08333333333337,
+              "relativeDb": -0.7199791479886531
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.04104739524521622,
+          "heldRms": 0.0020945226746245664,
+          "dominantFundamentalHz": 413.82192494217554,
+          "fundamentalBandCenterCents": -0.21272525454393762,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 413.75,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 417.08333333333337,
+              "relativeDb": -0.7111987010562386
+            }
+          ]
+        },
+        "levelChangeDb": 0.01294168764932064,
+        "pitchChangeCents": -0.0014441001693980197
+      },
+      {
+        "note": 69,
+        "baseline": {
+          "peak": 0.045167394024475845,
+          "heldRms": 0.0019779237461091666,
+          "dominantFundamentalHz": 438.46338655051164,
+          "fundamentalBandCenterCents": -0.0864035492546189,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 438.33333333333337,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 441.6666666666667,
+              "relativeDb": -0.5053934565179936
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.04535050508133183,
+          "heldRms": 0.001994214131198124,
+          "dominantFundamentalHz": 438.4605547455972,
+          "fundamentalBandCenterCents": -0.010610297063681128,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 438.33333333333337,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 441.6666666666667,
+              "relativeDb": -0.4132439043196172
+            }
+          ]
+        },
+        "levelChangeDb": 0.07124489870429934,
+        "pitchChangeCents": -0.011181168302736737
+      },
+      {
+        "note": 70,
+        "baseline": {
+          "peak": 0.04519791253395184,
+          "heldRms": 0.0020063156034895945,
+          "dominantFundamentalHz": 464.63663203912654,
+          "fundamentalBandCenterCents": 0.17148796822028248,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 464.58333333333337,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 467.9166666666667,
+              "relativeDb": -0.27175827084241994
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.045472579119235815,
+          "heldRms": 0.0020719242964424628,
+          "dominantFundamentalHz": 467.91562998949655,
+          "fundamentalBandCenterCents": 0.3924471066429312,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 464.58333333333337,
+              "relativeDb": -0.01877448856346631
+            },
+            {
+              "hz": 467.9166666666667,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": 0.27949264886175207,
+        "pitchChangeCents": 12.174623394744309
+      },
+      {
+        "note": 71,
+        "baseline": {
+          "peak": 0.0489211706900235,
+          "heldRms": 0.0032220642494960967,
+          "dominantFundamentalHz": 492.56062610233147,
+          "fundamentalBandCenterCents": -1.9718936946982641,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 492.5,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 495.83333333333337,
+              "relativeDb": -4.213847896652191
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.04718161564989166,
+          "heldRms": 0.003015915397116519,
+          "dominantFundamentalHz": 492.6162777978927,
+          "fundamentalBandCenterCents": -1.7612213044796114,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 492.5,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 495.83333333333337,
+              "relativeDb": -4.193444437643391
+            }
+          ]
+        },
+        "levelChangeDb": -0.5743008345953419,
+        "pitchChangeCents": 0.1955914921776921
+      },
+      {
+        "note": 72,
+        "baseline": {
+          "peak": 0.04431287575914793,
+          "heldRms": 0.001887137519487904,
+          "dominantFundamentalHz": 521.8278204212511,
+          "fundamentalBandCenterCents": 0.11537127335441016,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 521.6666666666667,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 525.0,
+              "relativeDb": -0.5016185958950935
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.044404431287575916,
+          "heldRms": 0.0022812705086608072,
+          "dominantFundamentalHz": 521.76213143069,
+          "fundamentalBandCenterCents": 0.21482974251137174,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 521.6666666666667,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 525.0,
+              "relativeDb": -0.3259209875975476
+            }
+          ]
+        },
+        "levelChangeDb": 1.647464738134278,
+        "pitchChangeCents": -0.2179457881068074
+      }
+    ],
+    "48000": [
+      {
+        "note": 60,
+        "baseline": {
+          "peak": 0.05499435407574694,
+          "heldRms": 0.005164494117968665,
+          "dominantFundamentalHz": 261.6080323938323,
+          "fundamentalBandCenterCents": -0.05236277086865839,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 261.6666666666667,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.05481124301889096,
+          "heldRms": 0.00512222321550052,
+          "dominantFundamentalHz": 261.60821848652614,
+          "fundamentalBandCenterCents": -0.05207426686270725,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 261.6666666666667,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": -0.07138573920021912,
+        "pitchChangeCents": 0.001231498476255316
+      },
+      {
+        "note": 61,
+        "baseline": {
+          "peak": 0.05557420575579089,
+          "heldRms": 0.0028567591438516332,
+          "dominantFundamentalHz": 277.16464185100955,
+          "fundamentalBandCenterCents": -0.06060576524475029,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 277.08333333333337,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.05572679830317087,
+          "heldRms": 0.0028607947919744607,
+          "dominantFundamentalHz": 277.1647269380902,
+          "fundamentalBandCenterCents": -0.059767755033192455,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 277.08333333333337,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": 0.012261607123459048,
+        "pitchChangeCents": 0.0005314733782760976
+      },
+      {
+        "note": 62,
+        "baseline": {
+          "peak": 0.05172887356181524,
+          "heldRms": 0.002537109088946869,
+          "dominantFundamentalHz": 293.6511513790119,
+          "fundamentalBandCenterCents": -0.020085300842275604,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 293.75,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.05172887356181524,
+          "heldRms": 0.002536130179628341,
+          "dominantFundamentalHz": 293.65296810465793,
+          "fundamentalBandCenterCents": -0.010787817640153019,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 293.75,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": -0.003351980051324642,
+        "pitchChangeCents": 0.010710557586404513
+      },
+      {
+        "note": 63,
+        "baseline": {
+          "peak": 0.049226355784783474,
+          "heldRms": 0.0024847531616651567,
+          "dominantFundamentalHz": 311.1119248361478,
+          "fundamentalBandCenterCents": 0.0178959407151207,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 311.25,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.04919583727530748,
+          "heldRms": 0.0024738292886479414,
+          "dominantFundamentalHz": 311.11842938475655,
+          "fundamentalBandCenterCents": 0.04214640767885515,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 311.25,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": -0.03827049762661793,
+        "pitchChangeCents": 0.03619526417921633
+      },
+      {
+        "note": 64,
+        "baseline": {
+          "peak": 0.060060426648762474,
+          "heldRms": 0.007037010208218147,
+          "dominantFundamentalHz": 329.46778578631955,
+          "fundamentalBandCenterCents": -0.1170843930950833,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 329.58333333333337,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.06018250068666647,
+          "heldRms": 0.006994205665671812,
+          "dominantFundamentalHz": 329.4814227401215,
+          "fundamentalBandCenterCents": -0.07763116340508419,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 329.58333333333337,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": -0.05299564760350945,
+        "pitchChangeCents": 0.07165577694121501
+      },
+      {
+        "note": 65,
+        "baseline": {
+          "peak": 0.044038209173863946,
+          "heldRms": 0.002371888576571935,
+          "dominantFundamentalHz": 349.1536179411271,
+          "fundamentalBandCenterCents": 0.01190844324287461,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 349.1666666666667,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.043885616626483964,
+          "heldRms": 0.002378654808481055,
+          "dominantFundamentalHz": 349.1732275133901,
+          "fundamentalBandCenterCents": 0.05025500709961278,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 349.1666666666667,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": 0.024742762503715127,
+        "pitchChangeCents": 0.09722885327761288
+      },
+      {
+        "note": 66,
+        "baseline": {
+          "peak": 0.04495376445814386,
+          "heldRms": 0.002313948712040205,
+          "dominantFundamentalHz": 369.359363829868,
+          "fundamentalBandCenterCents": 0.06220498540002008,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 369.1666666666667,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.04483169042023988,
+          "heldRms": 0.0023162775427084253,
+          "dominantFundamentalHz": 369.366236197081,
+          "fundamentalBandCenterCents": 0.08610819356084869,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 369.1666666666667,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": 0.008737356130213569,
+        "pitchChangeCents": 0.032211354572380835
+      },
+      {
+        "note": 67,
+        "baseline": {
+          "peak": 0.04580828272347179,
+          "heldRms": 0.005801321531361062,
+          "dominantFundamentalHz": 391.8753834129533,
+          "fundamentalBandCenterCents": -0.02996783391419804,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 392.08333333333337,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.045838801232947785,
+          "heldRms": 0.005809275177422345,
+          "dominantFundamentalHz": 391.88803700088306,
+          "fundamentalBandCenterCents": -0.007168539955748723,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 392.08333333333337,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": 0.011900250167627576,
+        "pitchChangeCents": 0.055900343645094545
+      },
+      {
+        "note": 68,
+        "baseline": {
+          "peak": 0.04104739524521622,
+          "heldRms": 0.0020914649294432536,
+          "dominantFundamentalHz": 413.8220503359133,
+          "fundamentalBandCenterCents": -0.21626444190946004,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 413.75,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 417.08333333333337,
+              "relativeDb": -0.7154665494531222
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.041108432264168215,
+          "heldRms": 0.002094559817390033,
+          "dominantFundamentalHz": 413.8216702655666,
+          "fundamentalBandCenterCents": -0.21125610307086043,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 413.75,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 417.08333333333337,
+              "relativeDb": -0.70877908418832
+            }
+          ]
+        },
+        "levelChangeDb": 0.01284362213400769,
+        "pitchChangeCents": -0.001590033752090886
+      },
+      {
+        "note": 69,
+        "baseline": {
+          "peak": 0.045167394024475845,
+          "heldRms": 0.001977945505985925,
+          "dominantFundamentalHz": 438.46324427995086,
+          "fundamentalBandCenterCents": -0.08984533973169094,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 438.33333333333337,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 441.6666666666667,
+              "relativeDb": -0.5086427187653727
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.04535050508133183,
+          "heldRms": 0.001994302928232527,
+          "dominantFundamentalHz": 438.4605402122151,
+          "fundamentalBandCenterCents": -0.0151481730465895,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 438.33333333333337,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 441.6666666666667,
+              "relativeDb": -0.4169177344248987
+            }
+          ]
+        },
+        "levelChangeDb": 0.07153609339869738,
+        "pitchChangeCents": -0.010676809587991073
+      },
+      {
+        "note": 70,
+        "baseline": {
+          "peak": 0.045258949552903834,
+          "heldRms": 0.002006439713995765,
+          "dominantFundamentalHz": 464.63677082009946,
+          "fundamentalBandCenterCents": 0.1702620567293849,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 464.58333333333337,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 467.9166666666667,
+              "relativeDb": -0.2745155417477195
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.04550309762871181,
+          "heldRms": 0.002072033130499429,
+          "dominantFundamentalHz": 467.9153876086306,
+          "fundamentalBandCenterCents": 0.3916222382345057,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 464.58333333333337,
+              "relativeDb": -0.019685222601676343
+            },
+            {
+              "hz": 467.9166666666667,
+              "relativeDb": 0.0
+            }
+          ]
+        },
+        "levelChangeDb": 0.2794115976152961,
+        "pitchChangeCents": 12.17320951594923
+      },
+      {
+        "note": 71,
+        "baseline": {
+          "peak": 0.0488906521805475,
+          "heldRms": 0.0032221111303073523,
+          "dominantFundamentalHz": 492.56062945967756,
+          "fundamentalBandCenterCents": -1.9714151948159315,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 492.5,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 495.83333333333337,
+              "relativeDb": -4.213006831227069
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.047120578630939665,
+          "heldRms": 0.0030158116890089677,
+          "dominantFundamentalHz": 492.6162622978502,
+          "fundamentalBandCenterCents": -1.7612621160962667,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 492.5,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 495.83333333333337,
+              "relativeDb": -4.193971046603984
+            }
+          ]
+        },
+        "levelChangeDb": -0.5747258990853411,
+        "pitchChangeCents": 0.1955252190725869
+      },
+      {
+        "note": 72,
+        "baseline": {
+          "peak": 0.044404431287575916,
+          "heldRms": 0.00188729453797346,
+          "dominantFundamentalHz": 521.8279276145914,
+          "fundamentalBandCenterCents": 0.11685014052810229,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 521.6666666666667,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 525.0,
+              "relativeDb": -0.49966227162089094
+            }
+          ]
+        },
+        "candidate": {
+          "peak": 0.044495986816003905,
+          "heldRms": 0.0022812797022173778,
+          "dominantFundamentalHz": 521.7621859640408,
+          "fundamentalBandCenterCents": 0.21356461367731133,
+          "fundamentalBandPeaks": [
+            {
+              "hz": 521.6666666666667,
+              "relativeDb": 0.0
+            },
+            {
+              "hz": 525.0,
+              "relativeDb": -0.3265638570548367
+            }
+          ]
+        },
+        "levelChangeDb": 1.6467770665990555,
+        "pitchChangeCents": -0.21812047190708272
+      }
+    ]
+  },
+  "fundamentalBandHalfWidthCents": 24
+}

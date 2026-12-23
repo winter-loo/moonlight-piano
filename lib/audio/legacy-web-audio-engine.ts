@@ -108,7 +108,10 @@ export class LegacyWebAudioEngine implements SoundEngine {
     if (context.state === "suspended") void this.resume();
 
     const batch = Array.isArray(events) ? [...events] : [events];
-    for (const event of batch) validateSoundEngineEvent(event);
+    for (const event of batch) {
+      validateSoundEngineEvent(event);
+      if (event.type === "silent-key-down") throw new Error("Silent key depression requires a physical piano engine.");
+    }
 
     const clock = this.clock();
     const timedEvents = batch

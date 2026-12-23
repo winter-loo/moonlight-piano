@@ -1,0 +1,947 @@
+{
+  "modelSha256": "1c52530338cfd3367295e37f960e9ed240ea925687208d6312510a8b2a4a756f",
+  "probeSha256": "648df2695e5119dbfb2af7394450b3ccc274bd6e35be4f771c45cb27b8d73bc2",
+  "seed": 17,
+  "fundamentalWindowSeconds": [
+    0.1,
+    0.7
+  ],
+  "releaseSeconds": 0.75,
+  "rows": [
+    {
+      "rate": 48000,
+      "note": 21,
+      "velocity": 24,
+      "targetHz": 27.468249097795823,
+      "inputJ": 0.0002900230801965693,
+      "peakStringJ": 0.00013513185222528432,
+      "finalStringJ": 2.8119856529866337e-12,
+      "maxSystemBalanceErrorJ": 7.549766914415472e-16,
+      "contacts": 1,
+      "peak": 0.0008540856069885194,
+      "heldRms": 2.6680692144556694e-05,
+      "earlyHeldRms": 5.3056806100874156e-05,
+      "lateHeldRms": 1.8274613636930145e-07,
+      "releaseRms": 7.271272521153439e-09,
+      "dominantFundamentalHz": 27.401751131458248,
+      "dominantFundamentalErrorCents": -4.19623106975705,
+      "heldChangeDb": -49.257857980955116
+    },
+    {
+      "rate": 48000,
+      "note": 21,
+      "velocity": 80,
+      "targetHz": 27.468249097795823,
+      "inputJ": 0.006838132022474463,
+      "peakStringJ": 0.004308269828333257,
+      "finalStringJ": 5.044147491721984e-11,
+      "maxSystemBalanceErrorJ": 7.432700475266118e-15,
+      "contacts": 1,
+      "peak": 0.004804883152246475,
+      "heldRms": 0.0001151624481634695,
+      "earlyHeldRms": 0.0002290226431583731,
+      "lateHeldRms": 8.555850661301767e-07,
+      "releaseRms": 3.176074630426881e-08,
+      "dominantFundamentalHz": 27.40165439238103,
+      "dominantFundamentalErrorCents": -4.2023430251273455,
+      "heldChangeDb": -48.552304540550665
+    },
+    {
+      "rate": 48000,
+      "note": 21,
+      "velocity": 120,
+      "targetHz": 27.468249097795823,
+      "inputJ": 0.06535791585764615,
+      "peakStringJ": 0.038356057610135136,
+      "finalStringJ": 4.5043541816928435e-10,
+      "maxSystemBalanceErrorJ": 3.352223463904342e-13,
+      "contacts": 1,
+      "peak": 0.014368394389748573,
+      "heldRms": 0.00034059664591746624,
+      "earlyHeldRms": 0.0006774509998462591,
+      "lateHeldRms": 2.5158948351790076e-06,
+      "releaseRms": 9.430364079973228e-08,
+      "dominantFundamentalHz": 27.40055298725017,
+      "dominantFundamentalErrorCents": -4.271931100345295,
+      "heldChangeDb": -48.603708090248475,
+      "oversampling": {
+        "referenceRateHz": 192000,
+        "commonBandRelativeRmsError": 0.0021421279135191923,
+        "referencePowerFractionAboveDeviceNyquist": 5.141307356114211e-16
+      }
+    },
+    {
+      "rate": 48000,
+      "note": 32,
+      "velocity": 24,
+      "targetHz": 51.885626116124634,
+      "inputJ": 0.0002518710109026348,
+      "peakStringJ": 0.00012815503885187467,
+      "finalStringJ": 3.4883881593283605e-12,
+      "maxSystemBalanceErrorJ": 3.7184660305393116e-16,
+      "contacts": 1,
+      "peak": 0.0011648343643173575,
+      "heldRms": 1.6990762768841912e-05,
+      "earlyHeldRms": 3.3976480591177946e-05,
+      "lateHeldRms": 2.905974599183505e-07,
+      "releaseRms": 1.660065922688085e-08,
+      "dominantFundamentalHz": 53.48842673428545,
+      "dominantFundamentalErrorCents": 52.6702153836874,
+      "heldChangeDb": -41.35773154373108
+    },
+    {
+      "rate": 48000,
+      "note": 32,
+      "velocity": 80,
+      "targetHz": 51.885626116124634,
+      "inputJ": 0.005843143673602034,
+      "peakStringJ": 0.0029724918347306755,
+      "finalStringJ": 7.2846378668504e-11,
+      "maxSystemBalanceErrorJ": 2.1576902022532793e-14,
+      "contacts": 1,
+      "peak": 0.006727951113134623,
+      "heldRms": 7.357423463939508e-05,
+      "earlyHeldRms": 0.00014711695154855998,
+      "lateHeldRms": 1.4891728040316165e-06,
+      "releaseRms": 7.082680744856545e-08,
+      "dominantFundamentalHz": 53.48911878842451,
+      "dominantFundamentalErrorCents": 52.69261462052745,
+      "heldChangeDb": -39.894352417112785
+    },
+    {
+      "rate": 48000,
+      "note": 32,
+      "velocity": 120,
+      "targetHz": 51.885626116124634,
+      "inputJ": 0.05520535140894803,
+      "peakStringJ": 0.02789779860057914,
+      "finalStringJ": 6.42444858408539e-10,
+      "maxSystemBalanceErrorJ": 1.167011638314772e-13,
+      "contacts": 1,
+      "peak": 0.02186151221394539,
+      "heldRms": 0.00021212972895509879,
+      "earlyHeldRms": 0.0004241636500592576,
+      "lateHeldRms": 4.41734500317393e-06,
+      "releaseRms": 2.0061249222468717e-07,
+      "dominantFundamentalHz": 53.489585349086056,
+      "dominantFundamentalErrorCents": 52.70771530266296,
+      "heldChangeDb": -39.64744255645331,
+      "oversampling": {
+        "referenceRateHz": 192000,
+        "commonBandRelativeRmsError": 0.0013374069830032348,
+        "referencePowerFractionAboveDeviceNyquist": 4.844559459275241e-16
+      }
+    },
+    {
+      "rate": 48000,
+      "note": 33,
+      "velocity": 24,
+      "targetHz": 54.97320122985364,
+      "inputJ": 0.0002486605985331468,
+      "peakStringJ": 8.98380020503122e-05,
+      "finalStringJ": 2.217325392297421e-12,
+      "maxSystemBalanceErrorJ": 3.2976451729314217e-16,
+      "contacts": 1,
+      "peak": 0.0009699459769763052,
+      "heldRms": 2.9870867974821988e-05,
+      "earlyHeldRms": 5.9637254513130445e-05,
+      "lateHeldRms": 3.1235061059300184e-07,
+      "releaseRms": 1.4391650086916463e-08,
+      "dominantFundamentalHz": 54.40042098142363,
+      "dominantFundamentalErrorCents": -18.13281326764793,
+      "heldChangeDb": -45.61750565227544
+    },
+    {
+      "rate": 48000,
+      "note": 33,
+      "velocity": 80,
+      "targetHz": 54.97320122985364,
+      "inputJ": 0.005760089918284666,
+      "peakStringJ": 0.002837153183571185,
+      "finalStringJ": 4.230340315284216e-11,
+      "maxSystemBalanceErrorJ": 1.6102621415163103e-14,
+      "contacts": 1,
+      "peak": 0.005507216323167086,
+      "heldRms": 0.0001384764308694772,
+      "earlyHeldRms": 0.000276540569642407,
+      "lateHeldRms": 1.7212624758417518e-06,
+      "releaseRms": 5.9236854000286704e-08,
+      "dominantFundamentalHz": 54.38196402226568,
+      "dominantFundamentalErrorCents": -18.72028552139587,
+      "heldChangeDb": -44.118235040616895
+    },
+    {
+      "rate": 48000,
+      "note": 33,
+      "velocity": 120,
+      "targetHz": 54.97320122985364,
+      "inputJ": 0.05436287079951528,
+      "peakStringJ": 0.026336038600620174,
+      "finalStringJ": 3.4325781741240825e-10,
+      "maxSystemBalanceErrorJ": 2.119620974455999e-13,
+      "contacts": 1,
+      "peak": 0.0167283546179533,
+      "heldRms": 0.0004070276205915915,
+      "earlyHeldRms": 0.0008128850710123964,
+      "lateHeldRms": 5.533682442724994e-06,
+      "releaseRms": 1.6781772282006913e-07,
+      "dominantFundamentalHz": 54.37662455210175,
+      "dominantFundamentalErrorCents": -18.89027435042279,
+      "heldChangeDb": -43.34029829260757,
+      "oversampling": {
+        "referenceRateHz": 192000,
+        "commonBandRelativeRmsError": 0.0014853086954273239,
+        "referencePowerFractionAboveDeviceNyquist": 4.678124811185923e-16
+      }
+    },
+    {
+      "rate": 48000,
+      "note": 51,
+      "velocity": 24,
+      "targetHz": 155.5540150446146,
+      "inputJ": 0.00019735477367804793,
+      "peakStringJ": 2.8795937641692277e-05,
+      "finalStringJ": 2.580558113486849e-12,
+      "maxSystemBalanceErrorJ": 2.455079680118101e-16,
+      "contacts": 1,
+      "peak": 0.0012758220545947552,
+      "heldRms": 1.9388430054277656e-06,
+      "earlyHeldRms": 3.866921218431815e-06,
+      "lateHeldRms": 1.3834274761074e-07,
+      "releaseRms": 5.607013774315144e-09,
+      "dominantFundamentalHz": 155.7188605540517,
+      "dominantFundamentalErrorCents": 1.8336720467805265,
+      "heldChangeDb": -28.928178545771654
+    },
+    {
+      "rate": 48000,
+      "note": 51,
+      "velocity": 80,
+      "targetHz": 155.5540150446146,
+      "inputJ": 0.00444888791567934,
+      "peakStringJ": 0.0008713044632427937,
+      "finalStringJ": 7.71715628547138e-11,
+      "maxSystemBalanceErrorJ": 6.458698461702364e-15,
+      "contacts": 1,
+      "peak": 0.008214456029236317,
+      "heldRms": 9.861166500088442e-06,
+      "earlyHeldRms": 1.9645379522522932e-05,
+      "lateHeldRms": 8.096125424941691e-07,
+      "releaseRms": 2.9427839845264702e-08,
+      "dominantFundamentalHz": 155.7156864504628,
+      "dominantFundamentalErrorCents": 1.7983829867748202,
+      "heldChangeDb": -27.699663911868395
+    },
+    {
+      "rate": 48000,
+      "note": 51,
+      "velocity": 120,
+      "targetHz": 155.5540150446146,
+      "inputJ": 0.04117966682555908,
+      "peakStringJ": 0.009534222691619822,
+      "finalStringJ": 6.995975247228787e-10,
+      "maxSystemBalanceErrorJ": 5.3644643947039245e-14,
+      "contacts": 1,
+      "peak": 0.02684417925775051,
+      "heldRms": 2.95970829059911e-05,
+      "earlyHeldRms": 5.893527591014736e-05,
+      "lateHeldRms": 2.5334108138514798e-06,
+      "releaseRms": 8.85543560649076e-08,
+      "dominantFundamentalHz": 155.7150627975285,
+      "dominantFundamentalErrorCents": 1.791449251443124,
+      "heldChangeDb": -27.333394021108983,
+      "oversampling": {
+        "referenceRateHz": 192000,
+        "commonBandRelativeRmsError": 0.0030133960128050606,
+        "referencePowerFractionAboveDeviceNyquist": 4.873408452327016e-16
+      }
+    },
+    {
+      "rate": 48000,
+      "note": 52,
+      "velocity": 24,
+      "targetHz": 164.8053202236322,
+      "inputJ": 0.00019483532926393803,
+      "peakStringJ": 2.3291701697732635e-05,
+      "finalStringJ": 2.0092479720917317e-12,
+      "maxSystemBalanceErrorJ": 1.1475003473729644e-16,
+      "contacts": 1,
+      "peak": 0.0011223129695281386,
+      "heldRms": 1.063892742867042e-06,
+      "earlyHeldRms": 2.089511963452577e-06,
+      "lateHeldRms": 1.828695210496183e-07,
+      "releaseRms": 5.9691452347351655e-09,
+      "dominantFundamentalHz": 164.83310984711508,
+      "dominantFundamentalErrorCents": 0.29189765579177374,
+      "heldChangeDb": -21.158070691811268
+    },
+    {
+      "rate": 48000,
+      "note": 52,
+      "velocity": 80,
+      "targetHz": 164.8053202236322,
+      "inputJ": 0.004385349661078929,
+      "peakStringJ": 0.0010047263829009037,
+      "finalStringJ": 5.619848013785181e-11,
+      "maxSystemBalanceErrorJ": 9.626860460216772e-15,
+      "contacts": 1,
+      "peak": 0.007891705259680748,
+      "heldRms": 6.717105832414574e-06,
+      "earlyHeldRms": 1.314720720654343e-05,
+      "lateHeldRms": 1.126524447787588e-06,
+      "releaseRms": 3.2589146978461446e-08,
+      "dominantFundamentalHz": 164.8350034172831,
+      "dominantFundamentalErrorCents": 0.3117856159390516,
+      "heldChangeDb": -21.34185772963294
+    },
+    {
+      "rate": 48000,
+      "note": 52,
+      "velocity": 120,
+      "targetHz": 164.8053202236322,
+      "inputJ": 0.040547019911021345,
+      "peakStringJ": 0.011499656144516195,
+      "finalStringJ": 4.921761063928796e-10,
+      "maxSystemBalanceErrorJ": 5.080125054933725e-14,
+      "contacts": 1,
+      "peak": 0.02631957456469536,
+      "heldRms": 2.1187693430989345e-05,
+      "earlyHeldRms": 4.1372984502218684e-05,
+      "lateHeldRms": 3.544022168914668e-06,
+      "releaseRms": 9.551987358374124e-08,
+      "dominantFundamentalHz": 164.83554410210817,
+      "dominantFundamentalErrorCents": 0.3174643275257322,
+      "heldChangeDb": -21.34440841287414,
+      "oversampling": {
+        "referenceRateHz": 192000,
+        "commonBandRelativeRmsError": 0.0031107495792585776,
+        "referencePowerFractionAboveDeviceNyquist": 4.699533832678783e-16
+      }
+    },
+    {
+      "rate": 48000,
+      "note": 60,
+      "velocity": 24,
+      "targetHz": 261.6235729922585,
+      "inputJ": 0.0001757968455583549,
+      "peakStringJ": 1.0988047427653151e-05,
+      "finalStringJ": 1.0477066185765759e-12,
+      "maxSystemBalanceErrorJ": 4.3256560863197226e-16,
+      "contacts": 1,
+      "peak": 0.001156251528300345,
+      "heldRms": 3.4012495085388874e-07,
+      "earlyHeldRms": 6.196771676659359e-07,
+      "lateHeldRms": 1.1277537511303132e-07,
+      "releaseRms": 2.292051719162838e-09,
+      "dominantFundamentalHz": 261.7245052362267,
+      "dominantFundamentalErrorCents": 0.667767196793086,
+      "heldChangeDb": -14.799024286259975
+    },
+    {
+      "rate": 48000,
+      "note": 60,
+      "velocity": 80,
+      "targetHz": 261.6235729922585,
+      "inputJ": 0.0039081134833480365,
+      "peakStringJ": 0.000611349731716828,
+      "finalStringJ": 4.456256939785196e-11,
+      "maxSystemBalanceErrorJ": 6.879562436939208e-15,
+      "contacts": 1,
+      "peak": 0.009247583337128162,
+      "heldRms": 3.1502137435325867e-06,
+      "earlyHeldRms": 5.773333267732459e-06,
+      "lateHeldRms": 7.995584717777789e-07,
+      "releaseRms": 1.574957941965331e-08,
+      "dominantFundamentalHz": 261.7226502757336,
+      "dominantFundamentalErrorCents": 0.6554971109535008,
+      "heldChangeDb": -17.17152797583128
+    },
+    {
+      "rate": 48000,
+      "note": 60,
+      "velocity": 120,
+      "targetHz": 261.6235729922585,
+      "inputJ": 0.035816134840546625,
+      "peakStringJ": 0.007977783530531685,
+      "finalStringJ": 4.200558095231961e-10,
+      "maxSystemBalanceErrorJ": 1.0540425166518078e-13,
+      "contacts": 1,
+      "peak": 0.03249936178326607,
+      "heldRms": 1.1694742496722638e-05,
+      "earlyHeldRms": 2.1501659366885063e-05,
+      "lateHeldRms": 2.6286173919677595e-06,
+      "releaseRms": 5.08100050040932e-08,
+      "dominantFundamentalHz": 261.7220530913602,
+      "dominantFundamentalErrorCents": 0.6515468716474344,
+      "heldChangeDb": -18.254892007454867,
+      "oversampling": {
+        "referenceRateHz": 192000,
+        "commonBandRelativeRmsError": 0.0024308851653289196,
+        "referencePowerFractionAboveDeviceNyquist": 4.786249262324119e-16
+      }
+    },
+    {
+      "rate": 48000,
+      "note": 89,
+      "velocity": 24,
+      "targetHz": 1397.029667957513,
+      "inputJ": 0.0001210214247516564,
+      "peakStringJ": 3.075354892922089e-11,
+      "finalStringJ": 4.420974140166631e-14,
+      "maxSystemBalanceErrorJ": 1.3839758444761115e-16,
+      "contacts": 1,
+      "peak": 0.00041469710413366556,
+      "heldRms": 1.0714608704158703e-08,
+      "earlyHeldRms": 2.134526928967866e-08,
+      "lateHeldRms": 1.5511373584643116e-09,
+      "releaseRms": 8.175765326404921e-10,
+      "dominantFundamentalHz": 1398.589207713047,
+      "dominantFundamentalErrorCents": 1.9315426929052328,
+      "heldChangeDb": -22.773027608500396
+    },
+    {
+      "rate": 48000,
+      "note": 89,
+      "velocity": 80,
+      "targetHz": 1397.029667957513,
+      "inputJ": 0.002568387169547959,
+      "peakStringJ": 5.675508073392646e-06,
+      "finalStringJ": 1.0570521837676865e-08,
+      "maxSystemBalanceErrorJ": 1.3664780714742166e-14,
+      "contacts": 1,
+      "peak": 0.009669887833297253,
+      "heldRms": 5.42732973028742e-07,
+      "earlyHeldRms": 5.786865274639586e-07,
+      "lateHeldRms": 7.579487057356536e-07,
+      "releaseRms": 3.997341074530493e-07,
+      "dominantFundamentalHz": 1398.5943032650791,
+      "dominantFundamentalErrorCents": 1.9378501755155026,
+      "heldChangeDb": 2.3439288825653795
+    },
+    {
+      "rate": 48000,
+      "note": 89,
+      "velocity": 120,
+      "targetHz": 1397.029667957513,
+      "inputJ": 0.022770552780285766,
+      "peakStringJ": 0.000255713036961657,
+      "finalStringJ": 4.700967609668664e-07,
+      "maxSystemBalanceErrorJ": 7.461504495261464e-14,
+      "contacts": 1,
+      "peak": 0.05070785805583,
+      "heldRms": 3.7211204064235274e-06,
+      "earlyHeldRms": 3.8432229046217814e-06,
+      "lateHeldRms": 5.065137385820492e-06,
+      "releaseRms": 2.6653388170335e-06,
+      "dominantFundamentalHz": 1398.5968278842665,
+      "dominantFundamentalErrorCents": 1.940975243838303,
+      "heldChangeDb": 2.397913111252551,
+      "oversampling": {
+        "referenceRateHz": 192000,
+        "commonBandRelativeRmsError": 0.008619826402521942,
+        "referencePowerFractionAboveDeviceNyquist": 1.5179329560875885e-12
+      }
+    },
+    {
+      "rate": 48000,
+      "note": 90,
+      "velocity": 24,
+      "targetHz": 1480.1208715720613,
+      "inputJ": 0.00011947115620045452,
+      "peakStringJ": 1.1066304653800752e-11,
+      "finalStringJ": 1.5546595216202225e-13,
+      "maxSystemBalanceErrorJ": 1.2659144762191127e-16,
+      "contacts": 1,
+      "peak": 0.0003989591496065259,
+      "heldRms": 9.942384735298421e-09,
+      "earlyHeldRms": 1.984704920368992e-08,
+      "lateHeldRms": 9.286480968556944e-10,
+      "releaseRms": 7.31429704496541e-10,
+      "dominantFundamentalHz": 1481.8830935631297,
+      "dominantFundamentalErrorCents": 2.059969607613377,
+      "heldChangeDb": -26.596895466676767
+    },
+    {
+      "rate": 48000,
+      "note": 90,
+      "velocity": 80,
+      "targetHz": 1480.1208715720613,
+      "inputJ": 0.002531320113704197,
+      "peakStringJ": 4.204379082127667e-06,
+      "finalStringJ": 1.3980782234177893e-07,
+      "maxSystemBalanceErrorJ": 1.2243134291540862e-14,
+      "contacts": 1,
+      "peak": 0.00932985171675682,
+      "heldRms": 5.700992266674438e-07,
+      "earlyHeldRms": 4.953649595749348e-07,
+      "lateHeldRms": 8.940030459614644e-07,
+      "releaseRms": 7.016594208522361e-07,
+      "dominantFundamentalHz": 1481.8858681694778,
+      "dominantFundamentalErrorCents": 2.0632110836155437,
+      "heldChangeDb": 5.128274313135043
+    },
+    {
+      "rate": 48000,
+      "note": 90,
+      "velocity": 120,
+      "targetHz": 1480.1208715720613,
+      "inputJ": 0.022415580482372476,
+      "peakStringJ": 0.000219215334074773,
+      "finalStringJ": 7.28447723257489e-06,
+      "maxSystemBalanceErrorJ": 1.9156670617040649e-13,
+      "contacts": 1,
+      "peak": 0.0509207621216774,
+      "heldRms": 4.185429820472222e-06,
+      "earlyHeldRms": 3.52818474439271e-06,
+      "lateHeldRms": 6.441663689066626e-06,
+      "releaseRms": 5.0526051965296585e-06,
+      "dominantFundamentalHz": 1481.886133684953,
+      "dominantFundamentalErrorCents": 2.0635212757831836,
+      "heldChangeDb": 5.228934586887687,
+      "oversampling": {
+        "referenceRateHz": 192000,
+        "commonBandRelativeRmsError": 0.015136318439385612,
+        "referencePowerFractionAboveDeviceNyquist": 3.006015988595187e-08
+      }
+    },
+    {
+      "rate": 48000,
+      "note": 108,
+      "velocity": 24,
+      "targetHz": 4188.603696367181,
+      "inputJ": 9.470710923877467e-05,
+      "peakStringJ": 2.0675461174122225e-13,
+      "finalStringJ": 3.610035869002805e-15,
+      "maxSystemBalanceErrorJ": 2.7609615791513114e-16,
+      "contacts": 1,
+      "peak": 0.00027372909244149923,
+      "heldRms": 2.7891523056260354e-09,
+      "earlyHeldRms": 5.540979592614139e-09,
+      "lateHeldRms": 1.473420719065664e-10,
+      "releaseRms": 6.656394465494052e-11,
+      "dominantFundamentalHz": 4185.792148871777,
+      "dominantFundamentalErrorCents": -1.162459245405543,
+      "heldChangeDb": -31.505195562015494
+    },
+    {
+      "rate": 48000,
+      "note": 108,
+      "velocity": 80,
+      "targetHz": 4188.603696367181,
+      "inputJ": 0.0019470595969372493,
+      "peakStringJ": 6.698581333086136e-09,
+      "finalStringJ": 1.2452398670536988e-10,
+      "maxSystemBalanceErrorJ": 1.293241179428509e-14,
+      "contacts": 1,
+      "peak": 0.005007261876016855,
+      "heldRms": 8.018084004758455e-08,
+      "earlyHeldRms": 1.0747667074838409e-07,
+      "lateHeldRms": 2.693557102493643e-08,
+      "releaseRms": 1.2344431355335524e-08,
+      "dominantFundamentalHz": 4185.792584572557,
+      "dominantFundamentalErrorCents": -1.1622790405698693,
+      "heldChangeDb": -12.019760363392173
+    },
+    {
+      "rate": 48000,
+      "note": 108,
+      "velocity": 120,
+      "targetHz": 4188.603696367181,
+      "inputJ": 0.016874622515773118,
+      "peakStringJ": 2.4539010275400533e-08,
+      "finalStringJ": 3.266997135900661e-10,
+      "maxSystemBalanceErrorJ": 4.919664258222142e-14,
+      "contacts": 1,
+      "peak": 0.03142173960804939,
+      "heldRms": 1.4229913391084526e-07,
+      "earlyHeldRms": 2.0461835191766236e-07,
+      "lateHeldRms": 4.652248963110431e-08,
+      "releaseRms": 2.174215139478733e-08,
+      "dominantFundamentalHz": 4192.5511196345415,
+      "dominantFundamentalErrorCents": 1.63078101332918,
+      "heldChangeDb": -12.865632691838707,
+      "oversampling": {
+        "referenceRateHz": 192000,
+        "commonBandRelativeRmsError": 0.15689916621642874,
+        "referencePowerFractionAboveDeviceNyquist": 0.00013341484296295976
+      }
+    }
+  ],
+  "summary": {
+    "pitchOutsideOneCentOrUnresolved": [
+      {
+        "rate": 48000,
+        "velocity": 24,
+        "note": 21,
+        "errorCents": -4.19623106975705
+      },
+      {
+        "rate": 48000,
+        "velocity": 24,
+        "note": 32,
+        "errorCents": 52.6702153836874
+      },
+      {
+        "rate": 48000,
+        "velocity": 24,
+        "note": 33,
+        "errorCents": -18.13281326764793
+      },
+      {
+        "rate": 48000,
+        "velocity": 24,
+        "note": 51,
+        "errorCents": 1.8336720467805265
+      },
+      {
+        "rate": 48000,
+        "velocity": 24,
+        "note": 89,
+        "errorCents": 1.9315426929052328
+      },
+      {
+        "rate": 48000,
+        "velocity": 24,
+        "note": 90,
+        "errorCents": 2.059969607613377
+      },
+      {
+        "rate": 48000,
+        "velocity": 24,
+        "note": 108,
+        "errorCents": -1.162459245405543
+      },
+      {
+        "rate": 48000,
+        "velocity": 80,
+        "note": 21,
+        "errorCents": -4.2023430251273455
+      },
+      {
+        "rate": 48000,
+        "velocity": 80,
+        "note": 32,
+        "errorCents": 52.69261462052745
+      },
+      {
+        "rate": 48000,
+        "velocity": 80,
+        "note": 33,
+        "errorCents": -18.72028552139587
+      },
+      {
+        "rate": 48000,
+        "velocity": 80,
+        "note": 51,
+        "errorCents": 1.7983829867748202
+      },
+      {
+        "rate": 48000,
+        "velocity": 80,
+        "note": 89,
+        "errorCents": 1.9378501755155026
+      },
+      {
+        "rate": 48000,
+        "velocity": 80,
+        "note": 90,
+        "errorCents": 2.0632110836155437
+      },
+      {
+        "rate": 48000,
+        "velocity": 80,
+        "note": 108,
+        "errorCents": -1.1622790405698693
+      },
+      {
+        "rate": 48000,
+        "velocity": 120,
+        "note": 21,
+        "errorCents": -4.271931100345295
+      },
+      {
+        "rate": 48000,
+        "velocity": 120,
+        "note": 32,
+        "errorCents": 52.70771530266296
+      },
+      {
+        "rate": 48000,
+        "velocity": 120,
+        "note": 33,
+        "errorCents": -18.89027435042279
+      },
+      {
+        "rate": 48000,
+        "velocity": 120,
+        "note": 51,
+        "errorCents": 1.791449251443124
+      },
+      {
+        "rate": 48000,
+        "velocity": 120,
+        "note": 89,
+        "errorCents": 1.940975243838303
+      },
+      {
+        "rate": 48000,
+        "velocity": 120,
+        "note": 90,
+        "errorCents": 2.0635212757831836
+      },
+      {
+        "rate": 48000,
+        "velocity": 120,
+        "note": 108,
+        "errorCents": 1.63078101332918
+      }
+    ],
+    "adjacentKeyStepsByMagnitude": [
+      {
+        "rate": 48000,
+        "velocity": 120,
+        "notes": [
+          32,
+          33
+        ],
+        "heldDifferenceDb": 5.660446881471798
+      },
+      {
+        "rate": 48000,
+        "velocity": 80,
+        "notes": [
+          32,
+          33
+        ],
+        "heldDifferenceDb": 5.493002167276905
+      },
+      {
+        "rate": 48000,
+        "velocity": 24,
+        "notes": [
+          51,
+          52
+        ],
+        "heldDifferenceDb": -5.212895955713162
+      },
+      {
+        "rate": 48000,
+        "velocity": 24,
+        "notes": [
+          32,
+          33
+        ],
+        "heldDifferenceDb": 4.900699323521068
+      },
+      {
+        "rate": 48000,
+        "velocity": 80,
+        "notes": [
+          51,
+          52
+        ],
+        "heldDifferenceDb": -3.3349220145341567
+      },
+      {
+        "rate": 48000,
+        "velocity": 120,
+        "notes": [
+          51,
+          52
+        ],
+        "heldDifferenceDb": -2.903304572170877
+      },
+      {
+        "rate": 48000,
+        "velocity": 120,
+        "notes": [
+          89,
+          90
+        ],
+        "heldDifferenceDb": 1.0213268258891852
+      },
+      {
+        "rate": 48000,
+        "velocity": 24,
+        "notes": [
+          89,
+          90
+        ],
+        "heldDifferenceDb": -0.649715010088861
+      },
+      {
+        "rate": 48000,
+        "velocity": 80,
+        "notes": [
+          89,
+          90
+        ],
+        "heldDifferenceDb": 0.4272848903550707
+      }
+    ],
+    "velocitySteps": [
+      {
+        "rate": 48000,
+        "note": 21,
+        "velocities": [
+          24,
+          80
+        ],
+        "heldDifferenceDb": 12.702275938531415
+      },
+      {
+        "rate": 48000,
+        "note": 21,
+        "velocities": [
+          80,
+          120
+        ],
+        "heldDifferenceDb": 9.418589563445916
+      },
+      {
+        "rate": 48000,
+        "note": 32,
+        "velocities": [
+          24,
+          80
+        ],
+        "heldDifferenceDb": 12.730257537319217
+      },
+      {
+        "rate": 48000,
+        "note": 32,
+        "velocities": [
+          80,
+          120
+        ],
+        "heldDifferenceDb": 9.197515680653147
+      },
+      {
+        "rate": 48000,
+        "note": 33,
+        "velocities": [
+          24,
+          80
+        ],
+        "heldDifferenceDb": 13.322560381075053
+      },
+      {
+        "rate": 48000,
+        "note": 33,
+        "velocities": [
+          80,
+          120
+        ],
+        "heldDifferenceDb": 9.36496039484804
+      },
+      {
+        "rate": 48000,
+        "note": 51,
+        "velocities": [
+          24,
+          80
+        ],
+        "heldDifferenceDb": 14.127712948832764
+      },
+      {
+        "rate": 48000,
+        "note": 51,
+        "velocities": [
+          80,
+          120
+        ],
+        "heldDifferenceDb": 9.546412346979075
+      },
+      {
+        "rate": 48000,
+        "note": 52,
+        "velocities": [
+          24,
+          80
+        ],
+        "heldDifferenceDb": 16.00568689001177
+      },
+      {
+        "rate": 48000,
+        "note": 52,
+        "velocities": [
+          80,
+          120
+        ],
+        "heldDifferenceDb": 9.978029789342354
+      },
+      {
+        "rate": 48000,
+        "note": 60,
+        "velocities": [
+          24,
+          80
+        ],
+        "heldDifferenceDb": 19.334030596922272
+      },
+      {
+        "rate": 48000,
+        "note": 60,
+        "velocities": [
+          80,
+          120
+        ],
+        "heldDifferenceDb": 11.39301283520732
+      },
+      {
+        "rate": 48000,
+        "note": 89,
+        "velocities": [
+          24,
+          80
+        ],
+        "heldDifferenceDb": 34.09219784142154
+      },
+      {
+        "rate": 48000,
+        "note": 89,
+        "velocities": [
+          80,
+          120
+        ],
+        "heldDifferenceDb": 16.721750311848446
+      },
+      {
+        "rate": 48000,
+        "note": 90,
+        "velocities": [
+          24,
+          80
+        ],
+        "heldDifferenceDb": 35.169197741865474
+      },
+      {
+        "rate": 48000,
+        "note": 90,
+        "velocities": [
+          80,
+          120
+        ],
+        "heldDifferenceDb": 17.31579224738256
+      },
+      {
+        "rate": 48000,
+        "note": 108,
+        "velocities": [
+          24,
+          80
+        ],
+        "heldDifferenceDb": 29.17196743644492
+      },
+      {
+        "rate": 48000,
+        "note": 108,
+        "velocities": [
+          80,
+          120
+        ],
+        "heldDifferenceDb": 4.982633095999912
+      }
+    ]
+  }
+}

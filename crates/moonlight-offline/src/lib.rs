@@ -3,12 +3,18 @@
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 use std::fs;
-use std::io::Write;
+use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use moonlight_dsp::{PianoEngine, PianoEvent, PianoEventKind, ProcessError};
-use moonlight_model::{parse_model_pack, ModelError};
+use moonlight_dsp::{
+    BlockReport, CaptureLayout, CapturePose, KeyboardEngine, PianoEngine, PianoEvent,
+    PianoEventKind, ProcessError,
+};
+use moonlight_model::{
+    parse_model_pack, parse_physical_keyboard, parse_rigid_octave, ModelError, PhysicalKeyboard,
+    KEYBOARD_MAGIC, OCTAVE_MAGIC,
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenderConfig {
@@ -113,10 +119,26 @@ pub fn parse_events(input: &str, total_frames: u64) -> Result<Vec<PianoEvent>, O
                 reason: "invalid event value".to_owned(),
             })?;
         let kind = match fields[1] {
+            "silent_key_down" if value == 0.0 => PianoEventKind::SilentKeyDown { note },
             "note_on" => PianoEventKind::NoteOn {
                 note,
                 velocity: value,
             },
+            "board_coupling" if (0.0..=1.0).contains(&value) => {
+                PianoEventKind::BoardCoupling { amount: value }
+            }
+            "unison_width" if (0.0..=2.0).contains(&value) => {
+                PianoEventKind::UnisonWidth { width: value }
+            }
+            "una_corda" if (0.0..=1.0).contains(&value) => {
+                PianoEventKind::UnaCorda { position: value }
+            }
+            "sostenuto" if (0.0..=1.0).contains(&value) => {
+                PianoEventKind::Sostenuto { position: value }
+            }
+            "sustain" if (0.0..=1.0).contains(&value) => {
+                PianoEventKind::Sustain { position: value }
+            }
             "note_off" => PianoEventKind::NoteOff {
                 note,
                 release_velocity: value,
@@ -140,59 +162,265 @@ pub fn parse_events(input: &str, total_frames: u64) -> Result<Vec<PianoEvent>, O
 }
 
 pub fn render_to_files(config: &RenderConfig) -> Result<RenderMetrics, OfflineError> {
+    render_reference_files(config, ReferenceOutput::Pcm16)
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum ReferenceOutput {
+    Pcm16,
+    Pcm16AndFloat32,
+}
+
+pub fn render_reference_files(
+    config: &RenderConfig,
+    output: ReferenceOutput,
+) -> Result<RenderMetrics, OfflineError> {
+    render_with_capture(config, output, None)
+}
+
+pub fn render_with_capture(
+    config: &RenderConfig,
+    output: ReferenceOutput,
+    capture: Option<CapturePose>,
+) -> Result<RenderMetrics, OfflineError> {
+    render_capture_motion(config, output, capture, None)
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct CaptureMotion {
+    pub start: usize,
+    pub stop: usize,
+    pub target: CapturePose,
+}
+
+impl CaptureMotion {
+    fn knots(self, initial: CapturePose) -> Result<Vec<(usize, CapturePose)>, OfflineError> {
+        let mut path = Vec::new();
+        if self.start > 0 {
+            path.push((self.start, initial));
+        }
+        let mut frame = self.start;
+        while frame < self.stop {
+            // Use the WebAudio control quantum even when the offline host requests larger blocks.
+            frame = (frame + 128).min(self.stop);
+            let t = (frame - self.start) as f64 / (self.stop - self.start) as f64;
+            let u = t * t * (3. - 2. * t);
+            let point =
+                |a: [f64; 3], b: [f64; 3]| std::array::from_fn(|i| a[i] + u * (b[i] - a[i]));
+            let layout = match (initial.layout, self.target.layout) {
+                (CaptureLayout::SpacedOmni, CaptureLayout::SpacedOmni) => CaptureLayout::SpacedOmni,
+                (
+                    CaptureLayout::XyCardioid { aim_m: a },
+                    CaptureLayout::XyCardioid { aim_m: b },
+                ) => CaptureLayout::XyCardioid { aim_m: point(a, b) },
+                _ => {
+                    return Err(OfflineError::InvalidArgument(
+                        "motion requires one microphone layout".into(),
+                    ))
+                }
+            };
+            path.push((
+                frame,
+                CapturePose {
+                    center_m: point(initial.center_m, self.target.center_m),
+                    layout,
+                },
+            ));
+        }
+        Ok(path)
+    }
+}
+
+pub fn render_capture_motion(
+    config: &RenderConfig,
+    output: ReferenceOutput,
+    capture: Option<CapturePose>,
+    motion: Option<CaptureMotion>,
+) -> Result<RenderMetrics, OfflineError> {
     validate_config(config)?;
     let model_text = fs::read_to_string(&config.model_path)?;
-    let pack = parse_model_pack(&model_text, config.sample_rate_hz)?;
     let total_frames = (config.duration_seconds * config.sample_rate_hz as f64).round() as usize;
     if total_frames == 0 {
         return Err(OfflineError::InvalidArgument(
             "duration must render at least one sample frame".to_owned(),
         ));
     }
+    let knots = if let Some(m) = motion {
+        if m.start >= m.stop || m.stop >= total_frames {
+            return Err(OfflineError::InvalidArgument(
+                "motion requires ordered frames within the render".into(),
+            ));
+        }
+        m.knots(capture.ok_or_else(|| {
+            OfflineError::InvalidArgument("motion requires an initial microphone pose".into())
+        })?)?
+    } else {
+        Vec::new()
+    };
     let event_text = fs::read_to_string(&config.events_path)?;
     let events = parse_events(&event_text, total_frames as u64)?;
-    let mut engine = PianoEngine::new(&pack, config.sample_rate_hz, config.seed)?;
     let mut samples = vec![0.0_f32; total_frames];
-    let started = Instant::now();
+    let header = model_text
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with('#'));
+    let mut channels = 1;
+    let (id, prefix, elapsed) = if header == Some(OCTAVE_MAGIC) {
+        let pack = parse_rigid_octave(&model_text, config.sample_rate_hz)?;
+        let elapsed = render_keyboard(
+            &pack,
+            config,
+            &events,
+            &mut samples,
+            &mut channels,
+            capture,
+            &knots,
+        )?;
+        (pack.instrument_id().to_owned(), "octave", elapsed)
+    } else if header == Some(KEYBOARD_MAGIC) {
+        let pack = parse_physical_keyboard(&model_text, config.sample_rate_hz)?;
+        let elapsed = render_keyboard(
+            &pack,
+            config,
+            &events,
+            &mut samples,
+            &mut channels,
+            capture,
+            &knots,
+        )?;
+        (pack.instrument_id().to_owned(), "keyboard", elapsed)
+    } else {
+        if capture.is_some() {
+            return Err(OfflineError::Process(ProcessError::UnsupportedControl));
+        }
+        let pack = parse_model_pack(&model_text, config.sample_rate_hz)?;
+        let mut engine = PianoEngine::new(&pack, config.sample_rate_hz, config.seed)?;
+        let started = Instant::now();
+        render_blocks(
+            config.block_size,
+            0,
+            &events,
+            &mut samples,
+            |start, events, output| engine.process_block(start, events, output),
+        )?;
+        (pack.instrument_id, "c4", started.elapsed())
+    };
 
+    fs::create_dir_all(&config.output_dir)?;
+    let wav_path = config.output_dir.join(format!("{prefix}-reference.wav"));
+    let quantized = write_pcm16_wav(&wav_path, config.sample_rate_hz, channels, &samples)?;
+    if output == ReferenceOutput::Pcm16AndFloat32 {
+        let path = config.output_dir.join(format!("{prefix}-float.wav"));
+        let mut file = BufWriter::new(fs::File::create(path)?);
+        write_float_wav(&mut file, config.sample_rate_hz, channels, &samples)?;
+        file.flush()?;
+    }
+    let metrics = calculate_metrics(config.sample_rate_hz, channels, &samples, &quantized);
+    write_report(
+        &config.output_dir.join(format!("{prefix}-report.json")),
+        config,
+        &id,
+        &metrics,
+        output,
+        capture,
+        motion,
+    )?;
+    write_energy_csv(
+        &config.output_dir.join(format!("{prefix}-energy.csv")),
+        config.sample_rate_hz,
+        channels,
+        &samples,
+    )?;
+    write_timing_report(
+        &config.output_dir.join(format!("{prefix}-timing.json")),
+        &metrics,
+        elapsed.as_secs_f64(),
+    )?;
+    Ok(metrics)
+}
+
+fn render_keyboard<const P: usize>(
+    pack: &PhysicalKeyboard<P>,
+    config: &RenderConfig,
+    events: &[PianoEvent],
+    samples: &mut Vec<f32>,
+    channels: &mut u16,
+    capture: Option<CapturePose>,
+    knots: &[(usize, CapturePose)],
+) -> Result<std::time::Duration, OfflineError> {
+    let mut engine =
+        KeyboardEngine::new_with_capture(pack, config.sample_rate_hz, config.seed, capture)?;
+    let started = Instant::now();
+    if pack.board.is_some() {
+        *channels = 2;
+        let mut right = vec![0.0; samples.len()];
+        let mut from = 0;
+        let mut pending = events;
+        for knot in knots.iter().map(Some).chain(std::iter::once(None)) {
+            let end = knot.map_or(samples.len(), |k| k.0);
+            if let Some(&(_, pose)) = knot {
+                engine.move_capture_to(pose, (end - from) as u32)?;
+            }
+            let count = pending.partition_point(|e| e.frame < end as u64);
+            render_blocks(
+                config.block_size,
+                from,
+                &pending[..count],
+                &mut samples[from..end],
+                |start, events, left| {
+                    let first = start as usize;
+                    engine.process_stereo_block(
+                        start,
+                        events,
+                        left,
+                        &mut right[first..first + left.len()],
+                    )
+                },
+            )?;
+            pending = &pending[count..];
+            from = end;
+        }
+        *samples = std::mem::take(samples)
+            .into_iter()
+            .zip(right)
+            .flat_map(|(l, r)| [l, r])
+            .collect();
+    } else {
+        render_blocks(
+            config.block_size,
+            0,
+            events,
+            samples,
+            |start, events, output| engine.process_block(start, events, output),
+        )?;
+    }
+    Ok(started.elapsed())
+}
+
+fn render_blocks(
+    block_size: usize,
+    first_frame: usize,
+    events: &[PianoEvent],
+    samples: &mut [f32],
+    mut process: impl FnMut(u64, &[PianoEvent], &mut [f32]) -> Result<BlockReport, ProcessError>,
+) -> Result<(), ProcessError> {
     let mut frame = 0_usize;
     let mut event_cursor = 0_usize;
-    while frame < total_frames {
-        let end = (frame + config.block_size).min(total_frames);
+    while frame < samples.len() {
+        let end = (frame + block_size).min(samples.len());
         let first_event = event_cursor;
-        while event_cursor < events.len() && events[event_cursor].frame < end as u64 {
+        while event_cursor < events.len() && events[event_cursor].frame < (first_frame + end) as u64
+        {
             event_cursor += 1;
         }
-        engine.process_block(
-            frame as u64,
+        process(
+            (first_frame + frame) as u64,
             &events[first_event..event_cursor],
             &mut samples[frame..end],
         )?;
         frame = end;
     }
-    let elapsed = started.elapsed();
-
-    fs::create_dir_all(&config.output_dir)?;
-    let wav_path = config.output_dir.join("c4-reference.wav");
-    let quantized = write_pcm16_wav(&wav_path, config.sample_rate_hz, &samples)?;
-    let metrics = calculate_metrics(config.sample_rate_hz, &samples, &quantized);
-    write_report(
-        &config.output_dir.join("c4-report.json"),
-        config,
-        &pack.instrument_id,
-        &metrics,
-    )?;
-    write_energy_csv(
-        &config.output_dir.join("c4-energy.csv"),
-        config.sample_rate_hz,
-        &samples,
-    )?;
-    write_timing_report(
-        &config.output_dir.join("c4-timing.json"),
-        &metrics,
-        elapsed.as_secs_f64(),
-    )?;
-    Ok(metrics)
+    Ok(())
 }
 
 fn validate_config(config: &RenderConfig) -> Result<(), OfflineError> {
@@ -217,36 +445,91 @@ fn validate_config(config: &RenderConfig) -> Result<(), OfflineError> {
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+enum WaveEncoding {
+    Pcm16,
+    Float32,
+}
+
+fn write_wav_header(
+    file: &mut impl Write,
+    rate: u32,
+    channels: u16,
+    frames: u32,
+    encoding: WaveEncoding,
+) -> std::io::Result<()> {
+    let (format, sample_bytes, format_size, extra) = match encoding {
+        WaveEncoding::Pcm16 => (1u16, 2u16, 16u32, 0u32),
+        WaveEncoding::Float32 => (3, 4, 18, 14),
+    };
+    let stride = sample_bytes * channels;
+    let data_bytes = frames * u32::from(stride);
+    file.write_all(b"RIFF")?;
+    file.write_all(&(36 + extra + data_bytes).to_le_bytes())?;
+    file.write_all(b"WAVEfmt ")?;
+    file.write_all(&format_size.to_le_bytes())?;
+    file.write_all(&format.to_le_bytes())?;
+    file.write_all(&channels.to_le_bytes())?;
+    file.write_all(&rate.to_le_bytes())?;
+    file.write_all(&(rate * u32::from(stride)).to_le_bytes())?;
+    file.write_all(&stride.to_le_bytes())?;
+    file.write_all(&(8 * sample_bytes).to_le_bytes())?;
+    if matches!(encoding, WaveEncoding::Float32) {
+        file.write_all(&0u16.to_le_bytes())?;
+        file.write_all(b"fact")?;
+        file.write_all(&4u32.to_le_bytes())?;
+        file.write_all(&frames.to_le_bytes())?;
+    }
+    file.write_all(b"data")?;
+    file.write_all(&data_bytes.to_le_bytes())
+}
+
+fn write_float_wav(
+    file: &mut impl Write,
+    rate: u32,
+    channels: u16,
+    samples: &[f32],
+) -> std::io::Result<()> {
+    let frames = samples.len() as u32 / u32::from(channels);
+    write_wav_header(file, rate, channels, frames, WaveEncoding::Float32)?;
+    for sample in samples {
+        file.write_all(&sample.to_le_bytes())?;
+    }
+    Ok(())
+}
+
 fn write_pcm16_wav(
     path: &Path,
     sample_rate_hz: u32,
+    channels: u16,
     samples: &[f32],
 ) -> Result<Vec<i16>, OfflineError> {
     let quantized: Vec<i16> = samples
         .iter()
         .map(|sample| (sample.clamp(-1.0, 1.0) * i16::MAX as f32).round() as i16)
         .collect();
-    let data_bytes = (quantized.len() * 2) as u32;
-    let mut file = fs::File::create(path)?;
-    file.write_all(b"RIFF")?;
-    file.write_all(&(36 + data_bytes).to_le_bytes())?;
-    file.write_all(b"WAVEfmt ")?;
-    file.write_all(&16_u32.to_le_bytes())?;
-    file.write_all(&1_u16.to_le_bytes())?;
-    file.write_all(&1_u16.to_le_bytes())?;
-    file.write_all(&sample_rate_hz.to_le_bytes())?;
-    file.write_all(&(sample_rate_hz * 2).to_le_bytes())?;
-    file.write_all(&2_u16.to_le_bytes())?;
-    file.write_all(&16_u16.to_le_bytes())?;
-    file.write_all(b"data")?;
-    file.write_all(&data_bytes.to_le_bytes())?;
+    let frames = samples.len() as u32 / u32::from(channels);
+    let mut file = BufWriter::new(fs::File::create(path)?);
+    write_wav_header(
+        &mut file,
+        sample_rate_hz,
+        channels,
+        frames,
+        WaveEncoding::Pcm16,
+    )?;
     for sample in &quantized {
         file.write_all(&sample.to_le_bytes())?;
     }
+    file.flush()?;
     Ok(quantized)
 }
 
-fn calculate_metrics(sample_rate_hz: u32, samples: &[f32], quantized: &[i16]) -> RenderMetrics {
+fn calculate_metrics(
+    sample_rate_hz: u32,
+    channels: u16,
+    samples: &[f32],
+    quantized: &[i16],
+) -> RenderMetrics {
     let peak = samples
         .iter()
         .map(|sample| sample.abs() as f64)
@@ -268,7 +551,7 @@ fn calculate_metrics(sample_rate_hz: u32, samples: &[f32], quantized: &[i16]) ->
     }
     RenderMetrics {
         sample_rate_hz,
-        frames: samples.len(),
+        frames: samples.len() / usize::from(channels),
         peak,
         rms: mean_square.sqrt(),
         pcm_fnv1a64: hash,
@@ -280,7 +563,29 @@ fn write_report(
     config: &RenderConfig,
     instrument_id: &str,
     metrics: &RenderMetrics,
+    output: ReferenceOutput,
+    capture: Option<CapturePose>,
+    motion: Option<CaptureMotion>,
 ) -> Result<(), OfflineError> {
+    let metadata = capture.map_or_else(String::new, |pose| {
+        let layout = match pose.layout {
+            CaptureLayout::SpacedOmni => String::from("\"layout\":\"spaced-omni\""),
+            CaptureLayout::XyCardioid { aim_m } => {
+                format!("\"layout\":\"xy-cardioid\",\"aimM\":{aim_m:?}")
+            }
+        };
+        format!(
+            "  \"capture\":{{{layout},\"centerM\":{:?},\"units\":\"Pa\"}},\n",
+            pose.center_m
+        )
+    });
+    let motion_metadata = motion.map_or_else(String::new, |m| {
+        let aim = match m.target.layout {
+            CaptureLayout::SpacedOmni => String::new(),
+            CaptureLayout::XyCardioid { aim_m } => format!(",\"endAimM\":{aim_m:?}"),
+        };
+        format!("  \"captureMotion\":{{\"startFrame\":{},\"stopFrame\":{},\"endCenterM\":{:?}{aim},\"controlFrames\":128}},\n", m.start, m.stop, m.target.center_m)
+    });
     let json = format!(
         concat!(
             "{{\n",
@@ -294,6 +599,8 @@ fn write_report(
             "  \"frames\": {},\n",
             "  \"peak\": {:.12},\n",
             "  \"rms\": {:.12},\n",
+            "  \"floatReferenceWritten\": {},\n",
+            "{}{}",
             "  \"pcmFnv1a64\": \"{:016x}\"\n",
             "}}\n"
         ),
@@ -306,16 +613,27 @@ fn write_report(
         metrics.frames,
         metrics.peak,
         metrics.rms,
+        output == ReferenceOutput::Pcm16AndFloat32,
+        metadata,
+        motion_metadata,
         metrics.pcm_fnv1a64,
     );
     fs::write(path, json)?;
     Ok(())
 }
 
-fn write_energy_csv(path: &Path, sample_rate_hz: u32, samples: &[f32]) -> Result<(), OfflineError> {
+fn write_energy_csv(
+    path: &Path,
+    sample_rate_hz: u32,
+    channels: u16,
+    samples: &[f32],
+) -> Result<(), OfflineError> {
     let window_frames = (sample_rate_hz as usize / 10).max(1);
     let mut output = String::from("time_seconds,rms,dbfs\n");
-    for (index, window) in samples.chunks(window_frames).enumerate() {
+    for (index, window) in samples
+        .chunks(window_frames * usize::from(channels))
+        .enumerate()
+    {
         let mean_square = window
             .iter()
             .map(|sample| {
@@ -376,9 +694,36 @@ mod tests {
     use super::*;
 
     #[test]
+    fn float_reference_preserves_sub_pcm16_stereo_and_headroom() {
+        let samples = [1e-8f32, -1e-8, 1.25, -1.25];
+        let mut wav = Vec::new();
+        write_float_wav(&mut wav, 48_000, 2, &samples).unwrap();
+        assert_eq!(&wav[..4], b"RIFF");
+        assert_eq!(
+            u32::from_le_bytes(wav[4..8].try_into().unwrap()) as usize,
+            wav.len() - 8
+        );
+        assert_eq!(&wav[38..42], b"fact");
+        assert_eq!(u32::from_le_bytes(wav[46..50].try_into().unwrap()), 2);
+        assert_eq!(&wav[50..54], b"data");
+        assert_eq!(
+            &wav[58..],
+            samples
+                .into_iter()
+                .flat_map(f32::to_le_bytes)
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
     fn parses_timestamped_events() {
-        let events = parse_events("0,note_on,60,0.8\n48000,note_off,60,0.5\n", 96_000).unwrap();
-        assert_eq!(events.len(), 2);
+        let events = parse_events(
+            "0,note_on,60,0.8\n48000,note_off,60,0.5\n48020,sustain,0,0.65\n",
+            96_000,
+        )
+        .unwrap();
+        assert_eq!(events.len(), 3);
+        assert_eq!(events[2].kind, PianoEventKind::Sustain { position: 0.65 });
         assert_eq!(events[1].frame, 48_000);
     }
 
